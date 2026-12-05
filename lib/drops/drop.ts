@@ -12,6 +12,27 @@ export type DropType = (typeof DROP_TYPES)[number];
 export const BUNDLE_SERVES = ["2", "3", "4", "5", "6+"] as const;
 export type Serves = (typeof BUNDLE_SERVES)[number];
 
+export type MediaKind = "" | "photo" | "video";
+export const MAX_MEDIA_BYTES = 2_000_000;
+
+/** "12.50" / "$12" -> 1250 / 1200 by string arithmetic (no float). null when not a valid amount. */
+export function parseMoneyToCents(raw: string): number | null {
+  const m = /^\$?(\d{1,7})(?:\.(\d{1,2}))?$/.exec(raw.trim());
+  if (!m) return null;
+  return Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0") || "0");
+}
+export function formatCents(c: number): string {
+  return `$${Math.floor(c / 100)}.${String(c % 100).padStart(2, "0")}`;
+}
+/** Positive whole number, no decimals or signs. */
+export function parseQuantity(raw: string): number | null {
+  return /^[1-9]\d{0,5}$/.test(raw.trim()) ? Number(raw.trim()) : null;
+}
+/** UC-595/604: the verifiable singles-vs-bundle saving in cents, from real prices only; 0 when there is none. Never a percentage. */
+export function savingCents(d: Pick<Drop, "priceCents" | "regularPriceCents">): number {
+  return d.regularPriceCents > d.priceCents ? d.regularPriceCents - d.priceCents : 0;
+}
+
 export type Drop = {
   id: string;
   restaurant: string;
@@ -21,6 +42,13 @@ export type Drop = {
   dropType: DropType;
   serves: Serves;
   fulfillment_mode: FulfillmentMode;
+  /** Issue #80 (UC-014): the dish photo or video shown as the hero; "" when none selected. */
+  mediaUrl: string;
+  mediaKind: MediaKind;
+  /** Issue #80 (UC-015/016/017): money is exact integer cents, never a float. */
+  priceCents: number;
+  regularPriceCents: number;
+  maxQty: number;
   status: "draft"; // UC-020: unpublished. Publishing is out of scope (Marshall).
   restaurantConfirmed: boolean;
   confirmationVoided: boolean;
@@ -35,6 +63,11 @@ export type DropInput = {
   portion: string;
   dropType: string;
   serves: string;
+  mediaUrl: string;
+  mediaKind: string;
+  priceText: string;
+  regularPriceText: string;
+  maxQtyText: string;
 };
 
 export function servesOptions(dropType: string): readonly Serves[] {
@@ -55,6 +88,22 @@ export function validateDrop(i: DropInput): Record<string, string> {
   if (!i.portion.trim()) e.portion = "Exact portion is required";
   if (!(DROP_TYPES as readonly string[]).includes(i.dropType)) e.dropType = "Choose Bundle";
   else if (!servesOptions(i.dropType).includes(i.serves as Serves)) e.serves = "Choose how many it serves";
+  if (parseMoneyToCents(i.priceText) === null || parseMoneyToCents(i.priceText) === 0) e.price = "Selling price must be greater than zero";
+  if (parseMoneyToCents(i.regularPriceText) === null || parseMoneyToCents(i.regularPriceText) === 0) e.regularPrice = "Verified regular price must be greater than zero";
+  if (parseQuantity(i.maxQtyText) === null) e.maxQty = "Maximum quantity must be a whole number of 1 or more";
+  if (!["", "photo", "video"].includes(i.mediaKind)) e.media = "Choose a photo or video";
+  return e;
+}
+
+/** Validates a stored record (every write path: edit and confirm, not just creation). */
+export function validateStored(d: Drop): Record<string, string> {
+  const e = validateDrop({
+    restaurant: d.restaurant, dishName: d.dishName, description: d.description, portion: d.portion,
+    dropType: d.dropType, serves: d.serves, mediaUrl: d.mediaUrl, mediaKind: d.mediaKind,
+    priceText: Number.isInteger(d.priceCents) ? formatCents(d.priceCents) : "", 
+    regularPriceText: Number.isInteger(d.regularPriceCents) ? formatCents(d.regularPriceCents) : "",
+    maxQtyText: String(d.maxQty),
+  });
   return e;
 }
 
@@ -73,6 +122,11 @@ export function createDrop(i: DropInput): Drop {
     dropType: i.dropType as DropType,
     serves: i.serves as Serves,
     fulfillment_mode: "pickup",
+    mediaUrl: i.mediaUrl,
+    mediaKind: i.mediaKind as MediaKind,
+    priceCents: parseMoneyToCents(i.priceText)!,
+    regularPriceCents: parseMoneyToCents(i.regularPriceText)!,
+    maxQty: parseQuantity(i.maxQtyText)!,
     status: "draft",
     restaurantConfirmed: false,
     confirmationVoided: false,
@@ -80,11 +134,12 @@ export function createDrop(i: DropInput): Drop {
   };
 }
 
-/** UC-013: a portion/serves change after restaurant confirmation voids the confirmation. */
-export function editDrop(d: Drop, patch: Partial<Pick<Drop, "portion" | "serves" | "dishName" | "description">>): Drop {
+/** UC-013 + Issue #80: a portion, serves, selling-price, regular-price or quantity change after restaurant confirmation voids the confirmation. */
+export function editDrop(d: Drop, patch: Partial<Pick<Drop, "portion" | "serves" | "dishName" | "description" | "priceCents" | "regularPriceCents" | "maxQty">>): Drop {
   const next = { ...d, ...patch };
-  const material = (patch.portion !== undefined && patch.portion !== d.portion) ||
-    (patch.serves !== undefined && patch.serves !== d.serves);
+  const errs = validateStored(next);
+  if (Object.keys(errs).length) throw new Error(Object.values(errs).join("; "));
+  const material = (["portion", "serves", "priceCents", "regularPriceCents", "maxQty"] as const).some((k) => patch[k] !== undefined && patch[k] !== d[k]);
   if (material && d.restaurantConfirmed) {
     next.restaurantConfirmed = false;
     next.confirmationVoided = true;
@@ -93,5 +148,7 @@ export function editDrop(d: Drop, patch: Partial<Pick<Drop, "portion" | "serves"
 }
 
 export function confirmDrop(d: Drop): Drop {
+  const errs = validateStored(d);
+  if (Object.keys(errs).length) throw new Error(Object.values(errs).join("; "));
   return { ...d, restaurantConfirmed: true, confirmationVoided: false };
 }

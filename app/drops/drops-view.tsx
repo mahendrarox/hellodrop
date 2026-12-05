@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { BUNDLE_SERVES, confirmDrop, createDrop, editDrop, validateDrop, type Drop } from "../../lib/drops/drop";
+import { BUNDLE_SERVES, MAX_MEDIA_BYTES, confirmDrop, createDrop, editDrop, formatCents, parseMoneyToCents, parseQuantity, validateDrop, validateStored, type Drop } from "../../lib/drops/drop";
 import { DropCard, DropReview } from "./drop-views";
 import { addDrop, DROPS_KEY, loadDrops, saveDrop } from "./store";
 
 const field: CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", minHeight: 44, fontSize: 16, padding: 8, marginBottom: 8, fontFamily: "inherit" };
 const btn: CSSProperties = { minHeight: 44, minWidth: 44, padding: "0 14px", fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", marginRight: 8, marginBottom: 8 };
-const blank = { restaurant: "", dishName: "", description: "", portion: "", dropType: "bundle", serves: "" };
+const blank = { restaurant: "", dishName: "", description: "", portion: "", dropType: "bundle", serves: "", mediaUrl: "", mediaKind: "", priceText: "", regularPriceText: "", maxQtyText: "" };
 
 export function DropsView() {
   const [drops, setDrops] = useState<Drop[]>([]);
@@ -19,6 +19,10 @@ export function DropsView() {
   const [editBase, setEditBase] = useState<Drop | null>(null);
   /** Latest displayed records, and this tab's in-flight save (so a second action starts from its result). */
   const dropsRef = useRef<Drop[]>([]);
+  /** Per record id: the base captured by the money edits queued in this tab, and how many are still queued. Never shared across records. */
+  const moneyBase = useRef(new Map<string, Drop>());
+  const moneyQueued = useRef(new Map<string, number>());
+  const selectedRef = useRef<string | null>(null);
   const pending = useRef<Promise<unknown>>(Promise.resolve());
   const show = (all: Drop[]) => { dropsRef.current = all; setDrops(all); };
   useEffect(() => {
@@ -27,6 +31,43 @@ export function DropsView() {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
+  const [moneyDraft, setMoneyDraft] = useState<Record<string, string>>({});
+  const [mediaName, setMediaName] = useState("");
+  function pickMedia(file: File | undefined) {
+    if (!file) return;
+    const kind = file.type.startsWith("image/") ? "photo" : file.type.startsWith("video/") ? "video" : "";
+    if (!kind) { setErrors({ media: "Choose a photo or video file" }); return; }
+    if (file.size > MAX_MEDIA_BYTES) { setErrors({ media: "That file is too large (2 MB maximum)" }); return; }
+    const r = new FileReader();
+    r.onload = () => { setForm((f) => ({ ...f, mediaUrl: String(r.result), mediaKind: kind })); setMediaName(file.name); setErrors({}); };
+    r.readAsDataURL(file);
+  }
+  /** Edits one money/quantity field of the selected Drop; an invalid entry stays in form state only. */
+  function editMoney(key: "price" | "regular" | "qty", raw: string) {
+    setMoneyDraft((m) => ({ ...m, [key]: raw }));
+    // The record id and its base revision are captured HERE, in the input handler, before queuing, per
+    // record id; a later revision (own tab or another tab) and a selection change never affect a queued edit.
+    const id = sel!.id;
+    const captured = moneyBase.current.get(id) ?? sel!;
+    moneyBase.current.set(id, captured);
+    moneyQueued.current.set(id, (moneyQueued.current.get(id) ?? 0) + 1);
+    void after(id, async () => {
+      const base = moneyBase.current.get(id) ?? captured; // this tab's own earlier saves of THIS record advance it; nothing else does
+      const v = key === "qty" ? parseQuantity(raw) : parseMoneyToCents(raw);
+      if (v === null || v === 0) return false;
+      const patch = key === "price" ? { priceCents: v } : key === "regular" ? { regularPriceCents: v } : { maxQty: v };
+      const next = editDrop(base, patch);
+      const ok = await update(next, base);
+      if (ok) {
+        moneyBase.current.set(id, { ...next, rev: base.rev + 1 });
+        if (selectedRef.current === id) setMoneyDraft((m) => { const { [key]: _, ...rest } = m; return rest; });
+      } else moneyBase.current.delete(id);
+      return ok;
+    }).finally(() => {
+      const n = (moneyQueued.current.get(id) ?? 1) - 1;
+      if (n <= 0) { moneyQueued.current.delete(id); moneyBase.current.delete(id); } else moneyQueued.current.set(id, n);
+    });
+  }
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
   async function save() {
@@ -38,13 +79,16 @@ export function DropsView() {
     show(loadDrops());
     select(d.id);
     setForm(blank);
+    setMediaName("");
   }
   /** Persist one record against the revision this tab last saw; on conflict, show what is stored instead. */
   async function update(d: Drop, base: Drop) {
     const r = await saveDrop(d, base.rev);
     show(loadDrops());
-    if (r.ok) { setNotice(""); return true; }
+    if (r.ok) { if (selectedRef.current === d.id) setNotice(""); return true; }
+    if (selectedRef.current !== d.id) return false; // the deselected record's conflict must not touch the selected one's form
     setPortionDraft(null);
+    setMoneyDraft({});
     setEditBase(null);
     setNotice("This Drop was changed in another tab. Your edit was not applied; the latest version is shown.");
     return false;
@@ -55,7 +99,7 @@ export function DropsView() {
     pending.current = run.catch(() => false);
     return run;
   }
-  const select = (id: string) => { setSelected(id); setPortionDraft(null); setEditBase(null); setNotice(""); };
+  const select = (id: string) => { selectedRef.current = id; setSelected(id); setPortionDraft(null); setMoneyDraft({}); setEditBase(null); setNotice(""); };
   const sel = drops.find((d) => d.id === selected);
 
   return (
@@ -77,6 +121,11 @@ export function DropsView() {
             {BUNDLE_SERVES.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
         </label>
+        <label>Dish photo or video<input data-testid="f-media" type="file" accept="image/*,video/*" style={field} onChange={(e) => pickMedia(e.target.files?.[0])} /></label>
+        {mediaName && <div data-testid="media-selected">Selected: {mediaName}</div>}
+        <label>Selling price ($)<input data-testid="f-price" inputMode="decimal" style={field} value={form.priceText} onChange={set("priceText")} /></label>
+        <label>Verified regular menu price ($)<input data-testid="f-regular" inputMode="decimal" style={field} value={form.regularPriceText} onChange={set("regularPriceText")} /></label>
+        <label>Maximum quantity<input data-testid="f-qty" inputMode="numeric" style={field} value={form.maxQtyText} onChange={set("maxQtyText")} /></label>
         {Object.entries(errors).map(([k, m]) => <div key={k} data-testid="form-error" role="alert" style={{ color: "#b00020" }}>{m}</div>)}
         <button type="submit" data-testid="save-draft" style={btn}>Save draft</button>
       </form>
@@ -98,7 +147,7 @@ export function DropsView() {
             {notice && <div data-testid="conflict-notice" role="alert" style={{ color: "#b00020" }}>{notice}</div>}
             <button type="button" data-testid="confirm" style={btn} onClick={() => {
               if (portionError) return;
-              if (Object.keys(validateDrop(sel)).length) return;
+              if (Object.keys(validateStored(sel)).length) { setNotice("Fix the price and quantity fields before confirming."); return; }
               void after(sel.id, (cur) => update(confirmDrop(cur), cur));
             }}>Mark restaurant confirmed</button>
             <label>Edit portion<input data-testid="e-portion" style={field} value={portion} onChange={(e) => {
@@ -114,6 +163,11 @@ export function DropsView() {
               });
             }} /></label>
             {portionError && <div data-testid="portion-error" role="alert" style={{ color: "#b00020" }}>{portionError}</div>}
+            <label>Edit selling price ($)<input data-testid="e-price" inputMode="decimal" style={field} value={moneyDraft.price ?? formatCents(sel.priceCents)} onChange={(e) => editMoney("price", e.target.value)} /></label>
+            <label>Edit regular menu price ($)<input data-testid="e-regular" inputMode="decimal" style={field} value={moneyDraft.regular ?? formatCents(sel.regularPriceCents)} onChange={(e) => editMoney("regular", e.target.value)} /></label>
+            <label>Edit maximum quantity<input data-testid="e-qty" inputMode="numeric" style={field} value={moneyDraft.qty ?? String(sel.maxQty)} onChange={(e) => editMoney("qty", e.target.value)} /></label>
+            {(["price", "regular"] as const).some((k) => moneyDraft[k] !== undefined && (parseMoneyToCents(moneyDraft[k]) ?? 0) === 0) && <div data-testid="money-error" role="alert" style={{ color: "#b00020" }}>Enter an amount greater than zero</div>}
+            {moneyDraft.qty !== undefined && parseQuantity(moneyDraft.qty) === null && <div data-testid="qty-error" role="alert" style={{ color: "#b00020" }}>Enter a whole number of 1 or more</div>}
             <label>Edit serves
               <select data-testid="e-serves" style={field} value={sel.serves} onChange={(e) => { const v = e.target.value as Drop["serves"]; void after(sel.id, (cur) => update(editDrop(cur, { serves: v }), cur)); }}>
                 {BUNDLE_SERVES.map((s) => <option key={s} value={s}>{s}</option>)}

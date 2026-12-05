@@ -1,11 +1,11 @@
-import type { Drop } from "../../lib/drops/drop";
+import { validateStored, type Drop } from "../../lib/drops/drop";
 
 export const DROPS_KEY = "hellodrop.drops.v1";
 
 export function loadDrops(): Drop[] {
   try {
     const raw = JSON.parse(localStorage.getItem(DROPS_KEY) || "[]") as Drop[];
-    return raw.map((d) => ({ ...d, rev: d.rev ?? 0 }));
+    return raw.map((d) => ({ ...d, rev: d.rev ?? 0, mediaUrl: d.mediaUrl ?? "", mediaKind: d.mediaKind ?? "", priceCents: d.priceCents ?? 0, regularPriceCents: d.regularPriceCents ?? 0, maxQty: d.maxQty ?? 0 }));
   } catch { return []; }
 }
 function write(all: Drop[]): void { localStorage.setItem(DROPS_KEY, JSON.stringify(all)); }
@@ -37,7 +37,12 @@ export function saveDrop(next: Drop, baseRev: number): Promise<SaveResult> {
     const all = loadDrops();
     const cur = all.find((x) => x.id === next.id) ?? null;
     if (!cur || cur.rev !== baseRev) return { ok: false, current: cur };
+    const errs = validateStored(next);
+    if (Object.keys(errs).length) throw new Error(Object.values(errs).join("; "));
     const saved = { ...next, rev: baseRev + 1 };
+    // a material change to an already-confirmed record voids the confirmation, whoever the caller is
+    const changed = (["portion", "serves", "priceCents", "regularPriceCents", "maxQty"] as const).some((k) => next[k] !== cur[k]);
+    if (cur.restaurantConfirmed && changed) { saved.restaurantConfirmed = false; saved.confirmationVoided = true; }
     write(all.map((x) => (x.id === saved.id ? saved : x)));
     return { ok: true, drop: saved };
   });
