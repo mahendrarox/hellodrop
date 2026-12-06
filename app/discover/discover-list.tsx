@@ -7,6 +7,7 @@ import {
 } from "../../lib/discover/filters";
 
 const SAVED_KEY = "dealspro.discover.savedFinds";
+const SCOUTED_KEY = "dealspro.discover.scoutedNames";
 const SCAN_MS = 600;
 interface SavedFind { name: string; filters: Filters }
 interface Job { id: number; status: "running" | "done" | "needs review" }
@@ -67,6 +68,10 @@ export function DiscoverList({ entries: allEntries }: { entries: DiscoverEntry[]
   const [job, setJob] = useState<Job | null>(null);
   const [saved, setSaved] = useState<SavedFind[]>([]);
   const [saveName, setSaveName] = useState("");
+  // Names Picked for a Hunter run, remembered across runs ("scouted").
+  const scoutedNames = useRef<string[]>([]);
+  // The scouted names as of the last run, so a fresh Pick does not vanish mid-run.
+  const [ranScouted, setRanScouted] = useState<string[]>([]);
   const runId = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -75,6 +80,10 @@ export function DiscoverList({ entries: allEntries }: { entries: DiscoverEntry[]
       const raw = localStorage.getItem(SAVED_KEY);
       if (raw) setSaved(JSON.parse(raw) as SavedFind[]);
     } catch { /* saved finds are a convenience; ignore bad storage */ }
+    try {
+      const raw = localStorage.getItem(SCOUTED_KEY);
+      if (raw) scoutedNames.current = JSON.parse(raw) as string[];
+    } catch { /* ignore bad storage */ }
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, []);
 
@@ -85,11 +94,12 @@ export function DiscoverList({ entries: allEntries }: { entries: DiscoverEntry[]
   const scanning = job?.status === "running";
   const stale = ranWith !== null && !scanning && (touched || !sameFilters(ranWith, filters));
   // Before any run the shortlist is the file as-is (unfiltered).
-  const entries = ranWith ? applyFilters(allEntries, ranWith) : allEntries;
+  const entries = ranWith ? applyFilters(allEntries, ranWith, ranScouted) : allEntries;
   const pickedEntry = entries.find((e) => e.rank === picked);
 
   function run(f: Filters) {
     if (timer.current) clearTimeout(timer.current);
+    const scoutedAtRun = [...scoutedNames.current];
     const id = ++runId.current; // a newer run supersedes an older one
     setPicked(null); // a new run starts back at "waiting on your pick"
     setTouched(false);
@@ -97,8 +107,17 @@ export function DiscoverList({ entries: allEntries }: { entries: DiscoverEntry[]
     timer.current = setTimeout(() => {
       if (runId.current !== id) return;
       setRanWith(f);
+      setRanScouted(scoutedAtRun);
       setJob({ id, status: "needs review" });
     }, SCAN_MS);
+  }
+
+  function pick(e: DiscoverEntry) {
+    setPicked(e.rank);
+    if (!scoutedNames.current.includes(e.name)) {
+      scoutedNames.current = [...scoutedNames.current, e.name];
+      try { localStorage.setItem(SCOUTED_KEY, JSON.stringify(scoutedNames.current)); } catch { /* ignore */ }
+    }
   }
 
   function saveFind() {
@@ -237,7 +256,7 @@ export function DiscoverList({ entries: allEntries }: { entries: DiscoverEntry[]
                 type="button"
                 data-testid="pick"
                 disabled={scanning}
-                onClick={() => setPicked(e.rank)}
+                onClick={() => pick(e)}
                 style={{ minHeight: 44, minWidth: 44, padding: "0 16px", fontSize: 16, fontWeight: 700, width: "100%", background: "#F93A25", color: "#fff", border: 0, borderRadius: 8, fontFamily: "inherit", cursor: "pointer" }}
               >
                 Pick {e.name}

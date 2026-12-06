@@ -235,3 +235,56 @@ test("[#44 RD-04] the original #38 criteria hold: 10 entries in rank order with 
   await page.getByTestId("pick").nth(2).click();
   await expect(page.getByTestId("shortlist-status")).toContainText(`Picked for a Hunter run: ${rows[2][2]}`);
 });
+
+// Issue #65 - "Exclude already scouted" excludes restaurants Picked for a Hunter run.
+async function runAndPickFirst(page: import("@playwright/test").Page) {
+  await page.getByTestId("find-merchants").click();
+  await expect(page.getByTestId("shortlist-ready")).toBeVisible();
+  const name = (await page.getByTestId("entry-name").first().textContent())!.replace(/^\d+\.\s*/, "");
+  await page.getByTestId("pick").first().click();
+  await expect(page.getByTestId("picked-badge")).toBeVisible();
+  return name;
+}
+
+test("[#65 RD-01] with Exclude already scouted on, a Picked restaurant is missing from the next run", async ({ page }) => {
+  const name = await runAndPickFirst(page);
+  await page.getByTestId("filter-exclude-scouted").click();
+  await page.getByTestId("find-merchants").click();
+  await expect(page.getByTestId("shortlist-ready")).toContainText(`${rows.length - 1} matching`);
+  await expect(page.getByTestId("entry")).toHaveCount(rows.length - 1);
+  await expect(page.getByTestId("entry-name").filter({ hasText: name })).toHaveCount(0);
+});
+
+test("[#65 RD-02] with the chip off, a Picked restaurant still appears in the next run", async ({ page }) => {
+  const name = await runAndPickFirst(page);
+  await page.getByTestId("find-merchants").click();
+  await expect(page.getByTestId("shortlist-ready")).toContainText(`${rows.length} matching`);
+  await expect(page.getByTestId("entry-name").filter({ hasText: name })).toHaveCount(1);
+});
+
+test("[#65 RD-03] a saved find with the chip on still excludes the Picked restaurant when restored", async ({ page }) => {
+  await page.getByTestId("filter-exclude-scouted").click();
+  await page.getByTestId("save-name").fill("Fresh only");
+  await page.getByTestId("save-find").click();
+  const name = await runAndPickFirst(page);
+  await page.getByTestId("filter-exclude-scouted").click(); // change away from the saved set
+  await page.getByTestId("saved-find").click();
+  await expect(page.getByTestId("filter-exclude-scouted")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("shortlist-ready")).toContainText(`${rows.length - 1} matching`);
+  await expect(page.getByTestId("entry-name").filter({ hasText: name })).toHaveCount(0);
+});
+
+test("[#65 RD-04] narrowing, staleness and tab-switch persistence still hold with scouted memory", async ({ page }) => {
+  await page.getByTestId("filter-rating").nth(2).click(); // 4.5+
+  await page.getByTestId("find-merchants").click();
+  await expect(page.getByTestId("shortlist-ready")).toBeVisible();
+  await expect(page.getByTestId("entry")).toHaveCount(rows.filter((r) => ratingOf(r) >= 4.5).length);
+  await page.getByTestId("pick").first().click();
+  await page.getByTestId("filter-exclude-scouted").click();
+  await expect(page.getByTestId("stale-notice")).toBeVisible();
+  await page.getByTestId("studio-tab").filter({ hasText: "Agents" }).click();
+  await page.getByTestId("studio-tab").filter({ hasText: "Discover" }).click();
+  await expect(page.getByTestId("filter-exclude-scouted")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("stale-notice")).toBeVisible();
+  await expect(page.getByTestId("picked-badge")).toBeVisible();
+});
