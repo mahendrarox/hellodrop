@@ -1,13 +1,28 @@
 "use client";
-import { type Drop, servingLabel } from "../../lib/drops/drop";
+import { type Drop, formatCents, savingCents, servingLabel } from "../../lib/drops/drop";
 
 /** UC-206: serves pill on the hero photo/video. No BUNDLE badge, ever. */
 export function Hero({ drop }: { drop: Drop }) {
   return (
     <div data-testid="hero" style={{ position: "relative", height: 120, background: "#ddd", borderRadius: 8 }}>
+      {drop.mediaUrl && drop.mediaKind === "video" && <video data-testid="hero-media" src={drop.mediaUrl} muted playsInline controls style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 8 }} />}
+      {drop.mediaUrl && drop.mediaKind === "photo" && <img data-testid="hero-media" src={drop.mediaUrl} alt={drop.dishName} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: 8 }} />}
       <span data-testid="serves-pill" style={{ position: "absolute", left: 8, bottom: 8, background: "#000", color: "#fff", borderRadius: 999, padding: "4px 10px", fontSize: 13, fontWeight: 600 }}>
         {servingLabel(drop)}
       </span>
+    </div>
+  );
+}
+
+/** Selling price, the genuine regular price as the singles reference, and the real saving. Never a percentage. */
+export function Pricing({ drop }: { drop: Drop }) {
+  const saving = savingCents(drop);
+  return (
+    <div data-testid="pricing">
+      <div data-testid="price-selling" style={{ fontWeight: 700 }}>Drop price {formatCents(drop.priceCents)}</div>
+      <div data-testid="price-regular">Regular menu price {formatCents(drop.regularPriceCents)}</div>
+      {saving > 0 && <div data-testid="price-saving">You save {formatCents(saving)}</div>}
+      <div data-testid="max-qty">Limited to {drop.maxQty}</div>
     </div>
   );
 }
@@ -19,6 +34,7 @@ export function DropCard({ drop }: { drop: Drop }) {
       <h2 style={{ fontSize: 18, margin: "8px 0 2px" }}>{drop.dishName}</h2>
       <div style={{ color: "#555", fontSize: 14 }}>{drop.restaurant}</div>
       <div data-testid="card-serving" style={{ fontSize: 14, fontWeight: 600 }}>{servingLabel(drop)}</div>
+      <Pricing drop={drop} />
       <div style={{ fontSize: 13, color: "#777" }}>Unpublished draft</div>
     </article>
   );
@@ -32,9 +48,10 @@ export function DropReview({ drop }: { drop: Drop }) {
       <p style={{ margin: "4px 0" }}>{drop.description}</p>
       <div>Portion: <span data-testid="review-portion">{drop.portion}</span></div>
       <div data-testid="review-serving" style={{ fontWeight: 600 }}>{servingLabel(drop)}</div>
+      <Pricing drop={drop} />
       <div data-testid="review-fulfillment">Fulfillment: {drop.fulfillment_mode}</div>
       <div data-testid="confirmation-state">
-        {drop.restaurantConfirmed ? "Restaurant confirmed" : drop.confirmationVoided ? "Confirmation voided: portion or serves changed" : "Not yet confirmed by restaurant"}
+        {drop.restaurantConfirmed ? "Restaurant confirmed" : drop.confirmationVoided ? "Confirmation voided: portion, serves, price or quantity changed" : "Not yet confirmed by restaurant"}
       </div>
     </section>
   );
@@ -48,6 +65,7 @@ export function CustomerDrop({ drop }: { drop: Drop }) {
       <div style={{ color: "#555" }}>{drop.restaurant}</div>
       <div data-testid="customer-serving" style={{ fontWeight: 600, margin: "6px 0" }}>{servingLabel(drop)}</div>
       <p>{drop.description}</p>
+      <Pricing drop={drop} />
       <div>Portion: {drop.portion}</div>
     </main>
   );
