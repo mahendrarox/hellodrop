@@ -1,5 +1,5 @@
 "use client";
-import { type Drop, formatCents, savingCents, servingLabel } from "../../lib/drops/drop";
+import { type Drop, PICKUP_TIMEZONE_LABEL, formatCents, savingCents, servingLabel } from "../../lib/drops/drop";
 
 /** UC-206: serves pill on the hero photo/video. No BUNDLE badge, ever. */
 export function Hero({ drop }: { drop: Drop }) {
@@ -27,6 +27,17 @@ export function Pricing({ drop }: { drop: Drop }) {
   );
 }
 
+/** Pickup window and order cutoff, with the timezone; nothing shown until a window is set. */
+export function Timing({ drop }: { drop: Drop }) {
+  if (!drop.pickupDate) return null;
+  return (
+    <div data-testid="timing">
+      <div data-testid="timing-window">Pickup {drop.pickupDate} {drop.pickupStart}–{drop.pickupEnd} ({PICKUP_TIMEZONE_LABEL})</div>
+      {drop.cutoffDate && <div data-testid="timing-cutoff">Order by {drop.cutoffDate} {drop.cutoffTime}</div>}
+    </div>
+  );
+}
+
 export function DropCard({ drop }: { drop: Drop }) {
   return (
     <article data-testid="drop-card" style={{ background: "#fff", border: "1px solid #ddd", borderRadius: 12, padding: 12, marginBottom: 12 }}>
@@ -35,6 +46,7 @@ export function DropCard({ drop }: { drop: Drop }) {
       <div style={{ color: "#555", fontSize: 14 }}>{drop.restaurant}</div>
       <div data-testid="card-serving" style={{ fontSize: 14, fontWeight: 600 }}>{servingLabel(drop)}</div>
       <Pricing drop={drop} />
+      <Timing drop={drop} />
       <div style={{ fontSize: 13, color: "#777" }}>Unpublished draft</div>
     </article>
   );
@@ -49,9 +61,10 @@ export function DropReview({ drop }: { drop: Drop }) {
       <div>Portion: <span data-testid="review-portion">{drop.portion}</span></div>
       <div data-testid="review-serving" style={{ fontWeight: 600 }}>{servingLabel(drop)}</div>
       <Pricing drop={drop} />
+      <Timing drop={drop} />
       <div data-testid="review-fulfillment">Fulfillment: {drop.fulfillment_mode}</div>
       <div data-testid="confirmation-state">
-        {drop.restaurantConfirmed ? "Restaurant confirmed" : drop.confirmationVoided ? "Confirmation voided: portion, serves, price or quantity changed" : "Not yet confirmed by restaurant"}
+        {drop.restaurantConfirmed ? "Restaurant confirmed" : drop.confirmationVoided ? "Confirmation voided: portion, serves, price, quantity or timing changed" : "Not yet confirmed by restaurant"}
       </div>
     </section>
   );

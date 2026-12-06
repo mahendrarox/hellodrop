@@ -33,7 +33,43 @@ export function savingCents(d: Pick<Drop, "priceCents" | "regularPriceCents">): 
   return d.regularPriceCents > d.priceCents ? d.regularPriceCents - d.priceCents : 0;
 }
 
-export type Drop = {
+/** Issue #92 (UC-018/019): pickup timing is structured values in one stated timezone, never free text. */
+export const PICKUP_TIMEZONE = "America/Chicago";
+export const PICKUP_TIMEZONE_LABEL = "Central Time (America/Chicago)";
+export const TIMING_KEYS = ["pickupDate", "pickupStart", "pickupEnd", "cutoffDate", "cutoffTime"] as const;
+export type TimingKey = (typeof TIMING_KEYS)[number];
+export type Timing = Record<TimingKey, string>;
+export const EMPTY_TIMING: Timing = { pickupDate: "", pickupStart: "", pickupEnd: "", cutoffDate: "", cutoffTime: "" };
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * Errors for a timing set (field -> message). All empty is allowed (no timing yet); otherwise the pickup window
+ * (date, start, end) must be complete with end after start, and a cutoff (date, time) must be complete and
+ * strictly before pickup start. Values are zero-padded ISO strings, so string comparison is chronological.
+ */
+export function timingErrors(t: Partial<Timing>): Record<string, string> {
+  const v = { ...EMPTY_TIMING, ...t };
+  const e: Record<string, string> = {};
+  const win = [v.pickupDate, v.pickupStart, v.pickupEnd];
+  const cut = [v.cutoffDate, v.cutoffTime];
+  if (win.every((x) => !x) && cut.every((x) => !x)) return e;
+  if (win.some((x) => !x)) e.window = "Choose the pickup date, start time and end time";
+  else if (!DATE_RE.test(v.pickupDate) || !TIME_RE.test(v.pickupStart) || !TIME_RE.test(v.pickupEnd)) e.window = "Pickup date or time is not valid";
+  else if (v.pickupEnd <= v.pickupStart) e.window = "Pickup end time must be after the start time";
+  if (cut.some((x) => x) ) {
+    if (cut.some((x) => !x)) e.cutoff = "Choose the cutoff date and time";
+    else if (!DATE_RE.test(v.cutoffDate) || !TIME_RE.test(v.cutoffTime)) e.cutoff = "Cutoff date or time is not valid";
+    else if (e.window) { /* the window error is already shown; the cutoff cannot be judged until it is fixed */ }
+    else if (`${v.cutoffDate}T${v.cutoffTime}` >= `${v.pickupDate}T${v.pickupStart}`) e.cutoff = "Order cutoff must be before the pickup start";
+  }
+  return e;
+}
+
+/** Fields whose change voids a restaurant confirmation (H8 material-change rule, timing included). */
+export const MATERIAL_KEYS = ["portion", "serves", "priceCents", "regularPriceCents", "maxQty", ...TIMING_KEYS] as const;
+
+export type Drop = Timing & {
   id: string;
   restaurant: string;
   dishName: string;
@@ -54,9 +90,10 @@ export type Drop = {
   confirmationVoided: boolean;
   /** Per-record revision; bumped on every save so a stale tab's edit is detected. */
   rev: number;
+  timezone: string;
 };
 
-export type DropInput = {
+export type DropInput = Partial<Timing> & {
   restaurant: string;
   dishName: string;
   description: string;
@@ -92,6 +129,7 @@ export function validateDrop(i: DropInput): Record<string, string> {
   if (parseMoneyToCents(i.regularPriceText) === null || parseMoneyToCents(i.regularPriceText) === 0) e.regularPrice = "Verified regular price must be greater than zero";
   if (parseQuantity(i.maxQtyText) === null) e.maxQty = "Maximum quantity must be a whole number of 1 or more";
   if (!["", "photo", "video"].includes(i.mediaKind)) e.media = "Choose a photo or video";
+  Object.assign(e, timingErrors(i));
   return e;
 }
 
@@ -119,6 +157,7 @@ export function validateStored(d: Drop): Record<string, string> {
     regularPriceText: Number.isInteger(d.regularPriceCents) ? formatCents(d.regularPriceCents) : "",
     maxQtyText: String(d.maxQty),
   });
+  Object.assign(e, timingErrors(d));
   return e;
 }
 
@@ -146,17 +185,21 @@ export function createDrop(i: DropInput): Drop {
     restaurantConfirmed: false,
     confirmationVoided: false,
     rev: 0,
+    timezone: PICKUP_TIMEZONE,
+    pickupDate: i.pickupDate ?? "", pickupStart: i.pickupStart ?? "", pickupEnd: i.pickupEnd ?? "",
+    cutoffDate: i.cutoffDate ?? "", cutoffTime: i.cutoffTime ?? "",
   };
 }
 
 /** UC-013 + Issue #80: a portion, serves, selling-price, regular-price or quantity change after restaurant confirmation voids the confirmation. */
-export function editDrop(d: Drop, patch: Partial<Pick<Drop, "portion" | "serves" | "dishName" | "description" | "priceCents" | "regularPriceCents" | "maxQty">>): Drop {
+export function editDrop(d: Drop, patch: Partial<Pick<Drop, "portion" | "serves" | "dishName" | "description" | "priceCents" | "regularPriceCents" | "maxQty"> & Partial<Timing>>): Drop {
   const next = { ...d, ...patch };
   // Only the money fields being changed are checked, so a draft stored before they existed stays editable
   // and can be completed field by field (or all together); confirmDrop still requires a complete record.
   const errs = moneyPatchErrors({ priceCents: patch.priceCents, regularPriceCents: patch.regularPriceCents, maxQty: patch.maxQty });
+  if (TIMING_KEYS.some((k) => patch[k] !== undefined)) Object.assign(errs, timingErrors(next));
   if (Object.keys(errs).length) throw new Error(Object.values(errs).join("; "));
-  const material = (["portion", "serves", "priceCents", "regularPriceCents", "maxQty"] as const).some((k) => patch[k] !== undefined && patch[k] !== d[k]);
+  const material = MATERIAL_KEYS.some((k) => patch[k] !== undefined && patch[k] !== d[k]);
   if (material && d.restaurantConfirmed) {
     next.restaurantConfirmed = false;
     next.confirmationVoided = true;

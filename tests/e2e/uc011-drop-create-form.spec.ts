@@ -523,3 +523,130 @@ test("[#89 RD-04] a conflict on a deselected Drop shows its notice when that Dro
   const { A } = await byDish(page);
   expect([A.priceCents, A.restaurantConfirmed, A.rev]).toEqual([2400, true, 1]);
 });
+
+/** Issue #92 - timing + draft (UC-018, UC-019, UC-020). */
+async function fillTiming(page: Page, t = { date: "2026-12-20", start: "16:00", end: "18:00", cDate: "2026-12-19", cTime: "20:00" }) {
+  await page.getByTestId("f-pickup-date").fill(t.date);
+  await page.getByTestId("f-pickup-start").fill(t.start);
+  await page.getByTestId("f-pickup-end").fill(t.end);
+  await page.getByTestId("f-cutoff-date").fill(t.cDate);
+  await page.getByTestId("f-cutoff-time").fill(t.cTime);
+}
+const stored92 = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("hellodrop.drops.v1")!) as Array<Record<string, unknown>>);
+const timingOf = (d: Record<string, unknown>) => [d.pickupDate, d.pickupStart, d.pickupEnd, d.cutoffDate, d.cutoffTime, d.restaurantConfirmed, d.rev];
+
+test("[#92 RD-01] the pickup window uses date and time pickers with the timezone shown, not free text", async ({ page }) => {
+  for (const [id, type] of [["f-pickup-date", "date"], ["f-pickup-start", "time"], ["f-pickup-end", "time"], ["f-cutoff-date", "date"], ["f-cutoff-time", "time"]]) {
+    await expect(page.getByTestId(id)).toHaveAttribute("type", type);
+  }
+  await expect(page.getByTestId("f-timezone")).toContainText("America/Chicago");
+});
+
+test("[#92 RD-02] a window whose end is not after its start is refused; stored window unchanged after reload", async ({ page }) => {
+  await fill(page);
+  await fillTiming(page, { date: "2026-12-20", start: "18:00", end: "18:00", cDate: "", cTime: "" });
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("form-error")).toContainText("end time must be after");
+  await expect(page.getByTestId("drop-card")).toHaveCount(0);
+  await page.getByTestId("f-pickup-end").fill("18:30");
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("drop-card")).toHaveCount(1);
+  await page.getByTestId("open-review").click();
+  await page.getByTestId("e-pickup-end").fill("15:00");
+  await expect(page.getByTestId("timing-error")).toContainText("end time must be after");
+  await page.waitForTimeout(300);
+  await page.reload();
+  expect(timingOf((await stored92(page))[0])).toEqual(["2026-12-20", "18:00", "18:30", "", "", false, 0]);
+});
+
+test("[#92 RD-03] a cutoff at or after pickup start is refused; stored cutoff unchanged after reload", async ({ page }) => {
+  await fill(page);
+  await fillTiming(page, { date: "2026-12-20", start: "16:00", end: "18:00", cDate: "2026-12-20", cTime: "16:00" });
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("form-error")).toContainText("cutoff must be before");
+  await page.getByTestId("f-cutoff-time").fill("15:00");
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("drop-card")).toHaveCount(1);
+  await page.getByTestId("open-review").click();
+  await page.getByTestId("e-cutoff-time").fill("17:00");
+  await expect(page.getByTestId("timing-error")).toContainText("cutoff must be before");
+  await page.waitForTimeout(300);
+  await page.reload();
+  expect(timingOf((await stored92(page))[0])).toEqual(["2026-12-20", "16:00", "18:00", "2026-12-20", "15:00", false, 0]);
+});
+
+test("[#92 RD-04] a saved draft reloads intact in another tab: identity, serves, money and timing", async ({ page, context }) => {
+  await fill(page);
+  await fillTiming(page);
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("drop-card")).toHaveCount(1);
+  const b = await context.newPage();
+  await b.goto("/drops");
+  const d = (await stored92(b))[0];
+  expect([d.restaurant, d.dishName, d.serves, d.priceCents, d.regularPriceCents, d.maxQty, d.timezone]).toEqual(["Spice House", "Biryani Feast", "4", 2400, 3000, 20, "America/Chicago"]);
+  expect(timingOf(d)).toEqual(["2026-12-20", "16:00", "18:00", "2026-12-19", "20:00", false, 0]);
+  await expect(b.getByTestId("drop-card")).toContainText("Biryani Feast");
+  await expect(b.getByTestId("timing-window")).toContainText("2026-12-20 16:00–18:00");
+});
+
+test("[#92 RD-05] edit timing on A, switch to B, edit B while A's save is pending: each keeps its own edit", async ({ page }) => {
+  await fill(page);
+  await fillTiming(page);
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("drop-card")).toHaveCount(1);
+  await page.getByTestId("f-dish").fill("Second Dish");
+  await page.getByTestId("f-restaurant").fill("Other House");
+  await page.getByTestId("f-description").fill("Another");
+  await page.getByTestId("f-portion").fill("1 lb");
+  await page.getByTestId("f-serves").selectOption("2");
+  await fillMoney(page);
+  await fillTiming(page, { date: "2026-12-22", start: "12:00", end: "13:00", cDate: "", cTime: "" });
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("drop-card")).toHaveCount(2);
+  const reviews = page.getByTestId("open-review");
+  await reviews.nth(1).click(); // A
+  await holdSaveLock(page);
+  await page.getByTestId("e-pickup-end").fill("19:00");
+  await reviews.nth(0).click(); // B, while A's save is pending
+  await page.getByTestId("e-pickup-end").fill("14:00");
+  await releaseSaveLock(page);
+  await expect.poll(async () => (await stored92(page)).map((d) => d.pickupEnd).sort()).toEqual(["14:00", "19:00"]);
+  const all = await stored92(page);
+  const A = all.find((d) => d.dishName === "Biryani Feast")!, B = all.find((d) => d.dishName === "Second Dish")!;
+  expect(timingOf(A)).toEqual(["2026-12-20", "16:00", "19:00", "2026-12-19", "20:00", false, 1]);
+  expect(timingOf(B)).toEqual(["2026-12-22", "12:00", "14:00", "", "", false, 1]);
+});
+
+test("[#92 RD-06] an unfinished timing edit keeps its base after the queue drains: another tab's confirmation stands, the edit conflicts", async ({ page, context }) => {
+  await fill(page);
+  await fillTiming(page);
+  await page.getByTestId("save-draft").click();
+  const b = await context.newPage();
+  await b.goto("/drops");
+  await page.getByTestId("open-review").click();
+  await page.getByTestId("e-pickup-end").fill("15:00"); // unfinished: end before start, refused, stays on screen
+  await expect(page.getByTestId("timing-error")).toBeVisible();
+  await page.waitForTimeout(300); // queue drains
+  await b.getByTestId("open-review").click();
+  await b.getByTestId("confirm").click();
+  await expect(b.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed"); // storage event reached A
+  await page.getByTestId("e-pickup-end").fill("19:00"); // complete the field
+  await expect(page.getByTestId("conflict-notice")).toBeVisible();
+  await page.reload();
+  expect(timingOf((await stored92(page))[0])).toEqual(["2026-12-20", "16:00", "18:00", "2026-12-19", "20:00", true, 1]);
+});
+
+test("[#92 RD-07] changing the pickup window on a confirmed Drop voids the confirmation and stores the new timing", async ({ page }) => {
+  await fill(page);
+  await fillTiming(page);
+  await page.getByTestId("save-draft").click();
+  await page.getByTestId("confirm").click();
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+  await page.getByTestId("e-pickup-end").fill("19:00");
+  await expect(page.getByTestId("confirmation-state")).toContainText("voided");
+  await page.reload();
+  const d = (await stored92(page))[0];
+  expect(timingOf(d)).toEqual(["2026-12-20", "16:00", "19:00", "2026-12-19", "20:00", false, 2]);
+  expect(d.confirmationVoided).toBe(true);
+});
