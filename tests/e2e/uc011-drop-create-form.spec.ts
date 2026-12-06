@@ -483,7 +483,7 @@ test("[#89 RD-02] an H8-shaped draft (stored before the money fields) is complet
   expect([d.priceCents, d.regularPriceCents, d.maxQty, d.restaurantConfirmed, d.rev, d.id]).toEqual([2400, 3000, 20, true, 2, "h8"]);
 });
 
-test("[#89 RD-03] confirmation is refused while a displayed money field is invalid", async ({ page }) => {
+test("[#89 RD-03] [#99 RD-01] [#99 RD-02] confirmation is refused while a displayed money field is invalid", async ({ page }) => {
   await fill(page);
   await page.getByTestId("save-draft").click();
   await page.getByTestId("e-price").fill("");
@@ -498,6 +498,16 @@ test("[#89 RD-03] confirmation is refused while a displayed money field is inval
   await page.reload();
   const d = (await storedAll(page))[0];
   expect([d.restaurantConfirmed, d.priceCents, d.maxQty]).toEqual([false, 2400, 20]);
+  // queued money save while the save lock is held: the refusal itself must be observed
+  await page.getByTestId("open-review").click();
+  await holdSaveLock(page);
+  await page.getByTestId("e-price").fill("26.00"); // queued behind the lock
+  await page.getByTestId("confirm").click();
+  await expect(page.getByTestId("conflict-notice")).toHaveText("Fix the price, quantity and timing fields before confirming.");
+  await releaseSaveLock(page);
+  await expect.poll(async () => { const r = (await storedAll(page))[0]; return [r.priceCents, r.restaurantConfirmed, r.rev]; }).toEqual([2600, false, 1]);
+  await page.reload();
+  expect((await storedAll(page))[0].restaurantConfirmed).toBe(false);
 });
 
 test("[#89 RD-04] a conflict on a deselected Drop shows its notice when that Drop is reopened", async ({ page, context }) => {
