@@ -105,4 +105,14 @@ describe("Drop timing (Issue #92)", () => {
     const c = confirmDrop(d);
     assert.equal(editDrop(c, { pickupEnd: "19:00" }).restaurantConfirmed, false);
   });
+  it("[#95 RD-01] [#95 RD-02] a nonexistent spring-forward local time is refused (window and cutoff)", () => {
+    const w = { pickupDate: "2027-03-14", pickupStart: "02:15", pickupEnd: "03:30" };
+    assert.ok(timingErrors(w).window);
+    assert.ok(timingErrors({ pickupDate: "2027-03-14", pickupStart: "03:30", pickupEnd: "05:00", cutoffDate: "2027-03-14", cutoffTime: "02:15" }).cutoff);
+  });
+  it("[#95 RD-03] [#95 RD-04] [#95 RD-05] valid spring-forward and fall-back windows pass; untimed passes", () => {
+    assert.deepEqual(timingErrors({ pickupDate: "2027-03-14", pickupStart: "03:30", pickupEnd: "05:00" }), {});
+    assert.deepEqual(timingErrors({ pickupDate: "2027-11-07", pickupStart: "01:30", pickupEnd: "03:30" }), {});
+    assert.deepEqual(timingErrors({}), {});
+  });
 });

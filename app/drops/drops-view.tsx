@@ -30,6 +30,10 @@ export function DropsView() {
   const money = useRef(new Map<string, { base: Drop; queued: number; drafts: Partial<Record<MoneyKey | TimingKey, string>> }>());
   const selectedRef = useRef<string | null>(null);
   const pending = useRef<Promise<unknown>>(Promise.resolve());
+  /** Number of queued actions not yet finished; the queue is "settled" when it is zero (observable via data-testid="queue-state"). */
+  const [inflight, setInflight] = useState(0);
+  /** Per record id: sequence number of the newest timing-field edit, so an older queued edit that the newest one supersedes is skipped. */
+  const timingSeq = useRef(new Map<string, number>());
   const show = (all: Drop[]) => { dropsRef.current = all; setDrops(all); };
   useEffect(() => {
     show(loadDrops());
@@ -59,7 +63,7 @@ export function DropsView() {
   function editMoney(key: MoneyKey, raw: string) {
     setMoneyDraft((m) => ({ ...m, [key]: raw }));
     // The record id and its base revision are captured HERE, in the input handler, before queuing, per record id.
-    // A later revision (own tab or another tab) and a selection change never affect a queued or unfinished edit.
+    // A later revision, from another tab or from this tab, is never adopted silently; a selection change never affects a queued or unfinished edit.
     const id = sel!.id;
     const entry = money.current.get(id) ?? { base: sel!, queued: 0, drafts: {} };
     entry.drafts[key] = raw;
@@ -68,7 +72,7 @@ export function DropsView() {
     const captured = entry.base;
     void after(id, async () => {
       const m = money.current.get(id);
-      const base = m?.base ?? captured; // this tab's own earlier saves of THIS record advance it; nothing else does
+      const base = m?.base ?? captured; // money edits only (portion/money deferral): see Issue #95 for timing, which never adopts a later revision silently
       const v = moneyValue(key, raw);
       if (v === null || v === 0) return false;
       let patch: Partial<Pick<Drop, "priceCents" | "regularPriceCents" | "maxQty">> = moneyPatchOf(key, v);
@@ -101,32 +105,38 @@ export function DropsView() {
     });
   }
   /**
-   * Edits one timing field of the selected Drop (same queued model as money). The record id and base are captured
-   * here, per record; an unfinished or refused value stays on screen as a draft and keeps the base. Every timing
-   * draft on screen is judged together with the stored values, so an invalid window or cutoff is never saved.
+   * Edits one timing field of the selected Drop. Each edit carries an immutable {id, baseRev, displayed timing}
+   * captured here, in the input handler: the base record as displayed and the full displayed timing tuple (sibling
+   * drafts included). A later revision, from another tab or from this tab, is never adopted silently: the edit
+   * saves the displayed window once against its captured revision, or it conflicts. A newer edit of the same
+   * record supersedes an older one still queued (its tuple already contains the older edit's value).
    */
   function editTiming(key: TimingKey, raw: string) {
     setMoneyDraft((m) => ({ ...m, [key]: raw }));
     const id = sel!.id;
-    const entry = money.current.get(id) ?? { base: sel!, queued: 0, drafts: {} };
+    // immutable: the record (and revision) the operator saw. While this tab has an unfinished edit of the record, that
+    // edit's base is kept (a revision that landed since is never adopted); otherwise it is the record as displayed now.
+    const open = money.current.get(id);
+    const base = open && Object.keys(open.drafts).length ? open.base : sel!;
+    const shown = Object.fromEntries(TIMING_KEYS.map((k) => [k, k === key ? raw : moneyDraft[k] ?? base[k]])) as Record<TimingKey, string>;
+    const entry = open ?? { base, queued: 0, drafts: {} };
     entry.drafts[key] = raw;
     entry.queued += 1;
     money.current.set(id, entry);
-    const captured = entry.base;
+    const seq = (timingSeq.current.get(id) ?? 0) + 1;
+    timingSeq.current.set(id, seq);
     void after(id, async () => {
-      const m = money.current.get(id);
-      const base = m?.base ?? captured;
-      const patch: Partial<Record<TimingKey, string>> = {};
-      for (const k of TIMING_KEYS) { const t = k === key ? raw : m?.drafts[k]; if (t !== undefined) patch[k] = t; }
-      if (Object.keys(timingErrors({ ...base, ...patch })).length) return false; // refused: stored timing unchanged
-      const saved = await persist(editDrop(base, patch), base);
+      if (timingSeq.current.get(id) !== seq) return false; // superseded by a newer edit carrying the full displayed window
+      if (Object.keys(timingErrors(shown)).length) return false; // refused: stored timing unchanged
+      const saved = await persist(editDrop(base, shown), base, () => timingSeq.current.get(id) === seq);
       const cur = money.current.get(id);
+      if (!saved && timingSeq.current.get(id) !== seq) return false; // overtaken while waiting for the lock: the newer edit saves the displayed window
       if (saved) {
         if (cur) {
           cur.base = saved;
-          for (const k of TIMING_KEYS) if (patch[k] !== undefined && cur.drafts[k] === patch[k]) delete cur.drafts[k];
+          for (const k of TIMING_KEYS) if (cur.drafts[k] === shown[k]) delete cur.drafts[k];
         }
-        if (selectedRef.current === id) setMoneyDraft((d) => { const n = { ...d }; for (const k of TIMING_KEYS) if (patch[k] !== undefined && n[k] === patch[k]) delete n[k]; return n; });
+        if (selectedRef.current === id) setMoneyDraft((d) => { const n = { ...d }; for (const k of TIMING_KEYS) if (n[k] === shown[k]) delete n[k]; return n; });
       } else money.current.delete(id);
       return !!saved;
     }).finally(() => {
@@ -148,9 +158,10 @@ export function DropsView() {
     setMediaName("");
   }
   /** Persist one record against the revision this tab last saw; on conflict, keep a notice for THAT record and show what is stored. */
-  async function persist(d: Drop, base: Drop): Promise<Drop | null> {
-    const r = await saveDrop(d, base.rev);
+  async function persist(d: Drop, base: Drop, stillWanted?: () => boolean): Promise<Drop | null> {
+    const r = await saveDrop(d, base.rev, stillWanted);
     show(loadDrops());
+    if (!r.ok && r.superseded) return null;
     if (r.ok) { setNote(d.id, ""); return r.drop; }
     setNote(d.id, "This Drop was changed in another tab. Your edit was not applied; the latest version is shown.");
     if (selectedRef.current === d.id) { setPortionDraft(null); setMoneyDraft({}); setEditBase(null); }
@@ -159,8 +170,10 @@ export function DropsView() {
   async function update(d: Drop, base: Drop) { return (await persist(d, base)) !== null; }
   /** Queues an action behind this tab's own in-flight save, handing it the record as now displayed. */
   function after(id: string, fn: (cur: Drop) => Promise<boolean>): Promise<boolean> {
+    setInflight((n) => n + 1);
     const run = pending.current.then(() => { const cur = dropsRef.current.find((x) => x.id === id); return cur ? fn(cur) : false; });
     pending.current = run.catch(() => false);
+    void pending.current.then(() => setInflight((n) => n - 1));
     return run;
   }
   const select = (id: string) => {
@@ -206,6 +219,7 @@ export function DropsView() {
         {Object.entries(errors).map(([k, m]) => <div key={k} data-testid="form-error" role="alert" style={{ color: "#b00020" }}>{m}</div>)}
         <button type="submit" data-testid="save-draft" style={btn}>Save draft</button>
       </form>
+      <div data-testid="queue-state" data-settled={inflight === 0 ? "true" : "false"} hidden />
       <div data-testid="drop-list">
         {drops.map((d) => (
           <div key={d.id}>
@@ -229,7 +243,15 @@ export function DropsView() {
               // judge what is displayed: any unfinished or unsaved money edit, or an incomplete record, blocks confirmation
               const m = money.current.get(sel.id);
               if (Object.keys(moneyDraft).length || (m && (m.queued > 0 || Object.keys(m.drafts).length)) || Object.keys(validateStored(sel)).length || Object.keys(timingErrors(shownTiming)).length) { setNote(sel.id, "Fix the price, quantity and timing fields before confirming."); return; }
-              void after(sel.id, (cur) => update(confirmDrop(cur), cur));
+              // capture exactly what the operator saw: record id, revision and displayed timing
+              const seen = { id: sel.id, rev: sel.rev, timing: shownTiming };
+              void after(seen.id, (cur) => {
+                if (cur.rev !== seen.rev || TIMING_KEYS.some((k) => cur[k] !== seen.timing[k])) {
+                  setNote(seen.id, "This Drop was changed in another tab. Your confirmation was not applied; the latest version is shown.");
+                  return Promise.resolve(false);
+                }
+                return update(confirmDrop(cur), cur);
+              });
             }}>Mark restaurant confirmed</button>
             <label>Edit portion<input data-testid="e-portion" style={field} value={portion} onChange={(e) => {
               const v = e.target.value;

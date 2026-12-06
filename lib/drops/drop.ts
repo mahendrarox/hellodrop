@@ -43,6 +43,27 @@ export const EMPTY_TIMING: Timing = { pickupDate: "", pickupStart: "", pickupEnd
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
+const zoneFmt = new Intl.DateTimeFormat("en-US", { timeZone: PICKUP_TIMEZONE, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+/** The wall-clock "YYYY-MM-DDTHH:MM" that an instant shows in the pickup timezone. */
+function wallClock(ms: number): string {
+  const p = Object.fromEntries(zoneFmt.formatToParts(ms).map((x) => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+/** The zone's UTC offset (ms) at an instant. */
+function zoneOffset(ms: number): number {
+  const w = wallClock(ms);
+  return Date.UTC(+w.slice(0, 4), +w.slice(5, 7) - 1, +w.slice(8, 10), +w.slice(11, 13), +w.slice(14, 16)) - Math.floor(ms / 60000) * 60000;
+}
+/** True when this local date/time happens in America/Chicago (a spring-forward gap time, or an impossible date, does not). */
+export function localTimeExists(date: string, time: string): boolean {
+  const [y, mo, d] = date.split("-").map(Number);
+  const [h, mi] = time.split(":").map(Number);
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  const want = `${date}T${time}`;
+  const t1 = guess - zoneOffset(guess);
+  return wallClock(t1) === want || wallClock(guess - zoneOffset(t1)) === want;
+}
+
 /**
  * Errors for a timing set (field -> message). All empty is allowed (no timing yet); otherwise the pickup window
  * (date, start, end) must be complete with end after start, and a cutoff (date, time) must be complete and
@@ -57,9 +78,11 @@ export function timingErrors(t: Partial<Timing>): Record<string, string> {
   if (win.some((x) => !x)) e.window = "Choose the pickup date, start time and end time";
   else if (!DATE_RE.test(v.pickupDate) || !TIME_RE.test(v.pickupStart) || !TIME_RE.test(v.pickupEnd)) e.window = "Pickup date or time is not valid";
   else if (v.pickupEnd <= v.pickupStart) e.window = "Pickup end time must be after the start time";
+  else if (!localTimeExists(v.pickupDate, v.pickupStart) || !localTimeExists(v.pickupDate, v.pickupEnd)) e.window = "That pickup time does not exist in Central Time (clocks skip it that day)";
   if (cut.some((x) => x) ) {
     if (cut.some((x) => !x)) e.cutoff = "Choose the cutoff date and time";
     else if (!DATE_RE.test(v.cutoffDate) || !TIME_RE.test(v.cutoffTime)) e.cutoff = "Cutoff date or time is not valid";
+    else if (!localTimeExists(v.cutoffDate, v.cutoffTime)) e.cutoff = "That cutoff time does not exist in Central Time (clocks skip it that day)";
     else if (e.window) { /* the window error is already shown; the cutoff cannot be judged until it is fixed */ }
     else if (`${v.cutoffDate}T${v.cutoffTime}` >= `${v.pickupDate}T${v.pickupStart}`) e.cutoff = "Order cutoff must be before the pickup start";
   }

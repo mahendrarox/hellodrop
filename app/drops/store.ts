@@ -24,7 +24,7 @@ export function addDrop(d: Drop): Promise<void> {
   return transaction(() => write([d, ...loadDrops().filter((x) => x.id !== d.id)]));
 }
 
-export type SaveResult = { ok: true; drop: Drop } | { ok: false; current: Drop | null };
+export type SaveResult = { ok: true; drop: Drop } | { ok: false; current: Drop | null; superseded?: true };
 
 /**
  * Persists ONE record atomically: the revision check and the write happen
@@ -32,8 +32,10 @@ export type SaveResult = { ok: true; drop: Drop } | { ok: false; current: Drop |
  * this record. `baseRev` is the revision the edit began from; if the stored
  * record has moved on the edit is rejected, never silently applied.
  */
-export function saveDrop(next: Drop, baseRev: number): Promise<SaveResult> {
+export function saveDrop(next: Drop, baseRev: number, stillWanted: () => boolean = () => true): Promise<SaveResult> {
   return transaction<SaveResult>(() => {
+    // checked inside the lock: an edit overtaken by a newer one while it waited is dropped, not saved
+    if (!stillWanted()) return { ok: false, current: null, superseded: true };
     const all = loadDrops();
     const cur = all.find((x) => x.id === next.id) ?? null;
     if (!cur || cur.rev !== baseRev) return { ok: false, current: cur };
