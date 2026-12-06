@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { loadShortlist, parseShortlist, safeUrl } from "../../lib/discover/shortlist-file";
-import { DiscoverList } from "../../app/discover/discover-list";
+import { DiscoverList } from "../../app/scout/discover-list";
 
 const file = readFileSync("data/scout/frisco-indian-shortlist.md", "utf8");
 const data = loadShortlist();

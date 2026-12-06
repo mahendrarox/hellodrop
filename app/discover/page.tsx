@@ -1,10 +1,6 @@
-import { StudioShell } from "../studio-shell";
-import { DiscoverView } from "./discover-view";
+import { redirect } from "next/navigation";
 
-export default function DiscoverPage() {
-  return (
-    <StudioShell>
-      <DiscoverView />
-    </StudioShell>
-  );
+/** The screen was renamed Scout; keep the old link working. */
+export default function DiscoverRedirect() {
+  redirect("/scout");
 }

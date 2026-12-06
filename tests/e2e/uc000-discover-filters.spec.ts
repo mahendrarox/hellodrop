@@ -5,14 +5,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseShortlist } from "../../lib/discover/shortlist-file";
 import { tableRows, prodRows, urlsOf, clean, factTexts, shownTexts, expectFullContent } from "./discover-content";
-import { DiscoverList } from "../../app/discover/discover-list";
+import { DiscoverList } from "../../app/scout/discover-list";
 
 const rows = tableRows("data/scout/frisco-indian-shortlist.md");
 const FIXTURE = "tests/fixtures/discover-red-flags.md"; // test-only; never read by the app
 const ratingOf = (r: string[]) => Number(r[4].split(" ")[0]);
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/discover");
+  await page.goto("/scout");
 });
 
 test("[#38 RD-01] renders every filter control", async ({ page }) => {
@@ -212,10 +212,15 @@ test("[#44 RD-01] [#42 RD-02] red-flag content renders in full (text, count, ord
   await expect(page.getByTestId("entry").nth(0).getByTestId("no-red-flags")).toHaveCount(1);
 });
 
-test("[#44 RD-02] production shortlist data is unchanged: all 10 entries read None found for red flags", async ({ page }) => {
+// Stale before #55: it expected all 10 entries to read None found. Under the widened red-flag rule
+// the 3.4-and-below ratings and the food-safety entry are flagged, so the page must show a reason for each.
+test("[#44 RD-02] [#55 RD-03] production shortlist: flagged entries show their reason, clean ones say No red flags", async ({ page }) => {
   expect(rows).toHaveLength(10);
-  for (const r of rows) expect(clean(r[7])).toBe("None found");
-  await expect(page.getByTestId("no-red-flags")).toHaveCount(10);
+  const flagged = rows.filter((r) => clean(r[7]) !== "None found");
+  expect(flagged.length).toBeGreaterThan(0);
+  for (const r of flagged) expect(Number(r[4].split(" ")[0]) < 3.5 || /food-safety/.test(r[7])).toBe(true);
+  await expect(page.getByTestId("no-red-flags")).toHaveCount(10 - flagged.length);
+  await expect(page.getByTestId("entry").filter({ hasText: "bad-reviews:" })).toHaveCount(flagged.filter((r) => /bad-reviews/.test(r[7])).length);
   await expect(page.getByTestId("entry").filter({ hasText: "Fixture" })).toHaveCount(0);
 });
 
