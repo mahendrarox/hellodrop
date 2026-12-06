@@ -542,7 +542,7 @@ test("[#92 RD-01] the pickup window uses date and time pickers with the timezone
   await expect(page.getByTestId("f-timezone")).toContainText("America/Chicago");
 });
 
-test("[#92 RD-02] a window whose end is not after its start is refused; stored window unchanged after reload", async ({ page }) => {
+test("[#92 RD-02] [#94 RD-01] a window whose end is not after its start is refused; stored window unchanged after reload", async ({ page }) => {
   await fill(page);
   await fillTiming(page, { date: "2026-12-20", start: "18:00", end: "18:00", cDate: "", cTime: "" });
   await page.getByTestId("save-draft").click();
@@ -554,6 +554,9 @@ test("[#92 RD-02] a window whose end is not after its start is refused; stored w
   await page.getByTestId("open-review").click();
   await page.getByTestId("e-pickup-end").fill("15:00");
   await expect(page.getByTestId("timing-error")).toContainText("end time must be after");
+  await page.getByTestId("confirm").click(); // invalid timing still displayed
+  await expect(page.getByTestId("conflict-notice")).toHaveText("Fix the price, quantity and timing fields before confirming.");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Not yet confirmed by restaurant");
   await page.waitForTimeout(300);
   await page.reload();
   expect(timingOf((await stored92(page))[0])).toEqual(["2026-12-20", "18:00", "18:30", "", "", false, 0]);
@@ -649,4 +652,21 @@ test("[#92 RD-07] changing the pickup window on a confirmed Drop voids the confi
   const d = (await stored92(page))[0];
   expect(timingOf(d)).toEqual(["2026-12-20", "16:00", "19:00", "2026-12-19", "20:00", false, 2]);
   expect(d.confirmationVoided).toBe(true);
+});
+
+test("[#94 RD-02] confirmation is refused while a valid timing save is unresolved; the edit then settles unconfirmed", async ({ page }) => {
+  await fill(page);
+  await fillTiming(page);
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("drop-card")).toHaveCount(1);
+  await page.getByTestId("open-review").click();
+  await holdSaveLock(page);
+  await page.getByTestId("e-pickup-end").fill("19:00"); // valid edit, queued behind the lock
+  await page.getByTestId("confirm").click();
+  await expect(page.getByTestId("conflict-notice")).toHaveText("Fix the price, quantity and timing fields before confirming.");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Not yet confirmed by restaurant");
+  await releaseSaveLock(page);
+  await expect.poll(async () => timingOf((await stored92(page))[0])).toEqual(["2026-12-20", "16:00", "19:00", "2026-12-19", "20:00", false, 1]);
+  await page.reload();
+  expect((await stored92(page))[0].restaurantConfirmed).toBe(false);
 });
