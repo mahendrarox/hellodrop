@@ -483,7 +483,7 @@ test("[#89 RD-02] an H8-shaped draft (stored before the money fields) is complet
   expect([d.priceCents, d.regularPriceCents, d.maxQty, d.restaurantConfirmed, d.rev, d.id]).toEqual([2400, 3000, 20, true, 2, "h8"]);
 });
 
-test("[#89 RD-03] confirmation is refused while a displayed money field is invalid", async ({ page }) => {
+test("[#89 RD-03] [#91 RD-01] confirmation is refused while a displayed money field is invalid or a money save is unresolved", async ({ page }) => {
   await fill(page);
   await page.getByTestId("save-draft").click();
   await page.getByTestId("e-price").fill("");
@@ -498,6 +498,19 @@ test("[#89 RD-03] confirmation is refused while a displayed money field is inval
   await page.reload();
   const d = (await storedAll(page))[0];
   expect([d.restaurantConfirmed, d.priceCents, d.maxQty]).toEqual([false, 2400, 20]);
+
+  // unresolved half: a queued money save blocks confirmation, even after re-selecting the record
+  await page.getByTestId("open-review").click();
+  await holdSaveLock(page);
+  await page.getByTestId("e-price").fill("26.00");
+  await page.getByTestId("open-review").click(); // re-select the record
+  await page.getByTestId("confirm").click();
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Not yet confirmed by restaurant");
+  expect((await storedAll(page))[0].restaurantConfirmed).toBe(false);
+  await releaseSaveLock(page);
+  await expect.poll(async () => (await storedAll(page))[0].priceCents).toBe(2600);
+  await page.reload();
+  expect((await storedAll(page))[0].restaurantConfirmed).toBe(false);
 });
 
 test("[#89 RD-04] a conflict on a deselected Drop shows its notice when that Drop is reopened", async ({ page, context }) => {
