@@ -1,12 +1,12 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { BUNDLE_SERVES, MAX_MEDIA_BYTES, confirmDrop, createDrop, editDrop, formatCents, moneyComplete, parseMoneyToCents, parseQuantity, validateDrop, validateStored, type Drop } from "../../lib/drops/drop";
+import { BUNDLE_SERVES, MAX_MEDIA_BYTES, PICKUP_TIMEZONE_LABEL, TIMING_KEYS, timingErrors, type TimingKey, confirmDrop, createDrop, editDrop, formatCents, moneyComplete, parseMoneyToCents, parseQuantity, validateDrop, validateStored, type Drop } from "../../lib/drops/drop";
 import { DropCard, DropReview } from "./drop-views";
 import { addDrop, DROPS_KEY, loadDrops, saveDrop } from "./store";
 
 const field: CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", minHeight: 44, fontSize: 16, padding: 8, marginBottom: 8, fontFamily: "inherit" };
 const btn: CSSProperties = { minHeight: 44, minWidth: 44, padding: "0 14px", fontSize: 15, fontWeight: 600, fontFamily: "inherit", cursor: "pointer", marginRight: 8, marginBottom: 8 };
-const blank = { restaurant: "", dishName: "", description: "", portion: "", dropType: "bundle", serves: "", mediaUrl: "", mediaKind: "", priceText: "", regularPriceText: "", maxQtyText: "" };
+const blank = { restaurant: "", dishName: "", description: "", portion: "", dropType: "bundle", serves: "", mediaUrl: "", mediaKind: "", priceText: "", regularPriceText: "", maxQtyText: "", pickupDate: "", pickupStart: "", pickupEnd: "", cutoffDate: "", cutoffTime: "" };
 
 export function DropsView() {
   const [drops, setDrops] = useState<Drop[]>([]);
@@ -27,7 +27,7 @@ export function DropsView() {
    * edit is unfinished (a draft remains), however many saves have drained. Never shared across records.
    */
   type MoneyKey = "price" | "regular" | "qty";
-  const money = useRef(new Map<string, { base: Drop; queued: number; drafts: Partial<Record<MoneyKey, string>> }>());
+  const money = useRef(new Map<string, { base: Drop; queued: number; drafts: Partial<Record<MoneyKey | TimingKey, string>> }>());
   const selectedRef = useRef<string | null>(null);
   const pending = useRef<Promise<unknown>>(Promise.resolve());
   const show = (all: Drop[]) => { dropsRef.current = all; setDrops(all); };
@@ -100,6 +100,40 @@ export function DropsView() {
       if (m) { m.queued -= 1; releaseMoney(id); }
     });
   }
+  /**
+   * Edits one timing field of the selected Drop (same queued model as money). The record id and base are captured
+   * here, per record; an unfinished or refused value stays on screen as a draft and keeps the base. Every timing
+   * draft on screen is judged together with the stored values, so an invalid window or cutoff is never saved.
+   */
+  function editTiming(key: TimingKey, raw: string) {
+    setMoneyDraft((m) => ({ ...m, [key]: raw }));
+    const id = sel!.id;
+    const entry = money.current.get(id) ?? { base: sel!, queued: 0, drafts: {} };
+    entry.drafts[key] = raw;
+    entry.queued += 1;
+    money.current.set(id, entry);
+    const captured = entry.base;
+    void after(id, async () => {
+      const m = money.current.get(id);
+      const base = m?.base ?? captured;
+      const patch: Partial<Record<TimingKey, string>> = {};
+      for (const k of TIMING_KEYS) { const t = k === key ? raw : m?.drafts[k]; if (t !== undefined) patch[k] = t; }
+      if (Object.keys(timingErrors({ ...base, ...patch })).length) return false; // refused: stored timing unchanged
+      const saved = await persist(editDrop(base, patch), base);
+      const cur = money.current.get(id);
+      if (saved) {
+        if (cur) {
+          cur.base = saved;
+          for (const k of TIMING_KEYS) if (patch[k] !== undefined && cur.drafts[k] === patch[k]) delete cur.drafts[k];
+        }
+        if (selectedRef.current === id) setMoneyDraft((d) => { const n = { ...d }; for (const k of TIMING_KEYS) if (patch[k] !== undefined && n[k] === patch[k]) delete n[k]; return n; });
+      } else money.current.delete(id);
+      return !!saved;
+    }).finally(() => {
+      const m = money.current.get(id);
+      if (m) { m.queued -= 1; releaseMoney(id); }
+    });
+  }
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
   async function save() {
@@ -163,6 +197,12 @@ export function DropsView() {
         <label>Selling price ($)<input data-testid="f-price" inputMode="decimal" style={field} value={form.priceText} onChange={set("priceText")} /></label>
         <label>Verified regular menu price ($)<input data-testid="f-regular" inputMode="decimal" style={field} value={form.regularPriceText} onChange={set("regularPriceText")} /></label>
         <label>Maximum quantity<input data-testid="f-qty" inputMode="numeric" style={field} value={form.maxQtyText} onChange={set("maxQtyText")} /></label>
+        <div data-testid="f-timezone">Times are in {PICKUP_TIMEZONE_LABEL}</div>
+        <label>Pickup date<input data-testid="f-pickup-date" type="date" style={field} value={form.pickupDate} onChange={set("pickupDate")} /></label>
+        <label>Pickup start time<input data-testid="f-pickup-start" type="time" style={field} value={form.pickupStart} onChange={set("pickupStart")} /></label>
+        <label>Pickup end time<input data-testid="f-pickup-end" type="time" style={field} value={form.pickupEnd} onChange={set("pickupEnd")} /></label>
+        <label>Order cutoff date<input data-testid="f-cutoff-date" type="date" style={field} value={form.cutoffDate} onChange={set("cutoffDate")} /></label>
+        <label>Order cutoff time<input data-testid="f-cutoff-time" type="time" style={field} value={form.cutoffTime} onChange={set("cutoffTime")} /></label>
         {Object.entries(errors).map(([k, m]) => <div key={k} data-testid="form-error" role="alert" style={{ color: "#b00020" }}>{m}</div>)}
         <button type="submit" data-testid="save-draft" style={btn}>Save draft</button>
       </form>
@@ -177,6 +217,8 @@ export function DropsView() {
       </div>
       {sel && (() => {
         const portion = portionDraft ?? sel.portion;
+        const shownTiming = Object.fromEntries(TIMING_KEYS.map((k) => [k, moneyDraft[k] ?? sel[k]])) as Record<TimingKey, string>;
+        const shownTimingErrors = timingErrors(shownTiming);
         const portionError = portion.trim() ? "" : "Exact portion is required";
         return (
           <div>
@@ -186,7 +228,7 @@ export function DropsView() {
               if (portionError) return;
               // judge what is displayed: any unfinished or unsaved money edit, or an incomplete record, blocks confirmation
               const m = money.current.get(sel.id);
-              if (Object.keys(moneyDraft).length || (m && (m.queued > 0 || Object.keys(m.drafts).length)) || Object.keys(validateStored(sel)).length) { setNote(sel.id, "Fix the price and quantity fields before confirming."); return; }
+              if (Object.keys(moneyDraft).length || (m && (m.queued > 0 || Object.keys(m.drafts).length)) || Object.keys(validateStored(sel)).length || Object.keys(timingErrors(shownTiming)).length) { setNote(sel.id, "Fix the price, quantity and timing fields before confirming."); return; }
               void after(sel.id, (cur) => update(confirmDrop(cur), cur));
             }}>Mark restaurant confirmed</button>
             <label>Edit portion<input data-testid="e-portion" style={field} value={portion} onChange={(e) => {
@@ -207,6 +249,13 @@ export function DropsView() {
             <label>Edit maximum quantity<input data-testid="e-qty" inputMode="numeric" style={field} value={moneyDraft.qty ?? String(sel.maxQty)} onChange={(e) => editMoney("qty", e.target.value)} /></label>
             {(["price", "regular"] as const).some((k) => moneyDraft[k] !== undefined && (parseMoneyToCents(moneyDraft[k]) ?? 0) === 0) && <div data-testid="money-error" role="alert" style={{ color: "#b00020" }}>Enter an amount greater than zero</div>}
             {moneyDraft.qty !== undefined && parseQuantity(moneyDraft.qty) === null && <div data-testid="qty-error" role="alert" style={{ color: "#b00020" }}>Enter a whole number of 1 or more</div>}
+            <div data-testid="e-timezone">Times are in {PICKUP_TIMEZONE_LABEL}</div>
+            <label>Edit pickup date<input data-testid="e-pickup-date" type="date" style={field} value={shownTiming.pickupDate} onChange={(e) => editTiming("pickupDate", e.target.value)} /></label>
+            <label>Edit pickup start time<input data-testid="e-pickup-start" type="time" style={field} value={shownTiming.pickupStart} onChange={(e) => editTiming("pickupStart", e.target.value)} /></label>
+            <label>Edit pickup end time<input data-testid="e-pickup-end" type="time" style={field} value={shownTiming.pickupEnd} onChange={(e) => editTiming("pickupEnd", e.target.value)} /></label>
+            <label>Edit order cutoff date<input data-testid="e-cutoff-date" type="date" style={field} value={shownTiming.cutoffDate} onChange={(e) => editTiming("cutoffDate", e.target.value)} /></label>
+            <label>Edit order cutoff time<input data-testid="e-cutoff-time" type="time" style={field} value={shownTiming.cutoffTime} onChange={(e) => editTiming("cutoffTime", e.target.value)} /></label>
+            {Object.entries(shownTimingErrors).map(([k, m]) => <div key={k} data-testid="timing-error" role="alert" style={{ color: "#b00020" }}>{m}</div>)}
             <label>Edit serves
               <select data-testid="e-serves" style={field} value={sel.serves} onChange={(e) => { const v = e.target.value as Drop["serves"]; void after(sel.id, (cur) => update(editDrop(cur, { serves: v }), cur)); }}>
                 {BUNDLE_SERVES.map((s) => <option key={s} value={s}>{s}</option>)}

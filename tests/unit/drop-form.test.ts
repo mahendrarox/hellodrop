@@ -82,3 +82,27 @@ describe("Drop money (Issue #80)", () => {
     assert.throws(() => confirmDrop({ ...createDrop(ok), priceCents: 0 }));
   });
 });
+
+import { timingErrors } from "../../lib/drops/drop";
+describe("Drop timing (Issue #92)", () => {
+  const t = { pickupDate: "2026-12-20", pickupStart: "16:00", pickupEnd: "18:00", cutoffDate: "2026-12-19", cutoffTime: "20:00" };
+  it("[#92 RD-02] end must be after start", () => {
+    assert.deepEqual(timingErrors(t), {});
+    assert.ok(timingErrors({ ...t, pickupEnd: "16:00" }).window);
+    assert.ok(timingErrors({ ...t, pickupEnd: "15:00" }).window);
+  });
+  it("[#92 RD-03] cutoff must be strictly before pickup start", () => {
+    assert.ok(timingErrors({ ...t, cutoffDate: "2026-12-20", cutoffTime: "16:00" }).cutoff);
+    assert.ok(timingErrors({ ...t, cutoffDate: "2026-12-21" }).cutoff);
+    assert.deepEqual(timingErrors({ ...t, cutoffDate: "2026-12-20", cutoffTime: "15:59" }), {});
+  });
+  it("[#92 RD-04] a draft with no timing is allowed; a partial window is not", () => {
+    assert.deepEqual(timingErrors({}), {});
+    assert.ok(timingErrors({ pickupDate: "2026-12-20" }).window);
+  });
+  it("[#92 RD-07] a timing change voids a confirmation", () => {
+    const d = createDrop({ ...ok, ...t });
+    const c = confirmDrop(d);
+    assert.equal(editDrop(c, { pickupEnd: "19:00" }).restaurantConfirmed, false);
+  });
+});
