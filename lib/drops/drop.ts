@@ -65,8 +65,30 @@ export function existsInPickupZone(date: string, time: string): boolean {
  * (date, start, end) must be complete with end after start, and a cutoff (date, time) must be complete and
  * strictly before pickup start. Values are zero-padded ISO strings, so string comparison is chronological.
  */
-export function timingErrors(t: Partial<Timing>): Record<string, string> {
+/** True when the string is a real calendar date (2027-02-30 is not; 2028-02-29 is). */
+export function isRealDate(date: string): boolean {
+  if (!DATE_RE.test(date)) return false;
+  const [y, mo, d] = date.split("-").map(Number);
+  const p = new Date(Date.UTC(y, mo - 1, d));
+  return p.getUTCFullYear() === y && p.getUTCMonth() === mo - 1 && p.getUTCDate() === d;
+}
+
+/**
+ * `allowDateOnly` (store entry points only): an unpublished draft may hold a real pickup date with start and end both empty.
+ * Confirmation never passes it, so confirmDrop still requires the complete window.
+ */
+export function timingErrors(t: Partial<Timing>, opts: { allowDateOnly?: boolean } = {}): Record<string, string> {
   const v = { ...EMPTY_TIMING, ...t };
+  if (opts.allowDateOnly && v.pickupDate && !v.pickupStart && !v.pickupEnd) {
+    const e: Record<string, string> = {};
+    if (!isRealDate(v.pickupDate)) e.window = "Pickup date is not valid";
+    if (v.cutoffDate || v.cutoffTime) {
+      if (!v.cutoffDate || !v.cutoffTime) e.cutoff = "Choose the cutoff date and time";
+      else if (!DATE_RE.test(v.cutoffDate) || !TIME_RE.test(v.cutoffTime) || !existsInPickupZone(v.cutoffDate, v.cutoffTime)) e.cutoff = "Cutoff date or time is not valid";
+      else if (!e.window && v.cutoffDate > v.pickupDate) e.cutoff = "Order cutoff must be before the pickup start";
+    }
+    return e;
+  }
   const e: Record<string, string> = {};
   const win = [v.pickupDate, v.pickupStart, v.pickupEnd];
   const cut = [v.cutoffDate, v.cutoffTime];
@@ -104,6 +126,10 @@ export type Drop = Timing & {
   priceCents: number;
   regularPriceCents: number;
   maxQty: number;
+  /** Issue #121 (UC-167): customer-facing offer copy, set only by an LLM draft. */
+  offerCopy?: string;
+  /** Issue #121 (RD-06): an LLM draft is written with this flag explicitly false. */
+  published?: boolean;
   status: "draft"; // UC-020: unpublished. Publishing is out of scope (Marshall).
   restaurantConfirmed: boolean;
   confirmationVoided: boolean;
