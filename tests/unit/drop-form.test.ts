@@ -106,3 +106,62 @@ describe("Drop timing (Issue #92)", () => {
     assert.equal(editDrop(c, { pickupEnd: "19:00" }).restaurantConfirmed, false);
   });
 });
+
+import { existsInPickupZone } from "../../lib/drops/drop";
+import { addDrop, saveDrop, DROPS_KEY, loadDrops } from "../../app/drops/store";
+describe("Issue #105 store-level timing validation", () => {
+  const mem = new Map<string, string>();
+  (globalThis as unknown as { localStorage: unknown }).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };
+  const raw = () => mem.get(DROPS_KEY) ?? "[]";
+  const bad = { pickupDate: "2027-03-14", pickupStart: "02:15", pickupEnd: "03:30", cutoffDate: "", cutoffTime: "" };
+  const seedLegacy = () => { mem.clear(); const d = { ...createDrop(ok), ...bad }; mem.set(DROPS_KEY, JSON.stringify([d])); return loadDrops()[0]; };
+  it("[#105 RD-03] addDrop refuses a nonexistent pickup window and storage is unchanged", async () => {
+    mem.clear();
+    await assert.rejects(addDrop({ ...createDrop(ok), ...bad }));
+    assert.equal(raw(), "[]");
+  });
+  it("[#105 RD-04] saveDrop refuses to confirm a legacy invalid draft even with timing unchanged", async () => {
+    const cur = seedLegacy();
+    const before = raw();
+    await assert.rejects(saveDrop({ ...cur, restaurantConfirmed: true }, cur.rev));
+    assert.equal(raw(), before);
+    assert.equal(loadDrops()[0].restaurantConfirmed, false);
+    assert.equal(loadDrops()[0].pickupStart, "02:15");
+  });
+  it("[#105 RD-05] a legacy invalid draft can still be corrected", async () => {
+    const cur = seedLegacy();
+    const r = await saveDrop({ ...cur, pickupStart: "03:30", pickupEnd: "05:00" }, cur.rev);
+    assert.equal(r.ok, true);
+    const d = loadDrops()[0];
+    assert.deepEqual([d.pickupDate, d.pickupStart, d.pickupEnd], ["2027-03-14", "03:30", "05:00"]);
+  });
+  it("[#105 RD-16] a builder result for the wrong record is refused at the store and both records are unchanged", async () => {
+    mem.clear();
+    const A = { ...createDrop(ok), id: "A", dishName: "A dish" };
+    const B = { ...createDrop(ok), id: "B", dishName: "B dish" };
+    mem.set(DROPS_KEY, JSON.stringify([A, B]));
+    const before = raw();
+    const staleB = { ...loadDrops()[1], dishName: "stale B" };
+    await assert.rejects(saveDrop(() => staleB, A.rev, A.id));
+    assert.equal(raw(), before);
+  });
+  it("[#105 RD-17] a money-only save on a legacy invalid draft is refused and storage is unchanged", async () => {
+    const cur = seedLegacy();
+    const before = raw();
+    await assert.rejects(saveDrop({ ...cur, priceCents: cur.priceCents + 100 }, cur.rev));
+    assert.equal(raw(), before);
+    assert.equal(loadDrops()[0].pickupStart, "02:15");
+    assert.equal(loadDrops()[0].restaurantConfirmed, false);
+  });
+  it("[#105 RD-08] [#105 RD-09] [#105 RD-10] [#105 RD-11] [#105 RD-12] Chicago existence: gap refused, fall-back and spring-forward day times accepted, untimed allowed", () => {
+    assert.equal(existsInPickupZone("2027-03-14", "02:15"), false);
+    assert.equal(existsInPickupZone("2027-03-14", "03:30"), true);
+    assert.equal(existsInPickupZone("2027-11-07", "01:30"), true);
+    assert.equal(existsInPickupZone("2027-02-29", "10:00"), false);
+    assert.equal(existsInPickupZone("2027-02-30", "10:00"), false);
+    assert.ok(timingErrors({ pickupDate: "2027-03-14", pickupStart: "02:15", pickupEnd: "03:30" }).window);
+    assert.ok(timingErrors({ pickupDate: "2027-03-14", pickupStart: "03:30", pickupEnd: "05:00", cutoffDate: "2027-03-14", cutoffTime: "02:15" }).cutoff);
+    assert.deepEqual(timingErrors({ pickupDate: "2027-11-07", pickupStart: "01:30", pickupEnd: "03:30" }), {});
+    assert.deepEqual(timingErrors({}), {});
+  });
+});

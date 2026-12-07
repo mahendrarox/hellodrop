@@ -21,7 +21,11 @@ async function transaction<T>(fn: () => T): Promise<T> {
 
 /** Adds one new record inside a transaction, so another tab's records are never overwritten. */
 export function addDrop(d: Drop): Promise<void> {
-  return transaction(() => write([d, ...loadDrops().filter((x) => x.id !== d.id)]));
+  return transaction(() => {
+    const terrs = timingErrors(d); // the store never persists a nonexistent time, whoever calls it
+    if (Object.keys(terrs).length) throw new Error(Object.values(terrs).join("; "));
+    write([d, ...loadDrops().filter((x) => x.id !== d.id)]);
+  });
 }
 
 export type SaveResult = { ok: true; drop: Drop } | { ok: false; current: Drop | null };
@@ -32,22 +36,27 @@ export type SaveResult = { ok: true; drop: Drop } | { ok: false; current: Drop |
  * this record. `baseRev` is the revision the edit began from; if the stored
  * record has moved on the edit is rejected, never silently applied.
  */
-export function saveDrop(next: Drop, baseRev: number): Promise<SaveResult> {
+export function saveDrop(nextOrBuild: Drop | (() => Drop | null), baseRev: number, id?: string): Promise<SaveResult> {
   return transaction<SaveResult>(() => {
     const all = loadDrops();
-    const cur = all.find((x) => x.id === next.id) ?? null;
+    const cur = all.find((x) => x.id === (typeof nextOrBuild === "function" ? id : nextOrBuild.id)) ?? null;
     if (!cur || cur.rev !== baseRev) return { ok: false, current: cur };
+    // a builder is evaluated INSIDE the lock, so it sees every edit made while this save waited; null = nothing to write
+    const next = typeof nextOrBuild === "function" ? nextOrBuild() : nextOrBuild;
+    if (!next) return { ok: true, drop: cur };
+    // the store enforces identity: the result must be the checked record, or nothing is written
+    if (next.id !== cur.id) throw new Error("Refused: the save result is for a different Drop than the one checked");
     const errs = moneyPatchErrors({
       priceCents: next.priceCents !== cur.priceCents ? next.priceCents : undefined,
       regularPriceCents: next.regularPriceCents !== cur.regularPriceCents ? next.regularPriceCents : undefined,
       maxQty: next.maxQty !== cur.maxQty ? next.maxQty : undefined,
     });
     if (Object.keys(errs).length) throw new Error(Object.values(errs).join("; "));
-    if (TIMING_KEYS.some((k) => next[k] !== cur[k])) {
-      const terrs = timingErrors(next);
-      if (Object.keys(terrs).length) throw new Error(Object.values(terrs).join("; "));
-    }
-    const saved = { ...next, rev: baseRev + 1 };
+    // the store never persists a nonexistent time: judged on the RESULTING record, on every write, whatever fields changed.
+    // A legacy invalid draft can still be corrected (its next has valid timing); anything that leaves it invalid is refused.
+    const terrs = timingErrors(next);
+    if (Object.keys(terrs).length) throw new Error(Object.values(terrs).join("; "));
+    const saved = { ...next, id: cur.id, rev: baseRev + 1 };
     // a material change to an already-confirmed record voids the confirmation, whoever the caller is
     const changed = MATERIAL_KEYS.some((k) => next[k] !== cur[k]);
     if (cur.restaurantConfirmed && changed) { saved.restaurantConfirmed = false; saved.confirmationVoided = true; }

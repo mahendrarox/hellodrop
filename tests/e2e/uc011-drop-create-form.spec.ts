@@ -543,6 +543,8 @@ async function fillTiming(page: Page, t = { date: "2026-12-20", start: "16:00", 
   await page.getByTestId("f-cutoff-time").fill(t.cTime);
 }
 const stored92 = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("hellodrop.drops.v1")!) as Array<Record<string, unknown>>);
+/** Waits on the app's own queue-settled signal (no queued action unfinished), never a fixed sleep. */
+const settled = (page: Page) => expect(page.getByTestId("queue-state")).toHaveAttribute("data-pending", "0");
 const timingOf = (d: Record<string, unknown>) => [d.pickupDate, d.pickupStart, d.pickupEnd, d.cutoffDate, d.cutoffTime, d.restaurantConfirmed, d.rev];
 
 test("[#92 RD-01] the pickup window uses date and time pickers with the timezone shown, not free text", async ({ page }) => {
@@ -567,7 +569,7 @@ test("[#92 RD-02] [#94 RD-01] a window whose end is not after its start is refus
   await page.getByTestId("confirm").click(); // invalid timing still displayed
   await expect(page.getByTestId("conflict-notice")).toHaveText("Fix the price, quantity and timing fields before confirming.");
   await expect(page.getByTestId("confirmation-state")).toHaveText("Not yet confirmed by restaurant");
-  await page.waitForTimeout(300);
+  await settled(page);
   await page.reload();
   expect(timingOf((await stored92(page))[0])).toEqual(["2026-12-20", "18:00", "18:30", "", "", false, 0]);
 });
@@ -583,12 +585,12 @@ test("[#92 RD-03] a cutoff at or after pickup start is refused; stored cutoff un
   await page.getByTestId("open-review").click();
   await page.getByTestId("e-cutoff-time").fill("17:00");
   await expect(page.getByTestId("timing-error")).toContainText("cutoff must be before");
-  await page.waitForTimeout(300);
+  await settled(page);
   await page.reload();
   expect(timingOf((await stored92(page))[0])).toEqual(["2026-12-20", "16:00", "18:00", "2026-12-20", "15:00", false, 0]);
 });
 
-test("[#92 RD-04] a saved draft reloads intact in another tab: identity, serves, money and timing", async ({ page, context }) => {
+test("[#92 RD-04] [#105 RD-14] a saved draft reloads intact in another tab: identity, serves, money and timing", async ({ page, context }) => {
   await fill(page);
   await fillTiming(page);
   await page.getByTestId("save-draft").click();
@@ -597,6 +599,7 @@ test("[#92 RD-04] a saved draft reloads intact in another tab: identity, serves,
   await b.goto("/drops");
   const d = (await stored92(b))[0];
   expect([d.restaurant, d.dishName, d.serves, d.priceCents, d.regularPriceCents, d.maxQty, d.timezone]).toEqual(["Spice House", "Biryani Feast", "4", 2400, 3000, 20, "America/Chicago"]);
+  expect([d.status, d.description, d.portion]).toEqual(["draft", "Family biryani", "2 lb rice, 1 lb curry"]);
   expect(timingOf(d)).toEqual(["2026-12-20", "16:00", "18:00", "2026-12-19", "20:00", false, 0]);
   await expect(b.getByTestId("drop-card")).toContainText("Biryani Feast");
   await expect(b.getByTestId("timing-window")).toContainText("2026-12-20 16:00–18:00");
@@ -630,7 +633,7 @@ test("[#92 RD-05] edit timing on A, switch to B, edit B while A's save is pendin
   expect(timingOf(B)).toEqual(["2026-12-22", "12:00", "14:00", "", "", false, 1]);
 });
 
-test("[#92 RD-06] an unfinished timing edit keeps its base after the queue drains: another tab's confirmation stands, the edit conflicts", async ({ page, context }) => {
+test("[#92 RD-06] [#105 RD-13] an unfinished timing edit keeps its base after the queue drains: another tab's confirmation stands, the edit conflicts", async ({ page, context }) => {
   await fill(page);
   await fillTiming(page);
   await page.getByTestId("save-draft").click();
@@ -639,7 +642,7 @@ test("[#92 RD-06] an unfinished timing edit keeps its base after the queue drain
   await page.getByTestId("open-review").click();
   await page.getByTestId("e-pickup-end").fill("15:00"); // unfinished: end before start, refused, stays on screen
   await expect(page.getByTestId("timing-error")).toBeVisible();
-  await page.waitForTimeout(300); // queue drains
+  await settled(page); // queue drains
   await b.getByTestId("open-review").click();
   await b.getByTestId("confirm").click();
   await expect(b.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
@@ -679,4 +682,169 @@ test("[#94 RD-02] confirmation is refused while a valid timing save is unresolve
   await expect.poll(async () => timingOf((await stored92(page))[0])).toEqual(["2026-12-20", "16:00", "19:00", "2026-12-19", "20:00", false, 1]);
   await page.reload();
   expect((await stored92(page))[0].restaurantConfirmed).toBe(false);
+});
+
+/** Issue #105 - timing base per field kind, zone-real validation, store-level validation. */
+async function oneDropWithTiming(page: Page, t?: Parameters<typeof fillTiming>[1]) {
+  await fill(page);
+  await fillTiming(page, t);
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("drop-card")).toHaveCount(1);
+  await page.getByTestId("open-review").click();
+}
+const SPRING = { date: "2027-03-14", start: "03:30", end: "05:00", cDate: "2027-03-13", cTime: "20:00" };
+
+test("[#105 RD-01] [#105 RD-02] an unfinished timing edit does not adopt a money save's revision: completing it conflicts", async ({ page }) => {
+  await oneDropWithTiming(page);
+  await page.getByTestId("e-pickup-end").fill("15:00"); // refused, stays on screen
+  await expect(page.getByTestId("timing-error")).toBeVisible();
+  await settled(page);
+  await page.getByTestId("e-price").fill("26.00");
+  await settled(page);
+  let d = (await stored92(page))[0];
+  expect([d.priceCents, d.pickupEnd, d.rev, d.restaurantConfirmed]).toEqual([2600, "18:00", 1, false]);
+  await page.getByTestId("e-pickup-end").fill("19:00");
+  await settled(page);
+  await expect(page.getByTestId("conflict-notice")).toHaveText("This Drop was changed in another tab. Your edit was not applied; the latest version is shown.");
+  await page.reload();
+  d = (await stored92(page))[0];
+  expect([d.priceCents, d.pickupEnd, d.rev]).toEqual([2600, "18:00", 1]);
+});
+
+test("[#105 RD-06] the confirm callback's click-time capture refuses a confirmation that would land on a newer window", async ({ page, context }) => {
+  await fill(page);
+  await fillTiming(page);
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("drop-card")).toHaveCount(1);
+  await twoMore(page);
+  const b = await context.newPage();
+  await b.goto("/drops");
+  const reviews = page.getByTestId("open-review");
+  await holdSaveLock(page);
+  await reviews.nth(0).click(); // D2 (newest first): an earlier action held in A's queue on a different Drop
+  await page.getByTestId("e-serves").selectOption("3");
+  await reviews.nth(1).click(); // D1, old window displayed
+  await expect(page.getByTestId("e-pickup-end")).toHaveValue("18:00");
+  await page.getByTestId("confirm").click(); // queued behind D2's save
+  await b.evaluate(() => { // B's timing write lands: a new window, one revision later
+    const all = JSON.parse(localStorage.getItem("hellodrop.drops.v1")!);
+    const i = all.findIndex((x: { dishName: string }) => x.dishName === "Biryani Feast");
+    all[i] = { ...all[i], pickupEnd: "19:00", rev: all[i].rev + 1 };
+    localStorage.setItem("hellodrop.drops.v1", JSON.stringify(all));
+  });
+  await expect(page.getByTestId("e-pickup-end")).toHaveValue("19:00"); // A now shows the new window
+  await releaseSaveLock(page); // D2's save finishes and refreshes A; only then does the confirm callback run
+  await settled(page);
+  await expect(page.getByTestId("conflict-notice")).toBeVisible();
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Not yet confirmed by restaurant");
+  await page.reload();
+  const d = (await stored92(page)).find((x) => x.dishName === "Biryani Feast")!;
+  expect(timingOf(d)).toEqual(["2026-12-20", "16:00", "19:00", "2026-12-19", "20:00", false, 1]);
+});
+async function twoMore(page: Page) {
+  await page.getByTestId("f-dish").fill("Second Dish");
+  await page.getByTestId("f-restaurant").fill("Other House");
+  await page.getByTestId("f-description").fill("Another");
+  await page.getByTestId("f-portion").fill("1 lb");
+  await page.getByTestId("f-serves").selectOption("2");
+  await fillMoney(page);
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("drop-card")).toHaveCount(2);
+}
+
+test("[#105 RD-07] two timing-field edits behind a held lock: the displayed window commits once, or the original stays with a visible notice", async ({ page }) => {
+  await oneDropWithTiming(page);
+  await holdSaveLock(page);
+  await page.getByTestId("e-pickup-start").fill("17:00");
+  await page.getByTestId("e-pickup-end").fill("19:00");
+  await releaseSaveLock(page);
+  await settled(page);
+  const d = (await stored92(page))[0]; // read before any reload
+  const tuple = [d.pickupStart, d.pickupEnd, d.rev];
+  if (tuple[0] === "17:00") expect(tuple).toEqual(["17:00", "19:00", 1]);
+  else {
+    expect(tuple).toEqual(["16:00", "18:00", 0]);
+    await expect(page.getByTestId("conflict-notice")).toBeVisible();
+  }
+  await page.reload();
+  const r = (await stored92(page))[0];
+  expect([r.pickupStart, r.pickupEnd, r.rev]).toEqual(tuple);
+});
+
+test("[#105 RD-08] a nonexistent pickup time (Mar 14, 2027, 02:15) is refused in the UI; stored window unchanged", async ({ page }) => {
+  await oneDropWithTiming(page, SPRING);
+  await page.getByTestId("e-pickup-start").fill("02:15");
+  await page.getByTestId("e-pickup-end").fill("03:30");
+  await expect(page.getByTestId("timing-error")).toContainText("does not exist");
+  await settled(page);
+  await page.reload();
+  expect(timingOf((await stored92(page))[0])).toEqual(["2027-03-14", "03:30", "05:00", "2027-03-13", "20:00", false, 0]);
+});
+
+test("[#105 RD-09] a nonexistent cutoff time (Mar 14, 2027, 02:15) is refused in the UI; stored cutoff unchanged", async ({ page }) => {
+  await oneDropWithTiming(page, SPRING);
+  await page.getByTestId("e-cutoff-date").fill("2027-03-14");
+  await page.getByTestId("e-cutoff-time").fill("02:15");
+  await expect(page.getByTestId("timing-error")).toContainText("cutoff time does not exist");
+  await settled(page);
+  await page.reload();
+  expect(timingOf((await stored92(page))[0])).toEqual(["2027-03-14", "03:30", "05:00", "2027-03-13", "20:00", false, 0]);
+});
+
+test("[#105 RD-10] a valid window on the spring-forward day saves and confirms", async ({ page }) => {
+  await fill(page);
+  await fillTiming(page, SPRING);
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("drop-card")).toHaveCount(1);
+  await page.getByTestId("confirm").click();
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+  await settled(page);
+  expect(timingOf((await stored92(page))[0]).slice(0, 3)).toEqual(["2027-03-14", "03:30", "05:00"]);
+});
+
+test("[#105 RD-11] a valid window on the fall-back day saves and confirms", async ({ page }) => {
+  await fill(page);
+  await fillTiming(page, { date: "2027-11-07", start: "01:30", end: "03:30", cDate: "2027-11-06", cTime: "20:00" });
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("drop-card")).toHaveCount(1);
+  await page.getByTestId("confirm").click();
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+  await settled(page);
+  expect(timingOf((await stored92(page))[0]).slice(0, 3)).toEqual(["2027-11-07", "01:30", "03:30"]);
+});
+
+test("[#105 RD-12] an entirely untimed draft still saves, with no timing error", async ({ page }) => {
+  await fill(page);
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("form-error")).toHaveCount(0);
+  await expect(page.getByTestId("drop-card")).toHaveCount(1);
+  await expect(page.getByTestId("timing-error")).toHaveCount(0);
+});
+
+test("[#105 RD-15] a pending timing edit survives switching Drops: it commits whole, or the original stays with a visible notice", async ({ page }) => {
+  await fill(page);
+  await fillTiming(page);
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("drop-card")).toHaveCount(1);
+  await twoMore(page);
+  const reviews = page.getByTestId("open-review");
+  await reviews.nth(1).click(); // Drop A (Biryani Feast), 16:00-18:00
+  await holdSaveLock(page);
+  await page.getByTestId("e-pickup-end").fill("19:00");
+  await expect(page.getByTestId("queue-state")).toHaveAttribute("data-pending", "1"); // that save is waiting for the lock
+  await page.getByTestId("e-pickup-start").fill("17:00");
+  await reviews.nth(0).click(); // select Drop B
+  await releaseSaveLock(page);
+  await settled(page);
+  const A = (await stored92(page)).find((x) => x.dishName === "Biryani Feast")!; // read before any reload
+  const tuple = [A.pickupStart, A.pickupEnd, A.rev];
+  if (tuple[0] === "17:00") expect(tuple).toEqual(["17:00", "19:00", 1]);
+  else {
+    expect(tuple).toEqual(["16:00", "18:00", 0]);
+    await reviews.nth(1).click();
+    await expect(page.getByTestId("conflict-notice")).toBeVisible();
+  }
+  await page.reload();
+  const r = (await stored92(page)).find((x) => x.dishName === "Biryani Feast")!;
+  expect([r.pickupStart, r.pickupEnd, r.rev]).toEqual(tuple);
 });
