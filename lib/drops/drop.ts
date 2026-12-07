@@ -126,6 +126,13 @@ export type DropInput = Partial<Timing> & {
   maxQtyText: string;
 };
 
+/** UC-644: the serves-2 floor. Every Drop feeds 2 or more; a serves-1 bundle is refused, from day one. */
+export const SERVES_FLOOR_MESSAGE = "A Drop must serve 2 or more people";
+export function servesError(serves: string): string | null {
+  if (serves === "1") return SERVES_FLOOR_MESSAGE;
+  return (BUNDLE_SERVES as readonly string[]).includes(serves) ? null : "Choose how many it serves";
+}
+
 export function servesOptions(dropType: string): readonly Serves[] {
   return dropType === "bundle" ? BUNDLE_SERVES : [];
 }
@@ -143,7 +150,7 @@ export function validateDrop(i: DropInput): Record<string, string> {
   if (!i.description.trim()) e.description = "Description is required";
   if (!i.portion.trim()) e.portion = "Exact portion is required";
   if (!(DROP_TYPES as readonly string[]).includes(i.dropType)) e.dropType = "Choose Bundle";
-  else if (!servesOptions(i.dropType).includes(i.serves as Serves)) e.serves = "Choose how many it serves";
+  else if (!servesOptions(i.dropType).includes(i.serves as Serves)) e.serves = servesError(i.serves) ?? "Choose how many it serves";
   if (parseMoneyToCents(i.priceText) === null || parseMoneyToCents(i.priceText) === 0) e.price = "Selling price must be greater than zero";
   if (parseMoneyToCents(i.regularPriceText) === null || parseMoneyToCents(i.regularPriceText) === 0) e.regularPrice = "Verified regular price must be greater than zero";
   if (parseQuantity(i.maxQtyText) === null) e.maxQty = "Maximum quantity must be a whole number of 1 or more";
@@ -216,6 +223,7 @@ export function editDrop(d: Drop, patch: Partial<Pick<Drop, "portion" | "serves"
   // Only the money fields being changed are checked, so a draft stored before they existed stays editable
   // and can be completed field by field (or all together); confirmDrop still requires a complete record.
   const errs = moneyPatchErrors({ priceCents: patch.priceCents, regularPriceCents: patch.regularPriceCents, maxQty: patch.maxQty });
+  if (patch.serves !== undefined) { const se = servesError(patch.serves); if (se) errs.serves = se; }
   if (TIMING_KEYS.some((k) => patch[k] !== undefined)) Object.assign(errs, timingErrors(next));
   if (Object.keys(errs).length) throw new Error(Object.values(errs).join("; "));
   const material = MATERIAL_KEYS.some((k) => patch[k] !== undefined && patch[k] !== d[k]);
