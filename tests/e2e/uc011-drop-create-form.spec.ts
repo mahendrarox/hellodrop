@@ -848,3 +848,43 @@ test("[#105 RD-15] a pending timing edit survives switching Drops: it commits wh
   const r = (await stored92(page)).find((x) => x.dishName === "Biryani Feast")!;
   expect([r.pickupStart, r.pickupEnd, r.rev]).toEqual(tuple);
 });
+
+test("[#97 RD-01] a serves-1 bundle is refused with a visible error and nothing is stored", async ({ page }) => {
+  await fill(page);
+  await page.getByTestId("f-serves").evaluate((el) => { const o = document.createElement("option"); o.value = "1"; o.text = "1"; el.appendChild(o); });
+  await page.getByTestId("f-serves").selectOption("1");
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("form-error")).toContainText("A Drop must serve 2 or more people");
+  await expect(page.getByTestId("drop-card")).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("hellodrop.drops.v1"))).toBeNull();
+});
+
+test("[#97 RD-02] a Drop created as serves 4 shows serves 4 on the Drop page after reload; an edit is shown after reload too", async ({ page }) => {
+  await fill(page, "4");
+  await page.getByTestId("save-draft").click();
+  await page.getByTestId("open-customer").click();
+  await expect(page.getByTestId("customer-serving")).toHaveText("Bundle · Serves 4");
+  await page.reload();
+  await expect(page.getByTestId("customer-serving")).toHaveText("Bundle · Serves 4");
+  await page.goto("/drops");
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await fill(page, "4");
+  await page.getByTestId("save-draft").click();
+  await page.getByTestId("e-serves").selectOption("6+");
+  await expect.poll(async () => (await page.evaluate(() => JSON.parse(localStorage.getItem("hellodrop.drops.v1") || "[]")[0].serves))).toBe("6+");
+  await page.getByTestId("open-customer").click();
+  await page.reload();
+  await expect(page.getByTestId("customer-serving")).toHaveText("Bundle · Serves 6+");
+});
+
+test("[#97 RD-05] a bundle priced at the sum of its singles saves, and no discount headline appears", async ({ page }) => {
+  await fill(page);
+  await page.getByTestId("f-price").fill("30.00");
+  await page.getByTestId("save-draft").click();
+  await expect(page.getByTestId("drop-card")).toHaveCount(1);
+  await expect(page.getByTestId("price-saving")).toHaveCount(0);
+  await page.getByTestId("open-customer").click();
+  await expect(page.getByTestId("price-saving")).toHaveCount(0);
+  expect(await page.locator("body").innerText()).not.toMatch(/%|off\b|save/i);
+});

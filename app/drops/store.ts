@@ -1,4 +1,4 @@
-import { EMPTY_TIMING, MATERIAL_KEYS, PICKUP_TIMEZONE, TIMING_KEYS, moneyPatchErrors, timingErrors, type Drop } from "../../lib/drops/drop";
+import { EMPTY_TIMING, MATERIAL_KEYS, PICKUP_TIMEZONE, TIMING_KEYS, moneyPatchErrors, servesError, timingErrors, type Drop } from "../../lib/drops/drop";
 
 export const DROPS_KEY = "hellodrop.drops.v1";
 
@@ -22,6 +22,8 @@ async function transaction<T>(fn: () => T): Promise<T> {
 /** Adds one new record inside a transaction, so another tab's records are never overwritten. */
 export function addDrop(d: Drop): Promise<void> {
   return transaction(() => {
+    const serr = servesError(d.serves); // UC-644: the store never persists a serves-1 (or unknown) bundle, whoever calls it
+    if (serr) throw new Error(serr);
     const terrs = timingErrors(d); // the store never persists a nonexistent time, whoever calls it
     if (Object.keys(terrs).length) throw new Error(Object.values(terrs).join("; "));
     write([d, ...loadDrops().filter((x) => x.id !== d.id)]);
@@ -56,6 +58,7 @@ export function saveDrop(nextOrBuild: Drop | (() => Drop | null), baseRev: numbe
     // A legacy invalid draft can still be corrected (its next has valid timing); anything that leaves it invalid is refused.
     const terrs = timingErrors(next);
     if (Object.keys(terrs).length) throw new Error(Object.values(terrs).join("; "));
+    if (next.serves !== cur.serves) { const serr = servesError(next.serves); if (serr) throw new Error(serr); }
     const saved = { ...next, id: cur.id, rev: baseRev + 1 };
     // a material change to an already-confirmed record voids the confirmation, whoever the caller is
     const changed = MATERIAL_KEYS.some((k) => next[k] !== cur[k]);

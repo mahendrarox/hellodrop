@@ -80,7 +80,7 @@ describe("Hunter data architecture", () => {
   });
   it("[#96 RD-08] drafting from menu + reviews only succeeds and requests no sales or invoice data", () => {
     const s = twoRestaurants();
-    assert.deepEqual(s.addHunterDraft("B", { restaurant: "B", menu, reviews: [] }).dataRequests, []);
+    assert.deepEqual(s.addHunterDraft("B", { restaurant: "B", menu: menu.map((m) => ({ ...m, prominent: m.dish !== "Naan" })), reviews: [] }).dataRequests, []);
     assert.deepEqual(draftBundle(input).dataRequests, []);
   });
 });
