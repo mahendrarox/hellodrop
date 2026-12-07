@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BUNDLE_SERVES, MAX_MEDIA_BYTES, PICKUP_TIMEZONE_LABEL, TIMING_KEYS, timingErrors, type TimingKey, confirmDrop, createDrop, editDrop, formatCents, moneyComplete, parseMoneyToCents, parseQuantity, validateDrop, validateStored, type Drop } from "../../lib/drops/drop";
 import { DropCard, DropReview } from "./drop-views";
+import { createLlmDraft } from "./llm-create";
 import { addDrop, DROPS_KEY, loadDrops, saveDrop } from "./store";
 
 const field: CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", minHeight: 44, fontSize: 16, padding: 8, marginBottom: 8, fontFamily: "inherit" };
@@ -43,6 +44,17 @@ export function DropsView() {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
+  const [instruction, setInstruction] = useState("");
+  const [llmNotices, setLlmNotices] = useState<string[]>([]);
+  /** Component state only: the notice is shown right away. The button stays enabled during the call (worst case: a second, separate draft). */
+  async function llmCreate() {
+    const out = await createLlmDraft(instruction);
+    show(loadDrops());
+    if (!out.ok) { setLlmNotices([out.notice]); return; }
+    setLlmNotices(out.notices);
+    select(out.drop.id);
+    setInstruction("");
+  }
   const [moneyDraft, setMoneyDraft] = useState<Record<string, string>>({});
   const [mediaName, setMediaName] = useState("");
   function pickMedia(file: File | undefined) {
@@ -214,6 +226,12 @@ export function DropsView() {
   return (
     <div>
       <div data-testid="queue-state" data-pending={pendingCount} hidden />
+      <section data-testid="llm-form" style={{ background: "#fff", border: "1px solid #ddd", borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>Draft from an instruction</h2>
+        <label>Instruction<textarea data-testid="llm-instruction" style={field} value={instruction} onChange={(e) => setInstruction(e.target.value)} /></label>
+        <button type="button" data-testid="llm-create" style={btn} onClick={() => void llmCreate()}>Create draft</button>
+        {llmNotices.map((n) => <div key={n} data-testid="llm-notice" role="alert" style={{ color: "#b00020" }}>{n}</div>)}
+      </section>
       <form data-testid="drop-form" noValidate onSubmit={(e) => { e.preventDefault(); save(); }} style={{ background: "#fff", border: "1px solid #ddd", borderRadius: 12, padding: 16, marginBottom: 16 }}>
         <h1 style={{ fontSize: 22, margin: "0 0 12px" }}>New Drop</h1>
         <label>Restaurant<input data-testid="f-restaurant" style={field} value={form.restaurant} onChange={set("restaurant")} /></label>
@@ -289,9 +307,9 @@ export function DropsView() {
               });
             }} /></label>
             {portionError && <div data-testid="portion-error" role="alert" style={{ color: "#b00020" }}>{portionError}</div>}
-            <label>Edit selling price ($)<input data-testid="e-price" inputMode="decimal" style={field} value={moneyDraft.price ?? formatCents(sel.priceCents)} onChange={(e) => editMoney("price", e.target.value)} /></label>
-            <label>Edit regular menu price ($)<input data-testid="e-regular" inputMode="decimal" style={field} value={moneyDraft.regular ?? formatCents(sel.regularPriceCents)} onChange={(e) => editMoney("regular", e.target.value)} /></label>
-            <label>Edit maximum quantity<input data-testid="e-qty" inputMode="numeric" style={field} value={moneyDraft.qty ?? String(sel.maxQty)} onChange={(e) => editMoney("qty", e.target.value)} /></label>
+            <label>Edit selling price ($)<input data-testid="e-price" inputMode="decimal" style={field} value={moneyDraft.price ?? (sel.priceCents ? formatCents(sel.priceCents) : "")} onChange={(e) => editMoney("price", e.target.value)} /></label>
+            <label>Edit regular menu price ($)<input data-testid="e-regular" inputMode="decimal" style={field} value={moneyDraft.regular ?? (sel.regularPriceCents ? formatCents(sel.regularPriceCents) : "")} onChange={(e) => editMoney("regular", e.target.value)} /></label>
+            <label>Edit maximum quantity<input data-testid="e-qty" inputMode="numeric" style={field} value={moneyDraft.qty ?? (sel.maxQty ? String(sel.maxQty) : "")} onChange={(e) => editMoney("qty", e.target.value)} /></label>
             {(["price", "regular"] as const).some((k) => moneyDraft[k] !== undefined && (parseMoneyToCents(moneyDraft[k]) ?? 0) === 0) && <div data-testid="money-error" role="alert" style={{ color: "#b00020" }}>Enter an amount greater than zero</div>}
             {moneyDraft.qty !== undefined && parseQuantity(moneyDraft.qty) === null && <div data-testid="qty-error" role="alert" style={{ color: "#b00020" }}>Enter a whole number of 1 or more</div>}
             <div data-testid="e-timezone">Times are in {PICKUP_TIMEZONE_LABEL}</div>

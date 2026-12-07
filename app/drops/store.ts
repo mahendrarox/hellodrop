@@ -1,4 +1,4 @@
-import { EMPTY_TIMING, MATERIAL_KEYS, PICKUP_TIMEZONE, TIMING_KEYS, moneyPatchErrors, servesError, timingErrors, type Drop } from "../../lib/drops/drop";
+import { EMPTY_TIMING, PUBLISHED_REFUSAL, materialChanged, validateStored, PICKUP_TIMEZONE, TIMING_KEYS, moneyPatchErrors, servesError, timingErrors, type Drop } from "../../lib/drops/drop";
 
 export const DROPS_KEY = "hellodrop.drops.v1";
 
@@ -12,20 +12,57 @@ function write(all: Drop[]): void { localStorage.setItem(DROPS_KEY, JSON.stringi
 
 const LOCK = "hellodrop.drops.lock";
 
-/** Runs a read-check-write as one transaction across tabs (Web Locks); falls back to direct run if unavailable. */
+export const NO_LOCKS_REFUSAL = "Refused: this browser cannot save safely across tabs (Web Locks unavailable)";
+
+/**
+ * Runs a read-check-write as one transaction across tabs (Web Locks). Without Web Locks, a browser context (another tab
+ * may share the storage) is REFUSED: two tabs could read the same list before either writes and lose a draft. Outside a
+ * browser (one synchronous JS thread, no other tab) the run is itself atomic.
+ */
 async function transaction<T>(fn: () => T): Promise<T> {
   const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
-  if (!locks) return fn();
-  return locks.request(LOCK, async () => fn());
+  if (locks) return locks.request(LOCK, async () => fn());
+  if (typeof window !== "undefined") throw new Error(NO_LOCKS_REFUSAL);
+  return fn();
+}
+
+/** Checks every write path shares: published, money, serves, timing (date-only draft allowed), and a confirmed record must be one confirmDrop would accept. */
+function checkRecord(d: Drop): void {
+  if ((d as Drop).published === true) throw new Error(PUBLISHED_REFUSAL); // create, save or patch, confirmed or not
+  const serr = servesError(d.serves); // UC-644: the store never persists a serves-1 (or unknown) bundle, whoever calls it
+  if (serr) throw new Error(serr);
+  // zero means "not set yet" (a draft); anything else must be a positive whole number
+  for (const v of [d.priceCents, d.regularPriceCents, d.maxQty]) if (v !== 0 && !(Number.isInteger(v) && v > 0)) throw new Error("Refused: money and quantity must be whole positive numbers");
+  const terrs = timingErrors(d, { allowDateOnly: true }); // the store never persists a nonexistent time, whoever calls it
+  if (Object.keys(terrs).length) throw new Error(Object.values(terrs).join("; "));
+  if (d.restaurantConfirmed) {
+    const cerrs = validateStored(d); // no store entry point persists a confirmed record that confirmDrop would refuse
+    if (Object.keys(cerrs).length) throw new Error(`Refused: a confirmed Drop must be complete. ${Object.values(cerrs).join("; ")}`);
+  }
+}
+
+/**
+ * Adds a new record without ever replacing an existing one. A duplicate id is retried with a fresh id from
+ * `newId` inside the same transaction, or rejected when none is given or retries run out. Returns the stored record.
+ */
+export function addDropUnique(d: Drop, newId?: () => string): Promise<Drop> {
+  return transaction(() => {
+    let rec = d;
+    const all = loadDrops();
+    for (let i = 0; all.some((x) => x.id === rec.id); i++) {
+      if (!newId || i >= 5) throw new Error("Refused: a Drop with this id already exists");
+      rec = { ...rec, id: newId() };
+    }
+    checkRecord(rec);
+    write([rec, ...all]);
+    return rec;
+  });
 }
 
 /** Adds one new record inside a transaction, so another tab's records are never overwritten. */
 export function addDrop(d: Drop): Promise<void> {
   return transaction(() => {
-    const serr = servesError(d.serves); // UC-644: the store never persists a serves-1 (or unknown) bundle, whoever calls it
-    if (serr) throw new Error(serr);
-    const terrs = timingErrors(d); // the store never persists a nonexistent time, whoever calls it
-    if (Object.keys(terrs).length) throw new Error(Object.values(terrs).join("; "));
+    checkRecord(d);
     write([d, ...loadDrops().filter((x) => x.id !== d.id)]);
   });
 }
@@ -48,6 +85,7 @@ export function saveDrop(nextOrBuild: Drop | (() => Drop | null), baseRev: numbe
     if (!next) return { ok: true, drop: cur };
     // the store enforces identity: the result must be the checked record, or nothing is written
     if (next.id !== cur.id) throw new Error("Refused: the save result is for a different Drop than the one checked");
+    if ((next as Drop).published === true) throw new Error(PUBLISHED_REFUSAL); // refused before anything is written
     const errs = moneyPatchErrors({
       priceCents: next.priceCents !== cur.priceCents ? next.priceCents : undefined,
       regularPriceCents: next.regularPriceCents !== cur.regularPriceCents ? next.regularPriceCents : undefined,
@@ -56,13 +94,14 @@ export function saveDrop(nextOrBuild: Drop | (() => Drop | null), baseRev: numbe
     if (Object.keys(errs).length) throw new Error(Object.values(errs).join("; "));
     // the store never persists a nonexistent time: judged on the RESULTING record, on every write, whatever fields changed.
     // A legacy invalid draft can still be corrected (its next has valid timing); anything that leaves it invalid is refused.
-    const terrs = timingErrors(next);
+    const terrs = timingErrors(next, { allowDateOnly: true });
     if (Object.keys(terrs).length) throw new Error(Object.values(terrs).join("; "));
     const serr = servesError(next.serves); if (serr) throw new Error(serr); // on the RESULTING record, every write
     const saved = { ...next, id: cur.id, rev: baseRev + 1 };
-    // a material change to an already-confirmed record voids the confirmation, whoever the caller is
-    const changed = MATERIAL_KEYS.some((k) => next[k] !== cur[k]);
-    if (cur.restaurantConfirmed && changed) { saved.restaurantConfirmed = false; saved.confirmationVoided = true; }
+    // a material change (offer copy included) to an already-confirmed record voids the confirmation, whoever the caller is
+    if (cur.restaurantConfirmed && materialChanged(next, cur)) { saved.restaurantConfirmed = false; saved.confirmationVoided = true; }
+    // the RESULTING record: a confirmed one must be complete (a date-only draft can never be saved as confirmed)
+    if (saved.restaurantConfirmed) checkRecord(saved);
     write(all.map((x) => (x.id === saved.id ? saved : x)));
     return { ok: true, drop: saved };
   });
