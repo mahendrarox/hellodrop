@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BUNDLE_SERVES, MAX_MEDIA_BYTES, PICKUP_TIMEZONE_LABEL, TIMING_KEYS, timingErrors, type TimingKey, confirmDrop, createDrop, editDrop, formatCents, moneyComplete, parseMoneyToCents, parseQuantity, validateDrop, validateStored, type Drop } from "../../lib/drops/drop";
 import { DropCard, DropReview } from "./drop-views";
+import { createLlmDraft, ruleBasedClient, type LlmClient } from "../../lib/hunter/llm-draft";
+import { APPROVED_INFO } from "../../lib/hunter/approved-info";
 import { addDrop, DROPS_KEY, loadDrops, saveDrop } from "./store";
 
 const field: CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", minHeight: 44, fontSize: 16, padding: 8, marginBottom: 8, fontFamily: "inherit" };
@@ -166,6 +168,21 @@ export function DropsView() {
       if (m) { m.queued -= 1; releaseMoney(id, timing.current); }
     });
   }
+  const [instruction, setInstruction] = useState("");
+  const [llmNotes, setLlmNotes] = useState<string[]>([]);
+  /** UC-165-168: the LLM seam. `?llm=fail` simulates an LLM outage (test seam). The button stays enabled during the call: worst case a second draft, never a lost one. */
+  async function createFromInstruction() {
+    setLlmNotes([]);
+    const failing: LlmClient = async () => { throw new Error("LLM unavailable"); };
+    const client = new URLSearchParams(window.location.search).get("llm") === "fail" ? failing : ruleBasedClient;
+    const r = await createLlmDraft(instruction, APPROVED_INFO, client);
+    if (!r.ok) { setLlmNotes([r.notice]); return; }
+    await addDrop(r.drop); // unique id, added inside the cross-tab transaction: never overwrites another draft
+    show(loadDrops());
+    select(r.drop.id);
+    setLlmNotes(r.notices);
+    setInstruction("");
+  }
   const set = (k: keyof typeof blank) => (e: { target: { value: string } }) => setForm({ ...form, [k]: e.target.value });
 
   async function save() {
@@ -214,6 +231,12 @@ export function DropsView() {
   return (
     <div>
       <div data-testid="queue-state" data-pending={pendingCount} hidden />
+      <section data-testid="llm-draft" style={{ background: "#fff", border: "1px solid #ddd", borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>Draft with AI</h2>
+        <label>Instruction<textarea data-testid="llm-instruction" style={field} value={instruction} onChange={(e) => setInstruction(e.target.value)} /></label>
+        <button type="button" data-testid="llm-create" style={btn} onClick={() => void createFromInstruction()}>Create draft</button>
+        {llmNotes.map((m) => <div key={m} data-testid="llm-notice" role="alert" style={{ color: "#b00020" }}>{m}</div>)}
+      </section>
       <form data-testid="drop-form" noValidate onSubmit={(e) => { e.preventDefault(); save(); }} style={{ background: "#fff", border: "1px solid #ddd", borderRadius: 12, padding: 16, marginBottom: 16 }}>
         <h1 style={{ fontSize: 22, margin: "0 0 12px" }}>New Drop</h1>
         <label>Restaurant<input data-testid="f-restaurant" style={field} value={form.restaurant} onChange={set("restaurant")} /></label>

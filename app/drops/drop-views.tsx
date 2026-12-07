@@ -19,8 +19,8 @@ export function Pricing({ drop }: { drop: Drop }) {
   const saving = savingCents(drop);
   return (
     <div data-testid="pricing">
-      <div data-testid="price-selling" style={{ fontWeight: 700 }}>Drop price {formatCents(drop.priceCents)}</div>
-      <div data-testid="price-regular">Regular menu price {formatCents(drop.regularPriceCents)}</div>
+      <div data-testid="price-selling" style={{ fontWeight: 700 }}>{drop.priceCents > 0 ? `Drop price ${formatCents(drop.priceCents)}` : "Price needed"}</div>
+      <div data-testid="price-regular">{drop.regularPriceCents > 0 ? `Regular menu price ${formatCents(drop.regularPriceCents)}` : "Regular menu price needed"}</div>
       {saving > 0 && <div data-testid="price-saving">You save {formatCents(saving)}</div>}
       <div data-testid="max-qty">Limited to {drop.maxQty}</div>
     </div>

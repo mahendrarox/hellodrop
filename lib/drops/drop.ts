@@ -71,7 +71,10 @@ export function timingErrors(t: Partial<Timing>): Record<string, string> {
   const win = [v.pickupDate, v.pickupStart, v.pickupEnd];
   const cut = [v.cutoffDate, v.cutoffTime];
   if (win.every((x) => !x) && cut.every((x) => !x)) return e;
-  if (win.some((x) => !x)) e.window = "Choose the pickup date, start time and end time";
+  // Issue #117: a date-only window (date set, start and end both empty) is a valid UNPUBLISHED DRAFT; confirmDrop still requires the complete window.
+  const dateOnly = !!v.pickupDate && !v.pickupStart && !v.pickupEnd;
+  if (dateOnly) { if (!DATE_RE.test(v.pickupDate)) e.window = "Pickup date or time is not valid"; }
+  else if (win.some((x) => !x)) e.window = "Choose the pickup date, start time and end time";
   else if (!DATE_RE.test(v.pickupDate) || !TIME_RE.test(v.pickupStart) || !TIME_RE.test(v.pickupEnd)) e.window = "Pickup date or time is not valid";
   else if (!existsInPickupZone(v.pickupDate, v.pickupStart) || !existsInPickupZone(v.pickupDate, v.pickupEnd)) e.window = "That pickup time does not exist on that date in Central Time";
   else if (v.pickupEnd <= v.pickupStart) e.window = "Pickup end time must be after the start time";
@@ -79,6 +82,7 @@ export function timingErrors(t: Partial<Timing>): Record<string, string> {
     if (cut.some((x) => !x)) e.cutoff = "Choose the cutoff date and time";
     else if (!DATE_RE.test(v.cutoffDate) || !TIME_RE.test(v.cutoffTime)) e.cutoff = "Cutoff date or time is not valid";
     else if (!existsInPickupZone(v.cutoffDate, v.cutoffTime)) e.cutoff = "That cutoff time does not exist on that date in Central Time";
+    else if (dateOnly) { /* no start time to compare against yet; judged once the window is complete */ }
     else if (e.window) { /* the window error is already shown; the cutoff cannot be judged until it is fixed */ }
     else if (`${v.cutoffDate}T${v.cutoffTime}` >= `${v.pickupDate}T${v.pickupStart}`) e.cutoff = "Order cutoff must be before the pickup start";
   }
@@ -104,6 +108,9 @@ export type Drop = Timing & {
   priceCents: number;
   regularPriceCents: number;
   maxQty: number;
+  /** Issue #117: set on LLM drafts - generated customer-facing offer copy, and an explicit unpublished flag. */
+  offerCopy?: string;
+  published?: false;
   status: "draft"; // UC-020: unpublished. Publishing is out of scope (Marshall).
   restaurantConfirmed: boolean;
   confirmationVoided: boolean;
@@ -184,6 +191,7 @@ export function validateStored(d: Drop): Record<string, string> {
     maxQtyText: String(d.maxQty),
   });
   Object.assign(e, timingErrors(d));
+  if (d.pickupDate && (!d.pickupStart || !d.pickupEnd)) e.window = "Choose the pickup date, start time and end time"; // a date-only draft is refused at confirm, as before
   return e;
 }
 

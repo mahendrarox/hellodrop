@@ -98,7 +98,11 @@ describe("Drop timing (Issue #92)", () => {
   });
   it("[#92 RD-04] a draft with no timing is allowed; a partial window is not", () => {
     assert.deepEqual(timingErrors({}), {});
-    assert.ok(timingErrors({ pickupDate: "2026-12-20" }).window);
+    // #117 deliberately extends this: a date-only window (start and end both empty) is now a valid draft, and confirmDrop still refuses it.
+    // The old expectation (date alone is an error) is stale; a window missing only one time is still refused:
+    assert.ok(timingErrors({ pickupDate: "2026-12-20", pickupStart: "16:00" }).window);
+    assert.ok(timingErrors({ pickupStart: "16:00", pickupEnd: "17:00" }).window);
+    assert.deepEqual(timingErrors({ pickupDate: "2026-12-20" }), {});
   });
   it("[#92 RD-07] a timing change voids a confirmation", () => {
     const d = createDrop({ ...ok, ...t });
