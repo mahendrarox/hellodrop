@@ -58,6 +58,7 @@ export function DropReview({ drop }: { drop: Drop }) {
       <Hero drop={drop} />
       <h2 style={{ fontSize: 18, margin: "8px 0 2px" }}>Review: {drop.dishName}</h2>
       <p style={{ margin: "4px 0" }}>{drop.description}</p>
+      {drop.offerCopy && <p data-testid="review-offer-copy" style={{ margin: "4px 0" }}>{drop.offerCopy}</p>}
       <div>Portion: <span data-testid="review-portion">{drop.portion}</span></div>
       <div data-testid="review-serving" style={{ fontWeight: 600 }}>{servingLabel(drop)}</div>
       <Pricing drop={drop} />
@@ -78,6 +79,7 @@ export function CustomerDrop({ drop }: { drop: Drop }) {
       <div style={{ color: "#555" }}>{drop.restaurant}</div>
       <div data-testid="customer-serving" style={{ fontWeight: 600, margin: "6px 0" }}>{servingLabel(drop)}</div>
       <p>{drop.description}</p>
+      {drop.offerCopy && <p data-testid="customer-offer-copy">{drop.offerCopy}</p>}
       <Pricing drop={drop} />
       <div>Portion: {drop.portion}</div>
     </main>

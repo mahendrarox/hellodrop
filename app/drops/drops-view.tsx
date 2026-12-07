@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BUNDLE_SERVES, MAX_MEDIA_BYTES, PICKUP_TIMEZONE_LABEL, TIMING_KEYS, timingErrors, type TimingKey, confirmDrop, createDrop, editDrop, formatCents, moneyComplete, parseMoneyToCents, parseQuantity, validateDrop, validateStored, type Drop } from "../../lib/drops/drop";
 import { DropCard, DropReview } from "./drop-views";
+import { APPROVED_INFO_KEY, createLlmDraft, getLlmClient, type ApprovedInfo } from "../../lib/hunter/llm-draft";
 import { addDrop, DROPS_KEY, loadDrops, saveDrop } from "./store";
 
 const field: CSSProperties = { display: "block", width: "100%", boxSizing: "border-box", minHeight: 44, fontSize: 16, padding: 8, marginBottom: 8, fontFamily: "inherit" };
@@ -43,6 +44,27 @@ export function DropsView() {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, []);
+  /** Issue #115: conversational LLM draft. Notices are component state, shown at once (before any reload). */
+  const [approvedList, setApprovedList] = useState<ApprovedInfo[]>([]);
+  const [llmRestaurant, setLlmRestaurant] = useState("");
+  const [instruction, setInstruction] = useState("");
+  const [llmNotices, setLlmNotices] = useState<{ kind: "error" | "info"; text: string }[]>([]);
+  useEffect(() => {
+    try {
+      const list = JSON.parse(localStorage.getItem(APPROVED_INFO_KEY) || "[]") as ApprovedInfo[];
+      setApprovedList(list); setLlmRestaurant(list[0]?.restaurant ?? "");
+    } catch { setApprovedList([]); }
+  }, []);
+  async function createWithAi() {
+    const approved = approvedList.find((a) => a.restaurant === llmRestaurant);
+    if (!approved) { setLlmNotices([{ kind: "error", text: "Draft not created — no approved restaurant info." }]); return; }
+    const r = await createLlmDraft({ instruction, approved, llm: getLlmClient() });
+    if (!r.ok) { setLlmNotices([{ kind: "error", text: r.notice }]); return; }
+    try { await addDrop(r.drop); } catch (e) { setLlmNotices([{ kind: "error", text: `Draft not created — ${(e as Error).message}` }]); return; }
+    show(loadDrops());
+    setLlmNotices(r.notices.map((text) => ({ kind: "info" as const, text })));
+    setInstruction("");
+  }
   const [moneyDraft, setMoneyDraft] = useState<Record<string, string>>({});
   const [mediaName, setMediaName] = useState("");
   function pickMedia(file: File | undefined) {
@@ -214,6 +236,17 @@ export function DropsView() {
   return (
     <div>
       <div data-testid="queue-state" data-pending={pendingCount} hidden />
+      <section data-testid="llm-panel" style={{ background: "#fff", border: "1px solid #ddd", borderRadius: 12, padding: 16, marginBottom: 16 }}>
+        <h2 style={{ fontSize: 18, margin: "0 0 12px" }}>Draft with AI</h2>
+        <label>Restaurant (approved info)
+          <select data-testid="llm-restaurant" style={field} value={llmRestaurant} onChange={(e) => setLlmRestaurant(e.target.value)}>
+            {approvedList.map((a) => <option key={a.restaurant} value={a.restaurant}>{a.restaurant}</option>)}
+          </select>
+        </label>
+        <label>Instruction<textarea data-testid="llm-instruction" style={field} value={instruction} onChange={(e) => setInstruction(e.target.value)} /></label>
+        <button type="button" data-testid="llm-create" style={btn} onClick={() => void createWithAi()}>Create draft with AI</button>
+        {llmNotices.map((n, i) => <div key={i} data-testid="llm-notice" role="alert" style={{ color: n.kind === "error" ? "#b00020" : "#8a5a00" }}>{n.text}</div>)}
+      </section>
       <form data-testid="drop-form" noValidate onSubmit={(e) => { e.preventDefault(); save(); }} style={{ background: "#fff", border: "1px solid #ddd", borderRadius: 12, padding: 16, marginBottom: 16 }}>
         <h1 style={{ fontSize: 22, margin: "0 0 12px" }}>New Drop</h1>
         <label>Restaurant<input data-testid="f-restaurant" style={field} value={form.restaurant} onChange={set("restaurant")} /></label>

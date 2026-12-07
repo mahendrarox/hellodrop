@@ -65,12 +65,18 @@ export function existsInPickupZone(date: string, time: string): boolean {
  * (date, start, end) must be complete with end after start, and a cutoff (date, time) must be complete and
  * strictly before pickup start. Values are zero-padded ISO strings, so string comparison is chronological.
  */
-export function timingErrors(t: Partial<Timing>): Record<string, string> {
+export function timingErrors(t: Partial<Timing>, opts: { allowDateOnly?: boolean } = {}): Record<string, string> {
   const v = { ...EMPTY_TIMING, ...t };
   const e: Record<string, string> = {};
   const win = [v.pickupDate, v.pickupStart, v.pickupEnd];
   const cut = [v.cutoffDate, v.cutoffTime];
   if (win.every((x) => !x) && cut.every((x) => !x)) return e;
+  // Issue #115: an UNPUBLISHED DRAFT may store a pickup day with no times (and no cutoff). Confirm never passes this option,
+  // so confirmDrop still requires the complete window.
+  if (opts.allowDateOnly && v.pickupDate && !v.pickupStart && !v.pickupEnd && cut.every((x) => !x)) {
+    if (!DATE_RE.test(v.pickupDate) || !existsInPickupZone(v.pickupDate, "12:00")) e.window = "Pickup date or time is not valid";
+    return e;
+  }
   if (win.some((x) => !x)) e.window = "Choose the pickup date, start time and end time";
   else if (!DATE_RE.test(v.pickupDate) || !TIME_RE.test(v.pickupStart) || !TIME_RE.test(v.pickupEnd)) e.window = "Pickup date or time is not valid";
   else if (!existsInPickupZone(v.pickupDate, v.pickupStart) || !existsInPickupZone(v.pickupDate, v.pickupEnd)) e.window = "That pickup time does not exist on that date in Central Time";
@@ -110,6 +116,8 @@ export type Drop = Timing & {
   /** Per-record revision; bumped on every save so a stale tab's edit is detected. */
   rev: number;
   timezone: string;
+  /** Issue #115 (UC-167): customer-facing offer copy for an LLM draft; absent on other Drops. */
+  offerCopy?: string;
 };
 
 export type DropInput = Partial<Timing> & {
@@ -238,4 +246,38 @@ export function confirmDrop(d: Drop): Drop {
   const errs = validateStored(d);
   if (Object.keys(errs).length) throw new Error(Object.values(errs).join("; "));
   return { ...d, restaurantConfirmed: true, confirmationVoided: false };
+}
+
+/** Issue #115: id that cannot collide across tabs created in the same millisecond. */
+function uniqueId(): string {
+  return `${Date.now().toString(36)}${counter++}${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export type DraftDropInput = Partial<Timing> & {
+  restaurant: string; dishName: string; description: string; offerCopy: string; serves: string;
+  mediaUrl: string; mediaKind: MediaKind; priceCents: number; regularPriceCents: number;
+};
+
+/**
+ * Issue #115 (UC-166): an unpublished draft that may be incomplete: no price (0), no portion, no quantity and a
+ * date-only pickup are all allowed to STORE. Nothing is invented to fill them; confirmDrop (validateStored) still
+ * refuses the record until they are complete. The serves-2 floor and real timing still apply.
+ */
+export function createDraftDrop(i: DraftDropInput): Drop {
+  const errors: Record<string, string> = {};
+  if (!i.restaurant.trim()) errors.restaurant = "Restaurant is required";
+  if (!i.dishName.trim()) errors.dishName = "Dish name is required";
+  const se = servesError(i.serves); if (se) errors.serves = se;
+  Object.assign(errors, timingErrors(i, { allowDateOnly: true }));
+  if (Object.keys(errors).length) throw new Error(Object.values(errors).join("; "));
+  return {
+    id: uniqueId(),
+    restaurant: i.restaurant.trim(), dishName: i.dishName.trim(), description: i.description.trim(), offerCopy: i.offerCopy,
+    portion: "", dropType: "bundle", serves: i.serves as Serves, fulfillment_mode: "pickup",
+    mediaUrl: i.mediaUrl, mediaKind: i.mediaKind,
+    priceCents: i.priceCents, regularPriceCents: i.regularPriceCents, maxQty: 0,
+    status: "draft", restaurantConfirmed: false, confirmationVoided: false, rev: 0, timezone: PICKUP_TIMEZONE,
+    pickupDate: i.pickupDate ?? "", pickupStart: i.pickupStart ?? "", pickupEnd: i.pickupEnd ?? "",
+    cutoffDate: i.cutoffDate ?? "", cutoffTime: i.cutoffTime ?? "",
+  };
 }

@@ -24,7 +24,8 @@ export function addDrop(d: Drop): Promise<void> {
   return transaction(() => {
     const serr = servesError(d.serves); // UC-644: the store never persists a serves-1 (or unknown) bundle, whoever calls it
     if (serr) throw new Error(serr);
-    const terrs = timingErrors(d); // the store never persists a nonexistent time, whoever calls it
+    const terrs = timingErrors(d, { allowDateOnly: true }); // stored records are unpublished drafts; confirm stays strict.
+    // the store never persists a nonexistent time, whoever calls it
     if (Object.keys(terrs).length) throw new Error(Object.values(terrs).join("; "));
     write([d, ...loadDrops().filter((x) => x.id !== d.id)]);
   });
@@ -56,7 +57,7 @@ export function saveDrop(nextOrBuild: Drop | (() => Drop | null), baseRev: numbe
     if (Object.keys(errs).length) throw new Error(Object.values(errs).join("; "));
     // the store never persists a nonexistent time: judged on the RESULTING record, on every write, whatever fields changed.
     // A legacy invalid draft can still be corrected (its next has valid timing); anything that leaves it invalid is refused.
-    const terrs = timingErrors(next);
+    const terrs = timingErrors(next, { allowDateOnly: true });
     if (Object.keys(terrs).length) throw new Error(Object.values(terrs).join("; "));
     const serr = servesError(next.serves); if (serr) throw new Error(serr); // on the RESULTING record, every write
     const saved = { ...next, id: cur.id, rev: baseRev + 1 };
