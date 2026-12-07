@@ -21,7 +21,7 @@ const menu = [
 const praise = (dish: string) => ({ text: `${dish} great`, dishes: [dish], sentiment: "praise" as const });
 
 describe("Hunter bundle rules", () => {
-  it("[#97 RD-01] a serves-1 bundle is refused with a message, on create, edit and in the store; nothing is stored", async () => {
+  it("[#97 RD-01] [#113 RD-01] [#113 RD-02] a serves-1 bundle is refused with a message, on create, edit and in the store; nothing is stored", async () => {
     fakeStorage();
     assert.equal(validateDrop({ ...ok, serves: "1" }).serves, SERVES_FLOOR_MESSAGE);
     assert.throws(() => createDrop({ ...ok, serves: "1" }), /serve 2 or more/);
@@ -33,6 +33,11 @@ describe("Hunter bundle rules", () => {
     await assert.rejects(saveDrop({ ...d, serves: "1" as never }, 0), /serve 2 or more/);
     assert.equal(loadDrops()[0].serves, "4");
     assert.equal(loadDrops()[0].rev, 0);
+    // #113: a serves-1 record seeded straight into storage, re-saved with serves unchanged, is refused; storage untouched
+    const seeded = JSON.stringify([{ ...d, serves: "1" }]);
+    localStorage.setItem("hellodrop.drops.v1", seeded);
+    await assert.rejects(saveDrop({ ...loadDrops()[0], dishName: "Renamed" }, 0), /serve 2 or more/);
+    assert.equal(localStorage.getItem("hellodrop.drops.v1"), seeded);
   });
   it("[#97 RD-02] the serves count is part of the stored Drop and follows an edit after reload", async () => {
     fakeStorage();

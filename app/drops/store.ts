@@ -58,7 +58,7 @@ export function saveDrop(nextOrBuild: Drop | (() => Drop | null), baseRev: numbe
     // A legacy invalid draft can still be corrected (its next has valid timing); anything that leaves it invalid is refused.
     const terrs = timingErrors(next);
     if (Object.keys(terrs).length) throw new Error(Object.values(terrs).join("; "));
-    if (next.serves !== cur.serves) { const serr = servesError(next.serves); if (serr) throw new Error(serr); }
+    const serr = servesError(next.serves); if (serr) throw new Error(serr); // on the RESULTING record, every write
     const saved = { ...next, id: cur.id, rev: baseRev + 1 };
     // a material change to an already-confirmed record voids the confirmation, whoever the caller is
     const changed = MATERIAL_KEYS.some((k) => next[k] !== cur[k]);
