@@ -47,6 +47,18 @@ test("[#135 RD-02] a failing smoke (page down or wrong commit) is red, and the w
   assert.doesNotMatch(p, /continue-on-error/);
 });
 
+test("[#135 RD-02] promote targets a Vercel deployment id (not the alias) and production is verified afterwards", () => {
+  const p = wf("promote-production.yml");
+  assert.match(p, /vercel promote "\$DEPLOYMENT_ID"/);
+  assert.doesNotMatch(p, /vercel promote "\$STAGING_URL"/);
+  assert.match(p, /vercel inspect/);
+  assert.match(p, /dpl_/);
+  assert.ok(p.indexOf("vercel promote") < p.indexOf("Verify production serves main HEAD"), "verify after promote");
+  assert.match(p, /studio\.hellodrop\.ai/);
+  assert.match(p, /gh issue create/);
+  assert.doesNotMatch(p, /Promote the verified staging deployment/);
+});
+
 test("[#135 RD-03] production promotion is founder-tap only: no automatic trigger anywhere", () => {
   const p = wf("promote-production.yml");
   const on = p.split(/^jobs:/m)[0];

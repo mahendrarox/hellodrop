@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   promote:
@@ -26,7 +27,34 @@ jobs:
       # Fresh smoke at tap time: a red staging refuses the promotion.
       - name: Smoke gate (refuses promotion when red)
         run: node --import tsx scripts/smoke.ts
-      - name: Promote the verified staging deployment
+      # Promoting a preview makes Vercel REBUILD it with production env vars, so
+      # the promoted build is not byte-identical to the smoke-tested one. We
+      # therefore promote by deployment id (resolved from Vercel, never the
+      # domain alias) and then verify production serves main HEAD.
+      - name: Resolve the staging deployment id from Vercel
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: npx --yes vercel promote "$STAGING_URL" --yes --token "$VERCEL_TOKEN"
+        run: |
+          out="$(npx --yes vercel inspect "$STAGING_URL" --token "$VERCEL_TOKEN" 2>&1)"
+          id="$(printf '%s' "$out" | grep -oE 'dpl_[A-Za-z0-9]+' | head -1)"
+          if [ -z "$id" ]; then echo "Could not resolve a deployment id for $STAGING_URL"; exit 1; fi
+          echo "DEPLOYMENT_ID=$id" >> "$GITHUB_ENV"
+      - name: Promote the staging deployment to production
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes vercel promote "$DEPLOYMENT_ID" --yes --token "$VERCEL_TOKEN"
+      - name: Verify production serves main HEAD
+        id: verify_production
+        env:
+          STAGING_URL: ${{ vars.PRODUCTION_URL || 'https://studio.hellodrop.ai' }}
+        run: |
+          for i in $(seq 1 30); do
+            if node --import tsx scripts/smoke.ts; then exit 0; fi
+            echo "production not serving main HEAD yet (attempt $i)"; sleep 20
+          done
+          exit 1
+      - name: Alert - production does not serve the promoted commit
+        if: ${{ failure() && steps.verify_production.outcome == 'failure' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --repo "${{ github.repository }}" --title "ALERT: production does not serve main HEAD after promotion" --body "Promotion ran but production did not serve ${EXPECTED_COMMIT}. Consider instant rollback. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
