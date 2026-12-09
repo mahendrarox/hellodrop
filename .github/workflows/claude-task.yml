@@ -1173,7 +1173,16 @@ jobs:
             echo "Left for human review. Not merged."
           } > pr-body.md
 
-          gh pr create --repo "$REPO" --base main --head "$EXPECTED_BRANCH" --title "$title" --body-file pr-body.md
+          pr_url="$(gh pr create --repo "$REPO" --base main --head "$EXPECTED_BRANCH" --title "$title" --body-file pr-body.md)"
+
+          # Ask Codex to review the pull request just created. This is the
+          # only place that posts the comment, and it is reached only after
+          # `gh pr create` succeeded in this run: the already-exists paths
+          # above exit before here, so a re-run or later push cannot post a
+          # second one. Same job, same token: no extra workflow, no approval
+          # gate. A failed comment must not fail a PR that now exists.
+          gh pr comment "$pr_url" --repo "$REPO" --body "@codex review" \
+            || echo "::warning::The pull request was opened (${pr_url}) but the @codex review comment could not be posted."
 
   # -------------------------------------------------------------------------
   # FINALIZE (moved here from the build job, Issue #20). Runs after publish so
