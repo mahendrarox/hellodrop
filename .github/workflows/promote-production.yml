@@ -1,0 +1,32 @@
+name: Promote to production
+
+# The release gate: ONLY the founder's tap (workflow_dispatch). No push,
+# schedule or deployment trigger may ever be added here.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      STAGING_URL: ${{ vars.STAGING_URL || 'https://staging.hellodrop.ai' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Resolve main HEAD
+        run: echo "EXPECTED_COMMIT=$(git ls-remote "https://github.com/${{ github.repository }}" refs/heads/main | cut -f1)" >> "$GITHUB_ENV"
+      # Fresh smoke at tap time: a red staging refuses the promotion.
+      - name: Smoke gate (refuses promotion when red)
+        run: node --import tsx scripts/smoke.ts
+      - name: Promote the verified staging deployment
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes vercel promote "$STAGING_URL" --yes --token "$VERCEL_TOKEN"
