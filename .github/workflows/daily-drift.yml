@@ -1,0 +1,38 @@
+name: Daily drift check
+
+# A silently failed deploy must never sit unnoticed: staging has to serve main HEAD.
+on:
+  schedule:
+    - cron: "17 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  STAGING_URL: https://staging.hellodrop.ai
+
+jobs:
+  staging-serves-main-head:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Staging serves main HEAD
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api repos/${{ github.repository }}/commits/main --jq .sha)
+          node scripts/smoke.mjs "$STAGING_URL" "$sha"
+      - name: Alert on drift
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "${{ github.repository }}" \
+            --title "ALERT: staging does not serve main HEAD" \
+            --body "Daily drift check failed. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

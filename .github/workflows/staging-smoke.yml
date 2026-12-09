@@ -1,0 +1,41 @@
+name: Staging smoke
+
+# After every staging deploy, prove the app booted and serves main HEAD.
+# Red = loud alert (the run fails and an Issue is opened); the promote
+# workflow re-runs this same check and refuses when it is red.
+on:
+  deployment_status:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  STAGING_URL: https://staging.hellodrop.ai
+
+jobs:
+  smoke:
+    if: github.event_name == 'workflow_dispatch' || github.event.deployment_status.state == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve main HEAD
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "sha=$(gh api repos/${{ github.repository }}/commits/main --jq .sha)" >> "$GITHUB_OUTPUT"
+      - name: Smoke staging
+        run: node scripts/smoke.mjs "$STAGING_URL" "${{ steps.head.outputs.sha }}"
+      - name: Alert on red smoke
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue create --repo "${{ github.repository }}" \
+            --title "ALERT: staging smoke test is red" \
+            --body "Staging did not pass the smoke test, so promotion to production is blocked. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

@@ -1,0 +1,44 @@
+name: Promote to production
+
+# The release gate: a founder tap (manual dispatch), never automatic.
+# There is deliberately no push/schedule/workflow_run trigger. The smoke
+# gate re-runs first; if it is red the promote job never runs.
+# Rule: no production promotion during a live Drop window.
+on:
+  workflow_dispatch:
+    inputs:
+      deployment_url:
+        description: Staging deployment URL to promote
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  STAGING_URL: https://staging.hellodrop.ai
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Smoke gate (refuses when red)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api repos/${{ github.repository }}/commits/main --jq .sha)
+          node scripts/smoke.mjs "$STAGING_URL" "$sha"
+
+  promote:
+    needs: gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Vercel promote
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes vercel promote "${{ inputs.deployment_url }}" --token "$VERCEL_TOKEN" --yes
