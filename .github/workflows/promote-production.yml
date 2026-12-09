@@ -7,11 +7,12 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   promote:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     env:
       STAGING_URL: ${{ vars.STAGING_URL || 'https://staging.hellodrop.ai' }}
     steps:
@@ -26,7 +27,39 @@ jobs:
       # Fresh smoke at tap time: a red staging refuses the promotion.
       - name: Smoke gate (refuses promotion when red)
         run: node --import tsx scripts/smoke.ts
-      - name: Promote the verified staging deployment
+      # Resolve the staging domain alias to the concrete deployment it points
+      # at (id + url) from Vercel, so the promote argument is a deployment ID,
+      # never the alias. Promoting a preview makes Vercel rebuild it with
+      # production env vars, so the verify step below is what proves the
+      # promoted build is healthy and serves the smoke-tested commit.
+      - name: Resolve the staging deployment from Vercel
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: npx --yes vercel promote "$STAGING_URL" --yes --token "$VERCEL_TOKEN"
+        run: |
+          set -euo pipefail
+          host="${STAGING_URL#https://}"
+          team=""; [ -n "${VERCEL_ORG_ID:-}" ] && team="?teamId=${VERCEL_ORG_ID}"
+          resp="$(curl -sSf -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/${host}${team}")"
+          id="$(printf '%s' "$resp" | jq -r '.id')"
+          case "$id" in dpl_*) ;; *) echo "::error::Could not resolve a deployment id for ${host}"; exit 1;; esac
+          echo "DEPLOYMENT_ID=$id" >> "$GITHUB_ENV"
+      - name: Promote the smoke-tested staging deployment
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes vercel promote "$DEPLOYMENT_ID" --yes --token "$VERCEL_TOKEN"
+      # The CLI returns before the production rebuild finishes. Poll
+      # production until it serves main HEAD; otherwise fail loudly.
+      - name: Verify production serves main HEAD after promotion
+        env:
+          STAGING_URL: ${{ vars.PRODUCTION_URL || 'https://studio.hellodrop.ai' }}
+        run: |
+          for i in $(seq 1 30); do
+            if node --import tsx scripts/smoke.ts; then exit 0; fi
+            echo "production not serving ${EXPECTED_COMMIT} yet (attempt $i)"; sleep 20
+          done
+          exit 1
+      - name: Alert - production not verified
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --repo "${{ github.repository }}" --title "ALERT: production promotion not verified" --body "Promotion of ${DEPLOYMENT_ID:-unresolved} did not result in production serving main ${EXPECTED_COMMIT}. Consider instant rollback. ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
