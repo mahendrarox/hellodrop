@@ -1,0 +1,35 @@
+name: Daily drift check
+
+# Staging must serve main HEAD; a silently failed deploy is caught here.
+on:
+  schedule:
+    - cron: "17 13 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  drift:
+    name: Staging serves main HEAD
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      STAGING_URL: ${{ vars.STAGING_URL || 'https://staging.hellodrop.ai' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Resolve main HEAD
+        run: echo "EXPECTED_COMMIT=$(git ls-remote "https://github.com/${{ github.repository }}" refs/heads/main | cut -f1)" >> "$GITHUB_ENV"
+      - name: Staging-serves-main-HEAD check
+        run: node --import tsx scripts/smoke.ts
+      - name: Alert on drift
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --repo "${{ github.repository }}" --title "ALERT: staging drift - not serving main HEAD" --body "Daily check failed for ${EXPECTED_COMMIT}. ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

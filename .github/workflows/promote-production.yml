@@ -1,0 +1,86 @@
+name: Promote to production
+
+# The release gate: ONLY the founder's tap (workflow_dispatch). No push,
+# schedule or deployment trigger may ever be added here.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      STAGING_URL: ${{ vars.STAGING_URL || 'https://staging.hellodrop.ai' }}
+    steps:
+      # Founder-only gate. Runs FIRST, before checkout, npm or any secret is
+      # touched: a dispatch by anyone but the repository owner fails here.
+      - name: Founder-only check
+        env:
+          ACTOR: ${{ github.actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if [ "$ACTOR" != "$OWNER" ]; then
+            echo "::error::Only the founder (${OWNER}) may promote to production. Dispatched by ${ACTOR}; refusing."
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Resolve main HEAD
+        run: echo "EXPECTED_COMMIT=$(git ls-remote "https://github.com/${{ github.repository }}" refs/heads/main | cut -f1)" >> "$GITHUB_ENV"
+      # Resolve FIRST: the staging alias becomes one immutable deployment
+      # (id + url + commit) from Vercel. Its commit must equal main HEAD.
+      - name: Resolve the staging deployment from Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          set -euo pipefail
+          host="${STAGING_URL#https://}"
+          team=""; [ -n "${VERCEL_ORG_ID:-}" ] && team="?teamId=${VERCEL_ORG_ID}"
+          resp="$(curl -sSf -H "Authorization: Bearer $VERCEL_TOKEN" "https://api.vercel.com/v13/deployments/${host}${team}")"
+          id="$(printf '%s' "$resp" | jq -r '.id')"
+          url="$(printf '%s' "$resp" | jq -r '.url')"
+          sha="$(printf '%s' "$resp" | jq -r '.meta.githubCommitSha // empty')"
+          case "$id" in dpl_*) ;; *) echo "::error::Could not resolve a deployment id for ${host}"; exit 1;; esac
+          if [ "$sha" != "$EXPECTED_COMMIT" ]; then
+            echo "::error::Deployment ${id} is commit ${sha:-unknown}, not main HEAD ${EXPECTED_COMMIT}; refusing to promote."
+            exit 1
+          fi
+          echo "DEPLOYMENT_ID=$id" >> "$GITHUB_ENV"
+          echo "DEPLOYMENT_URL=https://${url}" >> "$GITHUB_ENV"
+      # Smoke the resolved deployment's own URL (not the alias), so the gate
+      # tests exactly the deployment that is promoted next. Red refuses.
+      - name: Smoke gate on the resolved deployment (refuses promotion when red)
+        env:
+          STAGING_URL: ${{ env.DEPLOYMENT_URL }}
+        run: node --import tsx scripts/smoke.ts
+      # Promotes the same DEPLOYMENT_ID that was resolved, validated and
+      # smoked above. Vercel rebuilds a promoted preview with production env
+      # vars, so the verify step below is what proves production.
+      - name: Promote the smoke-tested deployment
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: npx --yes vercel promote "$DEPLOYMENT_ID" --yes --token "$VERCEL_TOKEN"
+      # The CLI returns before the production rebuild finishes. Poll
+      # production until it serves main HEAD; otherwise fail loudly.
+      - name: Verify production serves main HEAD after promotion
+        env:
+          STAGING_URL: ${{ vars.PRODUCTION_URL || 'https://studio.hellodrop.ai' }}
+        run: |
+          for i in $(seq 1 30); do
+            if node --import tsx scripts/smoke.ts; then exit 0; fi
+            echo "production not serving ${EXPECTED_COMMIT} yet (attempt $i)"; sleep 20
+          done
+          exit 1
+      - name: Alert - production not verified
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --repo "${{ github.repository }}" --title "ALERT: production promotion not verified" --body "Promotion of ${DEPLOYMENT_ID:-unresolved} did not result in production serving main ${EXPECTED_COMMIT}. Consider instant rollback. ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
