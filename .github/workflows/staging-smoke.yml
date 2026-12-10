@@ -1,0 +1,44 @@
+name: Staging smoke
+
+# Runs after every staging deploy (Vercel reports deployment_status).
+# Red = loud alert (an Issue) and a failing "staging-smoke" commit status.
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+  issues: write
+  statuses: write
+
+jobs:
+  smoke:
+    name: Smoke test staging
+    if: ${{ github.event.deployment_status.state == 'success' && github.event.deployment.environment != 'Production' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      STAGING_URL: ${{ vars.STAGING_URL || 'https://staging.hellodrop.ai' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Resolve main HEAD
+        run: echo "EXPECTED_COMMIT=$(git ls-remote "https://github.com/${{ github.repository }}" refs/heads/main | cut -f1)" >> "$GITHUB_ENV"
+      - name: Smoke test
+        id: smoke
+        run: node --import tsx scripts/smoke.ts
+      - name: Mark staging verified
+        if: ${{ steps.smoke.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/${{ github.repository }}/statuses/$EXPECTED_COMMIT" -f state=success -f context=staging-smoke -f description="Staging serves main HEAD"
+      - name: Block promotion and alert
+        if: ${{ failure() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/statuses/$EXPECTED_COMMIT" -f state=failure -f context=staging-smoke -f description="Staging smoke FAILED - do not promote"
+          gh issue create --repo "${{ github.repository }}" --title "ALERT: staging smoke test failed" --body "Staging smoke failed for main ${EXPECTED_COMMIT}. Promotion is blocked. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
