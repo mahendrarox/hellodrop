@@ -5,6 +5,7 @@ import { AMBIGUOUS_DAY_NOTICE, BAD_APPROVED_NOTICE, LLM_FAIL_NOTICE, MISMATCH_NO
 import { APPROVED_INFO } from "../../lib/hunter/approved-info";
 import { createLlmDraft } from "../../app/drops/llm-create";
 import { DROPS_KEY, NO_LOCKS_REFUSAL, addDrop, addDropUnique, loadDrops, saveDrop } from "../../app/drops/store";
+import { offerVersion, recordConfirmation, submitDrop } from "../../lib/drops/gates";
 import { PUBLISHED_REFUSAL, confirmDrop, createDrop, editDrop, isRealDate, timingErrors, type Drop } from "../../lib/drops/drop";
 
 const NOW = new Date(Date.UTC(2026, 11, 7, 18, 0)); // Monday 2026-12-07
@@ -373,10 +374,13 @@ describe("[#127] RD-11 date-only draft", () => {
   });
   it("[#127 RD-11] no store entry point persists a confirmed date-only record; raw bytes unchanged", async () => {
     const d = await dateOnly();
+    // Issue #153 RD-71: a confirmed flag needs a real confirmation record, so each attempt carries one the gate would
+    // produce; the incomplete (date-only) window is then what refuses it.
+    const gated = (x: Drop): Drop => { const s = submitDrop(x); return recordConfirmation(s, { actor: "Fuzzy", channel: "link", offerVersion: offerVersion(s) }); };
     const attempts: Array<() => Promise<unknown>> = [
-      () => saveDrop({ ...d, restaurantConfirmed: true }, d.rev),
-      () => addDrop({ ...d, id: "c1", restaurantConfirmed: true }),
-      () => addDropUnique({ ...d, id: "c2", restaurantConfirmed: true }),
+      () => saveDrop(gated(d), d.rev),
+      () => addDrop(gated({ ...d, id: "c1" })),
+      () => addDropUnique(gated({ ...d, id: "c2" })),
     ];
     for (const [i, a] of attempts.entries()) {
       const before = raw();
@@ -399,7 +403,9 @@ describe("[#127] RD-11 date-only draft", () => {
   });
   it("[#127 RD-11] an offer-copy change is material: it voids a confirmation and the record requires reconfirmation", async () => {
     const d = await dateOnly();
-    const confirmed = confirmDrop({ ...d, pickupStart: "17:00", pickupEnd: "19:00" });
+    const complete = submitDrop({ ...d, pickupStart: "17:00", pickupEnd: "19:00" });
+    // Issue #153 RD-71: confirmed means a real confirmation record, as the gate produces it
+    const confirmed = recordConfirmation(complete, { actor: "Fuzzy", channel: "link", offerVersion: offerVersion(complete) });
     const r1 = await saveDrop(confirmed, d.rev);
     assert.ok(r1.ok && r1.drop.restaurantConfirmed);
     const cur = loadDrops()[0];
