@@ -382,4 +382,51 @@ describe("the store validates gate records on every write (Issue #155)", () => {
     await addDrop(recordConfirmation(d, { actor: "Op", role: "operator", channel: "phone", callerName: "Fuzzy", offerVersion: offerVersion(d) }));
     assert.equal(loadDrops()[0].confirmation?.callerName, "Fuzzy");
   });
+  it("[#160 RD-03] publish refuses a confirmation whose offerVersion differs from its fingerprint, as awaiting confirmation", () => {
+    const d = gated();
+    const bad = { ...d, confirmation: { ...d.confirmation!, offerVersion: "0000000000000000" } };
+    assert.deepEqual(publishCheck(bad), { ok: false, reason: "Cannot publish: awaiting restaurant confirmation." });
+    assert.throws(() => publishDrop(bad), { message: "Cannot publish: awaiting restaurant confirmation." });
+    assert.deepEqual(publishCheck(d), { ok: true });
+  });
+  it("[#160 RD-04] a malformed stored confirmation (board channel, no role) never reads as Confirmed", () => {
+    const d = board(fresh());
+    const { role: _r, ...noRole } = d.confirmation!;
+    const bad = { ...d, confirmation: noRole } as unknown as Drop;
+    assert.equal(gateLabel(bad), STATE_LABEL.notConfirmed);
+    assert.equal(gateLabel(d), STATE_LABEL.notConfirmed); // restaurant over board is malformed too
+    const ok = recordConfirmation(fresh(), { actor: "Op", role: "operator", channel: "phone", callerName: "Fuzzy", offerVersion: offerVersion(fresh()) });
+    assert.equal(gateLabel(ok), STATE_LABEL.confirmed);
+  });
+  it("[#160 RD-05] authorizeDrop refuses a malformed stored confirmation even when its fingerprint matches", () => {
+    const d = board(fresh());
+    assert.equal(d.confirmation!.fingerprint, offerVersion(d));
+    assert.throws(() => authorizeDrop(d, "Mahendra"), { message: MSG.authorizeGateInvalid });
+    assert.equal(MSG.authorizeGateInvalid, "Cannot authorize: the gate records on this Drop do not validate.");
+  });
+  it("[#160 RD-06] RD-20: a link confirmation saves through addDrop with its fields, and a record with no actor is refused", async () => {
+    reset();
+    const d = fresh();
+    await addDrop(recordConfirmation(d, { actor: "Fuzzy", channel: "link", offerVersion: offerVersion(d) }));
+    const c = loadDrops()[0].confirmation!;
+    assert.deepEqual([c.actor, c.channel, c.fingerprint], ["Fuzzy", "link", offerVersion(d)]);
+    assert.ok(!Number.isNaN(Date.parse(c.at)));
+    const good = recordConfirmation(d, { actor: "Fuzzy", channel: "link", offerVersion: offerVersion(d) });
+    await refused({ ...good, confirmation: { ...good.confirmation!, actor: "" } }, INVALID);
+    await refused({ ...good, confirmation: { ...good.confirmation!, at: "not a time" } }, INVALID);
+  });
+  it("[#160 RD-06] RD-23: a link decline saves through addDrop with its reason, and a record with no reason is refused", async () => {
+    reset();
+    const r = recordRejection(fresh(), { actor: "Fuzzy", channel: "link", reason: "Too many tacos" });
+    await addDrop(r);
+    assert.equal(loadDrops()[0].rejection?.reason, "Too many tacos");
+    assert.equal(loadDrops()[0].rejection?.channel, "link");
+    await refused({ ...r, rejection: { ...r.rejection!, reason: "" } }, "Cannot save: the decline record is missing its reason.");
+  });
+  it("[#160 RD-07] a non-boolean submitted flag with no confirmation record is refused", async () => {
+    const d = submitted();
+    assert.equal(d.confirmation, undefined);
+    await refused({ ...d, submitted: "true" } as unknown as Drop, INVALID);
+    await refused({ ...d, submitted: 1 } as unknown as Drop, INVALID);
+  });
 });

@@ -39,6 +39,7 @@ export const MSG = {
   publishGateInvalid: "Cannot publish: the gate records on this Drop do not validate.",
   declineStale: "Cannot record the decline: this offer changed since it was displayed.",
   authorizeStale: "Cannot authorize: this offer changed since it was displayed.",
+  authorizeGateInvalid: "Cannot authorize: the gate records on this Drop do not validate.",
   phoneNameRequired: "Enter the name of the person who confirmed or declined.",
 } as const;
 export const STATE_LABEL = {
@@ -91,7 +92,7 @@ export function voidGates(d: Drop): Drop {
 /** The confirmation if it still covers the offer as it is now; else null. */
 export function validConfirmation(d: Drop): Confirmation | null {
   const c = d.confirmation;
-  return c && d.restaurantConfirmed && c.fingerprint === offerFingerprint(d) ? c : null;
+  return c && d.restaurantConfirmed && c.fingerprint === offerFingerprint(d) && c.offerVersion === c.fingerprint ? c : null;
 }
 export function validAuthorization(d: Drop): Authorization | null {
   const a = d.authorization;
@@ -141,6 +142,8 @@ export function authorizeDrop(d: Drop, actor: string): Drop {
   if (!actor?.trim()) throw new Error("Refused: an authorization needs the operator's name");
   if (d.rejection) throw new Error(MSG.rejected);
   if (!d.submitted) throw new Error(MSG.notSubmittedAuthorize);
+  // the same well-formedness rule as every other surface that acts on a gate record, never a weaker re-derivation
+  if (!gateRecordsWellFormed(d)) throw new Error(MSG.authorizeGateInvalid);
   if (!validConfirmation(d)) throw new Error("Refused: the restaurant has not confirmed this offer");
   return { ...d, authorization: { actor: actor.trim(), at: clock().toISOString(), fingerprint: offerFingerprint(d) } };
 }
@@ -165,6 +168,7 @@ export function publishDrop(d: Drop): Drop {
 
 /** What the draft shows for its gate state. */
 export function gateLabel(d: Drop): string {
+  if (!gateRecordsWellFormed(d)) return STATE_LABEL.notConfirmed; // a malformed stored record never reads as Confirmed
   if (d.rejection) return STATE_LABEL.rejected;
   if (validAuthorization(d)) return STATE_LABEL.authorized;
   if (validConfirmation(d)) return STATE_LABEL.confirmed;

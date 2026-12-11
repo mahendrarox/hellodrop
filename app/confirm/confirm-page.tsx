@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { Drop } from "../../lib/drops/drop";
-import { openConfirmLink } from "../../lib/drops/gates";
+import { offerVersion, openConfirmLink } from "../../lib/drops/gates";
 import { loadDrops } from "../drops/store";
 import { Hero, Pricing, Timing } from "../drops/drop-views";
 
@@ -22,8 +22,10 @@ export function ConfirmPage() {
   }, []);
   if (drop === undefined) return null;
   if (drop === null || !version) return <main data-testid="confirm-invalid" style={{ padding: 16 }}>This confirm link is not valid.</main>;
+  const stale = version !== offerVersion(drop);
   return (
     <main data-testid="confirm-page" style={{ maxWidth: 480, margin: "0 auto", padding: 16 }}>
+      {stale && <p data-testid="confirm-stale" role="alert" style={{ color: "#b00020" }}>This preview link is out of date: the offer has changed since the link was made. The offer shown is the latest saved one, not the version in the link.</p>}
       <h1 style={{ fontSize: 22 }}>{drop.dishName}</h1>
       <p>{drop.restaurant} — {drop.portion}</p>
       <section data-testid="offer-terms" aria-label="The offer">

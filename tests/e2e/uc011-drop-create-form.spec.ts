@@ -334,7 +334,7 @@ test("[#85 RD-01] [#85 RD-02] [#87 RD-01] [#87 RD-02] a money edit queued behind
   const fp = offerFingerprint((await storedAll(b))[0] as never);
   await b.evaluate((fingerprint) => {
     const all = JSON.parse(localStorage.getItem("hellodrop.drops.v1")!);
-    all[0] = { ...all[0], restaurantConfirmed: true, confirmationVoided: false, rev: all[0].rev + 1, confirmation: { dropId: all[0].id, restaurant: all[0].restaurant, actor: "Spice House", at: "2026-12-11T00:00:00.000Z", channel: "board", fingerprint, offerVersion: fingerprint } };
+    all[0] = { ...all[0], submitted: true, restaurantConfirmed: true, confirmationVoided: false, rev: all[0].rev + 1, confirmation: { dropId: all[0].id, restaurant: all[0].restaurant, actor: "Operator", role: "operator", callerName: "Spice House", at: "2026-12-11T00:00:00.000Z", channel: "phone", fingerprint, offerVersion: fingerprint } };
     localStorage.setItem("hellodrop.drops.v1", JSON.stringify(all));
   }, fp);
   await releaseSaveLock(page);
