@@ -1,5 +1,6 @@
 /** Issue #75 - Drop create form (UC-011-013, UC-020, UC-205, UC-206). Tests carry [#75 RD-NN]. */
 import { test, expect, type Page } from "@playwright/test";
+import { offerFingerprint } from "../../lib/drops/gates";
 
 async function fill(page: Page, serves = "4") {
   await page.getByTestId("f-restaurant").fill("Spice House");
@@ -60,7 +61,7 @@ test("[#75 RD-05] changing portion or serves after confirmation voids it", async
   await fill(page);
   await page.getByTestId("save-draft").click();
   await page.getByTestId("confirm").click();
-  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
   await page.getByTestId("e-serves").selectOption("5");
   await expect(page.getByTestId("confirmation-state")).toContainText("voided");
   await page.getByTestId("confirm").click();
@@ -116,10 +117,10 @@ test("[#77 RD-02] two tabs keep each other's drafts; a stale edit is detected", 
   await page2.reload();
   await page2.getByTestId("open-review").first().click();
   await page2.getByTestId("confirm").click();
-  await expect(page2.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+  await expect(page2.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
   await page.getByTestId("e-serves").selectOption("5");
   await expect(page.getByTestId("conflict-notice")).toBeVisible();
-  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
 });
 
 test("[#77 RD-03] customer page is a labelled preview; a fresh browser sees Drop not found", async ({ page, browser }) => {
@@ -194,8 +195,8 @@ test("[#81 RD-03] storage events on: a mid-edit portion is not re-based onto ano
   await page.getByTestId("e-portion").fill("");
   await b.getByTestId("open-review").click();
   await b.getByTestId("confirm").click();
-  await expect(b.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
-  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed"); // A heard the storage event
+  await expect(b.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization"); // A heard the storage event
   await page.getByTestId("e-portion").fill("replacement portion");
   await expect(page.getByTestId("conflict-notice")).toBeVisible();
   await page.reload();
@@ -271,17 +272,17 @@ test("[#80 RD-05] price, regular price or quantity change after confirmation voi
   await page.getByTestId("save-draft").click();
   for (const [id, v] of [["e-price", "25.00"], ["e-regular", "31.00"], ["e-qty", "5"]] as const) {
     await page.getByTestId("confirm").click();
-    await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+    await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
     await page.getByTestId(id).fill(v);
     await expect(page.getByTestId("confirmation-state")).toContainText("voided");
   }
   await page.getByTestId("confirm").click();
-  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
   await page.getByTestId("e-price").fill("0");
   await expect(page.getByTestId("money-error")).toBeVisible();
   await page.getByTestId("e-qty").fill("0");
   await expect(page.getByTestId("qty-error")).toBeVisible();
-  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
   const d = (await storedAll(page))[0];
   expect([d.priceCents, d.maxQty]).toEqual([2500, 5]);
 });
@@ -326,14 +327,16 @@ test("[#85 RD-01] [#85 RD-02] [#87 RD-01] [#87 RD-02] a money edit queued behind
   await page.getByTestId("e-serves").selectOption("3"); // pending save, blocked on the lock
   await page.getByTestId("e-qty").fill("7"); // queued behind it; base captured now
   // the other tab confirms in between (written straight to storage while this tab's save is pending)
-  await b.evaluate(() => {
+  // Issue #147: a bare flag is no longer a confirmation, so the other tab writes a real confirmation record
+  const fp = offerFingerprint((await storedAll(b))[0] as never);
+  await b.evaluate((fingerprint) => {
     const all = JSON.parse(localStorage.getItem("hellodrop.drops.v1")!);
-    all[0] = { ...all[0], restaurantConfirmed: true, confirmationVoided: false, rev: all[0].rev + 1 };
+    all[0] = { ...all[0], restaurantConfirmed: true, confirmationVoided: false, rev: all[0].rev + 1, confirmation: { dropId: all[0].id, restaurant: all[0].restaurant, actor: "Spice House", at: "2026-12-11T00:00:00.000Z", channel: "board", fingerprint, offerVersion: fingerprint } };
     localStorage.setItem("hellodrop.drops.v1", JSON.stringify(all));
-  });
+  }, fp);
   await releaseSaveLock(page);
   await expect(page.getByTestId("conflict-notice")).toBeVisible();
-  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
   const d = (await storedAll(page))[0];
   expect([d.priceCents, d.maxQty, d.serves, d.restaurantConfirmed, d.rev]).toEqual([2400, 20, "4", true, 1]);
 });
@@ -342,7 +345,7 @@ test("[#85 RD-02] [#87 RD-01] [#87 RD-02] [#89 RD-05] the queued edit alone cann
   await fill(page);
   await page.getByTestId("save-draft").click();
   await page.getByTestId("confirm").click();
-  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
   const b = await context.newPage();
   await b.goto("/drops");
   await holdSaveLock(page);
@@ -455,8 +458,8 @@ test("[#89 RD-01] an unfinished price edit keeps its base: another tab's confirm
   await page.waitForTimeout(300); // let the queued handler finish and the queue drain
   await b.getByTestId("open-review").click();
   await b.getByTestId("confirm").click();
-  await expect(b.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
-  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed"); // storage event reached A
+  await expect(b.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization"); // storage event reached A
   await page.getByTestId("e-price").fill("31.00");
   await expect(page.getByTestId("conflict-notice")).toBeVisible();
   await page.reload();
@@ -477,7 +480,7 @@ test("[#89 RD-02] an H8-shaped draft (stored before the money fields) is complet
   await page.getByTestId("e-qty").fill("20");
   await expect.poll(async () => (await rawDrops(page))[0].maxQty).toBe(20);
   await page.getByTestId("confirm").click();
-  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
   await page.reload();
   const d = (await rawDrops(page))[0];
   expect([d.priceCents, d.regularPriceCents, d.maxQty, d.restaurantConfirmed, d.rev, d.id]).toEqual([2400, 3000, 20, true, 2, "h8"]);
@@ -645,8 +648,8 @@ test("[#92 RD-06] [#105 RD-13] an unfinished timing edit keeps its base after th
   await settled(page); // queue drains
   await b.getByTestId("open-review").click();
   await b.getByTestId("confirm").click();
-  await expect(b.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
-  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed"); // storage event reached A
+  await expect(b.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization"); // storage event reached A
   await page.getByTestId("e-pickup-end").fill("19:00"); // complete the field
   await expect(page.getByTestId("conflict-notice")).toBeVisible();
   await page.reload();
@@ -658,7 +661,7 @@ test("[#92 RD-07] changing the pickup window on a confirmed Drop voids the confi
   await fillTiming(page);
   await page.getByTestId("save-draft").click();
   await page.getByTestId("confirm").click();
-  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
   await page.getByTestId("e-pickup-end").fill("19:00");
   await expect(page.getByTestId("confirmation-state")).toContainText("voided");
   await page.reload();
@@ -797,7 +800,7 @@ test("[#105 RD-10] a valid window on the spring-forward day saves and confirms",
   await page.getByTestId("save-draft").click();
   await expect(page.getByTestId("drop-card")).toHaveCount(1);
   await page.getByTestId("confirm").click();
-  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
   await settled(page);
   expect(timingOf((await stored92(page))[0]).slice(0, 3)).toEqual(["2027-03-14", "03:30", "05:00"]);
 });
@@ -808,7 +811,7 @@ test("[#105 RD-11] a valid window on the fall-back day saves and confirms", asyn
   await page.getByTestId("save-draft").click();
   await expect(page.getByTestId("drop-card")).toHaveCount(1);
   await page.getByTestId("confirm").click();
-  await expect(page.getByTestId("confirmation-state")).toHaveText("Restaurant confirmed");
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
   await settled(page);
   expect(timingOf((await stored92(page))[0]).slice(0, 3)).toEqual(["2027-11-07", "01:30", "03:30"]);
 });
