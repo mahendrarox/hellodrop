@@ -708,6 +708,12 @@ jobs:
                 available, to explore the running app while investigating a
                 defect, but it is supplementary: the Playwright Test suite
                 is the gate.
+              - After `npm run validate:prepr` passes, run
+                `ISSUE_NUMBER=${{ steps.preflight.outputs.issue_number }} npm run validate:rd`.
+                It checks that every RD criterion of the Issue has a
+                passing test tagged `[#<issue number> RD-NN]` and names any
+                criterion that has none. Repair the tag and re-run both.
+                Never edit the `validate:prepr` definition in package.json.
               - Tag every test that proves an acceptance criterion RD-NN of
                 the Issue by putting `[#<issue number> RD-NN]` in its title.
                 Every criterion needs at least one such test.
