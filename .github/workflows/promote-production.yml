@@ -83,4 +83,5 @@ jobs:
         if: ${{ failure() }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh issue create --repo "${{ github.repository }}" --title "ALERT: production promotion not verified" --body "Promotion of ${DEPLOYMENT_ID:-unresolved} did not result in production serving main ${EXPECTED_COMMIT}. Consider instant rollback. ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          gh issue create --repo "${{ github.repository }}" --title "ALERT: production promotion not verified" --body "Promotion of ${DEPLOYMENT_ID:-unresolved} did not result in production serving main ${EXPECTED_COMMIT}. Consider instant rollback. ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

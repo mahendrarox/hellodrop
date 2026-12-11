@@ -32,4 +32,5 @@ jobs:
         if: ${{ failure() }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh issue create --repo "${{ github.repository }}" --title "ALERT: staging drift - not serving main HEAD" --body "Daily check failed for ${EXPECTED_COMMIT}. ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+        run: |
+          gh issue create --repo "${{ github.repository }}" --title "ALERT: staging drift - not serving main HEAD" --body "Daily check failed for ${EXPECTED_COMMIT}. ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
