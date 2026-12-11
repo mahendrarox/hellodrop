@@ -116,7 +116,7 @@ test("[#155 RD-37] a phone log without a caller name is refused in the UI", asyn
 
 /** The offer confirm page, opened from the link Studio shows for the draft. */
 async function openConfirmPage(page: Page, mutate?: (d: Record<string, any>) => void) {
-  const path = (await page.getByTestId("confirm-link").textContent())!.replace("Offer confirm link: ", "").trim();
+  const path = (await page.getByTestId("confirm-link").textContent())!.replace("Same-browser preview: ", "").trim();
   if (mutate) {
     await page.evaluate((m) => { const all = JSON.parse(localStorage.getItem("hellodrop.drops.v1")!); all[0] = { ...all[0], ...m }; localStorage.setItem("hellodrop.drops.v1", JSON.stringify(all)); }, (() => { const o: Record<string, any> = {}; mutate(o); return o; })());
   }
@@ -198,4 +198,76 @@ test("[#155 RD-64] authorization is recorded against the displayed revision", as
   await page.getByTestId("authorize").click();
   await expect(page.getByTestId("conflict-notice")).toHaveText("Cannot authorize: this offer changed since it was displayed.");
   expect((await stored(page))[0].authorization).toBeUndefined();
+});
+
+/** Issue #160: operator copy, store-read checks and form behaviour. */
+test("[#160 RD-01] the board labels the link a same-browser preview and no longer claims the restaurant confirms through it", async ({ page }) => {
+  await expect(page.getByTestId("confirm-link")).toContainText("Same-browser preview: /confirm?drop=");
+  await expect(page.getByTestId("preview-note")).toHaveText("This preview opens only in this browser; it does not work on another device.");
+  const text = (await page.locator("body").innerText()).toLowerCase();
+  expect(text).not.toContain("confirms in the app through the offer link");
+  expect(text).not.toContain("offer confirm link");
+});
+
+test("[#160 RD-02] the board states that restaurant confirmation is logged from a phone call, naming the caller", async ({ page }) => {
+  await expect(page.getByTestId("phone-log-note")).toHaveText("Restaurant confirmation is logged from the restaurant's phone call: enter the caller's name and log the call here. The restaurant cannot confirm through the preview link.");
+});
+
+test("[#160 RD-04] a stored confirmation with no role on the board channel does not show Confirmed", async ({ page }) => {
+  await phoneConfirm(page);
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
+  await page.evaluate(() => {
+    const all = JSON.parse(localStorage.getItem("hellodrop.drops.v1")!);
+    const { role: _r, callerName: _n, ...c } = all[0].confirmation;
+    all[0] = { ...all[0], confirmation: { ...c, channel: "board" } };
+    localStorage.setItem("hellodrop.drops.v1", JSON.stringify(all));
+  });
+  await page.reload();
+  await page.getByTestId("open-review").click();
+  await expect(page.getByTestId("confirmation-state")).toHaveText("Not yet confirmed by restaurant");
+});
+
+test("[#160 RD-08] caller name and reason stay in the form until the phone-log save resolves", async ({ page }) => {
+  await submit(page);
+  await page.evaluate(() => new Promise<void>((granted) => {
+    void navigator.locks.request("hellodrop.drops.lock", () => new Promise<void>((release) => {
+      (window as unknown as { __release: () => void }).__release = release;
+      granted();
+    }));
+  }));
+  await page.getByTestId("phone-caller").fill("Rosa Fuzzy");
+  await page.getByTestId("log-phone").click();
+  await expect(page.getByTestId("queue-state")).toHaveAttribute("data-pending", "1");
+  await expect(page.getByTestId("phone-caller")).toHaveValue("Rosa Fuzzy");
+  await page.evaluate(() => (window as unknown as { __release: () => void }).__release());
+  await expect(page.getByTestId("phone-caller")).toHaveValue("");
+  expect((await stored(page))[0].confirmation.callerName).toBe("Rosa Fuzzy");
+});
+
+test("[#160 RD-08] the decline reason also stays until the decline save resolves", async ({ page }) => {
+  await submit(page);
+  await page.evaluate(() => new Promise<void>((granted) => {
+    void navigator.locks.request("hellodrop.drops.lock", () => new Promise<void>((release) => {
+      (window as unknown as { __release: () => void }).__release = release;
+      granted();
+    }));
+  }));
+  await page.getByTestId("phone-caller").fill("Rosa Fuzzy");
+  await page.getByTestId("decline-reason").fill("Out of limes");
+  await page.getByTestId("log-phone-decline").click();
+  await expect(page.getByTestId("queue-state")).toHaveAttribute("data-pending", "1");
+  await expect(page.getByTestId("decline-reason")).toHaveValue("Out of limes");
+  await expect(page.getByTestId("phone-caller")).toHaveValue("Rosa Fuzzy");
+  await page.evaluate(() => (window as unknown as { __release: () => void }).__release());
+  await expect(page.getByTestId("decline-reason")).toHaveValue("");
+  await expect(page.getByTestId("phone-caller")).toHaveValue("");
+});
+
+test("[#160 RD-09] the preview page flags a stale v parameter, and not a current one", async ({ page }) => {
+  await openConfirmPage(page);
+  await expect(page.getByTestId("confirm-stale")).toHaveCount(0);
+  await page.evaluate(() => { const all = JSON.parse(localStorage.getItem("hellodrop.drops.v1")!); all[0] = { ...all[0], priceCents: 2500 }; localStorage.setItem("hellodrop.drops.v1", JSON.stringify(all)); });
+  await page.reload();
+  await expect(page.getByTestId("confirm-page")).toBeVisible();
+  await expect(page.getByTestId("confirm-stale")).toContainText("out of date");
 });

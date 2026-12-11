@@ -307,7 +307,7 @@ export function DropsView() {
               <div data-testid="submitted-state">{sel.submitted ? "Submitted to the restaurant for review" : "Not yet submitted to the restaurant"}</div>
               <button type="button" data-testid="submit-review" style={btn} onClick={() => void after(sel.id, (cur) => update(submitDrop(cur), cur))}>Submit for review</button>
               <div data-testid="phone-log" style={{ marginBottom: 8 }}>
-                <p style={{ margin: "4px 0" }}>Restaurant confirms or declines by phone — log the call here. The restaurant confirms in the app through the offer link.</p>
+                <p data-testid="phone-log-note" style={{ margin: "4px 0" }}>Restaurant confirmation is logged from the restaurant's phone call: enter the caller's name and log the call here. The restaurant cannot confirm through the preview link.</p>
                 <label>Caller name<input data-testid="phone-caller" style={field} value={callerName} onChange={(e) => { setCallerName(e.target.value); setPhoneError(""); }} /></label>
                 <label>Decline reason<input data-testid="decline-reason" style={field} value={declineReason} onChange={(e) => setDeclineReason(e.target.value)} /></label>
                 <button type="button" data-testid="log-phone" style={btn} onClick={() => {
@@ -320,22 +320,27 @@ export function DropsView() {
                   // time this runs (another tab, or this tab's own refresh), the confirmation is refused, never applied to newer data
                   const seen = sel;
                   const name = callerName;
-                  setCallerName(""); setPhoneError(""); // a stale name must not be reusable by accident
+                  setPhoneError("");
+                  // the name stays in the form until the save resolves; a successful save clears it so it cannot be reused by accident
                   void after(seen.id, async (cur) => {
                     if (cur.rev !== seen.rev) { setNote(seen.id, CONFLICT_NOTICE); return false; }
                     validateForConfirm(cur); // the record must be complete; the gate record itself is written below
-                    return update(recordConfirmation(cur, { actor: OPERATOR, role: "operator", channel: "phone", callerName: name, offerVersion: offerVersion(cur) }), cur);
+                    const ok = await update(recordConfirmation(cur, { actor: OPERATOR, role: "operator", channel: "phone", callerName: name, offerVersion: offerVersion(cur) }), cur);
+                    if (ok) setCallerName("");
+                    return ok;
                   });
                 }}>Log phone confirmation</button>
                 <button type="button" data-testid="log-phone-decline" style={btn} onClick={() => {
                   if (!callerName.trim()) { setPhoneError(MSG.phoneNameRequired); return; }
                   const name = callerName, reason = declineReason;
-                  setCallerName(""); setDeclineReason(""); setPhoneError("");
+                  setPhoneError("");
                   // Issue #151: recorded against the revision displayed at the click; if the offer moved on, refused and nothing recorded
                   const seen = sel;
                   void after(seen.id, async (cur) => {
                     if (cur.rev !== seen.rev) { setNote(seen.id, MSG.declineStale); return false; }
-                    return update(recordRejection(cur, { actor: OPERATOR, role: "operator", channel: "phone", callerName: name, reason }), cur, MSG.declineStale);
+                    const ok = await update(recordRejection(cur, { actor: OPERATOR, role: "operator", channel: "phone", callerName: name, reason }), cur, MSG.declineStale);
+                    if (ok) { setCallerName(""); setDeclineReason(""); } // cleared only once the save has resolved
+                    return ok;
                   });
                 }}>Log phone decline</button>
                 {phoneError && <div data-testid="phone-log-error" role="alert" style={{ color: "#b00020" }}>{phoneError}</div>}
@@ -353,7 +358,8 @@ export function DropsView() {
               <button type="button" data-testid="publish" style={btn} onClick={() => setPublishNote((n) => ({ ...n, [sel.id]: (() => { const c = publishCheck(sel); return c.ok ? "Both gates passed — ready to publish." : c.reason; })() }))}>Publish</button>
               {publishNote[sel.id] && <div data-testid="publish-status" role="status">{publishNote[sel.id]}</div>}
               <label>Operator note<input data-testid="operator-note" style={field} value={sel.operatorNote ?? ""} onChange={(e) => { const v = e.target.value; void after(sel.id, (cur) => update(editDrop(cur, { operatorNote: v }), cur)); }} /></label>
-              <div data-testid="confirm-link">Offer confirm link: {confirmLinkPath(sel)}</div>
+              <div data-testid="confirm-link">Same-browser preview: {confirmLinkPath(sel)}</div>
+              <p data-testid="preview-note" style={{ margin: "4px 0" }}>This preview opens only in this browser; it does not work on another device.</p>
             </section>
             <label>Edit portion<input data-testid="e-portion" style={field} value={portion} onChange={(e) => {
               const v = e.target.value;
