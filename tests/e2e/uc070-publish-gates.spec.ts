@@ -1,4 +1,4 @@
-/** Issue #151 - Marshall M1 publish gates, rendered proofs. Tests carry [#151 RD-NN]. */
+/** Issue #153 - Marshall M1 publish gates, rendered proofs. Tests carry [#153 RD-NN]. */
 import { test, expect, type Page } from "@playwright/test";
 import { phoneConfirm } from "./phone-confirm";
 
@@ -30,25 +30,25 @@ test.beforeEach(async ({ page }) => {
   await newDraft(page);
 });
 
-test("[#151 RD-06] a confirmed draft shows Confirmed — awaiting operator authorization", async ({ page }) => {
+test("[#153 RD-06] a confirmed draft shows Confirmed — awaiting operator authorization", async ({ page }) => {
   await phoneConfirm(page);
   await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
 });
 
-test("[#151 RD-09] publish before confirmation is blocked with the reason shown", async ({ page }) => {
+test("[#153 RD-09] publish before confirmation is blocked with the reason shown", async ({ page }) => {
   await submit(page);
   await page.getByTestId("publish").click();
   await expect(page.getByTestId("publish-status")).toHaveText("Cannot publish: awaiting restaurant confirmation.");
 });
 
-test("[#151 RD-10] publish before authorization is blocked with its own reason", async ({ page }) => {
+test("[#153 RD-10] publish before authorization is blocked with its own reason", async ({ page }) => {
   await phoneConfirm(page);
   await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
   await page.getByTestId("publish").click();
   await expect(page.getByTestId("publish-status")).toHaveText("Cannot publish: awaiting operator authorization.");
 });
 
-test("[#151 RD-16] a rejected draft shows rejected and cannot publish", async ({ page }) => {
+test("[#153 RD-16] a rejected draft shows rejected and cannot publish", async ({ page }) => {
   await page.getByTestId("phone-caller").fill("Fuzzy Owner");
   await page.getByTestId("decline-reason").fill("Wrong price");
   await page.getByTestId("log-phone-decline").click();
@@ -57,7 +57,7 @@ test("[#151 RD-16] a rejected draft shows rejected and cannot publish", async ({
   await expect(page.getByTestId("publish-status")).toHaveText("Cannot publish: this Drop was rejected.");
 });
 
-test("[#151 RD-33] no Studio control records a restaurant-actor confirmation", async ({ page }) => {
+test("[#153 RD-33] no Studio control records a restaurant-actor confirmation", async ({ page }) => {
   await expect(page.getByRole("button", { name: /restaurant confirmed|accept/i })).toHaveCount(0);
   await expect(page.getByTestId("confirm")).toHaveCount(0);
   // the only control that records a confirmation is the phone log, and it records the operator
@@ -69,7 +69,7 @@ test("[#151 RD-33] no Studio control records a restaurant-actor confirmation", a
   expect(c.channel).toBe("phone");
 });
 
-test("[#151 RD-34] no Studio control records a restaurant-actor decline", async ({ page }) => {
+test("[#153 RD-34] no Studio control records a restaurant-actor decline", async ({ page }) => {
   await expect(page.getByRole("button", { name: /decline/i })).toHaveText(["Log phone decline"]);
   await expect(page.getByTestId("decline")).toHaveCount(0);
   await page.getByTestId("phone-caller").fill("Fuzzy Owner");
@@ -80,7 +80,7 @@ test("[#151 RD-34] no Studio control records a restaurant-actor decline", async 
   expect(r.role).toBe("operator");
 });
 
-test("[#151 RD-35] a phone-logged confirmation in Studio is recorded correctly", async ({ page }) => {
+test("[#153 RD-35] a phone-logged confirmation in Studio is recorded correctly", async ({ page }) => {
   await phoneConfirm(page, "Rosa Fuzzy");
   await expect(page.getByTestId("gate-record")).toHaveText(/^Confirmed via phone — recorded by Operator \(operator\), caller Rosa Fuzzy at \d{4}-\d{2}-\d{2}T[\d:.]+Z$/);
   const c = (await stored(page))[0].confirmation;
@@ -92,7 +92,7 @@ test("[#151 RD-35] a phone-logged confirmation in Studio is recorded correctly",
   await expect(page.getByTestId("phone-caller")).toHaveValue(""); // a stale name cannot be reused by accident
 });
 
-test("[#151 RD-36] a phone-logged decline in Studio is recorded correctly", async ({ page }) => {
+test("[#153 RD-36] a phone-logged decline in Studio is recorded correctly", async ({ page }) => {
   await page.getByTestId("phone-caller").fill("Rosa Fuzzy");
   await page.getByTestId("decline-reason").fill("Out of limes");
   await page.getByTestId("log-phone-decline").click();
@@ -104,7 +104,7 @@ test("[#151 RD-36] a phone-logged decline in Studio is recorded correctly", asyn
   await expect(page.getByTestId("phone-caller")).toHaveValue("");
 });
 
-test("[#151 RD-37] a phone log without a caller name is refused in the UI", async ({ page }) => {
+test("[#153 RD-37] a phone log without a caller name is refused in the UI", async ({ page }) => {
   await submit(page);
   await page.getByTestId("log-phone").click();
   await expect(page.getByTestId("phone-log-error")).toHaveText("Enter the name of the person who confirmed or declined.");
@@ -125,31 +125,31 @@ async function openConfirmPage(page: Page, mutate?: (d: Record<string, any>) => 
 }
 const beforeButtons = async (page: Page, testid: string) => expect(await page.getByTestId(testid).evaluate((el) => el.compareDocumentPosition(document.querySelector('[data-testid="accept"]')!) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
 
-test("[#151 RD-43] the confirm page shows the exact price before Accept/Decline", async ({ page }) => {
+test("[#153 RD-43] the confirm page shows the exact price before Accept/Decline", async ({ page }) => {
   await openConfirmPage(page);
   await expect(page.getByTestId("price-selling")).toHaveText("Drop price $24.00");
   await beforeButtons(page, "price-selling");
 });
 
-test("[#151 RD-44] the confirm page shows the exact quantity before Accept/Decline", async ({ page }) => {
+test("[#153 RD-44] the confirm page shows the exact quantity before Accept/Decline", async ({ page }) => {
   await openConfirmPage(page);
   await expect(page.getByTestId("max-qty")).toHaveText("Limited to 20");
   await beforeButtons(page, "max-qty");
 });
 
-test("[#151 RD-45] the confirm page shows the pickup window before Accept/Decline", async ({ page }) => {
+test("[#153 RD-45] the confirm page shows the pickup window before Accept/Decline", async ({ page }) => {
   await openConfirmPage(page);
   await expect(page.getByTestId("timing-window")).toHaveText(/^Pickup 2026-12-17 17:00–19:00 \(.+\)$/);
   await beforeButtons(page, "timing-window");
 });
 
-test("[#151 RD-46] the confirm page shows serves before Accept/Decline", async ({ page }) => {
+test("[#153 RD-46] the confirm page shows serves before Accept/Decline", async ({ page }) => {
   await openConfirmPage(page);
   await expect(page.getByTestId("serves-pill")).toHaveText("Bundle · Serves 4");
   await beforeButtons(page, "serves-pill");
 });
 
-test("[#151 RD-47] the confirm page shows the video when the offer has one", async ({ page }) => {
+test("[#153 RD-47] the confirm page shows the video when the offer has one", async ({ page }) => {
   await openConfirmPage(page, (o) => { o.mediaKind = "video"; o.mediaUrl = "data:video/mp4;base64,AAAA"; });
   await expect(page.getByTestId("hero-media")).toHaveJSProperty("tagName", "VIDEO");
   await expect(page.getByTestId("hero-media")).toHaveAttribute("src", "data:video/mp4;base64,AAAA");
@@ -163,7 +163,7 @@ const changeBehindTheScenes = (page: Page) => page.evaluate(() => {
   localStorage.setItem("hellodrop.drops.v1", JSON.stringify(all));
 });
 
-test("[#151 RD-63] a phone decline is recorded against the displayed revision", async ({ page }) => {
+test("[#153 RD-63] a phone decline is recorded against the displayed revision", async ({ page }) => {
   await submit(page);
   await page.getByTestId("phone-caller").fill("Rosa Fuzzy");
   await page.getByTestId("decline-reason").fill("Wrong price");
@@ -173,7 +173,7 @@ test("[#151 RD-63] a phone decline is recorded against the displayed revision", 
   expect((await stored(page))[0].rejection).toBeUndefined();
 });
 
-test("[#151 RD-64] authorization is recorded against the displayed revision", async ({ page }) => {
+test("[#153 RD-64] authorization is recorded against the displayed revision", async ({ page }) => {
   await phoneConfirm(page);
   await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
   await changeBehindTheScenes(page);
