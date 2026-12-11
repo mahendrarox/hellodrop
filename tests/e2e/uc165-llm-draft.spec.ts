@@ -1,5 +1,6 @@
 /** Issue #127 (H11, UC-165-168) - LLM draft in the browser. Tests carry [#127 RD-NN]. */
 import { test, expect, type Page } from "@playwright/test";
+import { phoneConfirm, submitDraft } from "./phone-confirm";
 
 const KEY = "hellodrop.drops.v1";
 type Rec = { id: string; dishName: string; portion: string; mediaUrl: string; mediaKind: string; priceCents: number; maxQty: number; rev: number; restaurantConfirmed: boolean; published: boolean; offerCopy: string; description: string; pickupDate: string; pickupStart: string; pickupEnd: string };
@@ -168,10 +169,12 @@ test("[#127 RD-11] a date-only draft is refused at confirm with the exact notice
   await page.getByTestId("e-qty").fill("5");
   await settled(page);
   await expect.poll(async () => (await stored(page))[0].maxQty).toBe(5);
+  await submitDraft(page);
+  await settled(page);
   const before = (await stored(page))[0];
   // the stored portion, quantity and initial confirmation flag are asserted together before the click
   expect({ portion: before.portion, maxQty: before.maxQty, restaurantConfirmed: before.restaurantConfirmed }).toEqual({ portion: "Haleem", maxQty: 5, restaurantConfirmed: false });
-  await page.getByTestId("confirm").click();
+  await phoneConfirm(page);
   await expect(page.getByTestId("conflict-notice")).toHaveText("Fix the price, quantity and timing fields before confirming.");
   await settled(page);
   const after = (await stored(page))[0];
@@ -211,6 +214,8 @@ test("[#127 RD-08] without Web Locks every edit on the edit-save path shows the 
   await page.getByTestId("e-pickup-end").fill("19:00");
   await settled(page);
   await expect.poll(async () => { const r = (await stored(page))[0]; return [r.maxQty, r.pickupStart, r.pickupEnd]; }).toEqual([7, "17:00", "19:00"]);
+  await submitDraft(page); // submitted while locks exist; the confirmation below is what is refused
+  await settled(page);
   await page.addInitScript(() => { Object.defineProperty(Navigator.prototype, "locks", { get: () => undefined, configurable: true }); });
   // named edits (price, quantity, portion, timing, confirmation) and unlisted ones (regular price, serves, cutoff)
   const edits: Array<[string, (p: Page) => Promise<unknown>]> = [
@@ -218,7 +223,7 @@ test("[#127 RD-08] without Web Locks every edit on the edit-save path shows the 
     ["quantity", (p) => p.getByTestId("e-qty").fill("9")],
     ["portion", (p) => p.getByTestId("e-portion").fill("Big pot")],
     ["pickup start", (p) => p.getByTestId("e-pickup-start").fill("18:00")],
-    ["confirmation", (p) => p.getByTestId("confirm").click()],
+    ["confirmation", (p) => phoneConfirm(p)],
     ["regular price", (p) => p.getByTestId("e-regular").fill("15")],
     ["serves", (p) => p.getByTestId("e-serves").selectOption("4")],
     ["cutoff", async (p) => { await p.getByTestId("e-cutoff-date").fill("2026-12-10"); await p.getByTestId("e-cutoff-time").fill("12:00"); }],

@@ -1,3 +1,4 @@
+import { gateRecordError, offerFingerprint } from "../../lib/drops/gates";
 import { EMPTY_TIMING, PUBLISHED_REFUSAL, materialChanged, validateStored, PICKUP_TIMEZONE, TIMING_KEYS, moneyPatchErrors, servesError, timingErrors, type Drop } from "../../lib/drops/drop";
 
 export const DROPS_KEY = "hellodrop.drops.v1";
@@ -5,7 +6,9 @@ export const DROPS_KEY = "hellodrop.drops.v1";
 export function loadDrops(): Drop[] {
   try {
     const raw = JSON.parse(localStorage.getItem(DROPS_KEY) || "[]") as Drop[];
-    return raw.map((d) => ({ ...d, rev: d.rev ?? 0, mediaUrl: d.mediaUrl ?? "", mediaKind: d.mediaKind ?? "", priceCents: d.priceCents ?? 0, regularPriceCents: d.regularPriceCents ?? 0, maxQty: d.maxQty ?? 0, timezone: d.timezone ?? PICKUP_TIMEZONE, ...Object.fromEntries(TIMING_KEYS.map((k) => [k, d[k] ?? EMPTY_TIMING[k]])) }));
+    // a legacy draft carrying only the confirmed flag (no confirmation record) loads as not confirmed, so it can be
+    // submitted and edited without a material edit first; every other field is left exactly as stored
+    return raw.map((d) => (d.restaurantConfirmed === true && !d.confirmation ? { ...d, restaurantConfirmed: false } : d)).map((d) => ({ ...d, rev: d.rev ?? 0, mediaUrl: d.mediaUrl ?? "", mediaKind: d.mediaKind ?? "", priceCents: d.priceCents ?? 0, regularPriceCents: d.regularPriceCents ?? 0, maxQty: d.maxQty ?? 0, timezone: d.timezone ?? PICKUP_TIMEZONE, ...Object.fromEntries(TIMING_KEYS.map((k) => [k, d[k] ?? EMPTY_TIMING[k]])) }));
   } catch { return []; }
 }
 function write(all: Drop[]): void { localStorage.setItem(DROPS_KEY, JSON.stringify(all)); }
@@ -26,7 +29,7 @@ async function transaction<T>(fn: () => T): Promise<T> {
   return fn();
 }
 
-const SCALAR_KEYS = ["id", "restaurant", "dishName", "description", "offerCopy", "published", "portion", "dropType", "serves", "fulfillment_mode", "mediaUrl", "mediaKind", "priceCents", "regularPriceCents", "maxQty", "status", "restaurantConfirmed", "confirmationVoided", "rev", "timezone", ...TIMING_KEYS] as const;
+const SCALAR_KEYS = ["id", "restaurant", "dishName", "description", "offerCopy", "operatorNote", "submitted", "published", "portion", "dropType", "serves", "fulfillment_mode", "mediaUrl", "mediaKind", "priceCents", "regularPriceCents", "maxQty", "status", "restaurantConfirmed", "confirmationVoided", "rev", "timezone", ...TIMING_KEYS] as const;
 /**
  * The canonical record: the store's OWN plain copy of the permitted fields, each read from the caller's object exactly
  * once. Every check and every serialization works on this object, never on the caller's, so a getter cannot answer one
@@ -36,6 +39,7 @@ export function plainRecord(input: Drop): Drop {
   const src = input as unknown as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const k of SCALAR_KEYS) { const v = src[k]; if (v !== undefined) out[k] = v; }
+  for (const k of ["confirmation", "authorization", "rejection"] as const) { const v = src[k]; if (v && typeof v === "object") out[k] = { ...(v as object) }; } // Issue #147 gate records
   return out as unknown as Drop;
 }
 
@@ -48,6 +52,8 @@ function checkRecord(d: Drop): void {
   for (const v of [d.priceCents, d.regularPriceCents, d.maxQty]) if (v !== 0 && !(Number.isInteger(v) && v > 0)) throw new Error("Refused: money and quantity must be whole positive numbers");
   const terrs = timingErrors(d, { allowDateOnly: true }); // the store never persists a nonexistent time, whoever calls it
   if (Object.keys(terrs).length) throw new Error(Object.values(terrs).join("; "));
+  const gerr = gateRecordError(d); // Issue #149: gate records are validated on every write, whoever calls it
+  if (gerr) throw new Error(gerr);
   if (d.restaurantConfirmed) {
     const cerrs = validateStored(d); // no store entry point persists a confirmed record that confirmDrop would refuse
     if (Object.keys(cerrs).length) throw new Error(`Refused: a confirmed Drop must be complete. ${Object.values(cerrs).join("; ")}`);
@@ -115,8 +121,10 @@ export function saveDrop(nextOrBuild: Drop | (() => Drop | null), baseRev: numbe
     const serr = servesError(next.serves); if (serr) throw new Error(serr); // on the RESULTING record, every write
     const saved = { ...next, id: cur.id, rev: baseRev + 1 };
     // a material change (offer copy included) to an already-confirmed record voids the confirmation, whoever the caller is
-    if (cur.restaurantConfirmed && materialChanged(next, cur)) { saved.restaurantConfirmed = false; saved.confirmationVoided = true; }
+    if (cur.restaurantConfirmed && (materialChanged(next, cur) || offerFingerprint(next) !== offerFingerprint(cur))) { saved.restaurantConfirmed = false; saved.confirmationVoided = true; delete saved.confirmation; delete saved.authorization; }
     // the RESULTING record: a confirmed one must be complete (a date-only draft can never be saved as confirmed)
+    const gerr = gateRecordError(saved); // after the void rule: a stale confirmation on a changed offer is voided, a forged one is refused
+    if (gerr) throw new Error(gerr);
     if (saved.restaurantConfirmed) checkRecord(saved);
     write(all.map((x) => (x.id === saved.id ? saved : x)));
     return { ok: true, drop: saved };

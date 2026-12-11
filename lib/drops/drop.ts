@@ -1,3 +1,4 @@
+import { offerFingerprint } from "./gates";
 /** Issue #75 - Drop record, create-form rules (UC-011-013, UC-020, UC-205, UC-206, UC-704). */
 
 /** UC-704: pickup and dine-in only. Delivery is never a value. */
@@ -132,6 +133,12 @@ export type Drop = Timing & {
   offerCopy?: string;
   /** Issue #127 (RD-06): an LLM draft is written with this flag explicitly false; no draft-store write ever persists true. */
   published?: boolean;
+  /** Issue #147: gate state. Operator-only note; not part of the offer, so editing it never voids a confirmation. */
+  operatorNote?: string;
+  submitted?: boolean;
+  confirmation?: import("./gates").Confirmation;
+  authorization?: import("./gates").Authorization;
+  rejection?: import("./gates").Rejection;
   status: "draft"; // UC-020: unpublished. Publishing is out of scope (Marshall).
   restaurantConfirmed: boolean;
   confirmationVoided: boolean;
@@ -249,7 +256,7 @@ export function createDrop(i: DropInput): Drop {
 }
 
 /** UC-013 + Issue #80: a portion, serves, selling-price, regular-price or quantity change after restaurant confirmation voids the confirmation. */
-export function editDrop(d: Drop, patch: Partial<Pick<Drop, "portion" | "serves" | "dishName" | "description" | "offerCopy" | "priceCents" | "regularPriceCents" | "maxQty"> & Partial<Timing>>): Drop {
+export function editDrop(d: Drop, patch: Partial<Pick<Drop, "portion" | "serves" | "dishName" | "description" | "offerCopy" | "operatorNote" | "priceCents" | "regularPriceCents" | "maxQty"> & Partial<Timing>>): Drop {
   const next = { ...d, ...patch };
   if ((next as Drop).published === true) throw new Error(PUBLISHED_REFUSAL);
   // Only the money fields being changed are checked, so a draft stored before they existed stays editable
@@ -259,9 +266,11 @@ export function editDrop(d: Drop, patch: Partial<Pick<Drop, "portion" | "serves"
   if (TIMING_KEYS.some((k) => patch[k] !== undefined)) Object.assign(errs, timingErrors(next));
   if (Object.keys(errs).length) throw new Error(Object.values(errs).join("; "));
   const material = materialChanged(d, next);
-  if (material && d.restaurantConfirmed) {
+  if ((material || offerFingerprint(d) !== offerFingerprint(next)) && d.restaurantConfirmed) {
     next.restaurantConfirmed = false;
     next.confirmationVoided = true;
+    delete next.confirmation; // Issue #147: the old confirmation and any authorization on it are void
+    delete next.authorization;
   }
   return next;
 }
