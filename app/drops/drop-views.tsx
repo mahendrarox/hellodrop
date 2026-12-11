@@ -1,5 +1,6 @@
 "use client";
 import { resolveApprovedVideo, VIDEO_REF_RE } from "../../lib/hunter/llm-draft";
+import { gateLabel } from "../../lib/drops/gates";
 import { type Drop, PICKUP_TIMEZONE_LABEL, formatCents, savingCents, servingLabel } from "../../lib/drops/drop";
 
 /** A stored approved-video identifier is resolved to its playable asset; an uploaded data URL plays as is; an unresolvable identifier plays nothing. */
@@ -71,7 +72,7 @@ export function DropReview({ drop }: { drop: Drop }) {
       <Timing drop={drop} />
       <div data-testid="review-fulfillment">Fulfillment: {drop.fulfillment_mode}</div>
       <div data-testid="confirmation-state">
-        {drop.restaurantConfirmed ? "Restaurant confirmed" : drop.confirmationVoided ? "Confirmation voided: portion, serves, price, quantity, offer wording or timing changed" : "Not yet confirmed by restaurant"}
+        {!drop.restaurantConfirmed && !drop.rejection && drop.confirmationVoided ? "Confirmation voided: portion, serves, price, quantity, offer wording or timing changed" : gateLabel(drop)}
       </div>
     </section>
   );

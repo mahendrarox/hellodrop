@@ -1,3 +1,4 @@
+import { offerFingerprint } from "../../lib/drops/gates";
 import { EMPTY_TIMING, PUBLISHED_REFUSAL, materialChanged, validateStored, PICKUP_TIMEZONE, TIMING_KEYS, moneyPatchErrors, servesError, timingErrors, type Drop } from "../../lib/drops/drop";
 
 export const DROPS_KEY = "hellodrop.drops.v1";
@@ -26,7 +27,7 @@ async function transaction<T>(fn: () => T): Promise<T> {
   return fn();
 }
 
-const SCALAR_KEYS = ["id", "restaurant", "dishName", "description", "offerCopy", "published", "portion", "dropType", "serves", "fulfillment_mode", "mediaUrl", "mediaKind", "priceCents", "regularPriceCents", "maxQty", "status", "restaurantConfirmed", "confirmationVoided", "rev", "timezone", ...TIMING_KEYS] as const;
+const SCALAR_KEYS = ["id", "restaurant", "dishName", "description", "offerCopy", "operatorNote", "submitted", "published", "portion", "dropType", "serves", "fulfillment_mode", "mediaUrl", "mediaKind", "priceCents", "regularPriceCents", "maxQty", "status", "restaurantConfirmed", "confirmationVoided", "rev", "timezone", ...TIMING_KEYS] as const;
 /**
  * The canonical record: the store's OWN plain copy of the permitted fields, each read from the caller's object exactly
  * once. Every check and every serialization works on this object, never on the caller's, so a getter cannot answer one
@@ -36,6 +37,7 @@ export function plainRecord(input: Drop): Drop {
   const src = input as unknown as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const k of SCALAR_KEYS) { const v = src[k]; if (v !== undefined) out[k] = v; }
+  for (const k of ["confirmation", "authorization", "rejection"] as const) { const v = src[k]; if (v && typeof v === "object") out[k] = { ...(v as object) }; } // Issue #147 gate records
   return out as unknown as Drop;
 }
 
@@ -115,7 +117,7 @@ export function saveDrop(nextOrBuild: Drop | (() => Drop | null), baseRev: numbe
     const serr = servesError(next.serves); if (serr) throw new Error(serr); // on the RESULTING record, every write
     const saved = { ...next, id: cur.id, rev: baseRev + 1 };
     // a material change (offer copy included) to an already-confirmed record voids the confirmation, whoever the caller is
-    if (cur.restaurantConfirmed && materialChanged(next, cur)) { saved.restaurantConfirmed = false; saved.confirmationVoided = true; }
+    if (cur.restaurantConfirmed && (materialChanged(next, cur) || offerFingerprint(next) !== offerFingerprint(cur))) { saved.restaurantConfirmed = false; saved.confirmationVoided = true; delete saved.confirmation; delete saved.authorization; }
     // the RESULTING record: a confirmed one must be complete (a date-only draft can never be saved as confirmed)
     if (saved.restaurantConfirmed) checkRecord(saved);
     write(all.map((x) => (x.id === saved.id ? saved : x)));
