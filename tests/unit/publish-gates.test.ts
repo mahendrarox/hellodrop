@@ -1,4 +1,4 @@
-/** Issue #149 - Marshall M1 publish gates. Tests carry [#149 RD-NN]. */
+/** Issue #151 - Marshall M1 publish gates. Tests carry [#151 RD-NN]. */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createDrop, editDrop, type Drop } from "../../lib/drops/drop";
@@ -12,16 +12,16 @@ const gated = (d: Drop = fresh()) => authorizeDrop(board(d), "Mahendra");
 const blocked = (d: Drop, reason: string) => { const c = publishCheck(d); assert.deepEqual(c, { ok: false, reason }); assert.throws(() => publishDrop(d), { message: reason }); };
 
 describe("publish gates", () => {
-  it("[#149 RD-01] a submitted draft waits for restaurant confirmation and cannot publish", () => {
+  it("[#151 RD-01] a submitted draft waits for restaurant confirmation and cannot publish", () => {
     const d = fresh();
     assert.equal(d.submitted, true);
     assert.equal(gateLabel(d), "Not yet confirmed by restaurant");
     blocked(d, MSG.awaitingConfirmation);
   });
-  it("[#149 RD-02] a confirmation records the actor", () => {
+  it("[#151 RD-02] a confirmation records the actor", () => {
     assert.equal(board(fresh()).confirmation?.actor, "Fuzzy");
   });
-  it("[#149 RD-03] a confirmation records a server-assigned timestamp and ignores a client one", () => {
+  it("[#151 RD-03] a confirmation records a server-assigned timestamp and ignores a client one", () => {
     setGateClock(() => new Date("2026-12-11T10:00:00.000Z"));
     try {
       const d = fresh();
@@ -29,20 +29,20 @@ describe("publish gates", () => {
       assert.equal(c.confirmation?.at, "2026-12-11T10:00:00.000Z");
     } finally { setGateClock(null); }
   });
-  it("[#149 RD-04] a confirmation records the channel", () => {
+  it("[#151 RD-04] a confirmation records the channel", () => {
     const d = fresh();
     assert.equal(board(d).confirmation?.channel, "board");
     assert.equal(recordConfirmation(d, { actor: "Fuzzy", channel: "link", offerVersion: offerVersion(d) }).confirmation?.channel, "link");
     assert.equal(recordConfirmation(d, { actor: "Op", role: "operator", channel: "phone", callerName: "Fuzzy", offerVersion: offerVersion(d) }).confirmation?.channel, "phone");
   });
-  it("[#149 RD-05] a confirmation records the offer fingerprint", () => {
+  it("[#151 RD-05] a confirmation records the offer fingerprint", () => {
     const d = fresh();
     const fp = board(d).confirmation?.fingerprint;
     assert.match(fp ?? "", /^[0-9a-f]{16}$/);
     assert.equal(fp, offerVersion(d));
     assert.notEqual(fp, offerVersion({ ...d, priceCents: d.priceCents + 1 }));
   });
-  it("[#149 RD-07] operator authorization records who and when, and the Drop becomes publishable", () => {
+  it("[#151 RD-07] operator authorization records who and when, and the Drop becomes publishable", () => {
     setGateClock(() => new Date("2026-12-11T11:00:00.000Z"));
     try {
       const d = gated();
@@ -51,50 +51,50 @@ describe("publish gates", () => {
       assert.deepEqual(publishCheck(d), { ok: true });
     } finally { setGateClock(null); }
   });
-  it("[#149 RD-08] a Drop with confirmation and authorization publishes", () => {
+  it("[#151 RD-08] a Drop with confirmation and authorization publishes", () => {
     assert.equal(publishDrop(gated()).published, true);
   });
-  it("[#149 RD-11] authorization before confirmation is refused and not recorded", () => {
+  it("[#151 RD-11] authorization before confirmation is refused and not recorded", () => {
     const d = fresh();
     assert.throws(() => authorizeDrop(d, "Mahendra"), { message: "Refused: the restaurant has not confirmed this offer" });
     assert.equal(d.authorization, undefined);
   });
-  it("[#149 RD-12] an offer change after authorization voids the authorization", () => {
+  it("[#151 RD-12] an offer change after authorization voids the authorization", () => {
     const d = editDrop(gated(), { priceCents: 2500 });
     assert.equal(d.authorization, undefined);
     assert.equal(d.confirmation, undefined);
     blocked(d, MSG.awaitingConfirmation);
   });
-  it("[#149 RD-13] a rejected-then-corrected draft needs a fresh confirmation", () => {
+  it("[#151 RD-13] a rejected-then-corrected draft needs a fresh confirmation", () => {
     const rejected = recordRejection(board(fresh()), { actor: "Fuzzy", channel: "board", reason: "Wrong price" });
     const corrected = submitDrop(editDrop(rejected, { priceCents: 2200 }));
     assert.equal(validConfirmation(corrected), null);
     blocked(corrected, MSG.awaitingConfirmation);
     assert.equal(publishDrop(authorizeDrop(board(corrected), "Mahendra")).published, true);
   });
-  it("[#149 RD-14] an accept against an old offer version does not confirm the changed offer", () => {
+  it("[#151 RD-14] an accept against an old offer version does not confirm the changed offer", () => {
     const d = fresh();
     const oldVersion = offerVersion(d);
     const changed = editDrop(d, { priceCents: 2500 });
     assert.throws(() => recordConfirmation(changed, { actor: "Fuzzy", channel: "link", offerVersion: oldVersion }), { message: "Refused: this accept is for an older version of the offer" });
     blocked(changed, MSG.awaitingConfirmation);
   });
-  it("[#149 RD-15] a rejection records the reason as given", () => {
+  it("[#151 RD-15] a rejection records the reason as given", () => {
     const r = recordRejection(fresh(), { actor: "Fuzzy", channel: "board", reason: "Price is too low" });
     assert.equal(r.rejection?.reason, "Price is too low");
     assert.throws(() => recordRejection(fresh(), { actor: "Fuzzy", channel: "board", reason: "  " }), { message: "Refused: a decline needs a reason" });
   });
-  it("[#149 RD-17] an accept with no actor is rejected and not recorded", () => {
+  it("[#151 RD-17] an accept with no actor is rejected and not recorded", () => {
     const d = fresh();
     assert.throws(() => recordConfirmation(d, { actor: " ", channel: "board", offerVersion: offerVersion(d) }), { message: "Refused: an accept with no actor is not an accept" });
     assert.equal(d.confirmation, undefined);
   });
-  it("[#149 RD-18] an accept with no offer version is rejected and not recorded", () => {
+  it("[#151 RD-18] an accept with no offer version is rejected and not recorded", () => {
     const d = fresh();
     assert.throws(() => recordConfirmation(d, { actor: "Fuzzy", channel: "link", offerVersion: "" }), { message: "Refused: an accept with no offer version is not an accept" });
     assert.equal(d.confirmation, undefined);
   });
-  it("[#149 RD-19] loading the confirm link records nothing", () => {
+  it("[#151 RD-19] loading the confirm link records nothing", () => {
     const d = fresh();
     const before = JSON.stringify(d);
     const view = openConfirmLink(d, offerVersion(d));
@@ -103,37 +103,37 @@ describe("publish gates", () => {
     assert.equal(validConfirmation(d), null);
     assert.equal(openConfirmLink(d, null).valid, false);
   });
-  it("[#149 RD-20] confirmation via the offer link is recorded with actor, timestamp, channel and fingerprint", () => {
+  it("[#151 RD-20] confirmation via the offer link is recorded with actor, timestamp, channel and fingerprint", () => {
     const d = fresh();
     const c = recordConfirmation(d, { actor: "Fuzzy", channel: "link", offerVersion: offerVersion(d) }).confirmation!;
     assert.deepEqual([c.actor, c.channel, c.fingerprint], ["Fuzzy", "link", offerVersion(d)]);
     assert.ok(!Number.isNaN(Date.parse(c.at)));
   });
-  it("[#149 RD-21] confirmation via the Studio board is recorded with actor, timestamp, channel and fingerprint", () => {
+  it("[#151 RD-21] confirmation via the Studio board is recorded with actor, timestamp, channel and fingerprint", () => {
     const d = fresh();
     const c = board(d).confirmation!;
     assert.deepEqual([c.actor, c.channel, c.fingerprint], ["Fuzzy", "board", offerVersion(d)]);
     assert.ok(!Number.isNaN(Date.parse(c.at)));
   });
-  it("[#149 RD-22] a phone confirmation logged by the operator records the operator and the caller separately", () => {
+  it("[#151 RD-22] a phone confirmation logged by the operator records the operator and the caller separately", () => {
     const d = fresh();
     const c = recordConfirmation(d, { actor: "Mahendra", role: "operator", channel: "phone", callerName: "Fuzzy Owner", offerVersion: offerVersion(d) }).confirmation!;
     assert.deepEqual([c.actor, c.callerName, c.channel, c.fingerprint], ["Mahendra", "Fuzzy Owner", "phone", offerVersion(d)]);
     assert.ok(!Number.isNaN(Date.parse(c.at)));
   });
-  it("[#149 RD-23] a decline via the confirm link records the reason as given", () => {
+  it("[#151 RD-23] a decline via the confirm link records the reason as given", () => {
     const r = recordRejection(fresh(), { actor: "Fuzzy", channel: "link", reason: "Too many tacos" }).rejection!;
     assert.deepEqual([r.channel, r.reason], ["link", "Too many tacos"]);
   });
-  it("[#149 RD-24] a decline via the Studio board records the reason as given", () => {
+  it("[#151 RD-24] a decline via the Studio board records the reason as given", () => {
     const r = recordRejection(fresh(), { actor: "Fuzzy", channel: "board", reason: "Wrong pickup time" }).rejection!;
     assert.deepEqual([r.channel, r.reason], ["board", "Wrong pickup time"]);
   });
-  it("[#149 RD-25] a decline logged by phone records the reason as given", () => {
+  it("[#151 RD-25] a decline logged by phone records the reason as given", () => {
     const r = recordRejection(fresh(), { actor: "Mahendra", role: "operator", channel: "phone", callerName: "Fuzzy Owner", reason: "Out of limes" }).rejection!;
     assert.deepEqual([r.channel, r.reason, r.callerName], ["phone", "Out of limes", "Fuzzy Owner"]);
   });
-  it("[#149 RD-26] an operator can record a restaurant confirmation only as the phone-logged type", () => {
+  it("[#151 RD-26] an operator can record a restaurant confirmation only as the phone-logged type", () => {
     const d = fresh();
     const op = { actor: "Mahendra", role: "operator" as const, offerVersion: offerVersion(d) };
     assert.throws(() => recordConfirmation(d, { ...op, channel: "link", callerName: "F" }), { message: "Refused: an operator can record a restaurant confirmation only as a phone-logged one" });
@@ -146,15 +146,15 @@ describe("publish gates", () => {
     const changed = { ...d, ...change };
     blocked(changed, MSG.awaitingConfirmation);
   };
-  it("[#149 RD-27] publish is blocked when the price differs from the confirmed fingerprint", () => staleBlocked({ priceCents: 9999 }));
-  it("[#149 RD-28] publish is blocked when the quantity differs from the confirmed fingerprint", () => staleBlocked({ maxQty: 5 }));
-  it("[#149 RD-29] publish is blocked when the pickup window differs from the confirmed fingerprint", () => staleBlocked({ pickupEnd: "20:00" }));
-  it("[#149 RD-30] publish is blocked when the video differs from the confirmed fingerprint", () => staleBlocked({ mediaUrl: "data:video/mp4;base64,BBB" }));
-  it("[#149 RD-31] publish is blocked when the dish/portion differs from the confirmed fingerprint", () => {
+  it("[#151 RD-27] publish is blocked when the price differs from the confirmed fingerprint", () => staleBlocked({ priceCents: 9999 }));
+  it("[#151 RD-28] publish is blocked when the quantity differs from the confirmed fingerprint", () => staleBlocked({ maxQty: 5 }));
+  it("[#151 RD-29] publish is blocked when the pickup window differs from the confirmed fingerprint", () => staleBlocked({ pickupEnd: "20:00" }));
+  it("[#151 RD-30] publish is blocked when the video differs from the confirmed fingerprint", () => staleBlocked({ mediaUrl: "data:video/mp4;base64,BBB" }));
+  it("[#151 RD-31] publish is blocked when the dish/portion differs from the confirmed fingerprint", () => {
     staleBlocked({ portion: "6 tacos" });
     staleBlocked({ dishName: "Other Box" });
   });
-  it("[#149 RD-32] an edit to a non-fingerprinted field leaves the confirmation intact", () => {
+  it("[#151 RD-32] an edit to a non-fingerprinted field leaves the confirmation intact", () => {
     const d = editDrop(gated(), { operatorNote: "Call before pickup" });
     assert.equal(d.operatorNote, "Call before pickup");
     assert.deepEqual(publishCheck(d), { ok: true });
@@ -166,17 +166,17 @@ describe("publish gates", () => {
     assert.equal(gateLabel(board(fresh())), STATE_LABEL.confirmed);
   });
 
-  // ---- Issue #149 repair criteria (record / store level) ----
+  // ---- Issue #151 repair criteria (record / store level) ----
   const unsubmitted = (): Drop => createDrop(base);
-  it("[#149 RD-48] confirmation is refused when the Drop was not submitted", () => {
+  it("[#151 RD-48] confirmation is refused when the Drop was not submitted", () => {
     const d = unsubmitted();
     assert.throws(() => recordConfirmation(d, { actor: "Fuzzy", channel: "link", offerVersion: offerVersion(d) }), { message: "Cannot confirm: this Drop has not been submitted to the restaurant." });
     assert.equal(d.confirmation, undefined);
   });
-  it("[#149 RD-49] authorization is refused when the Drop was not submitted", () => {
+  it("[#151 RD-49] authorization is refused when the Drop was not submitted", () => {
     assert.throws(() => authorizeDrop(unsubmitted(), "Mahendra"), { message: "Cannot authorize: this Drop has not been submitted to the restaurant." });
   });
-  it("[#149 RD-50] publish is refused when the Drop was not submitted", () => {
+  it("[#151 RD-50] publish is refused when the Drop was not submitted", () => {
     const reason = "Cannot publish: this Drop has not been submitted to the restaurant.";
     assert.deepEqual(publishCheck(unsubmitted()), { ok: false, reason });
     assert.throws(() => publishDrop(unsubmitted()), { message: reason });
@@ -185,15 +185,15 @@ describe("publish gates", () => {
     const d = { ...gated(), ...change };
     assert.deepEqual(publishCheck(d), { ok: false, reason: MSG.awaitingConfirmation });
   };
-  it("[#149 RD-51] a regular-price change after confirmation blocks publish", () => staleFields({ regularPriceCents: 3100 }));
-  it("[#149 RD-52] a serves change after confirmation blocks publish", () => staleFields({ serves: "5" }));
-  it("[#149 RD-53] a cutoff change after confirmation blocks publish", () => {
+  it("[#151 RD-51] a regular-price change after confirmation blocks publish", () => staleFields({ regularPriceCents: 3100 }));
+  it("[#151 RD-52] a serves change after confirmation blocks publish", () => staleFields({ serves: "5" }));
+  it("[#151 RD-53] a cutoff change after confirmation blocks publish", () => {
     staleFields({ cutoffDate: "2026-12-16", cutoffTime: "20:00" });
     staleFields({ cutoffTime: "21:00" });
   });
 });
 
-describe("the store validates gate records on every write (Issue #149)", () => {
+describe("the store validates gate records on every write (Issue #151)", () => {
   const mem = new Map<string, string>();
   const KEY = "hellodrop.drops.v1";
   const reset = () => {
@@ -213,32 +213,69 @@ describe("the store validates gate records on every write (Issue #149)", () => {
     assert.equal(mem.get(KEY), before, "nothing is persisted");
   };
   const submitted = () => fresh();
-  it("[#149 RD-38] the store refuses a forged confirmation at save", async () => {
+  it("[#151 RD-38] the store refuses a forged confirmation at save", async () => {
     const d = board(submitted());
     const forged = { ...d, confirmation: { ...d.confirmation!, role: "operator" as const, channel: "phone" as const, callerName: "X", fingerprint: "0000000000000000" } };
     await refused(forged, "Cannot save: the confirmation does not match this offer.");
   });
-  it("[#149 RD-39] the store refuses authorization without a valid confirmation at save", async () => {
+  it("[#151 RD-39] the store refuses authorization without a valid confirmation at save", async () => {
     const d = gated();
     const { confirmation: _c, ...noConfirmation } = d;
     await refused({ ...noConfirmation, restaurantConfirmed: false }, "Cannot save: authorization without a valid restaurant confirmation.");
   });
-  it("[#149 RD-40] the store refuses a board/phone confirmation recorded as the restaurant at save", async () => {
+  it("[#151 RD-40] the store refuses a board/phone confirmation recorded as the restaurant at save", async () => {
     const msg = "Cannot save: an operator-recorded confirmation must be phone-logged with the caller's name.";
     const d = submitted();
     await refused(board(d), msg);
     const asPhone = recordConfirmation(d, { actor: "Op", role: "operator", channel: "phone", callerName: "Fuzzy", offerVersion: offerVersion(d) });
     await refused({ ...asPhone, confirmation: { ...asPhone.confirmation!, role: "restaurant" } }, msg);
   });
-  it("[#149 RD-41] the store refuses a phone confirmation with no caller name at save", async () => {
+  it("[#151 RD-41] the store refuses a phone confirmation with no caller name at save", async () => {
     const d = submitted();
     const phone = recordConfirmation(d, { actor: "Op", role: "operator", channel: "phone", callerName: "Fuzzy", offerVersion: offerVersion(d) });
     const { callerName: _n, ...noName } = phone.confirmation!;
     await refused({ ...phone, confirmation: noName }, "Cannot save: an operator-recorded confirmation must be phone-logged with the caller's name.");
   });
-  it("[#149 RD-42] the store refuses a decline record missing its reason at save", async () => {
+  it("[#151 RD-42] the store refuses a decline record missing its reason at save", async () => {
     const r = recordRejection(submitted(), { actor: "Op", role: "operator", channel: "phone", callerName: "Fuzzy", reason: "Wrong price" });
     await refused({ ...r, rejection: { ...r.rejection!, reason: "" } }, "Cannot save: the decline record is missing its reason.");
+  });
+  const INVALID = "Cannot save: the gate records on this Drop do not validate.";
+  const link = (d: Drop) => recordConfirmation(d, { actor: "Fuzzy", channel: "link", offerVersion: offerVersion(d) });
+  const withConf = (d: Drop, patch: Record<string, unknown>) => ({ ...d, confirmation: { ...d.confirmation!, ...patch } }) as Drop;
+  it("[#151 RD-54] the store refuses confirmation, authorization and rejection coexisting at save", async () => {
+    const d = authorizeDrop(link(submitted()), "Mahendra");
+    await refused({ ...d, rejection: { dropId: d.id, restaurant: d.restaurant, actor: "Fuzzy", at: new Date().toISOString(), channel: "link", role: "restaurant", reason: "No" } }, INVALID);
+  });
+  it("[#151 RD-55] the store refuses gate records on a never-submitted Drop at save", async () => {
+    const d = link(submitted());
+    await refused({ ...d, submitted: false }, INVALID);
+    await refused({ ...authorizeDrop(d, "Mahendra"), submitted: false }, INVALID);
+  });
+  it("[#151 RD-56] the store refuses a link confirmation with an empty actor at save", async () => {
+    await refused(withConf(link(submitted()), { actor: "  " }), INVALID);
+  });
+  it("[#151 RD-57] the store refuses an authorization with an empty actor at save", async () => {
+    const d = authorizeDrop(link(submitted()), "Mahendra");
+    await refused({ ...d, authorization: { ...d.authorization!, actor: "" } }, INVALID);
+  });
+  it("[#151 RD-58] the store refuses a gate record for a different Drop at save", async () => {
+    await refused(withConf(link(submitted()), { dropId: "other-drop" }), INVALID);
+  });
+  it("[#151 RD-59] the store refuses a gate record for a different restaurant at save", async () => {
+    await refused(withConf(link(submitted()), { restaurant: "Somewhere Else" }), INVALID);
+  });
+  it("[#151 RD-60] the store refuses a gate record stamped with a stale offer version at save", async () => {
+    await refused(withConf(link(submitted()), { offerVersion: "0000000000000000" }), INVALID);
+  });
+  it("[#151 RD-61] the store refuses a gate record with an invalid role or channel at save", async () => {
+    await refused(withConf(link(submitted()), { role: "admin" }), INVALID);
+    await refused(withConf(link(submitted()), { channel: "sms" }), INVALID);
+  });
+  it("[#151 RD-62] the store refuses a gate record with a missing or invalid timestamp at save", async () => {
+    await refused(withConf(link(submitted()), { at: "not a date" }), INVALID);
+    const { at: _at, ...noAt } = link(submitted()).confirmation!;
+    await refused({ ...link(submitted()), confirmation: noAt as never }, INVALID);
   });
   it("a valid link confirmation and a valid phone confirmation do save", async () => {
     reset();

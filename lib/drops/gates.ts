@@ -35,6 +35,9 @@ export const MSG = {
   saveAuthNoConfirmation: "Cannot save: authorization without a valid restaurant confirmation.",
   saveOperatorRecorded: "Cannot save: an operator-recorded confirmation must be phone-logged with the caller's name.",
   saveDeclineNoReason: "Cannot save: the decline record is missing its reason.",
+  saveGateInvalid: "Cannot save: the gate records on this Drop do not validate.",
+  declineStale: "Cannot record the decline: this offer changed since it was displayed.",
+  authorizeStale: "Cannot authorize: this offer changed since it was displayed.",
   phoneNameRequired: "Enter the name of the person who confirmed or declined.",
 } as const;
 export const STATE_LABEL = {
@@ -172,11 +175,46 @@ export function openConfirmLink(d: Drop | undefined, version: string | null): { 
 }
 export function confirmLinkPath(d: Drop): string { return `/confirm?drop=${encodeURIComponent(d.id)}&v=${offerVersion(d)}`; }
 
+const ROLES = ["restaurant", "operator"];
+const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+const validTime = (v: unknown): boolean => typeof v === "string" && v.trim() !== "" && !Number.isNaN(Date.parse(v));
+
+/**
+ * The invariant: a gate record persists only if the gate functions could have produced it on this Drop.
+ * Whole-record shape and cross-field consistency; the specific refusals (forged fingerprint, operator-recorded
+ * rules, missing decline reason) are judged after it, in gateRecordError.
+ */
+function gateShapeValid(d: Drop): boolean {
+  const c = d.confirmation, a = d.authorization, r = d.rejection;
+  // a rejection voids both gates and a rejected draft cannot be confirmed or authorized: the three never coexist
+  if (r && (c || a)) return false;
+  // confirming and authorizing both need the Drop to have been submitted (UC-061)
+  if ((c || a) && d.submitted !== true) return false;
+  // the gate functions set the confirmed flag together with the confirmation
+  if (c && d.restaurantConfirmed !== true) return false;
+  for (const g of [c, r]) {
+    if (!g) continue;
+    if (typeof g !== "object") return false;
+    if (g.dropId !== d.id) return false;
+    if (g.restaurant !== d.restaurant) return false;
+    if (!nonEmpty(g.actor)) return false;
+    if (!ROLES.includes(g.role)) return false;
+    if (!(CONFIRM_CHANNELS as readonly string[]).includes(g.channel)) return false;
+    if (!validTime(g.at)) return false;
+  }
+  if (c && c.offerVersion !== offerVersion(d)) return false;
+  if (a) {
+    if (typeof a !== "object" || !nonEmpty(a.actor) || !validTime(a.at) || !nonEmpty(a.fingerprint)) return false;
+  }
+  return true;
+}
+
 /**
  * Store-level check on every write, whoever calls it: a gate record that could not have come from the gate
  * functions is refused, so a forged or hand-built record never persists. Returns the refusal, or null.
  */
 export function gateRecordError(d: Drop): string | null {
+  if (!gateShapeValid(d)) return MSG.saveGateInvalid;
   const c = d.confirmation;
   if (c) {
     if (c.fingerprint !== offerFingerprint(d)) return MSG.saveForged;

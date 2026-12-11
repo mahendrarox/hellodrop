@@ -201,7 +201,7 @@ export function DropsView() {
     setMediaName("");
   }
   /** Persist one record against the revision this tab last saw; on conflict, keep a notice for THAT record and show what is stored. */
-  async function persist(d: Drop | (() => Drop | null), base: Drop, id = base.id): Promise<Drop | null> {
+  async function persist(d: Drop | (() => Drop | null), base: Drop, id = base.id, conflictMsg = CONFLICT_NOTICE): Promise<Drop | null> {
     let r: Awaited<ReturnType<typeof saveDrop>>;
     try { r = await saveDrop(d, base.rev, id); }
     catch (e) {
@@ -212,11 +212,11 @@ export function DropsView() {
     }
     show(loadDrops());
     if (r.ok) { setNote(id, ""); return r.drop; }
-    setNote(id, CONFLICT_NOTICE);
+    setNote(id, conflictMsg);
     if (selectedRef.current === id) { setPortionDraft(null); setMoneyDraft({}); setEditBase(null); }
     return null;
   }
-  async function update(d: Drop, base: Drop) { return (await persist(d, base)) !== null; }
+  async function update(d: Drop, base: Drop, conflictMsg = CONFLICT_NOTICE) { return (await persist(d, base, base.id, conflictMsg)) !== null; }
   /** Queues an action behind this tab's own in-flight save, handing it the record as now displayed. */
   function after(id: string, fn: (cur: Drop) => Promise<boolean>): Promise<boolean> {
     setPendingCount((n) => n + 1);
@@ -331,14 +331,25 @@ export function DropsView() {
                   if (!callerName.trim()) { setPhoneError(MSG.phoneNameRequired); return; }
                   const name = callerName, reason = declineReason;
                   setCallerName(""); setDeclineReason(""); setPhoneError("");
-                  void after(sel.id, (cur) => update(recordRejection(cur, { actor: OPERATOR, role: "operator", channel: "phone", callerName: name, reason }), cur));
+                  // Issue #151: recorded against the revision displayed at the click; if the offer moved on, refused and nothing recorded
+                  const seen = sel;
+                  void after(seen.id, async (cur) => {
+                    if (cur.rev !== seen.rev) { setNote(seen.id, MSG.declineStale); return false; }
+                    return update(recordRejection(cur, { actor: OPERATOR, role: "operator", channel: "phone", callerName: name, reason }), cur, MSG.declineStale);
+                  });
                 }}>Log phone decline</button>
                 {phoneError && <div data-testid="phone-log-error" role="alert" style={{ color: "#b00020" }}>{phoneError}</div>}
               </div>
               {(sel.confirmation || sel.rejection) && (() => { const r = sel.rejection ?? sel.confirmation!; return (
                 <div data-testid="gate-record">{sel.rejection ? "Declined" : "Confirmed"} via {r.channel} — recorded by {r.actor} ({r.role}){r.callerName ? `, caller ${r.callerName}` : ""}{sel.rejection ? `, reason: ${sel.rejection.reason}` : ""} at {r.at}</div>
               ); })()}
-              <button type="button" data-testid="authorize" style={btn} onClick={() => void after(sel.id, async (cur) => update(authorizeDrop(cur, OPERATOR), cur))}>Authorize publish</button>
+              <button type="button" data-testid="authorize" style={btn} onClick={() => {
+                const seen = sel; // Issue #151: authorize the revision displayed at the click, never a newer one
+                void after(seen.id, async (cur) => {
+                  if (cur.rev !== seen.rev) { setNote(seen.id, MSG.authorizeStale); return false; }
+                  return update(authorizeDrop(cur, OPERATOR), cur, MSG.authorizeStale);
+                });
+              }}>Authorize publish</button>
               <button type="button" data-testid="publish" style={btn} onClick={() => setPublishNote((n) => ({ ...n, [sel.id]: (() => { const c = publishCheck(sel); return c.ok ? "Both gates passed — ready to publish." : c.reason; })() }))}>Publish</button>
               {publishNote[sel.id] && <div data-testid="publish-status" role="status">{publishNote[sel.id]}</div>}
               <label>Operator note<input data-testid="operator-note" style={field} value={sel.operatorNote ?? ""} onChange={(e) => { const v = e.target.value; void after(sel.id, (cur) => update(editDrop(cur, { operatorNote: v }), cur)); }} /></label>
