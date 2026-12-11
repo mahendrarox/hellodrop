@@ -148,8 +148,8 @@ export function authorizeDrop(d: Drop, actor: string): Drop {
 export type PublishCheck = { ok: true } | { ok: false; reason: string };
 /** UC-070: publish is blocked until every approval condition holds, judged on the offer as it is now. */
 export function publishCheck(d: Drop): PublishCheck {
-  // a voided flag beside gate records is a contradiction the gate functions never produce: refuse, never ok
-  if (d.confirmationVoided === true && (d.confirmation || d.authorization || d.rejection)) return { ok: false, reason: MSG.publishGateInvalid };
+  // publish is the last gate and the read path is unvalidated: judge the complete gate records here, not the store's word
+  if (!gateRecordsWellFormed(d)) return { ok: false, reason: MSG.publishGateInvalid };
   if (d.rejection) return { ok: false, reason: MSG.rejected };
   if (!d.submitted) return { ok: false, reason: MSG.notSubmittedPublish };
   if (!validConfirmation(d)) return { ok: false, reason: MSG.awaitingConfirmation };
@@ -181,14 +181,31 @@ export function confirmLinkPath(d: Drop): string { return `/confirm?drop=${encod
 const ROLES = ["restaurant", "operator"];
 const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 const validTime = (v: unknown): boolean => typeof v === "string" && v.trim() !== "" && !Number.isNaN(Date.parse(v));
+const isBool = (v: unknown): boolean => v === undefined || typeof v === "boolean";
+
+/**
+ * The ONE role/channel/caller rule for every gate record that persists (confirmation and rejection alike):
+ * an operator records a restaurant gate by phone, with the caller's name; a restaurant record comes over the
+ * confirm link and never carries a caller name. The board channel is valid for neither at save (it stays
+ * record-level in the gate functions until restaurant auth exists).
+ */
+function roleChannelCallerOk(g: { role: unknown; channel: unknown; callerName?: unknown }): boolean {
+  if (g.callerName !== undefined && typeof g.callerName !== "string") return false;
+  if (g.role === "operator") return g.channel === "phone" && nonEmpty(g.callerName);
+  if (g.role === "restaurant") return g.channel === "link" && g.callerName === undefined;
+  return false;
+}
 
 /**
  * The invariant: a gate record persists only if the gate functions could have produced it on this Drop.
- * Whole-record shape and cross-field consistency; the specific refusals (forged fingerprint, operator-recorded
- * rules, missing decline reason) are judged after it, in gateRecordError.
+ * Whole-record shape and cross-field consistency (not the role/channel/caller rule and not the specific refusals,
+ * which are judged after it). `onOffer` also binds the records to the offer as it is now; publishCheck leaves that
+ * to its own fingerprint comparison so a changed offer reads "awaiting confirmation", not "malformed".
  */
-function gateShapeValid(d: Drop): boolean {
+function gateShapeValid(d: Drop, onOffer: boolean): boolean {
   const c = d.confirmation, a = d.authorization, r = d.rejection;
+  // the three state flags are real booleans, never a truthy string or number
+  if (!isBool(d.submitted) || !isBool(d.restaurantConfirmed) || !isBool(d.confirmationVoided)) return false;
   // a rejection voids both gates and a rejected draft cannot be confirmed or authorized: the three never coexist
   if (r && (c || a)) return false;
   // confirming and authorizing both need the Drop to have been submitted (UC-061)
@@ -207,18 +224,23 @@ function gateShapeValid(d: Drop): boolean {
     if (!ROLES.includes(g.role)) return false;
     if (!(CONFIRM_CHANNELS as readonly string[]).includes(g.channel)) return false;
     if (!validTime(g.at)) return false;
-    // role / channel / caller combination, identical for confirmations and declines:
-    // operator = phone-logged with the caller's name; restaurant = never phone, never a caller name
     if (g.callerName !== undefined && typeof g.callerName !== "string") return false;
     if (g === r && typeof r.reason !== "string") return false;
-    const caller = typeof g.callerName === "string" && g.callerName.trim() !== "";
-    // (a confirmation's combination is judged in gateRecordError with its own message)
-    if (g === r && (g.role === "operator" ? g.channel !== "phone" || !caller : g.channel === "phone" || g.callerName !== undefined)) return false;
   }
-  if (c && c.offerVersion !== offerVersion(d)) return false;
+  if (c && !nonEmpty(c.fingerprint)) return false;
+  if (c && onOffer && c.offerVersion !== offerVersion(d)) return false;
   if (a) {
     if (typeof a !== "object" || !nonEmpty(a.actor) || !validTime(a.at) || !nonEmpty(a.fingerprint)) return false;
   }
+  return true;
+}
+
+/** True when the Drop's gate records are complete and consistent; publishCheck uses it so it never trusts the store. */
+export function gateRecordsWellFormed(d: Drop): boolean {
+  if (!gateShapeValid(d, false)) return false;
+  if (d.confirmation && !roleChannelCallerOk(d.confirmation)) return false;
+  if (d.rejection && !roleChannelCallerOk(d.rejection)) return false;
+  if (d.rejection && !nonEmpty(d.rejection.reason)) return false;
   return true;
 }
 
@@ -227,14 +249,13 @@ function gateShapeValid(d: Drop): boolean {
  * functions is refused, so a forged or hand-built record never persists. Returns the refusal, or null.
  */
 export function gateRecordError(d: Drop): string | null {
-  if (!gateShapeValid(d)) return MSG.saveGateInvalid;
+  if (!gateShapeValid(d, true)) return MSG.saveGateInvalid;
   const c = d.confirmation;
   if (c) {
     if (c.fingerprint !== offerFingerprint(d)) return MSG.saveForged;
-    const operator = c.role === "operator";
-    const ok = operator ? c.channel === "phone" && !!(c.callerName ?? "").trim() : c.channel === "link" && c.callerName === undefined;
-    if (!ok) return MSG.saveOperatorRecorded;
+    if (!roleChannelCallerOk(c)) return MSG.saveOperatorRecorded;
   }
+  if (d.rejection && !roleChannelCallerOk(d.rejection)) return MSG.saveGateInvalid;
   if (d.authorization && !(c && d.restaurantConfirmed && d.authorization.fingerprint === offerFingerprint(d))) return MSG.saveAuthNoConfirmation;
   if (d.rejection && !(d.rejection.reason ?? "").trim()) return MSG.saveDeclineNoReason;
   return null;

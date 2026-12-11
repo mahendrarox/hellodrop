@@ -437,7 +437,7 @@ test("[#87 RD-04] [#89 RD-06] cross-tab confirm of A, then edit B while a save i
   await b.evaluate(() => {
     const all = JSON.parse(localStorage.getItem("hellodrop.drops.v1")!);
     const i = all.findIndex((d: { dishName: string }) => d.dishName === "Biryani Feast");
-    all[i] = { ...all[i], restaurantConfirmed: true, rev: all[i].rev + 1 };
+    all[i] = { ...all[i], operatorNote: "from the other tab", rev: all[i].rev + 1 };
     localStorage.setItem("hellodrop.drops.v1", JSON.stringify(all));
   });
   await page.getByTestId("open-review").nth(0).click(); // B
@@ -446,7 +446,7 @@ test("[#87 RD-04] [#89 RD-06] cross-tab confirm of A, then edit B while a save i
   await expect.poll(async () => (await byDish(page)).B.priceCents).toBe(2700);
   const { A, B } = await byDish(page);
   expect([B.priceCents, B.serves, B.rev, B.restaurantConfirmed]).toEqual([2700, "2", 1, false]);
-  expect([A.priceCents, A.serves, A.restaurantConfirmed, A.rev]).toEqual([2400, "4", true, 1]);
+  expect([A.priceCents, A.serves, A.operatorNote, A.rev]).toEqual([2400, "4", "from the other tab", 1]);
 });
 
 const rawDrops = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem("hellodrop.drops.v1")!) as Array<Record<string, unknown>>);

@@ -6,7 +6,9 @@ export const DROPS_KEY = "hellodrop.drops.v1";
 export function loadDrops(): Drop[] {
   try {
     const raw = JSON.parse(localStorage.getItem(DROPS_KEY) || "[]") as Drop[];
-    return raw.map((d) => ({ ...d, rev: d.rev ?? 0, mediaUrl: d.mediaUrl ?? "", mediaKind: d.mediaKind ?? "", priceCents: d.priceCents ?? 0, regularPriceCents: d.regularPriceCents ?? 0, maxQty: d.maxQty ?? 0, timezone: d.timezone ?? PICKUP_TIMEZONE, ...Object.fromEntries(TIMING_KEYS.map((k) => [k, d[k] ?? EMPTY_TIMING[k]])) }));
+    // a legacy draft carrying only the confirmed flag (no confirmation record) loads as not confirmed, so it can be
+    // submitted and edited without a material edit first; every other field is left exactly as stored
+    return raw.map((d) => (d.restaurantConfirmed === true && !d.confirmation ? { ...d, restaurantConfirmed: false } : d)).map((d) => ({ ...d, rev: d.rev ?? 0, mediaUrl: d.mediaUrl ?? "", mediaKind: d.mediaKind ?? "", priceCents: d.priceCents ?? 0, regularPriceCents: d.regularPriceCents ?? 0, maxQty: d.maxQty ?? 0, timezone: d.timezone ?? PICKUP_TIMEZONE, ...Object.fromEntries(TIMING_KEYS.map((k) => [k, d[k] ?? EMPTY_TIMING[k]])) }));
   } catch { return []; }
 }
 function write(all: Drop[]): void { localStorage.setItem(DROPS_KEY, JSON.stringify(all)); }
