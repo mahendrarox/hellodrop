@@ -19,7 +19,7 @@ const ROOT = resolve(import.meta.dirname, "../..");
 const WORKFLOW = join(ROOT, ".github/workflows/claude-task.yml");
 const CI = join(ROOT, ".github/workflows/ci.yml");
 const GH_STUB = join(ROOT, "tests/workflow/gh-stub.sh");
-const EXPECTED_GATE = "npm run test && npm run build && npm run test:e2e";
+const EXPECTED_GATE = "npm run test && npm run build && npm run test:e2e && npm run validate:rd";
 // The commit the gate validates. Everything downstream is pinned to it.
 const VALIDATED = "a1b2c3d4".repeat(5);
 const UC568_SPEC = "tests/e2e/uc568-claim-interactive-budget.spec.ts";

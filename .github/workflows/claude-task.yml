@@ -699,7 +699,11 @@ jobs:
                 final commit message; the workflow uses it as the pull
                 request description.
               - Before you finish, run `npm run validate:prepr` and repair
-                every failure it reports. Give each root defect at most
+                every failure it reports. It ends with the RD-evidence check
+                for this Issue; if that names a criterion with no passing
+                `[#<issue number> RD-NN]` test, fix the tag and re-run. Run it
+                as `RD_ISSUE_NUMBER=${{ steps.preflight.outputs.issue_number }} npm run validate:prepr`
+                so the check runs against this Issue. Give each root defect at most
                 3 repair attempts; if it is still failing, stop and report
                 it rather than trying a fourth variation. Never disable a
                 test or weaken an assertion to get a pass; if an old
@@ -837,7 +841,7 @@ jobs:
 
           # The gate is the one command named in the Issue. A branch that
           # edited it (to make it pass) is refused, not run.
-          want='npm run test && npm run build && npm run test:e2e'
+          want='npm run test && npm run build && npm run test:e2e && npm run validate:rd'
           got="$(node -e 'process.stdout.write(require("./package.json").scripts["validate:prepr"] || "")' 2>/dev/null || true)"
           if [ "$got" != "$want" ]; then
             echo "validate:prepr was changed or removed on this branch (got: \"${got}\"). Refusing to run a gate the branch rewrote." | tee -a "$LOG"

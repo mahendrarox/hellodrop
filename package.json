@@ -17,7 +17,8 @@
     "rtm": "node scripts/rtm.mjs",
     "rtm:check": "node scripts/rtm.mjs --check",
     "test": "npm run typecheck && npm run test:unit && npm run rtm:check",
-    "validate:prepr": "npm run test && npm run build && npm run test:e2e"
+    "validate:rd": "node scripts/validate-rd.mjs",
+    "validate:prepr": "npm run test && npm run build && npm run test:e2e && npm run validate:rd"
   },
   "dependencies": {
     "next": "16.4.6",
