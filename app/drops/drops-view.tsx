@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { BUNDLE_SERVES, MAX_MEDIA_BYTES, PICKUP_TIMEZONE_LABEL, TIMING_KEYS, timingErrors, type TimingKey, confirmDrop, createDrop, editDrop, formatCents, moneyComplete, parseMoneyToCents, parseQuantity, validateDrop, validateStored, type Drop } from "../../lib/drops/drop";
+import { BUNDLE_SERVES, MAX_MEDIA_BYTES, PICKUP_TIMEZONE_LABEL, TIMING_KEYS, timingErrors, type TimingKey, confirmDrop as validateForConfirm, createDrop, editDrop, formatCents, moneyComplete, parseMoneyToCents, parseQuantity, validateDrop, validateStored, type Drop } from "../../lib/drops/drop";
+import { MSG, authorizeDrop, confirmLinkPath, offerVersion, publishCheck, recordConfirmation, recordRejection, submitDrop } from "../../lib/drops/gates";
 import { DropCard, DropReview } from "./drop-views";
 import { createLlmDraft } from "./llm-create";
 import { addDrop, DROPS_KEY, loadDrops, saveDrop } from "./store";
@@ -11,10 +12,15 @@ const errorMessage = (e: unknown) => (e instanceof Error && e.message ? e.messag
 const CONFLICT_NOTICE = "This Drop was changed in another tab. Your edit was not applied; the latest version is shown.";
 const blank = { restaurant: "", dishName: "", description: "", portion: "", dropType: "bundle", serves: "", mediaUrl: "", mediaKind: "", priceText: "", regularPriceText: "", maxQtyText: "", pickupDate: "", pickupStart: "", pickupEnd: "", cutoffDate: "", cutoffTime: "" };
 
+const OPERATOR = "Operator";
 export function DropsView() {
   const [drops, setDrops] = useState<Drop[]>([]);
   const [form, setForm] = useState(blank);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [publishNote, setPublishNote] = useState<Record<string, string>>({});
+  const [declineReason, setDeclineReason] = useState("");
+  const [callerName, setCallerName] = useState("");
+  const [phoneError, setPhoneError] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [portionDraft, setPortionDraft] = useState<string | null>(null);
   /** Conflict / refusal notices keyed by Drop id, so a notice for a deselected Drop shows when it is reopened. */
@@ -297,19 +303,47 @@ export function DropsView() {
           <div>
             <DropReview drop={sel} />
             {notices[sel.id] && <div data-testid="conflict-notice" role="alert" style={{ color: "#b00020" }}>{notices[sel.id]}</div>}
-            <button type="button" data-testid="confirm" style={btn} onClick={() => {
-              if (portionError) return;
-              // judge what is displayed: any unfinished or unsaved money edit, or an incomplete record, blocks confirmation
-              const unfinished = [money.current.get(sel.id), timing.current.get(sel.id)].some((m) => m && (m.queued > 0 || Object.keys(m.drafts).length));
-              if (Object.keys(moneyDraft).length || unfinished || Object.keys(validateStored(sel)).length || Object.keys(timingErrors(shownTiming)).length) { setNote(sel.id, "Fix the price, quantity and timing fields before confirming."); return; }
-              // the record id, revision and displayed values are captured at the click; if the record has moved on by the
-              // time this runs (another tab, or this tab's own refresh), the confirmation is refused, never applied to newer data
-              const seen = sel;
-              void after(seen.id, async (cur) => {
-                if (cur.rev !== seen.rev) { setNote(seen.id, CONFLICT_NOTICE); return false; }
-                return update(confirmDrop(cur), cur);
-              });
-            }}>Mark restaurant confirmed</button>
+            <section data-testid="gates" style={{ marginBottom: 12 }}>
+              <div data-testid="submitted-state">{sel.submitted ? "Submitted to the restaurant for review" : "Not yet submitted to the restaurant"}</div>
+              <button type="button" data-testid="submit-review" style={btn} onClick={() => void after(sel.id, (cur) => update(submitDrop(cur), cur))}>Submit for review</button>
+              <div data-testid="phone-log" style={{ marginBottom: 8 }}>
+                <p style={{ margin: "4px 0" }}>Restaurant confirms or declines by phone — log the call here. The restaurant confirms in the app through the offer link.</p>
+                <label>Caller name<input data-testid="phone-caller" style={field} value={callerName} onChange={(e) => { setCallerName(e.target.value); setPhoneError(""); }} /></label>
+                <label>Decline reason<input data-testid="decline-reason" style={field} value={declineReason} onChange={(e) => setDeclineReason(e.target.value)} /></label>
+                <button type="button" data-testid="log-phone" style={btn} onClick={() => {
+                  if (!callerName.trim()) { setPhoneError(MSG.phoneNameRequired); return; }
+                  if (portionError) return;
+                  // judge what is displayed: any unfinished or unsaved money edit, or an incomplete record, blocks confirmation
+                  const unfinished = [money.current.get(sel.id), timing.current.get(sel.id)].some((m) => m && (m.queued > 0 || Object.keys(m.drafts).length));
+                  if (Object.keys(moneyDraft).length || unfinished || Object.keys(validateStored(sel)).length || Object.keys(timingErrors(shownTiming)).length) { setNote(sel.id, "Fix the price, quantity and timing fields before confirming."); return; }
+                  // the record id, revision and displayed values are captured at the click; if the record has moved on by the
+                  // time this runs (another tab, or this tab's own refresh), the confirmation is refused, never applied to newer data
+                  const seen = sel;
+                  const name = callerName;
+                  setCallerName(""); setPhoneError(""); // a stale name must not be reusable by accident
+                  void after(seen.id, async (cur) => {
+                    if (cur.rev !== seen.rev) { setNote(seen.id, CONFLICT_NOTICE); return false; }
+                    validateForConfirm(cur); // the record must be complete; the gate record itself is written below
+                    return update(recordConfirmation(cur, { actor: OPERATOR, role: "operator", channel: "phone", callerName: name, offerVersion: offerVersion(cur) }), cur);
+                  });
+                }}>Log phone confirmation</button>
+                <button type="button" data-testid="log-phone-decline" style={btn} onClick={() => {
+                  if (!callerName.trim()) { setPhoneError(MSG.phoneNameRequired); return; }
+                  const name = callerName, reason = declineReason;
+                  setCallerName(""); setDeclineReason(""); setPhoneError("");
+                  void after(sel.id, (cur) => update(recordRejection(cur, { actor: OPERATOR, role: "operator", channel: "phone", callerName: name, reason }), cur));
+                }}>Log phone decline</button>
+                {phoneError && <div data-testid="phone-log-error" role="alert" style={{ color: "#b00020" }}>{phoneError}</div>}
+              </div>
+              {(sel.confirmation || sel.rejection) && (() => { const r = sel.rejection ?? sel.confirmation!; return (
+                <div data-testid="gate-record">{sel.rejection ? "Declined" : "Confirmed"} via {r.channel} — recorded by {r.actor} ({r.role}){r.callerName ? `, caller ${r.callerName}` : ""}{sel.rejection ? `, reason: ${sel.rejection.reason}` : ""} at {r.at}</div>
+              ); })()}
+              <button type="button" data-testid="authorize" style={btn} onClick={() => void after(sel.id, async (cur) => update(authorizeDrop(cur, OPERATOR), cur))}>Authorize publish</button>
+              <button type="button" data-testid="publish" style={btn} onClick={() => setPublishNote((n) => ({ ...n, [sel.id]: (() => { const c = publishCheck(sel); return c.ok ? "Both gates passed — ready to publish." : c.reason; })() }))}>Publish</button>
+              {publishNote[sel.id] && <div data-testid="publish-status" role="status">{publishNote[sel.id]}</div>}
+              <label>Operator note<input data-testid="operator-note" style={field} value={sel.operatorNote ?? ""} onChange={(e) => { const v = e.target.value; void after(sel.id, (cur) => update(editDrop(cur, { operatorNote: v }), cur)); }} /></label>
+              <div data-testid="confirm-link">Offer confirm link: {confirmLinkPath(sel)}</div>
+            </section>
             <label>Edit portion<input data-testid="e-portion" style={field} value={portion} onChange={(e) => {
               const v = e.target.value;
               setPortionDraft(v);
