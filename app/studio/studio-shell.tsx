@@ -1,5 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
+import { LogoIcon } from "../logo-icon";
 
 export const ACCENT = "#F93A25";
 export const TABS = ["Discover", "Agents", "Merchants", "Demand", "Customers"] as const;
@@ -11,8 +12,10 @@ export function StudioShell({ children }: { children: ReactNode }) {
     <div style={{ minHeight: "100vh", background: "#f6f6f6", color: "#111" }}>
       <header style={{ background: "#000", color: "#fff", padding: "12px 16px 0" }}>
         <div style={{ maxWidth: 720, margin: "0 auto" }}>
-          <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>
-            Hello<span style={{ color: ACCENT }}>Drop</span> <span style={{ fontWeight: 400, color: "#bbb" }}>Studio</span>
+          <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
+            <LogoIcon size={28} />
+            <span>
+            Hello<span style={{ color: ACCENT }}>Drop</span> <span style={{ fontWeight: 400, color: "#bbb" }}>Studio</span></span>
           </div>
           <nav aria-label="Studio" data-testid="studio-nav" style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
             {TABS.map((t) => {
