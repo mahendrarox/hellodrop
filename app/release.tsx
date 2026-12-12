@@ -2,6 +2,10 @@
 import { useEffect, useState } from "react";
 
 
+// LAUNCH SCAFFOLDING (Drop #1 only): the restaurant, price, cap and end time below are
+// hardcoded, not the shared Drop record. Remove this constant when the authoritative
+// server Drop record lands (six secrets), and in any case after Drop #1 ends
+// Thu Dec 17, 2026 8:00 PM America/Chicago.
 const first = {
   restaurant: "Fuzzy's Taco Shop", name: "Regular Taco Family Meal",
   date: "Thu Dec 17 · 5–8 PM pickup", address: "13881 Midway Rd Ste 105, Farmers Branch",
@@ -17,6 +21,17 @@ function paymentLink(input?: string) {
   } catch { return null; }
 }
 
+const ATTRIBUTION = "client_reference_id=hellodrop-site";
+
+/** Append site attribution (§70) to a validated payment URL, keeping origin, path and existing parameters exactly. */
+export function attributedLink(href: string) {
+  const hash = href.indexOf("#");
+  const base = hash < 0 ? href : href.slice(0, hash);
+  const tail = hash < 0 ? "" : href.slice(hash);
+  const sep = !base.includes("?") ? "?" : /[?&]$/.test(base) ? "" : "&";
+  return `${base}${sep}${ATTRIBUTION}${tail}`;
+}
+
 export function Release({ offer = first, url, now, mobile }: {
   offer?: typeof first | null; url?: string; now: number; mobile: boolean;
 }) {
@@ -27,7 +42,7 @@ export function Release({ offer = first, url, now, mobile }: {
   const ended = now >= offer.end;
   const href = paymentLink(url);
   const action = href
-    ? <a className="hd-action" target="_blank" rel="noopener noreferrer" href={href}>Claim this Drop — {offer.price}</a>
+    ? <a className="hd-action" target="_blank" rel="noopener noreferrer" href={attributedLink(href)}>Claim this Drop — {offer.price}</a>
     : <button className="hd-action" disabled>Opening soon</button>;
   return <>
     <article className="hd-ticket" data-testid="featured">
@@ -41,16 +56,16 @@ export function Release({ offer = first, url, now, mobile }: {
         <div className="hd-row"><strong data-testid="meal-price">{offer.price}</strong>
           {ended ? <b>This Drop has ended</b> : action}
         </div>
-        <p>Prepaid — give your name and phone number at the counter.</p>
-        <p>No-shows are not refunded — your meal is made for you.</p>
+        <p className="hd-fine">Prepaid — give your name and phone number at the counter.</p>
+        <p className="hd-fine">No-shows are not refunded — your meal is made for you.</p>
       </div>
     </article>
     {mobile && !ended && <div className="hd-bar" data-testid="mobile-claim"><strong>{offer.price}</strong>{action}</div>}
   </>;
 }
 
-// Start with a non-purchasable server render. Recheck on resume and at the exact pickup cutoff.
-export function Calendar() {
+// Start with a non-purchasable server render; after the cutoff the server render is already the ended state. Recheck on resume and at the exact pickup cutoff.
+export function Calendar({ serverNow = 0 }: { serverNow?: number }) {
   const [clock, setClock] = useState<{now:number; mobile:boolean} | null>(null);
   useEffect(() => {
     const screen = matchMedia("(max-width: 760px)");
@@ -72,6 +87,6 @@ export function Calendar() {
       document.removeEventListener("visibilitychange", sync);
     };
   }, []);
-  return <Release now={clock?.now ?? 0} mobile={clock?.mobile ?? false}
+  return <Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false}
     url={clock ? process.env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL : undefined} />;
 }

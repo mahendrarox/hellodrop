@@ -3,11 +3,11 @@ import { test, expect, type Page } from "@playwright/test";
 
 const H1 = "Great food. Limited drops. Gone fast.";
 const SUPPORT = "Limited, prepaid Food Drops from local restaurants. When they're gone, they're gone.";
-const STEP_TITLES = ["Claim this Drop", "Prepay", "Pick up with your QR"];
+const STEP_TITLES = ["Claim this Drop", "Prepay", "Pick up at the counter"];
 const STEP_BODIES = [
   "Pick a limited Food Drop before it sells out.",
   "Pay ahead, so the restaurant cooks against confirmed demand.",
-  "For Drop #1, give your name and phone number at the counter instead.",
+  "For Drop #1, give your name and phone number at the counter.",
 ];
 const REST_COPY = "HelloDrop brings restaurants prepaid orders they would not otherwise have received — limited Food Drops, claimed and paid before production starts.";
 const SECTIONS = ["hero", "release-calendar", "how-drops-work", "restaurants"];

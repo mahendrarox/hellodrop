@@ -64,6 +64,7 @@
   .hd-lead ~ section {padding-block:40px}
   .hd-site:has(.hd-bar) footer {padding-bottom:calc(110px + env(safe-area-inset-bottom))!important}
   html:has(.hd-bar){scroll-padding-bottom:110px}
+  .hd-fine{scroll-margin-bottom:110px}
   .hd-details {display:flex;flex-direction:column}
   .hd-art {position:absolute;right:28px}
   .hd-row:has(.hd-action) {order:1;margin:14px 0 0}

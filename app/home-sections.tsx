@@ -5,13 +5,13 @@ export const HERO_SUPPORT = "Limited, prepaid Food Drops from local restaurants.
 export const STEPS = [
   { title: "Claim this Drop", body: "Pick a limited Food Drop before it sells out." },
   { title: "Prepay", body: "Pay ahead, so the restaurant cooks against confirmed demand." },
-  { title: "Pick up with your QR", body: "For Drop #1, give your name and phone number at the counter instead." },
+  { title: "Pick up at the counter", body: "For Drop #1, give your name and phone number at the counter." },
 ] as const;
 export const RESTAURANT_HEADING = "Know what to sell before you cook";
 export const RESTAURANT_COPY =
   "HelloDrop brings restaurants prepaid orders they would not otherwise have received — limited Food Drops, claimed and paid before production starts.";
 
-export function HomeSections() {
+export function HomeSections({ serverNow = 0 }: { serverNow?: number }) {
   return (
     <>
       <style>{`a:focus-visible{outline:3px solid #fff;outline-offset:3px}`}</style>
@@ -24,7 +24,7 @@ export function HomeSections() {
       </section>
       <section id="release-calendar" data-testid="release-calendar" aria-labelledby="release-calendar-h">
         <h2 id="release-calendar-h">Release calendar</h2>
-        <Calendar />
+        <Calendar serverNow={serverNow} />
       </section>
       </div>
       <section id="how-drops-work" data-testid="how-drops-work" aria-labelledby="how-h">

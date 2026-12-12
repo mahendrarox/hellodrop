@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createElement } from "react";
-import { Release } from "../../app/release";
+import { Release, Calendar } from "../../app/release";
 const { renderToStaticMarkup } = require("react-dom/server");
 
 const before = Date.parse("2026-12-18T01:59:59.999Z");
@@ -35,15 +35,16 @@ test("[#186 RD-02] fixed cap and counter instructions", async ({page}) => {
   await expect(card(page).locator("s,del,strike")).toHaveCount(0);
   expect(await card(page).innerText()).not.toMatch(/remaining|left|sold out/i);
 });
-test("[#186 RD-03] unset payment destination", async ({page}) => {
+test("[#186 RD-03][#190 RD-09] unset payment destination", async ({page}) => {
   await open(page);
+  expect(await page.content()).not.toContain("client_reference_id");
   await expect(card(page).getByRole("button",{name:"Opening soon",exact:true})).toBeDisabled();
   await expect(card(page).locator("a")).toHaveCount(0);
 });
 test("[#186 RD-04] safe external payment link", async ({page}) => {
   await open(page); await fixture(page,link);
   const a = card(page).getByRole("link",{name:label,exact:true});
-  await expect(a).toHaveAttribute("href",link);
+  await expect(a).toHaveAttribute("href",link+"?client_reference_id=hellodrop-site");
   await expect(a).toHaveAttribute("rel","noopener noreferrer");
   await expect(a).toHaveAttribute("target","_blank");
 });
@@ -83,7 +84,7 @@ test("[#186 RD-09] live mobile bar", async ({page}) => {
   await expect(bar(page)).toBeVisible();
   await expect(bar(page)).toHaveCSS("position","fixed");
   await expect(bar(page).locator("strong")).toHaveText("$25");
-  await expect(bar(page).getByRole("link",{name:label,exact:true})).toHaveAttribute("href",link);
+  await expect(bar(page).getByRole("link",{name:label,exact:true})).toHaveAttribute("href",link+"?client_reference_id=hellodrop-site");
 });
 test("[#186 RD-10] mobile bar clears footer", async ({page}) => {
   await open(page);
@@ -119,7 +120,7 @@ test("[#186 RD-14] home link and footer",async({page})=>{
 test("[#186 RD-15] approved section headings",async({page})=>{
   await open(page);
   await expect(page.locator("h1")).toHaveText("Great food. Limited drops. Gone fast.");
-  await expect(page.getByTestId("step-title")).toHaveText(["Claim this Drop","Prepay","Pick up with your QR"]);
+  await expect(page.getByTestId("step-title")).toHaveText(["Claim this Drop","Prepay","Pick up at the counter"]);
   await expect(page.locator("#restaurants h2")).toHaveText("Know what to sell before you cook");
 });
 test("[#186 RD-16] no unavailable services",async({page})=>{
@@ -154,4 +155,55 @@ test("[#186 RD-18] keyboard access including live claim",async({page})=>{
     expect(rect!.width).toBeGreaterThanOrEqual(44);
     expect(rect!.height).toBeGreaterThanOrEqual(44);
   }
+});
+
+const REF = "client_reference_id=hellodrop-site";
+test("[#190 RD-01] step 3 is pick up at the counter, with no QR anywhere", async ({page}) => {
+  await open(page);
+  await expect(page.getByTestId("step-title").nth(2)).toHaveText("Pick up at the counter");
+  await expect(page.getByTestId("step-body").nth(2)).toHaveText("For Drop #1, give your name and phone number at the counter.");
+  expect(await page.locator("body").innerText()).not.toMatch(/QR/i);
+  expect(await page.content()).not.toMatch(/\bQR\b/i);
+});
+test("[#190 RD-02] claim href appends attribution to a URL with no query", async ({page}) => {
+  await open(page); await fixture(page,"https://pay.example.invalid/b/abc");
+  await expect(card(page).getByRole("link",{name:label,exact:true})).toHaveAttribute("href","https://pay.example.invalid/b/abc?"+REF);
+});
+test("[#190 RD-03] claim href preserves an existing query and appends attribution", async ({page}) => {
+  await open(page); await fixture(page,"https://pay.example.invalid/b/abc?prefilled_promo_code=X&a=1");
+  await expect(card(page).getByRole("link",{name:label,exact:true})).toHaveAttribute("href","https://pay.example.invalid/b/abc?prefilled_promo_code=X&a=1&"+REF);
+});
+test("[#190 RD-04] mobile sticky bar href equals the card href", async ({page}) => {
+  const url = "https://pay.example.invalid/b/abc?a=1";
+  await open(page); await fixture(page,url);
+  const want = url+"&"+REF;
+  await expect(card(page).getByRole("link",{name:label,exact:true})).toHaveAttribute("href",want);
+  await expect(bar(page).getByRole("link",{name:label,exact:true})).toHaveAttribute("href",want);
+});
+test("[#190 RD-05] server-rendered HTML after the cutoff is the ended state", async () => {
+  const html: string = renderToStaticMarkup(createElement(Calendar, { serverNow: Date.parse("2026-12-18T02:00:00Z") }));
+  expect(html).toContain("This Drop has ended");
+  expect(html).not.toMatch(/Opening soon|Claim this Drop|<a |<button|hd-bar/);
+  const early: string = renderToStaticMarkup(createElement(Calendar, { serverNow: before }));
+  expect(early).toContain("Opening soon");
+});
+async function barClear(page: Page, selector: string) {
+  await open(page);
+  const target = page.locator(selector).last();
+  await target.evaluate(e => e.scrollIntoView({ block: "end" }));
+  await expect(target).toBeInViewport({ ratio: 1 });
+  const t = (await target.boundingBox())!, b = (await bar(page).boundingBox())!;
+  expect(t.y + t.height).toBeLessThanOrEqual(b.y);
+}
+test("[#190 RD-06] prepaid and no-show lines clear the sticky bar at 390px", async ({page}) => {
+  await barClear(page, ".hd-fine");
+  await barClear(page, ".hd-fine >> nth=0");
+});
+test("[#190 RD-07] footer promise clears the sticky bar at page bottom, 390px", async ({page}) => {
+  await open(page);
+  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  const t = page.getByTestId("footer-promise");
+  await expect(t).toBeInViewport({ ratio: 1 });
+  const tb = (await t.boundingBox())!, b = (await bar(page).boundingBox())!;
+  expect(tb.y + tb.height).toBeLessThanOrEqual(b.y);
 });
