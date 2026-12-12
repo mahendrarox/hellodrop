@@ -24,7 +24,7 @@ async function submit(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/drops");
+  await page.goto("/studio/drops");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await newDraft(page);
@@ -202,7 +202,7 @@ test("[#155 RD-64] authorization is recorded against the displayed revision", as
 
 /** Issue #160: operator copy, store-read checks and form behaviour. */
 test("[#160 RD-01] the board labels the link a same-browser preview and no longer claims the restaurant confirms through it", async ({ page }) => {
-  await expect(page.getByTestId("confirm-link")).toContainText("Same-browser preview: /confirm?drop=");
+  await expect(page.getByTestId("confirm-link")).toContainText("Same-browser preview: /studio/confirm?drop=");
   await expect(page.getByTestId("preview-note")).toHaveText("This preview opens only in this browser; it does not work on another device.");
   const text = (await page.locator("body").innerText()).toLowerCase();
   expect(text).not.toContain("confirms in the app through the offer link");

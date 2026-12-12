@@ -5,14 +5,14 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseShortlist } from "../../lib/discover/shortlist-file";
 import { tableRows, prodRows, urlsOf, clean, factTexts, shownTexts, expectFullContent } from "./discover-content";
-import { DiscoverList } from "../../app/discover/discover-list";
+import { DiscoverList } from "../../app/studio/discover/discover-list";
 
 const rows = tableRows("data/scout/frisco-indian-shortlist.md");
 const FIXTURE = "tests/fixtures/discover-red-flags.md"; // test-only; never read by the app
 const ratingOf = (r: string[]) => Number(r[4].split(" ")[0]);
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/discover");
+  await page.goto("/studio/discover");
 });
 
 test("[#38 RD-01] renders every filter control", async ({ page }) => {

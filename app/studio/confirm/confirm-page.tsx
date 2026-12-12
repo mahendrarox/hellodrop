@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import type { Drop } from "../../lib/drops/drop";
-import { offerVersion, openConfirmLink } from "../../lib/drops/gates";
+import type { Drop } from "../../../lib/drops/drop";
+import { offerVersion, openConfirmLink } from "../../../lib/drops/gates";
 import { loadDrops } from "../drops/store";
 import { Hero, Pricing, Timing } from "../drops/drop-views";
 

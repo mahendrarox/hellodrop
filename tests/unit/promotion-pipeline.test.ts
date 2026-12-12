@@ -19,7 +19,7 @@ test("[#141 RD-01] smoke passes when pages load and commit equals main HEAD; run
   const f = site();
   const res = await runSmoke({ baseUrl: "https://s.example/", expectedCommit: SHA, fetch: (u) => (seen.push(u), f(u)) });
   assert.equal(res.ok, true);
-  for (const p of ["/", "/discover", "/drops", "/api/version"]) assert.ok(seen.includes("https://s.example" + p));
+  for (const p of ["/", "/studio", "/studio/discover", "/studio/drops", "/api/version"]) assert.ok(seen.includes("https://s.example" + p));
   const y = wf("staging-smoke.yml");
   assert.match(y, /deployment_status/);
   assert.match(y, /scripts\/smoke\.ts/);
@@ -31,7 +31,7 @@ test("[#141 RD-01] /api/version returns the deployed commit", async () => {
 });
 
 test("[#141 RD-02] a failing smoke (page down or wrong commit) is red, and the workflows alert and gate on it", async () => {
-  const down = await runSmoke({ baseUrl: "https://s.example", expectedCommit: SHA, fetch: site({ "/drops": { status: 500 } }) });
+  const down = await runSmoke({ baseUrl: "https://s.example", expectedCommit: SHA, fetch: site({ "/studio/drops": { status: 500 } }) });
   assert.equal(down.ok, false);
   const stale = await runSmoke({
     baseUrl: "https://s.example",

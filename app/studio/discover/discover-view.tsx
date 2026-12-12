@@ -1,4 +1,4 @@
-import { loadShortlist, SHORTLIST_PATH } from "../../lib/discover/shortlist-file";
+import { loadShortlist, SHORTLIST_PATH } from "../../../lib/discover/shortlist-file";
 import { DiscoverList } from "./discover-list";
 
 // Read from the shortlist file on every build; no copy of the data lives here.

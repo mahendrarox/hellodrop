@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { DiscoverEntry, Fact } from "../../lib/discover/shortlist-file";
+import type { DiscoverEntry, Fact } from "../../../lib/discover/shortlist-file";
 import {
   applyFilters, areaLabel, sameFilters, DEFAULT_FILTERS, STATES, METROS, SUB_CITIES, SEGMENTS,
   CUISINE_OPTIONS, MERCHANT_TYPES, RATING_CHIPS, type Filters,
-} from "../../lib/discover/filters";
+} from "../../../lib/discover/filters";
 
 const SAVED_KEY = "dealspro.discover.savedFinds";
 const SCAN_MS = 600;

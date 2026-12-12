@@ -9,12 +9,12 @@
 import { test, expect } from "@playwright/test";
 
 test("test_uc000_home_page_renders_on_mobile", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/studio");
   await expect(page.getByTestId("studio-nav")).toBeVisible();
 });
 
 test("test_uc000_viewport_is_phone_first", async ({ page }, testInfo) => {
-  await page.goto("/");
+  await page.goto("/studio");
   const width = page.viewportSize()?.width ?? 0;
   if (testInfo.project.name === "mobile-chromium") {
     expect(width, "the primary project must be a phone viewport").toBeLessThanOrEqual(480);
@@ -25,7 +25,7 @@ test("test_uc000_viewport_is_phone_first", async ({ page }, testInfo) => {
 
 test("test_uc000_no_horizontal_scroll_on_phone", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "mobile-chromium", "phone-only check");
-  await page.goto("/");
+  await page.goto("/studio");
   const overflows = await page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   );

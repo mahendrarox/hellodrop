@@ -3,8 +3,8 @@ import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { AMBIGUOUS_DAY_NOTICE, BAD_APPROVED_NOTICE, LLM_FAIL_NOTICE, MISMATCH_NOTICE, NO_DISH_NOTICE, SERVES_NOTICE, VIDEO_NOTICE, BAD_DATE_NOTICE, draftFromInstruction, dishRequests, parseServes, resolveApprovedVideo, ruleBasedClient, todayInPickupZone, type ApprovedInfo, type LlmClient, type LlmProposal, type LlmRequest } from "../../lib/hunter/llm-draft";
 import { APPROVED_INFO } from "../../lib/hunter/approved-info";
-import { createLlmDraft } from "../../app/drops/llm-create";
-import { DROPS_KEY, NO_LOCKS_REFUSAL, addDrop, addDropUnique, loadDrops, saveDrop } from "../../app/drops/store";
+import { createLlmDraft } from "../../app/studio/drops/llm-create";
+import { DROPS_KEY, NO_LOCKS_REFUSAL, addDrop, addDropUnique, loadDrops, saveDrop } from "../../app/studio/drops/store";
 import { offerVersion, recordConfirmation, submitDrop } from "../../lib/drops/gates";
 import { PUBLISHED_REFUSAL, confirmDrop, createDrop, editDrop, isRealDate, timingErrors, type Drop } from "../../lib/drops/drop";
 

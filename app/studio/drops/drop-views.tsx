@@ -1,7 +1,7 @@
 "use client";
-import { resolveApprovedVideo, VIDEO_REF_RE } from "../../lib/hunter/llm-draft";
-import { gateLabel } from "../../lib/drops/gates";
-import { type Drop, PICKUP_TIMEZONE_LABEL, formatCents, savingCents, servingLabel } from "../../lib/drops/drop";
+import { resolveApprovedVideo, VIDEO_REF_RE } from "../../../lib/hunter/llm-draft";
+import { gateLabel } from "../../../lib/drops/gates";
+import { type Drop, PICKUP_TIMEZONE_LABEL, formatCents, savingCents, servingLabel } from "../../../lib/drops/drop";
 
 /** A stored approved-video identifier is resolved to its playable asset; an uploaded data URL plays as is; an unresolvable identifier plays nothing. */
 function playable(ref: string): string | null { return VIDEO_REF_RE.test(ref) ? resolveApprovedVideo(ref) : ref; }

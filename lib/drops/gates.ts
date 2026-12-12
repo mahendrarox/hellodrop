@@ -180,7 +180,7 @@ export function openConfirmLink(d: Drop | undefined, version: string | null): { 
   if (!d || !version) return { valid: false };
   return { valid: true, drop: d };
 }
-export function confirmLinkPath(d: Drop): string { return `/confirm?drop=${encodeURIComponent(d.id)}&v=${offerVersion(d)}`; }
+export function confirmLinkPath(d: Drop): string { return `/studio/confirm?drop=${encodeURIComponent(d.id)}&v=${offerVersion(d)}`; }
 
 const ROLES = ["restaurant", "operator"];
 const nonEmpty = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";

@@ -1,5 +1,5 @@
-import { APPROVED_INFO } from "../../lib/hunter/approved-info";
-import { draftFromInstruction, newDraftId, ruleBasedClient, type ApprovedInfo, type DraftOutcome, type LlmClient } from "../../lib/hunter/llm-draft";
+import { APPROVED_INFO } from "../../../lib/hunter/approved-info";
+import { draftFromInstruction, newDraftId, ruleBasedClient, type ApprovedInfo, type DraftOutcome, type LlmClient } from "../../../lib/hunter/llm-draft";
 import { addDropUnique } from "./store";
 
 /** Test seam in the browser: this localStorage key set to "1" makes the LLM call fail (RD-09). */
