@@ -136,7 +136,7 @@ test("[#186 RD-17] palette and contrast",async({page})=>{
   await expect(shell).toHaveCSS("color","rgb(255, 255, 255)");
   expect(await shell.evaluate(e=>getComputedStyle(e).fontFamily.split(",")[0].replace(/"/g,""))).toBe("DM Sans");
   await expect(card(page).locator(".hd-action")).toHaveCSS("background-color","rgb(249, 58, 37)");
-  await expect(page.getByTestId("wordmark-drop")).toHaveCSS("color","rgb(249, 58, 37)");
+  await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill","rgb(249, 58, 37)");
   const gray=await page.locator("footer").evaluate(e=>getComputedStyle(e).color);
   expect(gray).toBe("rgb(179, 179, 179)");
   expect((Math.pow((Number(gray.slice(4,7))/255+.055)/1.055,2.4)+.05)/.05).toBeGreaterThanOrEqual(4.5);
@@ -201,9 +201,13 @@ test("[#190 RD-06] prepaid and no-show lines clear the sticky bar at 390px", asy
 });
 test("[#190 RD-07] footer promise clears the sticky bar at page bottom, 390px", async ({page}) => {
   await open(page);
-  await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const t = page.getByTestId("footer-promise");
-  await expect(t).toBeInViewport({ ratio: 1 });
-  const tb = (await t.boundingBox())!, b = (await bar(page).boundingBox())!;
-  expect(tb.y + tb.height).toBeLessThanOrEqual(b.y);
+  // Layout can still grow after load (web fonts), so re-scroll to the true bottom until the assertion holds.
+  await expect(async () => {
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await expect(t).toBeInViewport({ ratio: 1 });
+    const tb = (await t.boundingBox())!, b = (await bar(page).boundingBox())!;
+    expect(tb.y + tb.height).toBeLessThanOrEqual(b.y);
+  }).toPass();
 });

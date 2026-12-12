@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LogoIcon } from "./logo-icon";
+import { LogoLockup } from "./logo-lockup";
 
 export const ACCENT = "#F93A25";
 export const SHELL_BG = "#000";
@@ -14,11 +14,7 @@ export function SiteShell({ children }: { children?: ReactNode }) {
     <div className="hd-site" style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: SHELL_BG, color: SHELL_TEXT, fontFamily: "'DM Sans', system-ui, sans-serif" }}>
       <header style={{ padding: "16px" }}>
         <a href="/" aria-label="HelloDrop" data-testid="home-link" style={{ display: "inline-flex", alignItems: "center", gap: 10, minHeight: 44, minWidth: 44, color: SHELL_TEXT, textDecoration: "none" }}>
-          <LogoIcon size={32} />
-          <span data-testid="wordmark" style={{ fontSize: 24, fontWeight: 700 }}>
-            <span data-testid="wordmark-hello" style={{ color: SHELL_TEXT }}>Hello</span>
-            <span data-testid="wordmark-drop" style={{ color: ACCENT }}>Drop</span>
-          </span>
+          <LogoLockup />
         </a>
         <nav aria-label="On this page">
           <a href="#how-drops-work">How Drops Work</a>

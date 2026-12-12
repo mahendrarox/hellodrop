@@ -10,8 +10,8 @@ test("[#184 RD-01] header shows the SVG icon beside the wordmark as the home lin
   await expect(l).toHaveCount(1);
   await expect(l).toHaveAttribute("href", "/");
   await expect(l.locator("svg rect")).toHaveCount(1);
-  await expect(l.locator("svg path")).toHaveCount(2);
-  await expect(l.getByTestId("wordmark")).toHaveText("HelloDrop");
+  await expect(l.getByTestId("logo-lockup")).toBeVisible();
+  await expect(l.getByTestId("wordmark")).toHaveCount(0);
 });
 
 test("[#184 RD-02] the logo is inline vector geometry with no img element or data:image", async ({ page }) => {
@@ -19,16 +19,14 @@ test("[#184 RD-02] the logo is inline vector geometry with no img element or dat
   await expect(page.locator("img, picture")).toHaveCount(0);
   const html = await page.content();
   expect(html).not.toContain("data:image");
-  await expect(page.getByTestId("logo-icon")).toBeVisible();
-  await expect(page.getByTestId("logo-icon").locator("rect")).toHaveCount(1);
+  await expect(page.getByTestId("logo-lockup")).toBeVisible();
+  await expect(page.getByTestId("logo-lockup").locator("rect")).toHaveCount(1);
 });
 
 test("[#184 RD-03] icon circle and Drop are #F93A25, Hello is white", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
-  await expect(page.getByTestId("logo-droplet")).toHaveCSS("fill", "rgb(255, 255, 255)");
-  await expect(page.getByTestId("wordmark-drop")).toHaveCSS("color", "rgb(249, 58, 37)");
-  await expect(page.getByTestId("wordmark-hello")).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(page.getByTestId("logo-hello")).toHaveCSS("fill", "rgb(255, 255, 255)");
   await expect(page.getByRole("banner").locator("xpath=..")).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });
 
@@ -68,8 +66,7 @@ test("[#184 RD-07] the only H1, the footer promise and the opt-in / STOP text ar
 async function expectLockup(page: Page) {
   await page.goto("/");
   expect(await overflow(page)).toBeLessThanOrEqual(0);
-  await expect(page.getByTestId("logo-icon")).toBeVisible();
-  await expect(page.getByTestId("wordmark")).toBeVisible();
+  await expect(page.getByTestId("logo-lockup")).toBeVisible();
 }
 
 test("[#184 RD-08] at 390px the lockup has no overflow and icon and wordmark are visible", async ({ page }) => {
