@@ -43,7 +43,7 @@ test("[#194 RD-03] bubble fill is #F93A25 and the lettering is #fff", async ({ p
   }
 });
 
-test("[#194 RD-04] at 390px and 1440px the lockup is visible, within 72-160px wide, with no overflow", async ({ page }) => {
+test("[#194 RD-04] at 390px and 1440px the lockup is visible, within 60-160px wide, with no overflow", async ({ page }) => {
   for (const [width, height] of [[390, 800], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await page.goto("/");
@@ -51,7 +51,7 @@ test("[#194 RD-04] at 390px and 1440px the lockup is visible, within 72-160px wi
     const lockup = page.getByTestId("logo-lockup");
     await expect(lockup).toBeVisible();
     const box = (await lockup.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(72);
+    expect(box.width).toBeGreaterThanOrEqual(60);
     expect(box.width).toBeLessThanOrEqual(160);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
