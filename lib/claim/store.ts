@@ -107,6 +107,13 @@ export type StoreSnapshot = {
   ended?: Record<string, number>;
 };
 const HEX64 = /^[0-9a-f]{64}$/, HEX32 = /^[0-9a-f]{32}$/;
+/** The shape snapshot() writes: orders and events arrays always; the other parts, when present, of their written type. */
+const isSnapshotShape = (p: unknown): boolean => {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return false;
+  const x = p as Record<string, unknown>;
+  const obj = (v: unknown) => v === undefined || (!!v && typeof v === "object" && !Array.isArray(v));
+  return Array.isArray(x.orders) && Array.isArray(x.events) && (x.exceptions === undefined || Array.isArray(x.exceptions)) && obj(x.links) && obj(x.stopped) && obj(x.ended) && (x.secret === undefined || typeof x.secret === "string");
+};
 const isInt = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n);
 const isStr = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length < 300;
 
@@ -160,16 +167,24 @@ export class MemoryClaimStore {
     if (raw === null) return;
     try {
       const parsed: unknown = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not a snapshot");
+      if (!isSnapshotShape(parsed)) throw new Error("not a snapshot"); // a payload our writer never produces is corrupt, never empty capacity
       this.restore(parsed);
     } catch { this.corrupt = true; }
   }
   /** The named degraded state of the backing right now, or null when it is safe to claim. Never writes. */
-  async degraded(): Promise<{ state: DegradedState; notice: string } | null> { const s = this.degradedNow(); return s ? { state: s, notice: DEGRADED_NOTICE[s] } : null; }
+  async degraded(): Promise<{ state: DegradedState; notice: string } | null> {
+    let s = this.degradedNow();
+    if (!s && this.backing) {
+      // probe the primitives the transactions need: the lock request, and (when bytes exist) writing the very same bytes back - never changes state
+      try { await this.locked(() => { this.refresh(); if (this.corrupt) throw new StoreDegraded("backing_corrupt"); if (typeof this.lastRaw === "string") { try { this.backing!.write(this.lastRaw); } catch { throw new StoreDegraded("backing_unavailable"); } } }); }
+      catch (e) { s = e instanceof StoreDegraded ? e.state : "backing_unavailable"; }
+    }
+    return s ? { state: s, notice: DEGRADED_NOTICE[s] } : null;
+  }
   private degradedNow(): DegradedState | null {
     if (!this.backing) return null;
     this.refresh();
-    if (this.backing.unavailable?.()) return "backing_unavailable";
+    try { if (this.backing.unavailable?.()) return "backing_unavailable"; } catch { return "backing_unavailable"; }
     return this.corrupt ? "backing_corrupt" : null;
   }
   private capture(): State { return { orders: structuredClone(this.orders), events: structuredClone(this.events), exceptions: structuredClone(this.exceptions), stopped: new Map([...this.drops].map(([k, v]) => [k, { stopped: v.stoppedAtMs, ended: v.endedAtMs }])) }; }
@@ -178,7 +193,11 @@ export class MemoryClaimStore {
     const before = this.capture();
     try {
       const r = fn();
-      if (this.backing) { const raw = JSON.stringify(this.snapshot()); this.backing.write(raw); this.lastRaw = raw; }
+      if (this.backing) {
+        const raw = JSON.stringify(this.snapshot());
+        try { this.backing.write(raw); } catch { throw new StoreDegraded("backing_unavailable"); } // a write that throws (quota) persisted nothing: refuse by name
+        this.lastRaw = raw;
+      }
       return r;
     } catch (e) { this.rollback(before); throw e; }
   }
@@ -187,7 +206,15 @@ export class MemoryClaimStore {
     if (!this.backing) { try { return Promise.resolve(this.run(fn)); } catch (e) { return Promise.reject(e); } }
     const un = this.degradedNow();
     if (un) return Promise.reject(new StoreDegraded(un)); // refuse before the lock and before any write
-    return this.backing.lock(() => { this.refresh(); if (this.corrupt) throw new StoreDegraded("backing_corrupt"); return this.run(fn); });
+    return this.locked(() => { this.refresh(); if (this.corrupt) throw new StoreDegraded("backing_corrupt"); return this.run(fn); });
+  }
+  /** The shared lock around fn. A lock request that rejects (or throws) is the named degraded state; an error fn itself throws passes through unchanged. */
+  private locked<T>(fn: () => T): Promise<T> {
+    let inner: { e: unknown } | undefined;
+    let p: Promise<T>;
+    try { p = this.backing!.lock(() => { try { return fn(); } catch (e) { inner = { e }; throw e; } }); }
+    catch { return Promise.reject(new StoreDegraded("backing_unavailable")); }
+    return p.catch((e) => { void e; throw inner ? inner.e : new StoreDegraded("backing_unavailable"); });
   }
   private rd<T>(fn: () => T): T { this.refresh(); return fn(); }
 
@@ -351,7 +378,7 @@ export class MemoryClaimStore {
     return done;
   }
   /** Moves every unpaid hold whose time has run out to expired, so its units are visibly released. */
-  async sweepExpired(): Promise<string[]> { if (this.degradedNow()) return []; return this.tx(() => this.sweepTx()); }
+  async sweepExpired(): Promise<string[]> { if (this.degradedNow()) return []; try { return await this.tx(() => this.sweepTx()); } catch (e) { if (e instanceof StoreDegraded) return []; throw e; } }
 
   /* ----- events and exceptions ----- */
   async hasEvent(id: string): Promise<boolean> { return this.rd(() => this.events.has(id)); }

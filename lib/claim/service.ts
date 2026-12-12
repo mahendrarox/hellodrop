@@ -216,7 +216,7 @@ export class ClaimService {
       if (e instanceof StoreFault || e instanceof StoreDegraded) return { ok: false, retryable: true }; // a degraded backing records nothing; the gateway redelivers
       if (e instanceof StoreRefusal) { // the store refused a write this event implied: the event still ends in a recorded outcome, never a throw
         try { await this.store.recordException({ kind: "refund_required", claimId: String(ev?.claimId ?? ""), dropId: String(ev?.dropId ?? ""), paymentRef: String(ev?.paymentRef ?? ""), eventId: String(ev?.id ?? ""), detail: `store refused: ${e.message}`, atMs: this.d.now() }); }
-        catch (e2) { if (e2 instanceof StoreFault) return { ok: false, retryable: true }; throw e2; }
+        catch (e2) { if (e2 instanceof StoreFault || e2 instanceof StoreDegraded) return { ok: false, retryable: true }; throw e2; }
         return { ok: true, outcome: "refund_required" };
       }
       throw e;

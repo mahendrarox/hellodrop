@@ -407,3 +407,25 @@ test("[#175 RD-10] a degraded store shows its exact notice and disables the clai
   expect(await b.evaluate(() => localStorage.getItem("hellodrop.claims.v1"))).toBe(bad);
   await ctxB.close();
 });
+
+/* ---------- Issue #178: a rejecting lock and a throwing write are visible on the claim surface ---------- */
+test("[#178 RD-10] a rejecting lock or a throwing write shows the exact notice and disables the claim control", async ({ browser }) => {
+  const NOTICE = "Claiming is unavailable in this browser — please try another browser.";
+  const SNAP = '{"orders":[],"events":[],"exceptions":[],"links":{},"secret":"00112233445566778899aabbccddeeff"}';
+  const variants: Array<{ name: string; script: (s: string) => void }> = [
+    { name: "lock request rejects", script: () => { Object.defineProperty(navigator, "locks", { value: { request: () => Promise.reject(new Error("lock request rejected")) }, configurable: true }); } },
+    { name: "backing write throws", script: (s) => { if (!localStorage.getItem("hellodrop.claims.v1")) localStorage.setItem("hellodrop.claims.v1", s); Storage.prototype.setItem = () => { throw new DOMException("quota", "QuotaExceededError"); }; } },
+  ];
+  for (const v of variants) {
+    const ctx = await browser.newContext(); await seed(ctx);
+    await ctx.addInitScript(v.script, SNAP);
+    const page = await ctx.newPage();
+    const errors: string[] = []; page.on("pageerror", (e) => errors.push(String(e)));
+    await open(page);
+    await expect(page.getByTestId("drop-status"), v.name).toHaveText(NOTICE);
+    await expect(page.getByTestId("claim-button"), v.name).toBeDisabled();
+    expect(await attempts(page), v.name).toHaveLength(0);
+    expect(errors, v.name).toEqual([]);
+    await ctx.close();
+  }
+});
