@@ -71,3 +71,7 @@
   .hd-action {font-size:14px;padding-inline:6px}
 }
 @media(max-width:360px){.hd-site{--edge:12px}.hd-site header{gap:4px}.hd-site nav a:last-child{padding-inline:6px}}
+
+/* Header lockup: 112px wide desktop, 96px mobile (height follows the 120:80 viewBox). */
+.hd-lockup { width: 112px; height: auto; }
+@media (max-width: 600px) { .hd-lockup { width: 96px; } }
