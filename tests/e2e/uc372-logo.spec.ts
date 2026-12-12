@@ -9,8 +9,8 @@ test("[#184 RD-01] header shows the SVG icon beside the wordmark as the home lin
   const l = link(page);
   await expect(l).toHaveCount(1);
   await expect(l).toHaveAttribute("href", "/");
-  await expect(l.locator("svg circle")).toHaveCount(1);
-  await expect(l.locator("svg path")).toHaveCount(1);
+  await expect(l.locator("svg rect")).toHaveCount(1);
+  await expect(l.locator("svg path")).toHaveCount(2);
   await expect(l.getByTestId("wordmark")).toHaveText("HelloDrop");
 });
 
@@ -20,13 +20,13 @@ test("[#184 RD-02] the logo is inline vector geometry with no img element or dat
   const html = await page.content();
   expect(html).not.toContain("data:image");
   await expect(page.getByTestId("logo-icon")).toBeVisible();
-  await expect(page.getByTestId("logo-icon").locator("circle")).toHaveCount(1);
+  await expect(page.getByTestId("logo-icon").locator("rect")).toHaveCount(1);
 });
 
 test("[#184 RD-03] icon circle and Drop are #F93A25, Hello is white", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("logo-icon").locator("circle")).toHaveCSS("fill", "rgb(249, 58, 37)");
-  await expect(page.getByTestId("logo-icon").locator("path")).toHaveCSS("fill", "rgb(255, 255, 255)");
+  await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
+  await expect(page.getByTestId("logo-droplet")).toHaveCSS("fill", "rgb(255, 255, 255)");
   await expect(page.getByTestId("wordmark-drop")).toHaveCSS("color", "rgb(249, 58, 37)");
   await expect(page.getByTestId("wordmark-hello")).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(page.getByRole("banner").locator("xpath=..")).toHaveCSS("background-color", "rgb(0, 0, 0)");
@@ -40,7 +40,7 @@ test("[#184 RD-04] head links an SVG favicon with the red circle and a droplet p
   expect(res.status()).toBe(200);
   expect(res.headers()["content-type"]).toContain("image/svg+xml");
   const svg = await res.text();
-  expect(svg).toMatch(/<circle[^>]*fill="#F93A25"/i);
+  expect(svg).toMatch(/<rect[^>]*fill="#F93A25"/i);
   expect(svg).toMatch(/<path[^>]*d="[^"]+"[^>]*fill="#fff"/i);
   expect(svg).not.toContain("<image");
 });
