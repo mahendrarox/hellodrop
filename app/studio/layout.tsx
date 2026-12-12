@@ -6,7 +6,11 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-/** Studio is the operator surface: kept out of search indexes. */
+/**
+ * Studio is the operator surface: kept out of search indexes.
+ * Routing separation is NOT authentication or access control: /studio is only a different path, anyone can open it.
+ * Studio authentication remains a separate requirement.
+ */
 export default function StudioLayout({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }

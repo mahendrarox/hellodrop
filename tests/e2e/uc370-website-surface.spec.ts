@@ -36,15 +36,13 @@ test("[#169 RD-03] every pre-existing Studio route renders its screen under /stu
   await expect(page.getByTestId("studio-nav")).toBeVisible();
   await page.goto("/studio/drops");
   await expect(page.getByTestId("save-draft")).toBeVisible();
-  await page.goto("/studio/confirm");
+  await page.goto("/confirm");
   await expect(page.getByTestId("confirm-invalid")).toHaveText("This confirm link is not valid.");
   // Legacy deep links redirect to their /studio equivalents.
   await page.goto("/drops");
   await expect(page).toHaveURL(/\/studio\/drops$/);
   await page.goto("/discover");
   await expect(page).toHaveURL(/\/studio\/discover$/);
-  await page.goto("/confirm?drop=x&v=y");
-  await expect(page).toHaveURL(/\/studio\/confirm\?drop=x&v=y$/);
 });
 
 test("[#169 RD-04] creating a draft at /studio/drops stores the exact draft record", async ({ page }) => {
@@ -103,12 +101,20 @@ test("[#169 RD-08] the shell uses DM Sans on a #000 background with #fff text", 
   expect(await shell.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/^"?DM Sans"?,/);
 });
 
-test("[#169 RD-09] the footer has a support link, opt-in / STOP info and the promise", async ({ page }) => {
+test("[#169 RD-09] the footer has opt-in / STOP info", async ({ page }) => {
   await page.goto("/");
-  const f = page.getByRole("contentinfo");
-  await expect(f.getByRole("link", { name: "Support" })).toHaveAttribute("href", /^mailto:/);
-  await expect(f.getByTestId("footer-optin")).toHaveText("Text alerts are opt-in. Reply STOP at any time to opt out.");
-  await expect(f.getByTestId("footer-promise")).toHaveText("Every Drop is finite, prepaid, and picked up.");
+  await expect(page.getByRole("contentinfo").getByTestId("footer-optin")).toHaveText("Text alerts are opt-in. Reply STOP at any time to opt out.");
+});
+
+test("[#172 RD-05] homepage footer promise text is exact", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("contentinfo").getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");
+});
+
+test("[#172 RD-06] homepage renders no mailto link and no support address", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
+  expect(await page.content()).not.toContain("support@hellodrop.ai");
 });
 
 test("[#169 RD-10] the homepage has no email field or signup form", async ({ page }) => {
@@ -168,16 +174,36 @@ test("[#169 RD-17] at 1440px the shell does not overflow and wordmark and footer
   await expect(page.getByTestId("footer-optin")).toBeVisible();
 });
 
-test("[#169 RD-19] homepage title and description name HelloDrop with no Studio wording", async ({ page }) => {
+test("[#172 RD-01] homepage document title is exact", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveTitle("HelloDrop");
-  const d = page.locator('meta[name="description"]');
-  await expect(d).toHaveAttribute("content", "HelloDrop: limited, prepaid food Drops you pick up.");
+  await expect(page).toHaveTitle("HelloDrop — Limited Food Drops Near You");
 });
 
-test("[#169 RD-20] /studio is noindex and / has no robots directive", async ({ page }) => {
-  await page.goto("/studio");
-  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+test("[#172 RD-02] homepage meta description is exact", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
+  await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", "Discover limited-batch food drops from local restaurants. Prepaid orders. Fresh pickup.");
+});
+
+test("[#172 RD-03] homepage robots meta is index, follow", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
+});
+
+test("[#172 RD-04] Studio page and a Studio subroute are noindex, nofollow", async ({ page }) => {
+  for (const path of ["/studio", "/studio/drops"]) {
+    await page.goto(path);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "noindex, nofollow");
+  }
+});
+
+test("[#172 RD-07] the confirm route serves the confirmation page at its canonical path", async ({ page }) => {
+  await page.goto("/confirm?drop=x&v=y");
+  await expect(page).toHaveURL(/\/confirm\?drop=x&v=y$/);
+  await expect(page.getByTestId("confirm-invalid")).toBeVisible();
+});
+
+test("[#172 RD-09] a studio-prefixed confirm path redirects to /confirm keeping the query", async ({ page }) => {
+  await page.goto("/studio/confirm?drop=x&v=y");
+  await expect(page).toHaveURL(/\/confirm\?drop=x&v=y$/);
+  await expect(page).not.toHaveURL(/\/studio\//);
 });
