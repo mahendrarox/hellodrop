@@ -1,13 +1,13 @@
+import { Calendar } from "./release";
+import "./home.css";
 import { ACCENT, SHELL_MUTED } from "./site-shell";
 
-/** UC-371: static Concept C homepage sections. Render-only; no Drop data, no storage, no media. */
 export const HERO_TAGLINE = "Great food. Limited drops. Gone fast.";
 export const HERO_SUPPORT = "Limited, prepaid Food Drops from local restaurants. When they're gone, they're gone.";
-export const CALENDAR_PLACEHOLDER = "Drops will appear here when a restaurant release is live. Nothing is listed until it's real.";
 export const STEPS = [
   { title: "Claim this Drop", body: "Pick a limited Food Drop before it sells out." },
   { title: "Prepay", body: "Pay ahead, so the restaurant cooks against confirmed demand." },
-  { title: "Pick up with your QR", body: "Show your QR code at pickup during the Drop window." },
+  { title: "Pick up with your QR", body: "For Drop #1, give your name and phone number at the counter instead." },
 ] as const;
 export const RESTAURANT_HEADING = "Know what to sell before you cook";
 export const RESTAURANT_COPY =
@@ -25,6 +25,7 @@ export function HomeSections() {
   return (
     <>
       <style>{`a:focus-visible{outline:3px solid #fff;outline-offset:3px}`}</style>
+      <div className="hd-lead">
       <section data-testid="hero" aria-label="Introduction" style={{ padding: "40px 0 32px", maxWidth: 720, overflowWrap: "anywhere" }}>
         <h1 data-testid="hero-title" style={{ fontSize: "clamp(36px, 9vw, 64px)", lineHeight: 1.05, margin: "0 0 16px" }}>{HERO_TAGLINE}</h1>
         <p data-testid="hero-support" style={{ ...body, color: SHELL_MUTED, marginBottom: 24 }}>{HERO_SUPPORT}</p>
@@ -36,8 +37,9 @@ export function HomeSections() {
       </section>
       <section id="release-calendar" data-testid="release-calendar" aria-labelledby="release-calendar-h" style={section}>
         <h2 id="release-calendar-h" style={h2}>Release calendar</h2>
-        <p data-testid="calendar-placeholder" style={{ ...body, color: SHELL_MUTED }}>{CALENDAR_PLACEHOLDER}</p>
+        <Calendar />
       </section>
+      </div>
       <section id="how-drops-work" data-testid="how-drops-work" aria-labelledby="how-h" style={section}>
         <h2 id="how-h" style={h2}>How Drops Work</h2>
         <ol style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 20 }}>
@@ -57,3 +59,4 @@ export function HomeSections() {
     </>
   );
 }
+
