@@ -11,7 +11,7 @@ export const PROMISE = "Limited quantities. Prepaid orders. Fresh pickup.";
 /** Customer-facing brand shell: header, main, footer. No drop data. */
 export function SiteShell({ children }: { children?: ReactNode }) {
   return (
-    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: SHELL_BG, color: SHELL_TEXT, fontFamily: "'DM Sans', system-ui, sans-serif" }}>
+    <div className="hd-site" style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: SHELL_BG, color: SHELL_TEXT, fontFamily: "'DM Sans', system-ui, sans-serif" }}>
       <header style={{ padding: "16px" }}>
         <a href="/" aria-label="HelloDrop" data-testid="home-link" style={{ display: "inline-flex", alignItems: "center", gap: 10, minHeight: 44, minWidth: 44, color: SHELL_TEXT, textDecoration: "none" }}>
           <LogoIcon size={32} />
@@ -20,6 +20,11 @@ export function SiteShell({ children }: { children?: ReactNode }) {
             <span data-testid="wordmark-drop" style={{ color: ACCENT }}>Drop</span>
           </span>
         </a>
+        <nav aria-label="On this page">
+          <a href="#how-drops-work">How Drops Work</a>
+          <a href="#restaurants">For restaurants</a>
+          <a href="#release-calendar">Release calendar</a>
+        </nav>
       </header>
       <main style={{ flex: 1, padding: "0 16px" }}>{children}</main>
       <footer style={{ padding: 16, fontSize: 14, color: SHELL_MUTED }}>
