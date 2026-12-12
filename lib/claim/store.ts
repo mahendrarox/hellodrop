@@ -36,6 +36,8 @@ export type Order = {
   terms?: TermsAcceptance;
   paidAtMs?: number;
   paymentRef?: string;
+  /** the id of the gateway success event that paid this order; paid validation checks exactly this event */
+  payingEventId?: string;
   money?: Money;
   /** the pickup code: only the hash and nonce are stored; the token is re-derived for the owner */
   pickup?: { tokenHash: string; nonce: string; code: string };
@@ -54,10 +56,10 @@ export type GatewayEvent = {
   fingerprint: string;
   atMs: number;
 };
-export type ExceptionKind = "recovery" | "payment_mismatch" | "refund_required" | "out_of_order" | "oversell_detected";
+export type ExceptionKind = "recovery" | "payment_mismatch" | "refund_required" | "out_of_order" | "oversell_detected" | "refund_unmatched";
 export type ClaimException = { kind: ExceptionKind; claimId: string; dropId: string; paymentRef: string; eventId: string; detail: string; atMs: number };
 
-export type StoreRefusalCode = "forged_paid" | "sold_out" | "cap" | "transition" | "unknown_drop" | "quantity" | "price" | "binding" | "immutable" | "malformed";
+export type StoreRefusalCode = "duplicate_key" | "duplicate_code" | "event" | "terms" | "forged_paid" | "sold_out" | "cap" | "transition" | "unknown_drop" | "quantity" | "price" | "binding" | "immutable" | "malformed";
 export class StoreRefusal extends Error { constructor(public code: StoreRefusalCode, message: string) { super(message); } }
 /** A transient write failure: the caller reports it as retryable and the gateway redelivers. */
 export class StoreFault extends Error { retryable = true; constructor() { super("store write failed"); } }
@@ -88,6 +90,13 @@ export type StoreSnapshot = {
 const HEX64 = /^[0-9a-f]{64}$/, HEX32 = /^[0-9a-f]{32}$/;
 const isInt = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n);
 const isStr = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length < 300;
+
+/** Every gateway event the store records must name its payment: money cannot be matched without it. */
+const checkEvent = (e: GatewayEvent | undefined): void => {
+  if (e === undefined) return;
+  const ok = e && typeof e === "object" && isStr(e.id) && isStr(e.claimId) && isStr(e.paymentRef) && isStr(e.currency) && isStr(e.dropId) && isInt(e.amountCents) && (e.type === "payment.succeeded" || e.type === "payment.refunded" || e.type === "payment.disputed");
+  if (!ok) throw new StoreRefusal("event", MSG.storeEvent);
+};
 
 export class MemoryClaimStore {
   private drops = new Map<string, DropRecord>();
@@ -169,6 +178,15 @@ export class MemoryClaimStore {
     if (!next || typeof next !== "object" || !isStr(next.id) || !isStr(next.dropId)) bad("malformed", MSG.storeMalformed);
     const rec = this.drops.get(next.dropId);
     if (!rec) return bad("unknown_drop", "Cannot save: unknown Drop.");
+    if (o.replaces) { // a replaced hold must be this customer's own live hold on this Drop
+      const old = this.orders.get(o.replaces);
+      if (!old || old.phoneHash !== next.phoneHash || old.dropId !== next.dropId || old.id === next.id) bad("binding", MSG.storeBinding);
+    }
+    if (next.terms !== undefined) {
+      const t = next.terms as Record<string, unknown>;
+      if (!t || typeof t !== "object" || !isStr(t.actor) || !isStr(t.channel) || !isStr(t.ip) || !isStr(t.userAgent) || !isStr(t.at) || Number.isNaN(Date.parse(t.at as string)) || t.actor !== next.phoneE164) bad("terms", MSG.storeTerms);
+    }
+    if (!next.pickup && next.status !== "paid" && (next.payingEventId !== undefined && !isStr(next.payingEventId))) bad("malformed", MSG.storeMalformed);
     if (!(next.status in ALLOWED) || !isInt(next.heldAtMs) || !isInt(next.holdExpiresAtMs) || !isStr(next.firstName) || !isStr(next.idempotencyKey) || !isStr(next.phoneE164) || !isStr(next.phoneHash) || !isStr(next.fingerprint)) bad("malformed", MSG.storeMalformed);
     if (!isInt(next.quantity) || next.quantity < 1) bad("quantity", MSG.storeQuantity);
     if (!isInt(next.unitPriceCents) || !isInt(next.totalCents) || next.unitPriceCents < 0) bad("price", MSG.storePrice);
@@ -184,17 +202,24 @@ export class MemoryClaimStore {
     if (!prev && !o.restoring && next.status !== "held") bad("transition", MSG.storeTransition);
     // an order that is paid, or that carries a pickup code, needs a gateway-confirmed success event for this very claim
     if (next.status === "paid" || next.pickup) {
-      const ev = o.event?.type === "payment.succeeded" ? o.event : this.succeededFor(next.id);
+      // the paying event is the one this order records - never whichever success event happens to be stored first
+      const pid = next.payingEventId;
+      const ev = !isStr(pid) ? undefined : o.event?.id === pid ? o.event : this.events.get(pid);
       const pk = next.pickup;
       const shaped = next.status === "paid" || next.status === "refunded";
-      if (!shaped || !ev || ev.type !== "payment.succeeded" || ev.claimId !== next.id || ev.amountCents !== next.totalCents || ev.currency !== "usd" || ev.dropId !== next.dropId || ev.fingerprint !== next.fingerprint) bad("forged_paid", MSG.storeForged);
+      if (!shaped || !ev || ev.type !== "payment.succeeded" || !isStr(ev.paymentRef) || ev.id !== next.payingEventId || ev.claimId !== next.id || ev.amountCents !== next.totalCents || ev.currency !== "usd" || ev.dropId !== next.dropId || ev.fingerprint !== next.fingerprint) bad("forged_paid", MSG.storeForged);
       if (!next.terms || !pk || !HEX64.test(pk.tokenHash) || !HEX32.test(pk.nonce) || !/^[A-Z0-9]{6}$/.test(pk.code)) bad("forged_paid", MSG.storeForged);
       if (!next.money || next.money.grossCents !== next.totalCents || JSON.stringify(next.money) !== JSON.stringify(splitMoney(next.totalCents))) bad("forged_paid", MSG.storeForged);
-      if (ev.paymentRef && next.paymentRef !== undefined && next.paymentRef !== ev.paymentRef) bad("forged_paid", MSG.storeForged);
+      if (next.paymentRef !== ev.paymentRef) bad("forged_paid", MSG.storeForged);
+      if (prev?.payingEventId !== undefined && prev.payingEventId !== next.payingEventId) bad("immutable", MSG.storeImmutable);
+      // a pickup code and token belong to exactly one order
+      for (const x of this.orders.values()) if (x.id !== next.id && x.pickup && (x.pickup.code === pk.code || x.pickup.tokenHash === pk.tokenHash)) bad("duplicate_code", MSG.storeCode);
     }
     if (prev?.pickup && (!next.pickup || next.pickup.tokenHash !== prev.pickup.tokenHash)) bad("transition", MSG.storeTransition);
+    if (!prev) for (const x of this.orders.values()) if (x.idempotencyKey === next.idempotencyKey) bad("duplicate_key", MSG.storeKey);
     // oversell and cap: paid + live-held units never exceed either, counting this order at its new state (a replaced hold is not counted)
-    const except = new Set([next.id, ...(o.replaces ? [o.replaces] : [])]);
+    const replaced = o.replaces ? this.orders.get(o.replaces) : undefined;
+    const except = new Set([next.id, ...(replaced && (replaced.status === "held" || replaced.status === "payment_pending") ? [replaced.id] : [])]);
     if (this.isLive(next)) {
       if (this.units(next.dropId, except) + next.quantity > rec.drop.maxQty) bad("sold_out", MSG.storeSoldOut);
       if (this.units(next.dropId, except, next.phoneHash) + next.quantity > rec.terms.perCustomerCap) bad("cap", capMessage(rec.terms.perCustomerCap));
@@ -207,6 +232,8 @@ export class MemoryClaimStore {
    */
   async put(order: Order, opts: { event?: GatewayEvent; replaces?: string; exception?: ClaimException } = {}): Promise<void> {
     const next = structuredClone(order);
+    checkEvent(opts.event);
+    if (opts.event) { const had = this.events.get(opts.event.id); if (had && JSON.stringify(had) !== JSON.stringify(opts.event)) throw new StoreRefusal("event", MSG.storeEvent); }
     this.validate(next, this.orders.get(next?.id), opts);
     this.maybeFail();
     if (opts.replaces) {
@@ -226,11 +253,11 @@ export class MemoryClaimStore {
 
   /* ----- events and exceptions ----- */
   async hasEvent(id: string): Promise<boolean> { return this.events.has(id); }
-  private succeededFor(claimId: string): GatewayEvent | undefined { for (const e of this.events.values()) if (e.claimId === claimId && e.type === "payment.succeeded") return e; return undefined; }
   async eventsFor(claimId: string): Promise<GatewayEvent[]> { return [...this.events.values()].filter((e) => e.claimId === claimId); }
   /** Records an event that changes no order (an unmatched or out-of-order one) so redelivery is recognised. */
-  async recordEventOnly(event: GatewayEvent): Promise<void> { this.maybeFail(); this.events.set(event.id, structuredClone(event)); }
+  async recordEventOnly(event: GatewayEvent): Promise<void> { checkEvent(event); this.maybeFail(); this.events.set(event.id, structuredClone(event)); }
   async recordException(ex: ClaimException, event?: GatewayEvent): Promise<void> {
+    checkEvent(event);
     this.maybeFail();
     this.exceptions.push({ ...ex });
     if (event) this.events.set(event.id, structuredClone(event));

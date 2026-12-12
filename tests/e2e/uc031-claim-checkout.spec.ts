@@ -1,4 +1,4 @@
-/** Issue #163 - Claim & Checkout first slice, rendered proofs. Tests carry [#163 RD-NN]. The payment gateway, OTP and store are the in-browser doubles. */
+/** Issue #167 - Claim & Checkout first slice, rendered proofs. Tests carry [#167 RD-NN]. The payment gateway, OTP and store are the in-browser doubles. */
 import { test, expect, type Page, type BrowserContext } from "@playwright/test";
 
 /** Fixture values that prove configured behaviour only: cap 3 and a 2:00 PM cutoff. The shipped defaults are cap 2 and 4:00 PM (RD-70). */
@@ -45,7 +45,7 @@ async function claimAndPay(page: Page, o: Parameters<typeof claim>[1] = {}) { aw
 
 test.beforeEach(async ({ context }) => { await seed(context); });
 
-test("[#163 RD-02] an invalid phone number is refused in the claim sheet and nothing is created", async ({ page }) => {
+test("[#167 RD-02] an invalid phone number is refused in the claim sheet and nothing is created", async ({ page }) => {
   await open(page);
   await fill(page, { name: "Maria", phone: "12345", city: "Farmers Branch" });
   await page.getByTestId("sheet-submit").click();
@@ -54,7 +54,7 @@ test("[#163 RD-02] an invalid phone number is refused in the claim sheet and not
   await expect(page.getByTestId("remaining")).toHaveText("25 left");
 });
 
-test("[#163 RD-03] a missing first name is refused in the claim sheet and nothing is created", async ({ page }) => {
+test("[#167 RD-03] a missing first name is refused in the claim sheet and nothing is created", async ({ page }) => {
   await open(page);
   await fill(page, { name: "", phone: "(214) 555-0147", city: "Farmers Branch" });
   await page.getByTestId("sheet-submit").click();
@@ -62,7 +62,7 @@ test("[#163 RD-03] a missing first name is refused in the claim sheet and nothin
   await noClaimState(page);
 });
 
-test("[#163 RD-05] a wrong OTP code is refused and nothing is created", async ({ page }) => {
+test("[#167 RD-05] a wrong OTP code is refused and nothing is created", async ({ page }) => {
   await open(page);
   await fill(page, { name: "Maria", phone: "(214) 555-0147", city: "Farmers Branch" });
   await page.getByTestId("sheet-submit").click();
@@ -72,7 +72,7 @@ test("[#163 RD-05] a wrong OTP code is refused and nothing is created", async ({
   await noClaimState(page);
 });
 
-test("[#163 RD-06] an OTP code older than 120 seconds is refused and nothing is created", async ({ page }) => {
+test("[#167 RD-06] an OTP code older than 120 seconds is refused and nothing is created", async ({ page }) => {
   await open(page);
   await fill(page, { name: "Maria", phone: "(214) 555-0147", city: "Farmers Branch" });
   await page.getByTestId("sheet-submit").click();
@@ -83,7 +83,7 @@ test("[#163 RD-06] an OTP code older than 120 seconds is refused and nothing is 
   await noClaimState(page);
 });
 
-test("[#163 RD-07] a returning verified phone is recognised: first name pre-filled and no new code", async ({ page }) => {
+test("[#167 RD-07] a returning verified phone is recognised: first name pre-filled and no new code", async ({ page }) => {
   await open(page);
   await claimAndPay(page, { name: "Maria" });
   await page.getByTestId("claim-button").click(); // same session: no reload, because nothing read back from browser storage can verify a phone
@@ -98,7 +98,7 @@ test("[#163 RD-07] a returning verified phone is recognised: first name pre-fill
   expect((await snap(page)).orders).toHaveLength(2);
 });
 
-test("[#163 RD-08] a forwarded personal link shows public Drop content only", async ({ page, context }) => {
+test("[#167 RD-08] a forwarded personal link shows public Drop content only", async ({ page, context }) => {
   await open(page);
   await claimAndPay(page, { name: "Maria" });
   const code = (await page.getByTestId("pickup-code").textContent())!;
@@ -128,7 +128,7 @@ test("[UC-682] opening a personal link removes the token from the address bar", 
   expect(new URL(other.url()).search).toBe("?drop=drop-1");
 });
 
-test("[#163 RD-11] a claim without a confirmed pickup city is refused and nothing is created", async ({ page }) => {
+test("[#167 RD-11] a claim without a confirmed pickup city is refused and nothing is created", async ({ page }) => {
   await open(page);
   await fill(page, { name: "Maria", phone: "(214) 555-0147" });
   await page.getByTestId("sheet-submit").click();
@@ -136,7 +136,7 @@ test("[#163 RD-11] a claim without a confirmed pickup city is refused and nothin
   await noClaimState(page);
 });
 
-test("[#163 RD-12] a city mismatch warns and holds nothing until Claim anyway is tapped", async ({ page }) => {
+test("[#167 RD-12] a city mismatch warns and holds nothing until Claim anyway is tapped", async ({ page }) => {
   await open(page);
   await fill(page, { name: "Maria", phone: "(214) 555-0147", city: "Plano" });
   await page.getByTestId("sheet-submit").click();
@@ -157,7 +157,7 @@ test("[#163 RD-12] a city mismatch warns and holds nothing until Claim anyway is
   await expect(page.getByTestId("remaining")).toHaveText("24 left");
 });
 
-test("[#163 RD-14] the claim surface shows live status, the real remaining count, price, window and the claim button", async ({ page }) => {
+test("[#167 RD-14] the claim surface shows live status, the real remaining count, price, window and the claim button", async ({ page }) => {
   await open(page);
   await expect(page.getByTestId("drop-status")).toHaveText("Live");
   await expect(page.getByTestId("remaining")).toHaveText("25 left");
@@ -172,7 +172,7 @@ test("[#163 RD-14] the claim surface shows live status, the real remaining count
   expect(o.channel).toBe("claim link");
 });
 
-test("[#163 RD-15] at zero remaining the button reads Sold Out, is disabled, and no claim can start", async ({ page, context }) => {
+test("[#167 RD-15] at zero remaining the button reads Sold Out, is disabled, and no claim can start", async ({ page, context }) => {
   await seed(context, { drop: { maxQty: 1 } });
   await open(page);
   await expect(page.getByTestId("remaining")).toHaveText("1 left");
@@ -187,7 +187,7 @@ test("[#163 RD-15] at zero remaining the button reads Sold Out, is disabled, and
   expect((await snap(second)).orders).toHaveLength(1);
 });
 
-test("[#163 RD-24] the stepper offers no more than remaining and the cap allow, and the button total matches", async ({ page, context }) => {
+test("[#167 RD-24] the stepper offers no more than remaining and the cap allow, and the button total matches", async ({ page, context }) => {
   await open(page);
   await fill(page, { name: "Maria", phone: "(214) 555-0147" });
   await expect(page.getByTestId("qty-max")).toHaveText("max 3");
@@ -203,7 +203,7 @@ test("[#163 RD-24] the stepper offers no more than remaining and the cap allow, 
   await expect(page.getByTestId("qty-max")).toHaveText("max 2");
 });
 
-test("[#163 RD-28] checkout shows the exact total and the terms directly above the pay button", async ({ page }) => {
+test("[#167 RD-28] checkout shows the exact total and the terms directly above the pay button", async ({ page }) => {
   await open(page);
   await claim(page, { qty: 2 });
   await expect(page.getByTestId("co-qty")).toHaveText("Quantity: 2");
@@ -215,7 +215,7 @@ test("[#163 RD-28] checkout shows the exact total and the terms directly above t
   await expect(page.getByTestId("hold-banner")).toHaveText("Held for you for 10:00 — complete payment to keep them");
 });
 
-test("[#163 RD-29] tapping pay records the terms acceptance on the order before the gateway is called", async ({ page }) => {
+test("[#167 RD-29] tapping pay records the terms acceptance on the order before the gateway is called", async ({ page }) => {
   await open(page);
   await claim(page);
   await page.getByTestId("pay-button").click();
@@ -230,7 +230,7 @@ test("[#163 RD-29] tapping pay records the terms acceptance on the order before 
   expect(o.terms).toEqual(atCall);
 });
 
-test("[#163 RD-34] a declined payment shows the failure, issues no QR, and the same hold can still pay", async ({ page }) => {
+test("[#167 RD-34] a declined payment shows the failure, issues no QR, and the same hold can still pay", async ({ page }) => {
   await open(page);
   await claim(page);
   const id = (await snap(page)).orders[0].id;
@@ -247,7 +247,7 @@ test("[#163 RD-34] a declined payment shows the failure, issues no QR, and the s
   expect(orders[0].status).toBe("paid");
 });
 
-test("[#163 RD-43] the confirmation page shows the paid claim, quantity, total, QR and pickup code", async ({ page }) => {
+test("[#167 RD-43] the confirmation page shows the paid claim, quantity, total, QR and pickup code", async ({ page }) => {
   await open(page);
   await claimAndPay(page, { qty: 2 });
   await expect(page.getByTestId("paid-title")).toHaveText("Claim confirmed — show your QR code at pickup.");
@@ -260,7 +260,7 @@ test("[#163 RD-43] the confirmation page shows the paid claim, quantity, total, 
   await expect(page.getByTestId("pickup-code")).toHaveText(/^[A-Z0-9]{6}$/);
 });
 
-test("[#163 RD-44] the owner link re-renders the same QR; another phone or a forwarded token sees neither", async ({ page, context }) => {
+test("[#167 RD-44] the owner link re-renders the same QR; another phone or a forwarded token sees neither", async ({ page, context }) => {
   await open(page);
   await claimAndPay(page);
   const qrPath = await page.getByTestId("qr").getAttribute("data-qr-path");
@@ -294,7 +294,7 @@ test("[#163 RD-44] the owner link re-renders the same QR; another phone or a for
   expect(await forwarded.locator("body").innerText()).not.toContain(code!);
 });
 
-test("[#163 RD-45] Studio lists paid orders and never lists unpaid holds as orders", async ({ page, context }) => {
+test("[#167 RD-45] Studio lists paid orders and never lists unpaid holds as orders", async ({ page, context }) => {
   await open(page);
   await claimAndPay(page, { name: "Maria", qty: 2 });
   const code = await page.getByTestId("pickup-code").textContent();
@@ -313,7 +313,7 @@ test("[#163 RD-45] Studio lists paid orders and never lists unpaid holds as orde
   expect(await studio.locator("body").innerText()).not.toContain("Ben");
 });
 
-test("[#163 RD-55] the shipped claim page leaves no engine or store object reachable from the page global", async ({ page, context }) => {
+test("[#167 RD-55] the shipped claim page leaves no engine or store object reachable from the page global", async ({ page, context }) => {
   await seedNone(context);
   await open(page);
   const found = await page.evaluate(() => {
@@ -328,12 +328,12 @@ test("[#163 RD-55] the shipped claim page leaves no engine or store object reach
   expect(found).toEqual([]);
 });
 
-test("[#163 RD-70] the shipped preview defaults to cap 2 and claims closing 4:00 PM on Dec 17, 2026", async ({ page, context }) => {
+test("[#167 RD-70] the shipped preview defaults to cap 2 and claims closing 4:00 PM on Dec 17, 2026", async ({ page, context }) => {
   await seedNone(context);
   const threePm = new Date("2026-12-17T21:00:00Z"); // 3:00 PM Central on Dec 17: past the fixture's 2:00 PM, before the real 4:00 PM
   await open(page, PAGE, threePm);
   await expect(page.getByTestId("cutoff")).toHaveText("Claims close 4:00 PM Thu, Dec 17");
-  await expect(page.getByTestId("drop-status")).toHaveText("Live");
+  await expect(page.getByTestId("drop-status")).toHaveText("Preview");
   await fill(page, { name: "Maria", phone: "(214) 555-0147" });
   await expect(page.getByTestId("qty-max")).toHaveText("max 2");
   await page.getByTestId("qty-plus").click(); // one step from 1 reaches the shipped cap of 2
@@ -345,7 +345,7 @@ test("[#163 RD-70] the shipped preview defaults to cap 2 and claims closing 4:00
   await expect(fourPm.getByTestId("drop-status")).toHaveText("Claims closed at 4:00 PM.");
 });
 
-test("[#163 RD-72] tampered browser storage cannot change the Drop's price, cap or published state", async ({ page, context }) => {
+test("[#167 RD-72] tampered browser storage cannot change the Drop's price, cap or published state", async ({ page, context }) => {
   await seedNone(context);
   await context.addInitScript(() => {
     const drop = { id: "drop-1", restaurant: "Evil Diner", dishName: "Free Food", priceCents: 1, regularPriceCents: 2, maxQty: 999, published: false, pickupDate: "2026-12-17", pickupStart: "17:00", pickupEnd: "20:00", cutoffDate: "2026-12-17", cutoffTime: "23:00" };
@@ -356,9 +356,33 @@ test("[#163 RD-72] tampered browser storage cannot change the Drop's price, cap 
   await open(page);
   await expect(page.getByTestId("price")).toHaveText("$25.00");
   await expect(page.getByTestId("remaining")).toHaveText("25 left");
-  await expect(page.getByTestId("drop-status")).toHaveText("Live");
+  await expect(page.getByTestId("drop-status")).toHaveText("Preview");
   await expect(page.locator("h1")).toContainText("Fuzzy's Taco Shop");
   await fill(page, { name: "Maria", phone: "(214) 555-0147" });
   await expect(page.getByTestId("qty-max")).toHaveText("max 2");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("hellodrop.claims.v1") || "{}").drops)).toBeUndefined(); // nothing registered from storage
+});
+
+test("[#167 RD-81] the Studio paid-orders list is labelled a same-browser preview", async ({ page }) => {
+  await page.goto("/drops/orders?drop=drop-1");
+  const label = page.getByTestId("preview-label");
+  await expect(label).toBeVisible();
+  await expect(label).toContainText("Same-browser preview");
+  await expect(label).toContainText("only orders made in this browser");
+  await expect(label).toContainText("not the restaurant's customer order list");
+  await expect(page.getByTestId("paid-orders")).toBeVisible();
+});
+
+test("[#167 RD-82] with no SMS wiring the claim page shows a preview banner, no Live status and no code prompt", async ({ page, context }) => {
+  await seedNone(context);
+  await open(page);
+  await expect(page.getByTestId("preview-banner")).toContainText("Preview only");
+  await expect(page.getByTestId("drop-status")).not.toHaveText("Live");
+  await expect(page.getByTestId("drop-status")).toHaveText("Preview");
+  await fill(page, { name: "Maria", phone: "(214) 555-0147", city: "Farmers Branch" });
+  await page.getByTestId("sheet-submit").click();
+  await expect(page.getByTestId("claim-error")).toHaveText("Text-code verification is not connected in this preview, so no code can be sent yet.");
+  await expect(page.getByTestId("f-code")).toHaveCount(0);
+  await expect(page.getByText("Enter the 6-digit code we sent to your phone.")).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("hellodrop.claims.v1") || '{"orders":[]}').orders.length)).toBe(0);
 });

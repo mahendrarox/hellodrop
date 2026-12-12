@@ -1,4 +1,4 @@
-/** Issue #163 - Claim & Checkout first slice, record/state/store/concurrency/fault-injection proofs. Tests carry [#163 RD-NN]. */
+/** Issue #167 - Claim & Checkout first slice, record/state/store/concurrency/fault-injection proofs. Tests carry [#167 RD-NN]. */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createDrop, type Drop } from "../../lib/drops/drop";
@@ -46,7 +46,7 @@ const env = async (drop?: Drop, terms?: ClaimTerms) => new Env().init(drop, term
 const tokenOf = (v: OrderView | null) => { assert.ok(v?.qrPath); return v.qrPath.replace("/q/", ""); };
 
 describe("identity", () => {
-  it("[#163 RD-01] any common US phone format is one canonical phone_e164 identity", async () => {
+  it("[#167 RD-01] any common US phone format is one canonical phone_e164 identity", async () => {
     const forms = ["(214) 555-0147", "214-555-0147", "+1 214 555 0147", "12145550147", "214.555.0147", " 2145550147 "];
     for (const f of forms) assert.equal(normalizePhone(f), "+12145550147");
     assert.equal(new Set(forms.map((f) => hashPhone(normalizePhone(f)!))).size, 1);
@@ -57,7 +57,7 @@ describe("identity", () => {
     assert.equal(normalizePhone("123"), null);
     assert.equal(normalizePhone("(114) 555-0147"), null);
   });
-  it("[#163 RD-04] first claim needs a correct 6-digit code; nothing exists before verification", async () => {
+  it("[#167 RD-04] first claim needs a correct 6-digit code; nothing exists before verification", async () => {
     const e = await env();
     const s = await e.svc.startVerification({ phone: PHONE_A, firstName: "Maria" });
     assert.deepEqual(s, { ok: true, verified: false, firstName: "Maria" });
@@ -73,7 +73,7 @@ describe("identity", () => {
 });
 
 describe("personal link", () => {
-  it("[#163 RD-09] a claim through a forwarded link binds the typed, verified phone, never the link owner", async () => {
+  it("[#167 RD-09] a claim through a forwarded link binds the typed, verified phone, never the link owner", async () => {
     const e = await env();
     await e.verify(PHONE_A, "Maria");
     const token = (await e.svc.personalLink(PHONE_A))!;
@@ -88,7 +88,7 @@ describe("personal link", () => {
     assert.equal(r.order.firstName, "Ben");
     assert.equal((await bSession.resolveLink(token, PHONE_B)).hint, null);
   });
-  it("[#163 RD-10] the same phone recovers the same opaque token; HttpOnly cookie; address bar parameter named for removal", async () => {
+  it("[#167 RD-10] the same phone recovers the same opaque token; HttpOnly cookie; address bar parameter named for removal", async () => {
     const e = await env();
     await e.verify(PHONE_A);
     const t1 = (await e.svc.personalLink(PHONE_A))!;
@@ -108,7 +108,7 @@ describe("personal link", () => {
 });
 
 describe("location gate", () => {
-  it("[#163 RD-13] location is re-checked at payment: cleared or changed location re-gates before any charge", async () => {
+  it("[#167 RD-13] location is re-checked at payment: cleared or changed location re-gates before any charge", async () => {
     const e = await env();
     const o = await e.heldOrder(1);
     const cleared = await e.svc.startPayment({ orderId: o.id, phone: PHONE_A, location: null, ctx: { ip: "1", userAgent: "u", channel: "claim link" } });
@@ -129,14 +129,14 @@ describe("availability gates", () => {
     assert.equal(await e.remaining(), 25);
     assert.equal(e.gateway.attempts.length, 0);
   };
-  it("[#163 RD-16] a claim on an unpublished Drop is refused with nothing held or charged", async () => {
+  it("[#167 RD-16] a claim on an unpublished Drop is refused with nothing held or charged", async () => {
     await refusedClean(await env(published({ published: false })), "This Drop is not live yet.");
   });
-  it("[#163 RD-17] a claim on an ended Drop is refused with nothing held or charged", async () => {
+  it("[#167 RD-17] a claim on an ended Drop is refused with nothing held or charged", async () => {
     const e = await env(); e.t = zonedToUtcMs("2026-12-17", "20:00");
     await refusedClean(e, "This Drop has ended.");
   });
-  it("[#163 RD-18] a claim at or after the cutoff is refused; one millisecond earlier is allowed", async () => {
+  it("[#167 RD-18] a claim at or after the cutoff is refused; one millisecond earlier is allowed", async () => {
     const at = zonedToUtcMs("2026-12-17", "14:00");
     const e = await env(); e.t = at;
     await refusedClean(e, "Claims closed at 2:00 PM.");
@@ -149,7 +149,7 @@ describe("availability gates", () => {
 });
 
 describe("holds and caps", () => {
-  it("[#163 RD-19] a hold reserves units in the same store operation and shows the countdown message", async () => {
+  it("[#167 RD-19] a hold reserves units in the same store operation and shows the countdown message", async () => {
     const e = await env();
     await e.verify();
     const r = await e.hold(2); assert.ok(r.ok);
@@ -160,7 +160,7 @@ describe("holds and caps", () => {
     e.t += 1000;
     assert.equal((await e.svc.viewOrder(r.order.id, PHONE_A))?.message, "Held for you for 9:59 — complete payment to keep them");
   });
-  it("[#163 RD-20] two claims racing for the last unit yield one hold and one Sold out, with no charge attempt", async () => {
+  it("[#167 RD-20] two claims racing for the last unit yield one hold and one Sold out, with no charge attempt", async () => {
     class BarrierStore extends MemoryClaimStore {
       arrived = 0; private open!: () => void; private gate = new Promise<void>((r) => { this.open = r; });
       override async remaining(id: string) { const v = await super.remaining(id); if (++this.arrived >= 2) this.open(); await this.gate; return v; }
@@ -176,7 +176,7 @@ describe("holds and caps", () => {
     assert.equal(await e.remaining(), 0);
     assert.equal(e.gateway.attempts.length, 0);
   });
-  it("[#163 RD-21] an expired hold releases its units at once and says so", async () => {
+  it("[#167 RD-21] an expired hold releases its units at once and says so", async () => {
     const e = await env();
     const o = await e.heldOrder(2);
     assert.equal(await e.remaining(), 23);
@@ -189,7 +189,7 @@ describe("holds and caps", () => {
     const b = e.other(); await e.verify(PHONE_B, "Ben", b);
     assert.equal((await e.hold(3, "kb", PHONE_B, b, "Ben")).ok, true);
   });
-  it("[#163 RD-22] a second hold from the same phone replaces the first, never double-counting", async () => {
+  it("[#167 RD-22] a second hold from the same phone replaces the first, never double-counting", async () => {
     const e = await env();
     await e.verify();
     const first = await e.hold(2, "k1"); assert.ok(first.ok);
@@ -199,7 +199,7 @@ describe("holds and caps", () => {
     assert.equal((await e.store.getOrder(first.order.id))?.status, "expired");
     assert.equal(await e.store.unitsHeldBy("drop-1", hashPhone("+12145550147"), true), 3);
   });
-  it("[#163 RD-23] the per-customer cap counts paid plus held and refuses before payment", async () => {
+  it("[#167 RD-23] the per-customer cap counts paid plus held and refuses before payment", async () => {
     const e = await env();
     await e.paid(2);
     const r = await e.hold(2, "k-over");
@@ -218,7 +218,7 @@ describe("holds and caps", () => {
     await c4.paid(3);
     assert.equal((await c4.hold(1, "k4")).ok, true);
   });
-  it("[#163 RD-25] a duplicate claim submit returns the same hold: one reservation, one payment intent", async () => {
+  it("[#167 RD-25] a duplicate claim submit returns the same hold: one reservation, one payment intent", async () => {
     const e = await env();
     await e.verify();
     const a = await e.hold(2, "same-key"), b = await e.hold(2, "same-key");
@@ -232,7 +232,7 @@ describe("holds and caps", () => {
     assert.equal(e.gateway.charges.size, 1);
     assert.deepEqual([...e.gateway.charges.keys()], ["same-key"]);
   });
-  it("[#163 RD-26] after paying, the same phone may claim again within the cap as a separate order with its own code", async () => {
+  it("[#167 RD-26] after paying, the same phone may claim again within the cap as a separate order with its own code", async () => {
     const e = await env();
     const first = await e.paid(1);
     await e.verify();
@@ -245,7 +245,7 @@ describe("holds and caps", () => {
     assert.notEqual(first.pickup!.code, second.pickup!.code);
     assert.equal(await e.store.unitsHeldBy("drop-1", first.phoneHash, true), 2);
   });
-  it("[#163 RD-27] a changed offer blocks payment on an existing hold and the hold never reprices", async () => {
+  it("[#167 RD-27] a changed offer blocks payment on an existing hold and the hold never reprices", async () => {
     const edits: Array<[string, Partial<Drop>]> = [["price", { priceCents: 3000 }], ["window", { pickupEnd: "21:00" }], ["quantity cap", { maxQty: 20 }], ["dish", { portion: "Half meal" }]];
     for (const [label, edit] of edits) {
       const e = await env();
@@ -263,7 +263,7 @@ describe("holds and caps", () => {
 });
 
 describe("payment", () => {
-  it("[#163 RD-30] an intent exists only for a live, verified, located hold, for exactly price × quantity", async () => {
+  it("[#167 RD-30] an intent exists only for a live, verified, located hold, for exactly price × quantity", async () => {
     const e = await env();
     const o = await e.heldOrder(2);
     const other = e.other(); // not verified in this session
@@ -282,7 +282,7 @@ describe("payment", () => {
     assert.equal((await late.pay(lo)).ok, false);
     assert.equal(late.gateway.attempts.length, 0);
   });
-  it("[#163 RD-31] a client-reported success alone never marks paid and issues no QR", async () => {
+  it("[#167 RD-31] a client-reported success alone never marks paid and issues no QR", async () => {
     const e = await env();
     const o = await e.heldOrder(1);
     const r = await e.pay(o); assert.ok(r.ok);
@@ -293,7 +293,7 @@ describe("payment", () => {
     assert.notEqual(stored.status, "paid"); assert.equal(stored.pickup, undefined);
     assert.deepEqual(await e.svc.paidOrders("drop-1"), []);
   });
-  it("[#163 RD-32] a gateway success event records the paid order with identity, quantity, amount and time", async () => {
+  it("[#167 RD-32] a gateway success event records the paid order with identity, quantity, amount and time", async () => {
     const e = await env();
     const o = await e.heldOrder(2);
     await e.pay(o);
@@ -304,7 +304,7 @@ describe("payment", () => {
     assert.equal(p.paidAtMs, e.t); assert.ok(p.paymentRef?.startsWith("pi_fake"));
     assert.equal(await e.remaining(), 23);
   });
-  it("[#163 RD-33] a duplicate success event yields one order, one code, one money record", async () => {
+  it("[#167 RD-33] a duplicate success event yields one order, one code, one money record", async () => {
     const e = await env();
     const o = await e.heldOrder(1);
     await e.pay(o);
@@ -316,7 +316,7 @@ describe("payment", () => {
     assert.equal((await e.svc.paidOrders("drop-1")).length, 1);
     assert.equal((await e.store.listExceptions()).length, 0);
   });
-  it("[#163 RD-35] a requires-action result issues no QR until a later success event", async () => {
+  it("[#167 RD-35] a requires-action result issues no QR until a later success event", async () => {
     const e = await env();
     const o = await e.heldOrder(1);
     e.gateway.next = "requires_action";
@@ -330,7 +330,7 @@ describe("payment", () => {
     const v = await e.svc.viewOrder(o.id, PHONE_A);
     assert.equal(v?.state, "paid"); assert.ok(v?.qrPath);
   });
-  it("[#163 RD-36] a success event with the wrong amount, currency or Drop becomes a payment exception", async () => {
+  it("[#167 RD-36] a success event with the wrong amount, currency or Drop becomes a payment exception", async () => {
     const variants: Array<[string, (o: Order) => Partial<GatewayEvent>]> = [["amount", (o) => ({ amountCents: o.totalCents - 1 })], ["currency", () => ({ currency: "eur" })], ["drop", () => ({ dropId: "drop-other" })]];
     for (const [label, over] of variants) {
       const e = await env();
@@ -346,7 +346,7 @@ describe("payment", () => {
       assert.equal((await e.store.listExceptions())[0].kind, "payment_mismatch", label);
     }
   });
-  it("[#163 RD-37] a success event for an unknown claim becomes a recovery exception, not a lost payment", async () => {
+  it("[#167 RD-37] a success event for an unknown claim becomes a recovery exception, not a lost payment", async () => {
     const e = await env();
     const ev = e.successEvent({ id: "clm_missing", dropId: "drop-1", totalCents: 2500, fingerprint: "x" } as Order, { paymentRef: "pi_orphan_1" });
     assert.deepEqual(await e.svc.handleGatewayEvent(ev), { ok: true, outcome: "recovery_exception" });
@@ -356,7 +356,7 @@ describe("payment", () => {
     assert.deepEqual(await e.svc.handleGatewayEvent(ev), { ok: true, outcome: "duplicate" });
     assert.equal((await e.store.listExceptions()).length, 1);
   });
-  it("[#163 RD-38] a store failure while recording a success event retries to exactly one order and one QR", async () => {
+  it("[#167 RD-38] a store failure while recording a success event retries to exactly one order and one QR", async () => {
     const e = await env();
     const o = await e.heldOrder(1);
     await e.pay(o);
@@ -370,7 +370,7 @@ describe("payment", () => {
     assert.equal((await e.svc.paidOrders("drop-1")).length, 1);
     assert.equal((await e.store.listExceptions()).length, 0);
   });
-  it("[#163 RD-39] success after hold expiry or after the cutoff does not confirm an order", async () => {
+  it("[#167 RD-39] success after hold expiry or after the cutoff does not confirm an order", async () => {
     const expired = await env();
     const o = await expired.heldOrder(1);
     await expired.pay(o);
@@ -394,7 +394,7 @@ describe("payment", () => {
     assert.equal((await cutoff.svc.viewOrder(c.id, PHONE_A))?.message, "We could not confirm this payment yet. Do not pay again; we will update this page.");
     assert.equal((await cutoff.store.listExceptions())[0].kind, "refund_required");
   });
-  it("[#163 RD-40] an unknown payment outcome cannot double-charge: the retry reuses the idempotency key", async () => {
+  it("[#167 RD-40] an unknown payment outcome cannot double-charge: the retry reuses the idempotency key", async () => {
     const e = await env();
     const o = await e.heldOrder(1);
     e.gateway.next = "timeout";
@@ -409,7 +409,7 @@ describe("payment", () => {
 });
 
 describe("money and QR", () => {
-  it("[#163 RD-41] the money split is integer cents with the 15% fee rounded half-up, summing to the gross", async () => {
+  it("[#167 RD-41] the money split is integer cents with the 15% fee rounded half-up, summing to the gross", async () => {
     assert.deepEqual(splitMoney(2500), { grossCents: 2500, feeCents: 375, restaurantDueCents: 2125 });
     assert.equal(splitMoney(10).feeCents, 2); // 1.5 rounds up
     assert.equal(splitMoney(3).feeCents, 0);  // 0.45 rounds down
@@ -419,7 +419,7 @@ describe("money and QR", () => {
     const p = await e.paid(3);
     assert.deepEqual(p.money, { grossCents: 7500, feeCents: 1125, restaurantDueCents: 6375 });
   });
-  it("[#163 RD-42] the QR/pickup code is issued only on paid, opaque, unique, and free of the phone number", async () => {
+  it("[#167 RD-42] the QR/pickup code is issued only on paid, opaque, unique, and free of the phone number", async () => {
     const e = await env();
     const o = await e.heldOrder(1);
     assert.equal(o.pickup, undefined);
@@ -440,7 +440,7 @@ describe("money and QR", () => {
 });
 
 describe("store invariants", () => {
-  it("[#163 RD-46] the store refuses a forged paid record or code, persisting nothing", async () => {
+  it("[#167 RD-46] the store refuses a forged paid record or code, persisting nothing", async () => {
     const e = await env();
     const o = await e.heldOrder(1);
     const before = JSON.stringify(e.store.snapshot());
@@ -450,7 +450,7 @@ describe("store invariants", () => {
     await assert.rejects(() => e.store.put({ ...o, status: "paid" }, { event: e.successEvent({ ...o, id: "someone-else" }) }), StoreRefusal);
     assert.equal(JSON.stringify(e.store.snapshot()), before);
   });
-  it("[#163 RD-47] the store refuses an oversell whoever calls it, persisting nothing", async () => {
+  it("[#167 RD-47] the store refuses an oversell whoever calls it, persisting nothing", async () => {
     const e = await env(published({ maxQty: 2 }));
     await e.heldOrder(2);
     const b = e.other(); await e.verify(PHONE_B, "Ben", b);
@@ -460,12 +460,12 @@ describe("store invariants", () => {
     assert.equal(JSON.stringify(e.store.snapshot()), before);
     assert.equal(await e.remaining(), 0);
   });
-  it("[#163 RD-48] the store refuses invalid state transitions and leaves the stored state unchanged", async () => {
+  it("[#167 RD-48] the store refuses invalid state transitions and leaves the stored state unchanged", async () => {
     const e = await env();
     const paid = await e.paid(1);
     await assert.rejects(() => e.store.put({ ...paid, status: "held" }), { message: "Cannot save: invalid order state change." });
     assert.equal((await e.store.getOrder(paid.id))?.status, "paid");
-    await e.svc.handleGatewayEvent({ ...e.successEvent(paid), id: "evt_refund", type: "payment.refunded" });
+    await e.svc.handleGatewayEvent({ ...e.successEvent(paid, { paymentRef: paid.paymentRef }), id: "evt_refund", type: "payment.refunded" });
     assert.equal((await e.store.getOrder(paid.id))?.status, "refunded");
     await assert.rejects(() => e.store.put({ ...paid, status: "paid" }), { message: "Cannot save: invalid order state change." });
     assert.equal((await e.store.getOrder(paid.id))?.status, "refunded");
@@ -479,12 +479,12 @@ describe("store invariants", () => {
 });
 
 describe("refund, dispute, privacy, end of Drop", () => {
-  it("[#163 RD-49] a refund event records refunded, invalidates the QR, and frees the unit and the cap count", async () => {
+  it("[#167 RD-49] a refund event records refunded, invalidates the QR, and frees the unit and the cap count", async () => {
     const e = await env();
     const paid = await e.paid(3);
     assert.equal(await e.remaining(), 22);
     assert.equal((await e.hold(1, "blocked")).ok, false);
-    const r = await e.svc.handleGatewayEvent({ ...e.successEvent(paid), id: "evt_refund_1", type: "payment.refunded" });
+    const r = await e.svc.handleGatewayEvent({ ...e.successEvent(paid, { paymentRef: paid.paymentRef }), id: "evt_refund_1", type: "payment.refunded" });
     assert.deepEqual(r, { ok: true, outcome: "refunded" });
     const v = await e.svc.viewOrder(paid.id, PHONE_A);
     assert.equal(v?.state, "refunded"); assert.equal(v?.message, "Refund recorded — this QR code is no longer valid.");
@@ -493,10 +493,10 @@ describe("refund, dispute, privacy, end of Drop", () => {
     assert.equal(await e.store.unitsHeldBy("drop-1", paid.phoneHash, true), 0);
     assert.equal((await e.hold(3, "again")).ok, true);
   });
-  it("[#163 RD-50] a dispute event records dispute-open and a payout hold without deleting anything", async () => {
+  it("[#167 RD-50] a dispute event records dispute-open and a payout hold without deleting anything", async () => {
     const e = await env();
     const paid = await e.paid(1);
-    const r = await e.svc.handleGatewayEvent({ ...e.successEvent(paid), id: "evt_dispute_1", type: "payment.disputed" });
+    const r = await e.svc.handleGatewayEvent({ ...e.successEvent(paid, { paymentRef: paid.paymentRef }), id: "evt_dispute_1", type: "payment.disputed" });
     assert.deepEqual(r, { ok: true, outcome: "dispute_recorded" });
     const d = (await e.store.getOrder(paid.id))!;
     assert.deepEqual([d.dispute?.open, d.dispute?.payoutHold], [true, true]);
@@ -504,7 +504,7 @@ describe("refund, dispute, privacy, end of Drop", () => {
     const row = (await e.svc.paidOrders("drop-1"))[0];
     assert.equal(row.status, "Dispute open"); assert.equal(row.payoutHold, true);
   });
-  it("[#163 RD-51] phone lookup is hashed and the plain phone never appears in tokens, links, codes, keys or logs", async () => {
+  it("[#167 RD-51] phone lookup is hashed and the plain phone never appears in tokens, links, codes, keys or logs", async () => {
     const logged: string[] = [];
     const orig = { log: console.log, info: console.info, warn: console.warn, error: console.error };
     for (const k of Object.keys(orig) as Array<keyof typeof orig>) console[k] = (...a: unknown[]) => { logged.push(a.join(" ")); };
@@ -520,7 +520,7 @@ describe("refund, dispute, privacy, end of Drop", () => {
       assert.ok((await e.store.ordersForPhone(hashPhone("+12145550147"))).length === 1);
     } finally { Object.assign(console, orig); }
   });
-  it("[#163 RD-52] ending a Drop refuses new claims and leaves paid orders, money and codes readable", async () => {
+  it("[#167 RD-52] ending a Drop refuses new claims and leaves paid orders, money and codes readable", async () => {
     const e = await env();
     const paid = await e.paid(2);
     await e.svc.endDrop("drop-1");
@@ -543,7 +543,7 @@ const freshStoreFrom = (e: Env, snap: unknown = e.store.snapshot()) => { const s
 const outcomeOf = (r: unknown) => (r as { outcome: string }).outcome;
 
 describe("restore is a write path", () => {
-  it("[#163 RD-53] restore refuses a forged paid order: no QR, no units counted, not in any paid list", async () => {
+  it("[#167 RD-53] restore refuses a forged paid order: no QR, no units counted, not in any paid list", async () => {
     const e = await env();
     const real = await e.paid(1);
     const held = await e.heldOrder(1, PHONE_B);
@@ -566,7 +566,7 @@ describe("restore is a write path", () => {
     }
     void held;
   });
-  it("[#163 RD-54] restore does not resurrect verified identity: the phone still needs a code before any hold", async () => {
+  it("[#167 RD-54] restore does not resurrect verified identity: the phone still needs a code before any hold", async () => {
     const e = await env();
     await e.verify(PHONE_A, "Maria");
     const snap = { ...e.store.snapshot(), verified: { [hashPhone("+12145550147")]: { phoneE164: "+12145550147", firstName: "Maria" } }, session: [hashPhone("+12145550147")] };
@@ -579,7 +579,7 @@ describe("restore is a write path", () => {
     const start = await svc.startVerification({ phone: PHONE_A, firstName: "Maria" });
     assert.deepEqual(start, { ok: true, verified: false, firstName: "Maria" });
   });
-  it("[#163 RD-73] viewing a malformed paid record returns a named exception state with no QR, never a throw", async () => {
+  it("[#167 RD-73] viewing a malformed paid record returns a named exception state with no QR, never a throw", async () => {
     const e = await env();
     const paid = await e.paid(1);
     (e.store as unknown as { orders: Map<string, Order> }).orders.set(paid.id, { ...paid, pickup: undefined });
@@ -593,7 +593,7 @@ describe("restore is a write path", () => {
 });
 
 describe("no fixed secrets in the claim path", () => {
-  it("[#163 RD-56] a fixed code is refused when the verifier issued another, and two runtimes mint different tokens", async () => {
+  it("[#167 RD-56] a fixed code is refused when the verifier issued another, and two runtimes mint different tokens", async () => {
     const e = await env();
     e.otp = new FakeOtp(() => e.t, () => "135790"); e.svc = e.service();
     const s = await e.svc.startVerification({ phone: PHONE_A, firstName: "Maria" }); assert.ok(s.ok && !s.verified);
@@ -615,7 +615,7 @@ describe("no fixed secrets in the claim path", () => {
 
 describe("the store binds every field the invariant depends on", () => {
   const forgeHeld = async (e: Env, over: Partial<Order>) => { const o = await e.heldOrder(1); await e.store.sweepExpired(); const real = (await e.store.getOrder(o.id))!; return { real, forged: { ...real, id: "clm_other", idempotencyKey: "other", ...over } as Order }; };
-  it("[#163 RD-57] the store refuses a quantity of -25, 0 or 1.5, whoever calls it", async () => {
+  it("[#167 RD-57] the store refuses a quantity of -25, 0 or 1.5, whoever calls it", async () => {
     for (const quantity of [-25, 0, 1.5]) {
       const e = await env();
       const { forged } = await forgeHeld(e, { quantity, totalCents: 2500 * quantity });
@@ -630,7 +630,7 @@ describe("the store binds every field the invariant depends on", () => {
     await refusal(e.store.put({ ...o, quantity: 0, totalCents: 0 }));
     assert.deepEqual(await e.store.getOrder(o.id), o);
   });
-  it("[#163 RD-58] the store binds unit price to the Drop price and total to price times quantity", async () => {
+  it("[#167 RD-58] the store binds unit price to the Drop price and total to price times quantity", async () => {
     const e = await env();
     const o = await e.heldOrder(1);
     const other = { phoneE164: "+19725550188", phoneHash: hashPhone("+19725550188"), actor: "+19725550188", id: "clm_x", idempotencyKey: "x" };
@@ -642,7 +642,7 @@ describe("the store binds every field the invariant depends on", () => {
     assert.deepEqual(await e.store.getOrder(o.id), o);
     assert.equal(await e.remaining(), 24);
   });
-  it("[#163 RD-59] the store binds the offer fingerprint and the phone hash", async () => {
+  it("[#167 RD-59] the store binds the offer fingerprint and the phone hash", async () => {
     const e = await env();
     const o = await e.heldOrder(1);
     const other = { id: "clm_y", idempotencyKey: "y", phoneE164: "+19725550188", phoneHash: hashPhone("+19725550188"), actor: "+19725550188" };
@@ -654,7 +654,7 @@ describe("the store binds every field the invariant depends on", () => {
     assert.equal((await refusal(e.store.put({ ...o, phoneHash: hashPhone("+14695550123") }))).code, "binding");
     assert.deepEqual(await e.store.getOrder(o.id), o);
   });
-  it("[#163 RD-60] the per-customer cap is enforced on update", async () => {
+  it("[#167 RD-60] the per-customer cap is enforced on update", async () => {
     const e = await env();
     await e.paid(2);
     const held = await e.heldOrder(1); // 2 paid + 1 held = the cap of 3
@@ -663,7 +663,7 @@ describe("the store binds every field the invariant depends on", () => {
     assert.equal(r.message, capMessage(3));
     assert.deepEqual(await e.store.getOrder(held.id), held);
   });
-  it("[#163 RD-61] a paid order's quantity and money cannot be edited", async () => {
+  it("[#167 RD-61] a paid order's quantity and money cannot be edited", async () => {
     const e = await env();
     const paid = await e.paid(2);
     for (const edit of [{ quantity: 1, totalCents: 2500 }, { quantity: 3, totalCents: 7500 }, { unitPriceCents: 100, totalCents: 200 }, { totalCents: 1 }, { money: { grossCents: 5000, feeCents: 0, restaurantDueCents: 5000 } }]) {
@@ -671,7 +671,7 @@ describe("the store binds every field the invariant depends on", () => {
       assert.deepEqual(await e.store.getOrder(paid.id), paid, JSON.stringify(edit));
     }
   });
-  it("[#163 RD-71] re-registering a Drop cannot raise its cap or change its terms", async () => {
+  it("[#167 RD-71] re-registering a Drop cannot raise its cap or change its terms", async () => {
     const e = await env();
     await e.store.registerDrop(published({ maxQty: 99, priceCents: 1, cutoffTime: "23:00" }), { ...TERMS, perCustomerCap: 50 });
     const rec = (await e.store.getDrop("drop-1"))!;
@@ -681,7 +681,7 @@ describe("the store binds every field the invariant depends on", () => {
 });
 
 describe("payment events never dead-end or throw", () => {
-  it("[#163 RD-62] a correct success after a mismatched one completes without throwing", async () => {
+  it("[#167 RD-62] a correct success after a mismatched one completes without throwing", async () => {
     const e = await env();
     const o = await e.heldOrder(1);
     await e.pay(o);
@@ -697,7 +697,7 @@ describe("payment events never dead-end or throw", () => {
     assert.deepEqual(await e.store.getOrder(o.id), paid);
     assert.equal((await e.svc.paidOrders("drop-1")).length, 1);
   });
-  it("[#163 RD-63] a correct success after a mismatch with no units left records refund-required and never throws", async () => {
+  it("[#167 RD-63] a correct success after a mismatch with no units left records refund-required and never throws", async () => {
     const e = await env(published({ maxQty: 1 }));
     const a = await e.heldOrder(1, PHONE_A);
     await e.pay(a);
@@ -713,7 +713,7 @@ describe("payment events never dead-end or throw", () => {
     assert.equal((await e.store.getOrder(b.id))?.status, "held");
     assert.equal((await e.svc.paidOrders("drop-1")).length, 0);
   });
-  it("[#163 RD-64] a second success under a new event id records refund-required and still yields one order, one QR, one money record", async () => {
+  it("[#167 RD-64] a second success under a new event id records refund-required and still yields one order, one QR, one money record", async () => {
     const e = await env();
     const paid = await e.paid(1);
     const again = e.successEvent(paid, { id: "evt_second_charge", paymentRef: "pi_second_charge" });
@@ -725,7 +725,7 @@ describe("payment events never dead-end or throw", () => {
     assert.deepEqual(await e.store.getOrder(paid.id), paid);
     assert.equal((await e.svc.paidOrders("drop-1")).length, 1);
   });
-  it("[#163 RD-69] a success event for a hold with no payment intent or terms is an exception, never paid", async () => {
+  it("[#167 RD-69] a success event for a hold with no payment intent or terms is an exception, never paid", async () => {
     const e = await env();
     const o = await e.heldOrder(1); // payment was never started
     assert.equal(o.terms, undefined);
@@ -739,7 +739,7 @@ describe("payment events never dead-end or throw", () => {
 });
 
 describe("requests that race", () => {
-  it("[#163 RD-65] replaying a claim key without a verified session returns no order details and no phone", async () => {
+  it("[#167 RD-65] replaying a claim key without a verified session returns no order details and no phone", async () => {
     const e = await env();
     await e.verify();
     const first = await e.hold(1, "replay-key");
@@ -752,7 +752,7 @@ describe("requests that race", () => {
     const owner = await e.svc.placeHold({ dropId: "drop-1", phone: PHONE_A, firstName: "Maria", quantity: 1, idempotencyKey: "replay-key", location: "Farmers Branch" });
     assert.ok(owner.ok && owner.replayed);
   });
-  it("[#163 RD-66] listing orders needs a session verified for that same phone", async () => {
+  it("[#167 RD-66] listing orders needs a session verified for that same phone", async () => {
     const e = await env();
     await e.paid(1);
     assert.deepEqual(await e.other().ordersOf(PHONE_A), []); // unverified session
@@ -760,7 +760,7 @@ describe("requests that race", () => {
     assert.deepEqual(await ben.ordersOf(PHONE_A), []); // verified, but for a different phone
     assert.equal((await e.svc.ordersOf(PHONE_A)).length, 1);
   });
-  it("[#163 RD-67] a webhook landing during startPayment wins cleanly: one paid order, one QR, no uncaught refusal", async () => {
+  it("[#167 RD-67] a webhook landing during startPayment wins cleanly: one paid order, one QR, no uncaught refusal", async () => {
     const e = await env();
     const o = await e.heldOrder(1);
     const orig = e.gateway.createIntent.bind(e.gateway);
@@ -770,7 +770,7 @@ describe("requests that race", () => {
     assert.equal((await e.store.getOrder(o.id))?.status, "paid");
     assert.equal((await e.svc.paidOrders("drop-1")).length, 1);
   });
-  it("[#163 RD-68] a hold that expires during startPayment fails cleanly: named refusal, no charge, no QR", async () => {
+  it("[#167 RD-68] a hold that expires during startPayment fails cleanly: named refusal, no charge, no QR", async () => {
     const e = await env();
     const o = await e.heldOrder(1);
     const put = e.store.put.bind(e.store);
@@ -793,5 +793,245 @@ describe("requests that race", () => {
     const after = (await e2.store.getOrder(o2.id))!;
     assert.equal(after.pickup, undefined); assert.notEqual(after.status, "paid");
     assert.equal(outcomeOf((await e2.deliver())[0]), "refund_required");
+  });
+});
+
+/** Issue #167 - event identity recorded and matched exactly. Every path here runs past the reload and refund boundaries. */
+describe("event identity", () => {
+  /** a page reload: a new runtime, a fresh gateway double, and a store restored from the old one's snapshot */
+  const reload = async (e: Env): Promise<Env> => {
+    const snap = e.store.snapshot();
+    const e2 = new Env(); e2.t = e.t;
+    e2.store = new MemoryClaimStore(() => e2.t); await e2.init(); e2.store.restore(snap); e2.svc = e2.service();
+    return e2;
+  };
+  /** the RD-62 path: a mismatched success first, then the correct one */
+  const mismatchThenCorrect = async (e: Env, phone = PHONE_A) => {
+    const o = await e.heldOrder(1, phone);
+    await e.pay(o, phone);
+    const [good] = e.gateway.drain();
+    const bad = e.successEvent(o, { amountCents: 1, paymentRef: "pi_wrong_amount" });
+    assert.equal(outcomeOf(await e.svc.handleGatewayEvent(bad)), "payment_exception");
+    assert.equal(outcomeOf(await e.svc.handleGatewayEvent(good)), "paid");
+    return { order: (await e.store.getOrder(o.id))!, good, bad };
+  };
+  const refundOf = (e: Env, o: Order, over: Partial<GatewayEvent> = {}) => e.successEvent(o, { id: `evt_refund_${Math.random()}`, type: "payment.refunded", paymentRef: o.paymentRef!, ...over });
+
+  it("[#167 RD-74] the paying event's id is recorded, and paid validation checks that event across a reload", async () => {
+    const e = await env();
+    const { order, good, bad } = await mismatchThenCorrect(e);
+    assert.equal(order.payingEventId, good.id);
+    assert.notEqual(order.payingEventId, bad.id);
+    assert.equal(order.paymentRef, good.paymentRef);
+    const e2 = await reload(e);
+    assert.equal(e2.store.lastRestoreDropped, 0);
+    const back = (await e2.store.getOrder(order.id))!;
+    assert.equal(back.status, "paid"); assert.deepEqual(back.pickup, order.pickup);
+    assert.equal(await e2.remaining(), 24); // the unit stays sold
+    await e2.verify();
+    assert.equal((await e2.svc.viewOrder(order.id, PHONE_A))?.state, "paid");
+    assert.ok((await e2.svc.viewOrder(order.id, PHONE_A))?.qrPath);
+    assert.equal((await e2.svc.paidOrders("drop-1")).length, 1);
+    // validation never falls back to the first stored success event: pointing the order at the mismatched event is refused
+    assert.equal((await refusal(e2.store.put({ ...back, payingEventId: bad.id }))).message, "Cannot save: paid order has no confirmed payment.");
+    assert.deepEqual(await e2.store.getOrder(order.id), back);
+    // and a snapshot whose paid order names an event that is not in it is dropped on restore
+    const noPaying = { ...e.store.snapshot(), events: e.store.snapshot().events.filter((x) => x.id !== good.id) };
+    const s = new MemoryClaimStore(() => e.t); await s.registerDrop(published(), TERMS); s.restore(noPaying);
+    assert.equal(await s.getOrder(order.id), undefined);
+  });
+  it("[#167 RD-75] a refund or dispute after the mismatched-then-correct path is recorded on the order, before and after a reload", async () => {
+    const a = await env();
+    const pathA = await mismatchThenCorrect(a);
+    const a2 = await reload(a);
+    assert.deepEqual(await a2.svc.handleGatewayEvent(refundOf(a2, pathA.order, { amountCents: pathA.order.totalCents })), { ok: true, outcome: "refunded" });
+    const refunded = (await a2.store.getOrder(pathA.order.id))!;
+    assert.equal(refunded.status, "refunded");
+    await a2.verify();
+    const v = await a2.svc.viewOrder(pathA.order.id, PHONE_A);
+    assert.equal(v?.state, "refunded"); assert.equal(v?.qrPath, undefined);
+    assert.equal(await a2.remaining(), 25);
+    assert.equal((await a2.store.listExceptions()).filter((x) => x.kind === "refund_required").length, 0);
+
+    const b = await env();
+    const pathB = await mismatchThenCorrect(b);
+    const dispute = refundOf(b, pathB.order, { type: "payment.disputed", id: "evt_dispute_after_recovery" });
+    assert.deepEqual(await b.svc.handleGatewayEvent(dispute), { ok: true, outcome: "dispute_recorded" });
+    const d = (await b.store.getOrder(pathB.order.id))!;
+    assert.deepEqual([d.status, d.dispute?.open, d.dispute?.payoutHold], ["paid", true, true]);
+    assert.deepEqual(d.pickup, pathB.order.pickup);
+    assert.equal((await b.store.listExceptions()).filter((x) => x.kind === "refund_required").length, 0);
+  });
+  it("[#167 RD-76] a refund matching payment reference and full amount refunds the order and frees the unit before cutoff", async () => {
+    const e = await env();
+    const paid = await e.paid(2);
+    assert.equal(await e.remaining(), 23);
+    assert.deepEqual(await e.svc.handleGatewayEvent(refundOf(e, paid)), { ok: true, outcome: "refunded" });
+    const v = await e.svc.viewOrder(paid.id, PHONE_A);
+    assert.equal(v?.message, "Refund recorded — this QR code is no longer valid.");
+    assert.equal(v?.qrPath, undefined); assert.equal(v?.pickupCode, undefined);
+    assert.equal(await e.remaining(), 25);
+    assert.equal(await e.store.unitsHeldBy("drop-1", paid.phoneHash, true), 0);
+  });
+  it("[#167 RD-77] refunding the duplicate second charge leaves the real order paid, its QR valid and its unit sold", async () => {
+    const e = await env();
+    const paid = await e.paid(1);
+    const second = e.successEvent(paid, { id: "evt_second_charge", paymentRef: "pi_second_charge" });
+    assert.equal(outcomeOf(await e.svc.handleGatewayEvent(second)), "refund_required");
+    const refundSecond = e.successEvent(paid, { id: "evt_refund_second", type: "payment.refunded", paymentRef: "pi_second_charge" });
+    assert.equal(outcomeOf(await e.svc.handleGatewayEvent(refundSecond)), "refund_unmatched");
+    for (const world of [e, await reload(e)]) { // checked again after a reload, and redelivery changes nothing
+      assert.equal(outcomeOf(await world.svc.handleGatewayEvent(refundSecond)), "duplicate");
+      const after = (await world.store.getOrder(paid.id))!;
+      assert.equal(after.status, "paid"); assert.deepEqual(after.pickup, paid.pickup);
+      assert.equal(await world.remaining(), 24);
+      await world.verify();
+      assert.ok((await world.svc.viewOrder(paid.id, PHONE_A))?.qrPath);
+    }
+    const ex = (await e.store.listExceptions()).filter((x) => x.paymentRef === "pi_second_charge");
+    assert.deepEqual(ex.map((x) => x.kind).sort(), ["refund_required", "refund_unmatched"]);
+  });
+  it("[#167 RD-78] a partial refund, or one for another payment reference, does not refund the order", async () => {
+    const e = await env();
+    const paid = await e.paid(1);
+    const penny = refundOf(e, paid, { amountCents: 1 });
+    const stranger = refundOf(e, paid, { paymentRef: "pi_someone_else", amountCents: paid.totalCents });
+    const wrongCurrency = refundOf(e, paid, { currency: "eur" });
+    const dispute = refundOf(e, paid, { type: "payment.disputed", paymentRef: "pi_someone_else" });
+    for (const ev of [penny, stranger, wrongCurrency, dispute]) {
+      assert.equal(outcomeOf(await e.svc.handleGatewayEvent(ev)), "refund_unmatched");
+      assert.equal(outcomeOf(await e.svc.handleGatewayEvent(ev)), "duplicate");
+    }
+    const after = (await e.store.getOrder(paid.id))!;
+    assert.equal(after.status, "paid"); assert.equal(after.dispute, undefined); assert.deepEqual(after.pickup, paid.pickup);
+    assert.equal(await e.remaining(), 24);
+    assert.ok((await e.svc.viewOrder(paid.id, PHONE_A))?.qrPath);
+    assert.equal((await e.store.listExceptions()).filter((x) => x.kind === "refund_unmatched").length, 4);
+  });
+  it("[#167 RD-79] gateway event ids are unique across reloads and a second checkout after the reload completes", async () => {
+    assert.notEqual(new FakeGateway(() => 0).event("payment.succeeded", { amountCents: 1, currency: "usd", idempotencyKey: "k", metadata: { claimId: "c", dropId: "d", fingerprint: "f", phoneHash: "p" } }, "pi").id,
+      new FakeGateway(() => 0).event("payment.succeeded", { amountCents: 1, currency: "usd", idempotencyKey: "k", metadata: { claimId: "c", dropId: "d", fingerprint: "f", phoneHash: "p" } }, "pi").id);
+    const e = await env();
+    const first = await e.paid(1, PHONE_A);
+    const e2 = await reload(e); // a fresh gateway double: its counters start again
+    const before = new Set(e2.store.snapshot().events.map((x) => x.id));
+    const o = await e2.heldOrder(1, PHONE_B);
+    assert.ok((await e2.pay(o, PHONE_B)).ok);
+    const evs = e2.gateway.drain();
+    assert.equal(evs.length, 1);
+    assert.ok(!before.has(evs[0].id) && evs[0].paymentRef !== first.paymentRef);
+    assert.equal(outcomeOf(await e2.svc.handleGatewayEvent(evs[0])), "paid");
+    const done = (await e2.store.getOrder(o.id))!;
+    assert.equal(done.status, "paid"); assert.ok(done.pickup);
+    assert.notEqual(done.pickup!.code, first.pickup!.code);
+    assert.equal((await e2.svc.paidOrders("drop-1")).length, 2);
+  });
+  it("[#167 RD-80] two claim submits with the same key, interleaved at the store boundary, make one reservation, one intent, one gateway key", async () => {
+    class DoubleTapStore extends MemoryClaimStore {
+      arrived = 0; private open!: () => void; private gate = new Promise<void>((r) => { this.open = r; });
+      override async orderByKey(key: string) { const v = await super.orderByKey(key); if (++this.arrived >= 2) this.open(); await this.gate; return v; }
+    }
+    const e = new Env(); e.store = new DoubleTapStore(() => e.t); e.svc = e.service(); await e.init();
+    await e.verify();
+    const [r1, r2] = await Promise.all([e.hold(2, "double-tap"), e.hold(2, "double-tap")]);
+    assert.ok((e.store as DoubleTapStore).arrived >= 2, "both submits looked up the key before either wrote");
+    assert.ok(r1.ok && r2.ok);
+    assert.equal(r1.order.id, r2.order.id);
+    assert.deepEqual([r1.replayed, r2.replayed].sort(), [false, true]);
+    assert.equal((await e.store.ordersForDrop("drop-1")).length, 1);
+    assert.equal(await e.remaining(), 23);
+    await e.pay(r1.order); await e.pay(r2.order);
+    assert.equal(e.gateway.charges.size, 1);
+    assert.deepEqual([...new Set(e.gateway.attempts.map((a) => a.idempotencyKey))], ["double-tap"]);
+    // the store itself refuses a second order under a key already in use
+    assert.equal((await refusal(e.store.put({ ...r1.order, id: "clm_dupe" }))).code, "duplicate_key");
+  });
+  it("[#167 RD-83] the personal-link flow never overwrites the stored first name", async () => {
+    const e = await env();
+    await e.verify(PHONE_A, "Maria");
+    const tab = e.other(); // the link opens in another tab: a new session that verifies the same phone
+    const s = await tab.startVerification({ phone: PHONE_A, firstName: "", purpose: "link" });
+    assert.ok(s.ok && !s.verified);
+    assert.deepEqual(await tab.confirmCode({ phone: PHONE_A, firstName: "", code: e.otp.lastCode, purpose: "link" }), { ok: true });
+    assert.equal((await e.store.getVerified(hashPhone("+12145550147")))?.firstName, "Maria");
+    assert.deepEqual(await tab.recognise(PHONE_A), { recognised: true, firstName: "Maria" });
+    const token = (await tab.personalLink(PHONE_A))!;
+    assert.equal((await tab.resolveLink(token, PHONE_A)).hint?.firstName, "Maria");
+    // even a caller that still passes a placeholder name cannot replace it through the link flow
+    await tab.confirmCode({ phone: PHONE_A, firstName: "owner", code: e.otp.lastCode, purpose: "link" });
+    assert.equal((await e.store.getVerified(hashPhone("+12145550147")))?.firstName, "Maria");
+  });
+  it("[#167 RD-84] the store refuses a pickup code already held by another paid order", async () => {
+    const e = await env();
+    const a = await e.paid(1, PHONE_A), b = await e.paid(1, PHONE_B);
+    const r = await refusal(e.store.put({ ...b, pickup: { ...b.pickup!, code: a.pickup!.code } }));
+    assert.equal(r.code, "duplicate_code");
+    assert.deepEqual(await e.store.getOrder(b.id), b);
+    assert.deepEqual((await e.store.getOrder(a.id))?.pickup, a.pickup);
+    assert.equal((await refusal(e.store.put({ ...b, pickup: { ...b.pickup!, tokenHash: a.pickup!.tokenHash } }))).code, "duplicate_code");
+    // a snapshot carrying two orders with one code keeps only the first
+    const snap = e.store.snapshot();
+    snap.orders = snap.orders.map((o) => (o.id === b.id ? { ...o, pickup: { ...o.pickup!, code: a.pickup!.code } } : o));
+    const s = new MemoryClaimStore(() => e.t); await s.registerDrop(published(), TERMS); s.restore(snap);
+    assert.equal((await s.ordersForDrop("drop-1")).filter((o) => o.pickup?.code === a.pickup!.code).length, 1);
+  });
+  it("[#167 RD-85] a payment event recorded without a payment reference is refused and nothing is persisted", async () => {
+    const e = await env();
+    const o = await e.heldOrder(1);
+    await e.pay(o); const [good] = e.gateway.drain();
+    const paidShape = (await (async () => { const f = await e.store.getOrder(o.id); return f!; })());
+    for (const type of ["payment.succeeded", "payment.refunded", "payment.disputed"] as const) {
+      for (const paymentRef of ["", undefined as unknown as string]) {
+        const ev = { ...good, id: `evt_no_ref_${type}`, type, paymentRef };
+        assert.equal((await refusal(e.store.recordException({ kind: "recovery", claimId: o.id, dropId: "drop-1", paymentRef: "x", eventId: ev.id, detail: "d", atMs: e.t }, ev))).code, "event");
+        assert.equal((await refusal(e.store.put({ ...paidShape, payState: "checking" }, { event: ev }))).code, "event");
+        assert.equal((await refusal(e.store.recordEventOnly(ev))).code, "event");
+        assert.equal(await e.store.hasEvent(ev.id), false);
+      }
+    }
+    assert.deepEqual(await e.store.getOrder(o.id), paidShape);
+    assert.deepEqual(await e.store.listExceptions(), []);
+    // through the webhook handler it never throws and never becomes a QR
+    assert.equal(outcomeOf(await e.svc.handleGatewayEvent({ ...good, id: "evt_blank_ref", paymentRef: "" })), "recovery_exception");
+    assert.equal((await e.store.getOrder(o.id))?.pickup, undefined);
+    assert.equal(await e.store.hasEvent("evt_blank_ref"), false);
+  });
+  it("[#167 RD-86] terms acceptance needs actor, channel, IP, user-agent and timestamp, all real strings", async () => {
+    const e = await env();
+    const o = await e.heldOrder(1);
+    const ok = { actor: o.phoneE164, channel: "claim link", ip: "203.0.113.9", userAgent: "ua", at: new Date(e.t).toISOString() };
+    const bads: Array<Record<string, unknown>> = [
+      { ...ok, actor: undefined }, { ...ok, channel: undefined }, { ...ok, ip: undefined }, { ...ok, userAgent: undefined }, { ...ok, at: undefined },
+      { ...ok, ip: "" }, { ...ok, actor: true }, { ...ok, channel: 1 }, { ...ok, ip: {} }, { ...ok, userAgent: true }, { ...ok, at: 1 }, { ...ok, at: "not a time" }, { ...ok, actor: "+19725550188" },
+    ];
+    for (const terms of bads) {
+      assert.equal((await refusal(e.store.put({ ...o, status: "payment_pending", terms: terms as never }))).code, "terms");
+      assert.deepEqual(await e.store.getOrder(o.id), o);
+    }
+    await e.store.put({ ...o, status: "payment_pending", terms: ok });
+    assert.equal((await e.store.getOrder(o.id))?.status, "payment_pending");
+  });
+  it("[#167 RD-87] a replaced hold must be the same phone's on the same Drop; another customer's hold stays live", async () => {
+    const e = await env();
+    await e.store.registerDrop(published({ id: "drop-2" }), TERMS);
+    const a = await e.heldOrder(2, PHONE_A);
+    const bPhone = "+19725550188";
+    const asB = { ...a, id: "clm_b", idempotencyKey: "kb", phoneE164: bPhone, phoneHash: hashPhone(bPhone), actor: bPhone, firstName: "Ben" };
+    assert.equal((await refusal(e.store.put(asB, { replaces: a.id }))).code, "binding");
+    assert.equal(await e.store.getOrder("clm_b"), undefined);
+    assert.equal((await e.store.getOrder(a.id))?.status, "held");
+    assert.equal(await e.remaining(), 23);
+    // a hold on a different Drop cannot replace this Drop's hold either
+    const drop2 = published({ id: "drop-2" });
+    const onTwo = { ...a, id: "clm_two", idempotencyKey: "k2", dropId: "drop-2", fingerprint: offerFingerprint(drop2) };
+    assert.equal((await refusal(e.store.put(onTwo, { replaces: a.id }))).code, "binding");
+    assert.equal((await e.store.getOrder(a.id))?.status, "held");
+    assert.equal(await e.remaining(), 23);
+    // replacing a paid order is not a replacement at all: its units stay counted
+    const paid = await e.paid(1, PHONE_B);
+    const again = { ...paid, id: "clm_again", idempotencyKey: "kagain", status: "held" as const, pickup: undefined, money: undefined, paidAtMs: undefined, paymentRef: undefined, payingEventId: undefined, terms: undefined, payState: "none" as const, heldAtMs: e.t, holdExpiresAtMs: e.t + 600_000 };
+    await e.store.put(again, { replaces: paid.id });
+    assert.equal((await e.store.getOrder(paid.id))?.status, "paid");
+    assert.equal(await e.remaining(), 21);
   });
 });

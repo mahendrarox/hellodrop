@@ -31,6 +31,12 @@ export const MSG = {
   storePrice: "Cannot save: price and total must match the Drop price times quantity.",
   storeBinding: "Cannot save: the order does not match the published offer or the customer.",
   storeImmutable: "Cannot save: a paid order's quantity and amount cannot change.",
+  previewBanner: "Preview only — text-code verification and payments are not connected yet, so claims cannot be completed here.",
+  previewNoCode: "Text-code verification is not connected in this preview, so no code can be sent yet.",
+  storeTerms: "Cannot save: terms acceptance is incomplete.",
+  storeKey: "Cannot save: this claim was already submitted.",
+  storeCode: "Cannot save: that pickup code is already in use.",
+  storeEvent: "Cannot save: the payment event has no payment reference.",
   storeMalformed: "Cannot save: the order record is incomplete.",
 } as const;
 export const capMessage = (cap: number) => `Limit ${cap} per customer for this Drop`;

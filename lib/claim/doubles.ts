@@ -1,5 +1,6 @@
 /** Issue #158 - test doubles behind the interfaces the live services will use (Stripe test key, SMS provider are GATED). */
 import type { GatewayEvent } from "./store";
+import { randomHex } from "./core";
 
 /* ---------- payment gateway ---------- */
 export type IntentRequest = { amountCents: number; currency: string; idempotencyKey: string; metadata: { claimId: string; dropId: string; fingerprint: string; phoneHash: string } };
@@ -15,21 +16,20 @@ export class FakeGateway implements PaymentGateway {
   /** what the next calls do; "succeeded" queues a success event the test (or the preview) delivers */
   next: Outcome = "succeeded";
   outbox: GatewayEvent[] = [];
-  private seq = 0;
   constructor(private now: () => number) {}
   async createIntent(req: IntentRequest): Promise<IntentResult> {
     this.attempts.push(structuredClone(req));
     const known = this.charges.get(req.idempotencyKey);
     if (known) return { status: "succeeded", intentId: known.intentId };
     if (this.next === "declined" || this.next === "requires_action") return { status: this.next };
-    const intentId = `pi_fake_${++this.seq}`;
+    const intentId = `pi_fake_${randomHex(8)}`;
     if (this.next === "timeout") { this.charges.set(req.idempotencyKey, { intentId, amountCents: req.amountCents }); this.outbox.push(this.event("payment.succeeded", req, intentId)); return { status: "timeout" }; }
     this.charges.set(req.idempotencyKey, { intentId, amountCents: req.amountCents });
     this.outbox.push(this.event("payment.succeeded", req, intentId));
     return { status: "succeeded", intentId };
   }
   event(type: GatewayEvent["type"], req: IntentRequest, paymentRef: string, over: Partial<GatewayEvent> = {}): GatewayEvent {
-    return { id: `evt_fake_${++this.seq}`, type, claimId: req.metadata.claimId, paymentRef, amountCents: req.amountCents, currency: req.currency, dropId: req.metadata.dropId, fingerprint: req.metadata.fingerprint, atMs: this.now(), ...over };
+    return { id: `evt_fake_${randomHex(8)}`, type, claimId: req.metadata.claimId, paymentRef, amountCents: req.amountCents, currency: req.currency, dropId: req.metadata.dropId, fingerprint: req.metadata.fingerprint, atMs: this.now(), ...over };
   }
   /** takes the queued events (webhook delivery is the caller's loop, so duplicates and reordering are the test's to stage) */
   drain(): GatewayEvent[] { const e = this.outbox; this.outbox = []; return e; }

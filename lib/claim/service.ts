@@ -3,7 +3,7 @@ import { offerFingerprint } from "../drops/gates";
 import type { Drop } from "../drops/drop";
 import type { OtpVerifier, PaymentGateway } from "./doubles";
 import { MSG, capMessage, closedMessage, cutoffMs, hashPhone, hashToken, heldMessage, mismatchMessage, normalizePhone, paidMessage, pickupEndMs, randomHex, randomPickupCode, splitMoney, type ClaimTerms } from "./core";
-import { MemoryClaimStore, StoreFault, StoreRefusal, type GatewayEvent, type Order } from "./store";
+import { MemoryClaimStore, StoreFault, StoreRefusal, type ClaimException, type GatewayEvent, type Order } from "./store";
 
 export type Fail = { ok: false; message: string; code: string; needsClaimAnyway?: boolean; retryable?: boolean };
 export type Deps = { store: MemoryClaimStore; gateway: PaymentGateway; otp: OtpVerifier; now: () => number };
@@ -12,7 +12,7 @@ export type OrderView = {
   message: string; quantity: number; unitPriceCents: number; totalCents: number; holdSecondsLeft: number;
   qrPath?: string; pickupCode?: string; paidMessage?: string;
 };
-export type EventOutcome = { ok: true; outcome: "paid" | "duplicate" | "recovery_exception" | "payment_exception" | "refund_required" | "refunded" | "dispute_recorded" | "out_of_order" | "oversell_detected" } | { ok: false; retryable: true };
+export type EventOutcome = { ok: true; outcome: "paid" | "duplicate" | "recovery_exception" | "payment_exception" | "refund_required" | "refunded" | "refund_unmatched" | "dispute_recorded" | "out_of_order" | "oversell_detected" } | { ok: false; retryable: true };
 export type PaymentContext = { ip: string; userAgent: string; channel: string };
 
 const fail = (code: string, message: string, extra: Partial<Fail> = {}): Fail => ({ ok: false, code, message, ...extra });
@@ -28,23 +28,26 @@ export class ClaimService {
 
   /* ---------------- identity (UC-382..384) ---------------- */
   /** Step 1: validate the typed name and number; a phone already verified here is recognised and skips the code. */
-  async startVerification(i: { phone: string; firstName: string }): Promise<{ ok: true; verified: boolean; firstName: string } | Fail> {
+  async startVerification(i: { phone: string; firstName: string; purpose?: "claim" | "link" }): Promise<{ ok: true; verified: boolean; firstName: string } | Fail> {
     const phone = normalizePhone(i.phone);
     if (!phone) return fail("phone", MSG.phone);
     const known = await this.store.getVerified(hashPhone(phone));
     if (known && this.isVerified(hashPhone(phone))) return { ok: true, verified: true, firstName: known.firstName };
-    if (!i.firstName.trim()) return fail("name", MSG.name);
+    if (i.purpose !== "link" && !i.firstName.trim()) return fail("name", MSG.name);
     await this.d.otp.send(phone);
     return { ok: true, verified: false, firstName: i.firstName.trim() };
   }
-  async confirmCode(i: { phone: string; firstName: string; code: string }): Promise<{ ok: true } | Fail> {
+  async confirmCode(i: { phone: string; firstName: string; code: string; purpose?: "claim" | "link" }): Promise<{ ok: true } | Fail> {
     const phone = normalizePhone(i.phone);
     if (!phone) return fail("phone", MSG.phone);
     if (!SIX.test(i.code.trim())) return fail("code_missing", MSG.codeMissing);
     const r = await this.d.otp.check(phone, i.code.trim());
     if (r === "expired") return fail("code_expired", MSG.codeExpired);
     if (r !== "ok") return fail("code_wrong", MSG.codeWrong);
-    await this.store.markVerified(hashPhone(phone), { phoneE164: phone, firstName: i.firstName.trim() });
+    // the personal-link flow proves who the owner is; it never writes (or overwrites) the customer's first name
+    const stored = await this.store.getVerified(hashPhone(phone));
+    const firstName = i.purpose === "link" ? stored?.firstName ?? "" : i.firstName.trim();
+    await this.store.markVerified(hashPhone(phone), { phoneE164: phone, firstName });
     this.session.add(hashPhone(phone));
     return { ok: true };
   }
@@ -128,6 +131,11 @@ export class ClaimService {
     };
     try { await this.store.put(order, { replaces: own?.id }); }
     catch (e) {
+      if (e instanceof StoreRefusal && e.code === "duplicate_key") { // a concurrent submit with this key won the store's conditional write: return its hold
+        const won = await this.store.orderByKey(i.idempotencyKey);
+        if (won && won.phoneHash === hash && won.dropId === i.dropId) return this.isVerified(hash) ? { ok: true, order: won, replayed: true } : fail("unverified", MSG.codeMissing);
+        return fail("key_in_use", "Something went wrong. Try again.", { retryable: true });
+      }
       if (e instanceof StoreRefusal) return fail(e.code, e.code === "sold_out" ? MSG.soldOut : e.message);
       if (e instanceof StoreFault) return fail("store", "Something went wrong. Try again.", { retryable: true });
       throw e;
@@ -194,12 +202,19 @@ export class ClaimService {
   /* ---------------- webhook events: the only path to paid ---------------- */
   private deriveToken(nonce: string): string { return this.store.tokenFor(nonce); } // 160 bits from a per-store random secret; fits the QR
   async handleGatewayEvent(ev: GatewayEvent): Promise<EventOutcome> {
+    const unrecordable = async (detail: string): Promise<EventOutcome> => { // an event the store cannot hold (no payment reference): kept as an exception for reconciliation, without the event
+      try { await this.store.recordException({ kind: "recovery", claimId: String(ev?.claimId ?? ""), dropId: String(ev?.dropId ?? ""), paymentRef: String(ev?.paymentRef ?? ""), eventId: String(ev?.id ?? ""), detail, atMs: this.d.now() }); }
+      catch (e2) { if (e2 instanceof StoreFault) return { ok: false, retryable: true }; throw e2; }
+      return { ok: true, outcome: "recovery_exception" };
+    };
+    if (!ev || typeof ev.paymentRef !== "string" || !ev.paymentRef) return unrecordable("payment event carries no payment reference");
     try { return await this.apply(ev); }
     catch (e) {
       if (e instanceof StoreFault) return { ok: false, retryable: true };
+      if (e instanceof StoreRefusal && e.code === "event") return unrecordable(`store refused the event: ${e.message}`);
       if (e instanceof StoreRefusal) { // the store refused a write this event implied: the event still ends in a recorded outcome, never a throw
         try { await this.store.recordException({ kind: "refund_required", claimId: ev.claimId, dropId: ev.dropId, paymentRef: ev.paymentRef, eventId: ev.id, detail: `store refused: ${e.message}`, atMs: this.d.now() }, ev); }
-        catch (e2) { if (e2 instanceof StoreFault) return { ok: false, retryable: true }; throw e2; }
+        catch (e2) { if (e2 instanceof StoreFault) return { ok: false, retryable: true }; if (e2 instanceof StoreRefusal) return unrecordable(`store refused the event: ${e2.message}`); throw e2; }
         return { ok: true, outcome: "refund_required" };
       }
       throw e;
@@ -210,10 +225,18 @@ export class ClaimService {
     await this.store.sweepExpired();
     const now = this.d.now();
     const order = await this.store.getOrder(ev.claimId);
-    const ex = (kind: "recovery" | "payment_mismatch" | "refund_required" | "out_of_order" | "oversell_detected", detail: string) => ({ kind, claimId: ev.claimId, dropId: ev.dropId, paymentRef: ev.paymentRef, eventId: ev.id, detail, atMs: now });
+    const ex = (kind: ClaimException["kind"], detail: string) => ({ kind, claimId: ev.claimId, dropId: ev.dropId, paymentRef: ev.paymentRef, eventId: ev.id, detail, atMs: now });
     if (!order) { await this.store.recordException(ex("recovery", "no claim record for this payment"), ev); return { ok: true, outcome: "recovery_exception" }; }
     if (ev.type === "payment.refunded" || ev.type === "payment.disputed") {
-      if (order.status !== "paid") { await this.store.recordException(ex("out_of_order", `${ev.type} before a recorded payment`), ev); return { ok: true, outcome: "out_of_order" }; }
+      // a refund or dispute applies only to the payment this order was paid by, for its full amount; anything else belongs to an exception
+      const matches = order.status === "paid" && order.paymentRef === ev.paymentRef && ev.amountCents === order.totalCents && ev.currency === "usd";
+      if (!matches) {
+        const known = (await this.store.eventsFor(order.id)).some((e) => e.type === "payment.succeeded" && e.paymentRef === ev.paymentRef);
+        const parked = (await this.store.listExceptions()).some((x) => x.claimId === order.id && x.paymentRef === ev.paymentRef);
+        if (order.status !== "paid" && !known && !parked) { await this.store.recordException(ex("out_of_order", `${ev.type} before a recorded payment`), ev); return { ok: true, outcome: "out_of_order" }; }
+        await this.store.recordException(ex("refund_unmatched", `${ev.type} for ${ev.paymentRef} (${ev.amountCents} ${ev.currency}) does not match the payment of this order${order.paymentRef ? ` (${order.paymentRef}, ${order.totalCents} usd)` : ""}; recorded against ${parked || known ? "its exception" : "a new exception"}`), ev);
+        return { ok: true, outcome: "refund_unmatched" };
+      }
       if (ev.type === "payment.refunded") { await this.store.put({ ...order, status: "refunded", refundedAtMs: now }, { event: ev }); return { ok: true, outcome: "refunded" }; }
       await this.store.put({ ...order, dispute: { open: true, payoutHold: true, atMs: now } }, { event: ev });
       return { ok: true, outcome: "dispute_recorded" };
@@ -222,7 +245,7 @@ export class ClaimService {
       await this.store.recordException(ex("refund_required", `second payment ${ev.paymentRef} (event ${ev.id}) for a claim already paid by ${order.paymentRef}`), ev);
       return { ok: true, outcome: "refund_required" };
     }
-    if ((await this.store.eventsFor(order.id)).some((e) => e.type === "payment.refunded")) { await this.store.recordException(ex("out_of_order", "refund arrived before the payment"), ev); return { ok: true, outcome: "out_of_order" }; }
+    if ((await this.store.eventsFor(order.id)).some((e) => e.type === "payment.refunded" && e.paymentRef === ev.paymentRef)) { await this.store.recordException(ex("out_of_order", "refund arrived before the payment"), ev); return { ok: true, outcome: "out_of_order" }; }
     const rec = await this.store.getDrop(order.dropId);
     if (!order.terms) { // no payment was ever started for this hold: a success event cannot make it paid
       const status = order.status === "held" || order.status === "payment_pending" ? "payment_exception" : order.status;
@@ -240,7 +263,7 @@ export class ClaimService {
     }
     let nonce = randomHex(16), token = this.deriveToken(nonce), code = randomPickupCode();
     for (let n = 0; n < 5 && ((await this.store.tokenHashTaken(token)) || (await this.store.codeTaken(code))); n++) { nonce = randomHex(16); token = this.deriveToken(nonce); code = randomPickupCode(); }
-    const paid: Order = { ...order, status: "paid", payState: "none", paidAtMs: now, paymentRef: ev.paymentRef, money: splitMoney(order.totalCents), pickup: { tokenHash: hashToken(token), nonce, code } };
+    const paid: Order = { ...order, status: "paid", payState: "none", paidAtMs: now, paymentRef: ev.paymentRef, payingEventId: ev.id, money: splitMoney(order.totalCents), pickup: { tokenHash: hashToken(token), nonce, code } };
     try { await this.store.put(paid, { event: ev }); }
     catch (e) {
       if (e instanceof StoreRefusal && (e.code === "sold_out" || e.code === "cap")) {

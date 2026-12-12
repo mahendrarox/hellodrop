@@ -16,6 +16,7 @@ export function PaidOrders() {
   return (
     <section data-testid="paid-orders" style={{ background: "#fff", border: "1px solid #ddd", borderRadius: 12, padding: 16 }}>
       <h1 style={{ fontSize: 20, margin: "0 0 8px" }}>Paid orders</h1>
+      <p data-testid="preview-label" role="note" style={{ fontSize: 13, background: "#fff7e0", padding: 8, borderRadius: 8 }}>Same-browser preview — this list shows only orders made in this browser. It is not the restaurant&apos;s customer order list.</p>
       {rows.length === 0 ? <p data-testid="paid-orders-empty">No paid orders yet.</p> : (
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {rows.map((r) => (

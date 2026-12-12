@@ -4,7 +4,7 @@ import type { Drop } from "../../lib/drops/drop";
 import { MSG, clockText, dollars, normalizePhone, pickupLabel, randomHex, termsText, timeLabel, dateLabel, type ClaimTerms } from "../../lib/claim/core";
 import type { OrderView } from "../../lib/claim/service";
 import { QrView } from "./qr-view";
-import { createPreview, publishedDrop, type Preview } from "./preview";
+import { createPreview, publishedDrop, readSeam, type Preview } from "./preview";
 
 const card = { background: "#fff", border: "1px solid #ddd", borderRadius: 12, padding: 16, marginBottom: 12 } as const;
 const btn = { minHeight: 48, minWidth: 48, padding: "0 16px", fontSize: 16, fontWeight: 700, fontFamily: "inherit", borderRadius: 10, border: 0, background: "#F93A25", color: "#fff", cursor: "pointer" } as const;
@@ -37,6 +37,7 @@ export function ClaimApp() {
   const [ownerCode, setOwnerCode] = useState("");
   const [ownerSent, setOwnerSent] = useState(false);
   const [ownerMsg, setOwnerMsg] = useState("");
+  const [smsWired, setSmsWired] = useState(false);
   const [, setTick] = useState(0);
   const key = useRef(randomHex(8));
 
@@ -58,6 +59,7 @@ export function ClaimApp() {
     (async () => {
       const p = await createPreview(found.id);
       setPv(p);
+      setSmsWired(!!readSeam()); // only a test-supplied verifier is wired in this preview; no SMS is ever sent from it
       const token = params.get("t");
       if (token) { // UC-682: the token is read once, then removed from the address bar; it is only a hint, never an identity
         params.delete("t");
@@ -89,6 +91,7 @@ export function ClaimApp() {
     if (!loc) return setError(MSG.location);
     const known = await p.service.recognise(canonical);
     if (!known.recognised) {
+      if (!smsWired) return setError(MSG.previewNoCode);
       if (!otpSent) {
         const s = await p.service.startVerification({ phone, firstName: name });
         if (!s.ok) return setError(s.message);
@@ -119,7 +122,8 @@ export function ClaimApp() {
 
   async function ownerSend() {
     setOwnerMsg("");
-    const r = await p.service.startVerification({ phone: ownerPhone, firstName: "owner" });
+    if (!smsWired) return setOwnerMsg(MSG.previewNoCode);
+    const r = await p.service.startVerification({ phone: ownerPhone, firstName: "", purpose: "link" });
     if (!r.ok) return setOwnerMsg(r.message);
     if (r.verified) return void ownerShow();
     setOwnerSent(true);
@@ -129,7 +133,7 @@ export function ClaimApp() {
     const n = normalizePhone(ownerPhone);
     if (!n) return setOwnerMsg(MSG.phone);
     if (!(await p.service.recognise(n)).recognised) {
-      const c = await p.service.confirmCode({ phone: ownerPhone, firstName: "owner", code: ownerCode });
+      const c = await p.service.confirmCode({ phone: ownerPhone, firstName: "", code: ownerCode, purpose: "link" });
       if (!c.ok) return setOwnerMsg(c.message);
     }
     p.session = { phone: n, firstName: name || "" };
@@ -141,8 +145,9 @@ export function ClaimApp() {
   const active = !!view && view.state !== "paid" && view.state !== "refunded" && view.state !== "expired" && view.state !== "exception";
   return (
     <main data-testid="claim-page" style={{ maxWidth: 520, margin: "0 auto", padding: 16 }}>
+      {!smsWired && <div data-testid="preview-banner" role="note" style={{ ...card, background: "#fff7e0" }}>{MSG.previewBanner}</div>}
       <section style={card}>
-        <div data-testid="drop-status" style={{ fontWeight: 700, color: refusal ? "#a00" : "#080" }}>{refusal ?? "Live"}</div>
+        <div data-testid="drop-status" style={{ fontWeight: 700, color: refusal ? "#a00" : "#080" }}>{refusal ?? (smsWired ? "Live" : "Preview")}</div>
         <h1 style={{ fontSize: 22, margin: "8px 0" }}>{d.dishName} · {d.restaurant}</h1>
         <div data-testid="offer-line">{d.portion} · Serves {d.serves}</div>
         <div data-testid="price" style={{ fontSize: 20, fontWeight: 700 }}>{dollars(d.priceCents)}</div>
@@ -165,7 +170,7 @@ export function ClaimApp() {
             <button type="button" aria-label="More" data-testid="qty-plus" disabled={qty >= qtyMax} onClick={() => setQty(qty + 1)} style={btn}>+</button>
             <span data-testid="qty-max">max {qtyMax}</span>
           </div>
-          {otpSent && <label>Code<input data-testid="f-code" inputMode="numeric" style={input} value={code} onChange={(e) => setCode(e.target.value)} /></label>}
+          {otpSent && smsWired && <label>Code<input data-testid="f-code" inputMode="numeric" style={input} value={code} onChange={(e) => setCode(e.target.value)} /></label>}
           {error && <div role="alert" data-testid="claim-error" style={{ color: "#a00", margin: "8px 0" }}>{error}</div>}
           {mismatch && (
             <div data-testid="mismatch-panel" style={{ background: "#fff7e0", padding: 8, borderRadius: 8, marginBottom: 8 }}>
@@ -211,7 +216,7 @@ export function ClaimApp() {
         </section>
       )}
 
-      {linkToken && !p.session && (
+      {linkToken && smsWired && !p.session && (
         <section data-testid="owner-verify" style={card}>
           <div>Opened from a personal link? Verify your number to see your own claims.</div>
           <input data-testid="ov-phone" inputMode="tel" aria-label="Your mobile number" style={input} value={ownerPhone} onChange={(e) => { setOwnerPhone(e.target.value); setOwnerSent(false); }} />
