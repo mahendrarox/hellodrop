@@ -22,6 +22,8 @@ export const MSG = {
   checking: "Checking your payment — do not pay again.",
   unconfirmed: "We could not confirm this payment yet. Do not pay again; we will update this page.",
   paid: "Claim confirmed — show your QR code at pickup.",
+  backingUnavailable: "Claiming is unavailable in this browser — please try another browser.",
+  backingCorrupt: "Saved claim data could not be read — claiming is paused.",
   refunded: "Refund recorded — this QR code is no longer valid.",
   storeForged: "Cannot save: paid order has no confirmed payment.",
   storeSoldOut: "Cannot save: this Drop is sold out.",

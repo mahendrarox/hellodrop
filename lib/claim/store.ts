@@ -66,8 +66,15 @@ export type GatewayEvent = {
 export type ExceptionKind = "recovery" | "payment_mismatch" | "intent_mismatch" | "timeline" | "refund_required" | "out_of_order" | "oversell_detected" | "refund_unmatched";
 export type ClaimException = { kind: ExceptionKind; claimId: string; dropId: string; paymentRef: string; eventId: string; detail: string; atMs: number };
 
-export type StoreRefusalCode = "duplicate_key" | "duplicate_code" | "event" | "terms" | "forged_paid" | "sold_out" | "cap" | "transition" | "unknown_drop" | "quantity" | "price" | "binding" | "immutable" | "malformed" | "expired" | "duplicate_ref";
+export type StoreRefusalCode = "duplicate_key" | "duplicate_code" | "event" | "terms" | "forged_paid" | "sold_out" | "cap" | "transition" | "unknown_drop" | "quantity" | "price" | "binding" | "immutable" | "malformed" | "expired" | "duplicate_ref" | "ended" | "backing_unavailable" | "backing_corrupt";
 export class StoreRefusal extends Error { constructor(public code: StoreRefusalCode, message: string) { super(message); } }
+/**
+ * The backing cannot be used safely (no cross-tab lock, or unreadable saved data). Every mutating transaction refuses with
+ * this BEFORE anything is written, so the persisted bytes are never touched. Carries the exact customer notice.
+ */
+export type DegradedState = "backing_unavailable" | "backing_corrupt";
+export const DEGRADED_NOTICE: Record<DegradedState, string> = { backing_unavailable: MSG.backingUnavailable, backing_corrupt: MSG.backingCorrupt };
+export class StoreDegraded extends StoreRefusal { constructor(public state: DegradedState) { super(state, DEGRADED_NOTICE[state]); } }
 /** A transient write failure: the caller reports it as retryable and the gateway redelivers. */
 export class StoreFault extends Error { retryable = true; constructor() { super("store write failed"); } }
 
@@ -96,6 +103,8 @@ export type StoreSnapshot = {
   secret: string;
   /** Drops whose claims were stopped (a detected oversell), so every instance sees the stop */
   stopped?: Record<string, number>;
+  /** Drops that were ended: an ended Drop stays ended in every instance and across restore */
+  ended?: Record<string, number>;
 };
 const HEX64 = /^[0-9a-f]{64}$/, HEX32 = /^[0-9a-f]{32}$/;
 const isInt = (n: unknown): n is number => typeof n === "number" && Number.isSafeInteger(n);
@@ -112,7 +121,7 @@ export const validEvent = (e: unknown): e is GatewayEvent => {
 const checkEvent = (e: GatewayEvent | undefined): void => { if (e !== undefined && !validEvent(e)) throw new StoreRefusal("event", MSG.storeEvent); };
 
 export type EventOutcomeName = "paid" | "duplicate" | "recovery_exception" | "payment_exception" | "refund_required" | "refunded" | "refund_unmatched" | "dispute_recorded" | "out_of_order" | "oversell_detected" | "refund_partial";
-type State = { orders: Map<string, Order>; events: Map<string, GatewayEvent>; exceptions: ClaimException[]; stopped: Map<string, number | undefined> };
+type State = { orders: Map<string, Order>; events: Map<string, GatewayEvent>; exceptions: ClaimException[]; stopped: Map<string, { stopped?: number; ended?: number }> };
 
 export class MemoryClaimStore {
   private drops = new Map<string, DropRecord>();
@@ -124,7 +133,9 @@ export class MemoryClaimStore {
   private faults = 0;
   /** per-store random secret the pickup token is derived from; never a constant, never shared between runtimes */
   private secret = randomHex(16);
-  private lastRaw: string | null = null;
+  private lastRaw: string | null | undefined = null;
+  /** the shared backing held bytes (or a read failed) that could not be restored: claiming is paused, the bytes are never overwritten */
+  private corrupt = false;
   /** how many records the last restore() refused */
   lastRestoreDropped = 0;
   /** how many records the last restore() parked in a reconciliation state instead of accepting */
@@ -141,14 +152,28 @@ export class MemoryClaimStore {
   /** Re-reads the shared backing when another instance has written since this one last looked. */
   private refresh(): void {
     if (!this.backing) return;
-    const raw = this.backing.read();
+    let raw: string | null;
+    try { raw = this.backing.read(); } catch { this.corrupt = true; this.lastRaw = undefined; return; } // an unreadable backing is never read as empty
     if (raw === this.lastRaw) return;
     this.lastRaw = raw;
+    this.corrupt = false;
     if (raw === null) return;
-    try { this.restore(JSON.parse(raw)); } catch { /* an unreadable backing is treated as empty */ }
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("not a snapshot");
+      this.restore(parsed);
+    } catch { this.corrupt = true; }
   }
-  private capture(): State { return { orders: structuredClone(this.orders), events: structuredClone(this.events), exceptions: structuredClone(this.exceptions), stopped: new Map([...this.drops].map(([k, v]) => [k, v.stoppedAtMs])) }; }
-  private rollback(s: State): void { this.orders = s.orders; this.events = s.events; this.exceptions = s.exceptions; for (const [k, v] of s.stopped) { const r = this.drops.get(k); if (r) r.stoppedAtMs = v; } }
+  /** The named degraded state of the backing right now, or null when it is safe to claim. Never writes. */
+  async degraded(): Promise<{ state: DegradedState; notice: string } | null> { const s = this.degradedNow(); return s ? { state: s, notice: DEGRADED_NOTICE[s] } : null; }
+  private degradedNow(): DegradedState | null {
+    if (!this.backing) return null;
+    this.refresh();
+    if (this.backing.unavailable?.()) return "backing_unavailable";
+    return this.corrupt ? "backing_corrupt" : null;
+  }
+  private capture(): State { return { orders: structuredClone(this.orders), events: structuredClone(this.events), exceptions: structuredClone(this.exceptions), stopped: new Map([...this.drops].map(([k, v]) => [k, { stopped: v.stoppedAtMs, ended: v.endedAtMs }])) }; }
+  private rollback(s: State): void { this.orders = s.orders; this.events = s.events; this.exceptions = s.exceptions; for (const [k, v] of s.stopped) { const r = this.drops.get(k); if (r) { r.stoppedAtMs = v.stopped; r.endedAtMs = v.ended; } } }
   private run<T>(fn: () => T): T {
     const before = this.capture();
     try {
@@ -160,7 +185,9 @@ export class MemoryClaimStore {
   /** Every decision is made inside this: under the cross-instance lock (when shared), on a fresh read, all-or-nothing. */
   private tx<T>(fn: () => T): Promise<T> {
     if (!this.backing) { try { return Promise.resolve(this.run(fn)); } catch (e) { return Promise.reject(e); } }
-    return this.backing.lock(() => { this.refresh(); return this.run(fn); });
+    const un = this.degradedNow();
+    if (un) return Promise.reject(new StoreDegraded(un)); // refuse before the lock and before any write
+    return this.backing.lock(() => { this.refresh(); if (this.corrupt) throw new StoreDegraded("backing_corrupt"); return this.run(fn); });
   }
   private rd<T>(fn: () => T): T { this.refresh(); return fn(); }
 
@@ -185,7 +212,8 @@ export class MemoryClaimStore {
     });
   }
   async getDrop(id: string): Promise<DropRecord | undefined> { return this.rd(() => this.drops.get(id)); }
-  async endDrop(id: string): Promise<void> { const r = this.drops.get(id); if (!r) throw new StoreRefusal("unknown_drop", "Unknown Drop"); this.maybeFail(); r.endedAtMs = this.now(); }
+  /** Ending a Drop is a store transaction like any other: serialized, persisted, and seen by every instance. */
+  async endDrop(id: string): Promise<void> { return this.tx(() => { const r = this.drops.get(id); if (!r) throw new StoreRefusal("unknown_drop", "Unknown Drop"); this.maybeFail(); r.endedAtMs ??= this.now(); }); }
 
   /** UC-409: a detected oversell stops further claims instead of hiding. */
   async stopClaims(id: string): Promise<void> { return this.tx(() => { const r = this.drops.get(id); if (r) r.stoppedAtMs = this.now(); }); }
@@ -200,7 +228,7 @@ export class MemoryClaimStore {
   }
   /** Units still available. Reads the same records a hold decrements, so every place that shows a count agrees. */
   async remaining(dropId: string): Promise<number> {
-    return this.rd(() => { const r = this.drops.get(dropId); if (!r) return 0; return Math.max(0, r.drop.maxQty - this.units(dropId, new Set())); });
+    return this.rd(() => { const r = this.drops.get(dropId); if (!r || this.degradedNow()) return 0; return Math.max(0, r.drop.maxQty - this.units(dropId, new Set())); });
   }
   async unitsHeldBy(dropId: string, phoneHash: string, includeLiveHolds: boolean): Promise<number> {
     return this.rd(() => { let n = 0; for (const o of this.orders.values()) if (o.dropId === dropId && o.phoneHash === phoneHash && (this.sold(o) || (includeLiveHolds && this.isLive(o)))) n += o.quantity; return n; });
@@ -243,6 +271,8 @@ export class MemoryClaimStore {
       // a new claim binds the CURRENT approved offer; the order then carries that version (fingerprint + price) for good
       if (!prev && next.unitPriceCents !== rec.drop.priceCents) bad("price", MSG.storePrice);
       if (!prev && next.fingerprint !== offerFingerprint(rec.drop)) bad("binding", MSG.storeBinding);
+      // an ended Drop takes no new hold, no new payment and no new paid transition - decided here, inside the same atomic write
+      if (rec.endedAtMs !== undefined && (!prev || (next.status === "payment_pending" && prev.status !== "payment_pending") || (next.status === "paid" && prev.status !== "paid"))) bad("ended", MSG.ended);
       if (next.holdExpiresAtMs <= next.heldAtMs) bad("malformed", MSG.storeMalformed);
     } else {
       // a historical order is judged against the offer version it was made under, never the current fingerprint
@@ -321,7 +351,7 @@ export class MemoryClaimStore {
     return done;
   }
   /** Moves every unpaid hold whose time has run out to expired, so its units are visibly released. */
-  async sweepExpired(): Promise<string[]> { return this.tx(() => this.sweepTx()); }
+  async sweepExpired(): Promise<string[]> { if (this.degradedNow()) return []; return this.tx(() => this.sweepTx()); }
 
   /* ----- events and exceptions ----- */
   async hasEvent(id: string): Promise<boolean> { return this.rd(() => this.events.has(id)); }
@@ -473,7 +503,9 @@ export class MemoryClaimStore {
   snapshot(): StoreSnapshot {
     const stopped: Record<string, number> = {};
     for (const [id, r] of this.drops) if (r.stoppedAtMs !== undefined) stopped[id] = r.stoppedAtMs;
-    return structuredClone({ orders: [...this.orders.values()], events: [...this.events.values()], exceptions: this.exceptions, links: Object.fromEntries(this.links), secret: this.secret, stopped });
+    const ended: Record<string, number> = {};
+    for (const [id, r] of this.drops) if (r.endedAtMs !== undefined) ended[id] = r.endedAtMs;
+    return structuredClone({ orders: [...this.orders.values()], events: [...this.events.values()], exceptions: this.exceptions, links: Object.fromEntries(this.links), secret: this.secret, stopped, ended });
   }
   /**
    * Loading is a write path: every event runs through the one event validator and every order through the same
@@ -505,6 +537,8 @@ export class MemoryClaimStore {
     for (const [h, t] of Object.entries((src.links && typeof src.links === "object" ? src.links : {}) as Record<string, unknown>)) if (HEX64.test(h) && typeof t === "string" && HEX32.test(t)) this.links.set(h, t);
     if (typeof src.secret === "string" && HEX32.test(src.secret)) this.secret = src.secret;
     for (const [id, r] of this.drops) {
+      const en = (src.ended as Record<string, unknown> | undefined)?.[id];
+      if (isInt(en)) r.endedAtMs = en;
       const st = (src.stopped as Record<string, unknown> | undefined)?.[id];
       if (isInt(st)) r.stoppedAtMs = st;
       // aggregate inventory is checked against current capacity separately: paid orders are never erased, an excess stops claims
@@ -521,12 +555,19 @@ export class MemoryClaimStore {
     const ev = o.payingEventId ? this.events.get(o.payingEventId) : undefined;
     // an impossible timeline is never an accepted paid view
     if (o.holdExpiresAtMs <= o.heldAtMs || (isInt(o.paidAtMs) && (o.paidAtMs < o.heldAtMs || o.paidAtMs >= o.holdExpiresAtMs)) || (ev && ev.atMs < o.heldAtMs)) return park("impossible_timeline", true);
-    const all = this.matchedRefunds(o, o.paymentRef ?? "").cents;
-    const ids = Array.isArray(o.refundEventIds) ? o.refundEventIds.filter((id) => { const r = this.events.get(id); return r && r.type === "payment.refunded" && r.claimId === o.id && r.paymentRef === o.paymentRef && r.currency === "usd" && r.dropId === o.dropId && r.fingerprint === o.fingerprint; }) : [];
-    const applied = Math.min(o.totalCents, ids.reduce((n, id) => n + this.events.get(id)!.amountCents, 0));
-    if (o.status === "paid" && (applied >= o.totalCents || all >= o.totalCents)) return park("paid_status_contradicted_by_full_refund", false);
-    if (o.status === "refunded" && applied < o.totalCents && all < o.totalCents) return park("refunded_status_without_refund_event", true);
-    return { ...o, refundEventIds: ids, refundedCents: o.status === "refunded" ? o.totalCents : applied };
+    // cumulative refunds come from the COMPLETE matched event history, never from the saved summary fields
+    const hist = this.matchedRefunds(o, o.paymentRef ?? "");
+    const histSet = new Set(hist.ids);
+    const savedIds = Array.isArray(o.refundEventIds) ? o.refundEventIds : [];
+    const unsupported = savedIds.some((id) => !histSet.has(id));
+    const savedCents = o.refundedCents;
+    const savedSum = savedIds.reduce((n, id) => n + (this.events.get(id)?.amountCents ?? 0), 0);
+    // the summary disagrees with history when it names refunds history does not support, claims more than history supports,
+    // or states a non-zero total that is neither what history supports nor what its own listed refunds add up to (a missing, zero or merely incomplete summary is just derived again)
+    if (unsupported || (isInt(savedCents) && (savedCents > hist.cents || (savedCents > 0 && savedCents !== hist.cents && savedCents !== savedSum)))) return park("refund_summary_disagrees_with_history", true);
+    if (o.status === "refunded" && hist.cents < o.totalCents) return park("refunded_status_without_refund_event", true);
+    if (hist.cents >= o.totalCents) { const last = Math.max(...hist.ids.map((id) => this.events.get(id)!.atMs)); return { ...o, status: "refunded", refundedAtMs: o.refundedAtMs ?? last, refundedCents: hist.cents, refundEventIds: hist.ids }; }
+    return { ...o, refundEventIds: hist.ids, refundedCents: hist.cents };
   }
 }
 export { offerFingerprint };

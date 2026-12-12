@@ -6,7 +6,10 @@
  * transaction (a gated step), and customer-controlled browser storage is never authoritative payment evidence.
  */
 export interface SharedBacking {
+  /** The persisted bytes, or null when nothing was ever saved. THROWS when the bytes cannot be read: never reported as empty. */
   read(): string | null;
+  /** True when this backing cannot serialize transactions across instances (no cross-tab lock): the store then refuses every write. */
+  unavailable?(): boolean;
   write(raw: string): void;
   /** Runs fn while holding the cross-instance lock; fn's result is returned and a throw releases the lock. */
   lock<T>(fn: () => T): Promise<T>;
@@ -30,15 +33,24 @@ export class MemoryBacking implements SharedBacking {
   lock<T>(fn: () => T): Promise<T> { return this.mutex.run(fn); }
 }
 
-/** localStorage for the data, the Web Locks API for the cross-tab lock (an in-page mutex where it is unavailable). */
+/**
+ * localStorage for the data, the Web Locks API for the cross-tab lock. Where the lock primitive is missing there is NO
+ * in-page-mutex fallback (that would race across tabs): the backing reports itself unavailable and the store refuses writes.
+ */
 export class BrowserBacking implements SharedBacking {
   private mutex = new Mutex();
-  constructor(private key: string) {}
-  read(): string | null { try { return localStorage.getItem(this.key); } catch { return null; } }
-  write(raw: string): void { localStorage.setItem(this.key, raw); }
+  private storage: Pick<Storage, "getItem" | "setItem">;
+  private locks: LockManager | null | undefined;
+  constructor(private key: string, deps: { storage?: Pick<Storage, "getItem" | "setItem">; locks?: LockManager | null } = {}) {
+    this.storage = deps.storage ?? localStorage;
+    this.locks = "locks" in deps ? deps.locks : typeof navigator !== "undefined" ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
+  }
+  unavailable(): boolean { return !this.locks; }
+  read(): string | null { return this.storage.getItem(this.key); }
+  write(raw: string): void { this.storage.setItem(this.key, raw); }
   lock<T>(fn: () => T): Promise<T> {
-    const locks = typeof navigator !== "undefined" ? (navigator as Navigator & { locks?: LockManager }).locks : undefined;
-    const inPage = () => this.mutex.run(fn);
-    return locks ? locks.request(`${this.key}.lock`, () => inPage()) : inPage();
+    const locks = this.locks;
+    if (!locks) return Promise.reject(new Error("backing_unavailable"));
+    return locks.request(`${this.key}.lock`, () => this.mutex.run(fn));
   }
 }

@@ -386,3 +386,24 @@ test("[#167 RD-82] with no SMS wiring the claim page shows a preview banner, no 
   await expect(page.getByText("Enter the 6-digit code we sent to your phone.")).toHaveCount(0);
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("hellodrop.claims.v1") || '{"orders":[]}').orders.length)).toBe(0);
 });
+
+/* ---------- Issue #175: degraded backing is visible on the claim surface ---------- */
+test("[#175 RD-10] a degraded store shows its exact notice and disables the claim control", async ({ browser }) => {
+  const NOTICES = { unavailable: "Claiming is unavailable in this browser — please try another browser.", corrupt: "Saved claim data could not be read — claiming is paused." };
+  // no Web Locks: the page must not fall back to an in-page mutex
+  const ctxA = await browser.newContext(); await seed(ctxA);
+  await ctxA.addInitScript(() => { Object.defineProperty(navigator, "locks", { value: undefined, configurable: true }); });
+  const a = await ctxA.newPage(); await open(a);
+  await expect(a.getByTestId("drop-status")).toHaveText(NOTICES.unavailable);
+  await expect(a.getByTestId("claim-button")).toBeDisabled();
+  await ctxA.close();
+  // unreadable saved data: truncated payload is left byte-identical
+  const ctxB = await browser.newContext(); await seed(ctxB);
+  const bad = '{"orders":[{"id":"clm_1","status":"paid"';
+  await ctxB.addInitScript((b) => { localStorage.setItem("hellodrop.claims.v1", b); }, bad);
+  const b = await ctxB.newPage(); await open(b);
+  await expect(b.getByTestId("drop-status")).toHaveText(NOTICES.corrupt);
+  await expect(b.getByTestId("claim-button")).toBeDisabled();
+  expect(await b.evaluate(() => localStorage.getItem("hellodrop.claims.v1"))).toBe(bad);
+  await ctxB.close();
+});

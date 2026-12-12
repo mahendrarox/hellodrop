@@ -146,16 +146,17 @@ describe("claim & checkout transaction model", () => {
     }
   });
 
-  it("[#171 RD-07] restore reconciles a paid status contradicted by a full refund", async () => {
+  // Issue #175 superseded the old expectation: a full matched refund in history is a COMPLETED refund, so restore derives
+  // "refunded" (QR invalid, units freed) from the history instead of parking it as contradicted.
+  it("[#171 RD-07] restore derives a refunded order from a full refund in history", async () => {
     const e = await new Tab({ t: T0 }).init();
     const paid = await e.paid(phone(1));
     const snap = e.store.snapshot();
     snap.events.push(event(paid, { type: "payment.refunded", paymentRef: paid.paymentRef! })); // history says fully refunded, saved status still says paid
     const s = await reload(e.store, snap);
     const o = (await s.getOrder(paid.id))!;
-    assert.equal(o.status, "reconciliation"); assert.equal(o.pickup, undefined); assert.equal(o.reconcile?.reason, "paid_status_contradicted_by_full_refund");
-    assert.equal(s.lastRestoreReconciled, 1);
-    assert.deepEqual(await new ClaimService({ store: s, gateway: e.gateway, otp: e.otp, now: () => T0 }).paidOrders("drop-1"), []);
+    assert.equal(o.status, "refunded"); assert.equal(o.refundedCents, 2500); assert.equal(s.lastRestoreReconciled, 0);
+    assert.equal(await s.remaining("drop-1"), 25);
   });
 
   it("[#171 RD-08] restore does not release inventory on an unsupported refunded status", async () => {

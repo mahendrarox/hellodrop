@@ -16,6 +16,7 @@ export function ClaimApp() {
   const [terms, setTerms] = useState<ClaimTerms | null>(null);
   const [remaining, setRemaining] = useState(0);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const [degraded, setDegraded] = useState(false);
   const [qtyMax, setQtyMax] = useState(1);
   const [qty, setQty] = useState(1);
   const [sheet, setSheet] = useState(false);
@@ -43,7 +44,9 @@ export function ClaimApp() {
 
   const refresh = useCallback(async (p: Preview, d: Drop, ph: string, oid: string | null) => {
     setRemaining(await p.service.remaining(d.id));
-    setRefusal((await p.service.availability(d.id))?.message ?? null);
+    const av = await p.service.availability(d.id);
+    setRefusal(av?.message ?? null);
+    setDegraded(!!av && av.code.startsWith("backing_"));
     setQtyMax(await p.service.quantityMax(d.id, ph || p.session?.phone || null));
     if (oid && p.session) setView(await p.service.viewOrder(oid, p.session.phone));
     p.persist();
@@ -81,7 +84,7 @@ export function ClaimApp() {
   const d = drop, p = pv;
   const canonical = normalizePhone(phone);
   const total = d.priceCents * qty;
-  const soldOut = remaining <= 0 && !(view && (view.state === "held" || view.state === "payment_pending"));
+  const soldOut = !degraded && remaining <= 0 && !(view && (view.state === "held" || view.state === "payment_pending"));
   const phoneChanged = (v: string) => { setPhone(v); setOtpSent(false); setCode(""); void (async () => { const n = normalizePhone(v); if (n) { const r = await p.service.recognise(n); if (r.recognised && r.firstName) setName(r.firstName); setQtyMax(await p.service.quantityMax(d.id, n)); } })(); };
 
   async function submit(claimAnyway = false) {
@@ -154,7 +157,7 @@ export function ClaimApp() {
         <div data-testid="pickup">Pickup {pickupLabel(d)}</div>
         <div data-testid="remaining">{remaining} left</div>
         <div data-testid="cutoff">Claims close {timeLabel(d.cutoffTime)} {dateLabel(d.cutoffDate)}</div>
-        {!active && <button type="button" data-testid="claim-button" disabled={soldOut} onClick={() => { setSheet(true); key.current = randomHex(8); }} style={{ ...btn, marginTop: 8, opacity: soldOut ? 0.5 : 1 }}>{soldOut ? "Sold Out" : "Claim this Drop"}</button>}
+        {!active && <button type="button" data-testid="claim-button" disabled={soldOut || degraded} onClick={() => { setSheet(true); key.current = randomHex(8); }} style={{ ...btn, marginTop: 8, opacity: soldOut || degraded ? 0.5 : 1 }}>{soldOut ? "Sold Out" : "Claim this Drop"}</button>}
       </section>
 
       {sheet && !active && !soldOut && (

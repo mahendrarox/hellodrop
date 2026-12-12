@@ -3,7 +3,7 @@ import { offerFingerprint } from "../drops/gates";
 import type { Drop } from "../drops/drop";
 import type { OtpVerifier, PaymentGateway } from "./doubles";
 import { MSG, capMessage, closedMessage, cutoffMs, hashPhone, hashToken, heldMessage, mismatchMessage, normalizePhone, paidMessage, pickupEndMs, randomHex, randomPickupCode, splitMoney, type ClaimTerms } from "./core";
-import { MemoryClaimStore, StoreFault, StoreRefusal, type ClaimException, type GatewayEvent, type Order } from "./store";
+import { MemoryClaimStore, StoreDegraded, StoreFault, StoreRefusal, type ClaimException, type GatewayEvent, type Order } from "./store";
 
 export type Fail = { ok: false; message: string; code: string; needsClaimAnyway?: boolean; retryable?: boolean };
 export type Deps = { store: MemoryClaimStore; gateway: PaymentGateway; otp: OtpVerifier; now: () => number };
@@ -75,6 +75,7 @@ export class ClaimService {
 
   /** Whether the Drop accepts claims now: null when open, otherwise the exact refusal. */
   async availability(dropId: string): Promise<Fail | null> {
+    const dg = await this.store.degraded(); if (dg) return fail(dg.state, dg.notice);
     const rec = await this.store.getDrop(dropId);
     return rec ? this.gate(rec) : fail("not_found", "Drop not found.");
   }
@@ -99,6 +100,7 @@ export class ClaimService {
 
   /* ---------------- hold (UC-405) ---------------- */
   async placeHold(i: { dropId: string; phone: string; firstName: string; quantity: number; idempotencyKey: string; location: string | null; claimAnyway?: boolean; channel?: string; linkToken?: string }): Promise<{ ok: true; order: Order; replayed: boolean } | Fail> {
+    const dg = await this.store.degraded(); if (dg) return fail(dg.state, dg.notice);
     const rec = await this.store.getDrop(i.dropId);
     if (!rec) return fail("not_found", "Drop not found.");
     await this.store.sweepExpired();
@@ -145,6 +147,7 @@ export class ClaimService {
 
   /* ---------------- payment (UC-406, UC-669, UC-590) ---------------- */
   async startPayment(i: { orderId: string; phone: string; location: string | null; ctx: PaymentContext }): Promise<{ ok: true; view: OrderView } | Fail> {
+    const dg = await this.store.degraded(); if (dg) return fail(dg.state, dg.notice);
     await this.store.sweepExpired();
     let order = await this.store.getOrder(i.orderId);
     if (!order) return fail("not_found", "Order not found.");
@@ -192,9 +195,11 @@ export class ClaimService {
   }
   /** A write refused because something else changed the order first: report what is true now, never throw. */
   private async afterRace(orderId: string, phone: string, e: StoreRefusal): Promise<{ ok: true; view: OrderView } | Fail> {
+    if (e instanceof StoreDegraded) return fail(e.code, e.message);
     const now = await this.store.getOrder(orderId);
     if (now?.status === "paid") return { ok: true, view: (await this.viewOrder(orderId, phone))! };
     if (now?.status === "expired") return fail("expired", MSG.expiredHold);
+    if (e.code === "ended") return fail("ended", MSG.ended);
     return fail(e.code === "sold_out" ? "sold_out" : "state", e.code === "sold_out" ? MSG.soldOut : MSG.unconfirmed);
   }
 
@@ -208,7 +213,7 @@ export class ClaimService {
   async handleGatewayEvent(ev: GatewayEvent): Promise<EventOutcome> {
     try { return { ok: true, outcome: (await this.store.applyEvent(ev)) as Exclude<EventOutcome, { ok: false }>["outcome"] }; }
     catch (e) {
-      if (e instanceof StoreFault) return { ok: false, retryable: true };
+      if (e instanceof StoreFault || e instanceof StoreDegraded) return { ok: false, retryable: true }; // a degraded backing records nothing; the gateway redelivers
       if (e instanceof StoreRefusal) { // the store refused a write this event implied: the event still ends in a recorded outcome, never a throw
         try { await this.store.recordException({ kind: "refund_required", claimId: String(ev?.claimId ?? ""), dropId: String(ev?.dropId ?? ""), paymentRef: String(ev?.paymentRef ?? ""), eventId: String(ev?.id ?? ""), detail: `store refused: ${e.message}`, atMs: this.d.now() }); }
         catch (e2) { if (e2 instanceof StoreFault) return { ok: false, retryable: true }; throw e2; }
