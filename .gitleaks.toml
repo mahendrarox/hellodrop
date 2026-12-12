@@ -22,10 +22,14 @@
 # would mean a real key committed to that same file would sail through —
 # which is how secret scanning quietly stops working.
 #
-# These six strings are the only non-secrets in the repo shaped like a
+# The first six strings are the only non-secrets in the repo shaped like a
 # Stripe key. They exist because the guards under test are precisely
 # about key MODE (sk_test_ vs sk_live_), so the tests must carry
 # key-shaped values. None is a credential; none works against Stripe.
+#
+# The seventh is the inert Claim e2e snapshot fixture (a synthetic
+# sequential-pattern value in a seeded snapshot's secret field). It was
+# added Dec 12, 2026 after investigation proved it synthetic.
 #
 # Adding to this list is a deliberate act. Before adding anything, check
 # that the value is genuinely inert — never add a value to make a build
@@ -44,4 +48,5 @@ regexes = [
   '''^sk_test_e2e_placeholder$''',
   '''^sk_test_ci_placeholder$''',
   '''^sk_live_should_be_refused$''',
+  '''^00112233445566778899aabbccddeeff$''',
 ]
