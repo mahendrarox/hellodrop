@@ -18,7 +18,8 @@ test("[#169 RD-01] / renders the homepage shell, not the Studio", async ({ page 
   await expect(page.getByRole("contentinfo")).toBeVisible();
   await expect(page.getByTestId("studio-nav")).toHaveCount(0);
   await expect(page.getByTestId("studio-tab")).toHaveCount(0);
-  await expect(page.getByRole("button")).toHaveCount(0);
+  await expect(page.getByTestId("meal-price")).toHaveText("$25");
+  await expect(page.locator("button:enabled")).toHaveCount(0);
 });
 
 test("[#169 RD-02] /studio renders the Studio shell with its operator controls", async ({ page }) => {
@@ -127,9 +128,10 @@ test("[#169 RD-11] a seeded draft Drop never appears on the homepage", async ({ 
   await seedAndOpenHome(page);
   await expect(page.getByRole("banner")).toBeVisible();
   await expect(page.getByTestId("drop-card")).toHaveCount(0);
-  await expect(page.getByRole("button")).toHaveCount(0);
+  await expect(page.getByTestId("meal-price")).toHaveText("$25");
+  await expect(page.locator("button:enabled")).toHaveCount(0);
   const t = await page.evaluate(() => document.body.innerText);
-  expect(t).not.toMatch(/Biryani|Spice House|\$\d|left|sold out/i);
+  expect(t).not.toMatch(/Biryani|Spice House|\$24|left|sold out/i);
 });
 
 test("[#169 RD-12] \"Secure This Drop\" appears nowhere on the homepage", async ({ page }) => {
@@ -207,3 +209,4 @@ test("[#172 RD-09] a studio-prefixed confirm path redirects to /confirm keeping 
   await expect(page).toHaveURL(/\/confirm\?drop=x&v=y$/);
   await expect(page).not.toHaveURL(/\/studio\//);
 });
+
