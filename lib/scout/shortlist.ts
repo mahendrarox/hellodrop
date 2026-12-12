@@ -25,9 +25,16 @@ export interface Candidate {
   reviewVolume: Cited<number>;
   takeout: { fit: boolean; evidence: string; sourceUrl: string };
   redFlags: RedFlag[];
+  /** Recent 1-star reviews counted on the cited listing (Issue #55). */
+  recentOneStarReviews?: { count: number; sourceUrl: string };
   pitch: Pitch;
   permanentlyClosed?: { verified: boolean; sourceUrl: string };
 }
+
+/** Issue #55: an average rating below this is a red flag (bad reviews). */
+export const BAD_RATING_BELOW = 3.5;
+/** Issue #55: this many recent 1-star reviews or more counts as a pattern. */
+export const ONE_STAR_PATTERN_MIN = 3;
 
 export interface Rejection { name: string; reason: string }
 export interface ShortlistResult {
@@ -60,6 +67,9 @@ export function evidenceProblem(c: Partial<Candidate> | null | undefined): strin
     if (!f || !text(f.kind) || !text(f.evidence) || !isUrl(f.sourceUrl))
       return "red flag without evidence and a cited source";
   }
+  const o = c.recentOneStarReviews;
+  if (o !== undefined && (!o || !num(o.count) || o.count < 0 || !isUrl(o.sourceUrl)))
+    return "recent 1-star count without a cited source";
   const p = c.pitch as unknown;
   if (typeof p === "string")
     return text(p) ? "pitch is uncited free text (use cited claims)" : "missing reason-to-talk-to-them line";
@@ -75,9 +85,18 @@ export function evidenceProblem(c: Partial<Candidate> | null | undefined): strin
 export const isClosed = (c: Candidate): boolean =>
   !!c.permanentlyClosed && c.permanentlyClosed.verified === true && isUrl(c.permanentlyClosed.sourceUrl);
 
-/** S-04: red flags = listed negative signals plus "no takeout service". */
+/**
+ * Red flags = the restaurant does not fit the business's reputation (Issue #55):
+ * listed evidence (food-safety/hygiene, fraud/deception, other reputation risks),
+ * bad reviews (rating below 3.5 or a recent 1-star pattern) and no takeout service.
+ */
 export function effectiveRedFlags(c: Candidate): RedFlag[] {
   const flags = [...c.redFlags];
+  if (c.rating.value < BAD_RATING_BELOW)
+    flags.push({ kind: "bad-reviews", evidence: `Average rating ${c.rating.value.toFixed(1)} is below ${BAD_RATING_BELOW.toFixed(1)}`, sourceUrl: c.rating.sourceUrl });
+  const o = c.recentOneStarReviews;
+  if (o && o.count >= ONE_STAR_PATTERN_MIN)
+    flags.push({ kind: "bad-reviews", evidence: `${o.count} recent 1-star reviews`, sourceUrl: o.sourceUrl });
   if (!c.takeout.fit) flags.push({ kind: "no-takeout", evidence: c.takeout.evidence, sourceUrl: c.takeout.sourceUrl });
   return flags;
 }

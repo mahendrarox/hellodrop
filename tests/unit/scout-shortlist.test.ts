@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { resolve } from "node:path";
 import {
-  buildShortlist, evidenceProblem, renderMarkdown, resolveArea, resolveCuisine,
+  buildShortlist, effectiveRedFlags, evidenceProblem, renderMarkdown, resolveArea, resolveCuisine,
   type Candidate,
 } from "../../lib/scout/shortlist.ts";
 
@@ -35,7 +35,7 @@ describe("scout shortlist", () => {
       mk("Zed", { rating: 4, reviews: 5 }),
       mk("Flagged", { rating: 5, reviews: 999, redFlags: [flag] }),
       mk("NoTakeout", { rating: 5, reviews: 999, takeout: false }),
-      mk("LowRating", { rating: 3 }),
+      mk("LowRating", { rating: 3.5 }),
       mk("MoreReviews", { rating: 4, reviews: 50 }),
       mk("Alpha", { rating: 4, reviews: 5 }),
     ];
@@ -52,7 +52,7 @@ describe("scout shortlist", () => {
   });
 
   test("[#23 RD-07] red-flagged entries rank last but stay listed with evidence", () => {
-    const r = buildShortlist([mk("Bad", { rating: 5, redFlags: [flag] }), mk("Ok", { rating: 1 })], "Indian");
+    const r = buildShortlist([mk("Bad", { rating: 5, redFlags: [flag] }), mk("Ok", { rating: 3.5 })], "Indian");
     assert.deepEqual(names(r.entries), ["Ok", "Bad"]);
     const md = renderMarkdown(resolveArea("Frisco"), "Indian", r);
     assert.match(md, /14 violations/);
@@ -215,10 +215,43 @@ describe("pitch citations (Issue #25)", () => {
     assert.ok(evidenceProblem(badUrl));
   });
 
-  test("[#25 RD-04] shortlist order, ratings and exclusions are unchanged", () => {
+  // Stale before #55: the old rule flagged only listed evidence, so the food-safety-flagged
+  // Red Hot Chilli Pepper (3.5) fell outside the top 10. Rating <3.5 is now a red flag too, so it
+  // ranks first among the flagged entries and Bawarchi Biryanis (3.0) drops off.
+  test("[#25 RD-04] [#55 RD-04] shortlist order, ratings and exclusions follow the widened red-flag rule", () => {
     const got = rows().map((c) => c[1]);
     assert.deepEqual(got, ["Athidhi Aalayam", "Panj Tara", "Roti Grill", "Annapoorna Kitchen", "The Flavor Lounge",
-      "Dwaraka Curry Point", "Hyderabad House Biryani Place", "Chennai Cafe", "A2B Vegetarian Restaurant", "Bawarchi Biryanis"]);
+      "Red Hot Chilli Pepper, Frisco", "Dwaraka Curry Point", "Hyderabad House Biryani Place", "Chennai Cafe", "A2B Vegetarian Restaurant"]);
     assert.match(readFileSync(out, "utf8"), /1947 Indian Vegetarian Cuisine: verified permanently closed/);
+  });
+
+  test("[#55 RD-03] bad reviews: rating below 3.5 or a recent 1-star pattern is a red flag with its reason", () => {
+    const low = effectiveRedFlags(mk("Low", { rating: 3.4 }));
+    assert.deepEqual(low.map((f) => f.kind), ["bad-reviews"]);
+    assert.match(low[0].evidence, /3\.4 is below 3\.5/);
+    assert.equal(effectiveRedFlags(mk("Edge", { rating: 3.5 })).length, 0);
+    const few = { ...mk("Few"), recentOneStarReviews: { count: 2, sourceUrl: "https://example.com/few" } };
+    assert.equal(effectiveRedFlags(few).length, 0);
+    const many = { ...mk("Many"), recentOneStarReviews: { count: 3, sourceUrl: "https://example.com/many" } };
+    const f = effectiveRedFlags(many);
+    assert.equal(f.length, 1);
+    assert.match(f[0].evidence, /3 recent 1-star reviews/);
+    assert.equal(f[0].sourceUrl, "https://example.com/many");
+    assert.ok(evidenceProblem({ ...mk("Bad"), recentOneStarReviews: { count: 3, sourceUrl: "" } }));
+  });
+
+  test("[#55 RD-03] fraud, hygiene and other reputation-risk evidence, and no takeout, each show a reason", () => {
+    const fraud = { kind: "fraud", evidence: "Fake reviews found", sourceUrl: "https://example.com/fraud" };
+    const risk = { kind: "reputation-risk", evidence: "Misleading menu claims", sourceUrl: "https://example.com/risk" };
+    const r = buildShortlist([mk("F", { redFlags: [fraud, risk, flag], takeout: false })], "Indian");
+    const md = renderMarkdown(resolveArea("Frisco"), "Indian", r);
+    for (const t of ["fraud: Fake reviews found", "reputation-risk: Misleading menu claims", "food-safety: 14 violations", "no-takeout:"])
+      assert.ok(md.includes(t), t);
+  });
+
+  test("[#55 RD-04] ranking: widened flags push low-rated and 1-star-pattern entries below clean ones", () => {
+    const oneStar = { ...mk("Pattern", { rating: 4.9, reviews: 900 }), recentOneStarReviews: { count: 5, sourceUrl: "https://example.com/p" } };
+    const r = buildShortlist([mk("Low", { rating: 3.0, reviews: 900 }), oneStar, mk("Clean", { rating: 3.5, reviews: 1 }), mk("Fraud", { rating: 5, redFlags: [{ ...flag, kind: "fraud" }] })], "Indian");
+    assert.deepEqual(names(r.entries), ["Clean", "Fraud", "Pattern", "Low"]);
   });
 });

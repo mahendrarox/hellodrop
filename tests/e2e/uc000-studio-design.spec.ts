@@ -3,10 +3,10 @@ import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync } from "node:fs";
 import { prodRows, expectFullContent } from "./discover-content";
 
-test("[#37 RD-01] [#47 RD-03] [#50 RD-05] home page shows Studio tabs in order with Discover active", async ({ page }) => {
+test("[#37 RD-01] [#47 RD-03] [#50 RD-05] [#55 RD-01] home page shows Studio tabs in order with Scout active", async ({ page }) => {
   await page.goto("/");
   const tabs = page.getByTestId("studio-tab");
-  await expect(tabs).toHaveText(["Discover", "Agents", "Merchants", "Demand", "Customers"]);
+  await expect(tabs).toHaveText(["Scout", "Agents", "Merchants", "Demand", "Customers"]);
   await expect(tabs.nth(0)).toHaveAttribute("aria-current", "page");
   await expect(tabs.nth(1)).not.toHaveAttribute("aria-current", "page");
   await expect(page.getByTestId("entry")).toHaveCount(10);
@@ -19,7 +19,7 @@ test("[#37 RD-02] [#47 RD-03] [#50 RD-05] Pick buttons use the HelloDrop red and
   expect(family).toContain("DM Sans");
 });
 
-test("[#37 RD-03] [#47 RD-02] [#50 RD-01] [#50 RD-04] [#54 RD-02] [#61 RD-04] home page proves all 10 Discover entries in full, and Pick names the merchant", async ({ page }) => {
+test("[#37 RD-03] [#47 RD-02] [#50 RD-01] [#50 RD-04] [#54 RD-02] [#61 RD-04] [#55 RD-02] home page proves all 10 Scout entries in full, and Pick names the merchant", async ({ page }) => {
   await page.goto("/");
   await expect(prodRows).toHaveLength(10);
   await expectFullContent(page, prodRows);
@@ -30,7 +30,7 @@ test("[#37 RD-03] [#47 RD-02] [#50 RD-01] [#50 RD-04] [#54 RD-02] [#61 RD-04] ho
   await expectFullContent(page, prodRows);
 });
 
-test("[#47 RD-01] [#50 RD-04] [#54 RD-05] [#61 RD-04] switching tabs keeps Discover's Pick and filters", async ({ page }) => {
+test("[#47 RD-01] [#50 RD-04] [#54 RD-05] [#61 RD-04] [#55 RD-05] switching tabs keeps Scout's Pick and filters", async ({ page }) => {
   await page.goto("/");
   await page.getByTestId("filter-cuisine").selectOption({ index: 1 });
   const cuisine = await page.getByTestId("filter-cuisine").inputValue();
@@ -39,7 +39,7 @@ test("[#47 RD-01] [#50 RD-04] [#54 RD-05] [#61 RD-04] switching tabs keeps Disco
   await page.getByTestId("studio-tab").filter({ hasText: "Agents" }).click();
   await expect(page.getByTestId("coming-soon")).toContainText("Agents");
   await expect(page.getByTestId("shortlist-status")).toBeHidden();
-  await page.getByTestId("studio-tab").filter({ hasText: "Discover" }).click();
+  await page.getByTestId("studio-tab").filter({ hasText: "Scout" }).click();
   await expect(page.getByTestId("coming-soon")).toHaveCount(0);
   await expect(page.getByTestId("shortlist-status")).toContainText(`Picked for a Hunter run: ${prodRows[2][2]}`);
   await expect(page.getByTestId("picked-badge")).toHaveCount(1);
@@ -61,7 +61,7 @@ test("[#47 RD-01] [#50 RD-02] switching tabs keeps a narrowed run's exact mercha
   const ready = await page.getByTestId("shortlist-ready").textContent();
   const stale = await page.getByTestId("stale-notice").textContent();
   await page.getByTestId("studio-tab").filter({ hasText: "Merchants" }).click();
-  await page.getByTestId("studio-tab").filter({ hasText: "Discover" }).click();
+  await page.getByTestId("studio-tab").filter({ hasText: "Scout" }).click();
   await expect(page.getByTestId("shortlist-ready")).toHaveText(ready!);
   await expect(page.getByTestId("stale-notice")).toHaveText(stale!);
   expect(await names()).toEqual(want);
@@ -172,7 +172,7 @@ test("[#69 RD-03] a commented-out tagged test call is not counted, so the mappin
   expect(taggedTitles("x", t + "'" + tag + " see http://a.b', () => {});", tag)).toEqual(["x::see http://a.b"]);
 });
 
-test("[#37 RD-04] [#47 RD-03] [#50 RD-05] non-Discover tabs show a coming-soon state", async ({ page }) => {
+test("[#37 RD-04] [#47 RD-03] [#50 RD-05] [#55 RD-01] non-Scout tabs show a coming-soon state", async ({ page }) => {
   await page.goto("/");
   for (const name of ["Agents", "Merchants", "Demand", "Customers"]) {
     await page.getByTestId("studio-tab").filter({ hasText: name }).click();
@@ -199,4 +199,17 @@ test("[#37 RD-05] [#47 RD-05] [#50 RD-05] 375px: single column, no horizontal ov
     expect(b.height, `target ${i} height`).toBeGreaterThanOrEqual(44);
     expect(b.width, `target ${i} width`).toBeGreaterThanOrEqual(44);
   }
+});
+
+test("[#55 RD-01] the screen lives at /scout, /discover redirects to it, and no visible text says Discover", async ({ page }) => {
+  await page.goto("/discover");
+  await expect(page).toHaveURL(/\/scout$/);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Scout");
+  await expect(page.getByTestId("studio-tab").first()).toHaveText("Scout");
+  expect(await page.locator("body").innerText()).not.toMatch(/\bdiscover\b/i);
+  await page.getByTestId("find-merchants").click();
+  await expect(page.getByTestId("shortlist-ready")).toBeVisible();
+  expect(await page.locator("body").innerText()).not.toMatch(/\bdiscover\b/i);
+  await page.getByTestId("studio-tab").filter({ hasText: "Agents" }).click();
+  expect(await page.locator("body").innerText()).not.toMatch(/\bdiscover\b/i);
 });

@@ -8,7 +8,7 @@ const rows = readFileSync("data/scout/frisco-indian-shortlist.md", "utf8")
   .map((l) => l.split("|").map((s) => s.trim()));
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/discover");
+  await page.goto("/scout");
 });
 
 test("[#29 RD-01] [#29 RD-06] renders every file entry in order with matching name, rating, reviews", async ({ page }) => {

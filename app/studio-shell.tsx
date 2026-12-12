@@ -2,11 +2,11 @@
 import { useState, type ReactNode } from "react";
 
 export const ACCENT = "#F93A25";
-export const TABS = ["Discover", "Agents", "Merchants", "Demand", "Customers"] as const;
+export const TABS = ["Scout", "Agents", "Merchants", "Demand", "Customers"] as const;
 
-/** Studio shell: brand header + top navigation. Discover is the landing tab. */
+/** Studio shell: brand header + top navigation. Scout is the landing tab. */
 export function StudioShell({ children }: { children: ReactNode }) {
-  const [active, setActive] = useState<(typeof TABS)[number]>("Discover");
+  const [active, setActive] = useState<(typeof TABS)[number]>("Scout");
   return (
     <div style={{ minHeight: "100vh", background: "#f6f6f6", color: "#111" }}>
       <header style={{ background: "#000", color: "#fff", padding: "12px 16px 0" }}>
@@ -39,9 +39,9 @@ export function StudioShell({ children }: { children: ReactNode }) {
         </div>
       </header>
       <main style={{ maxWidth: 720, margin: "0 auto", padding: 16 }}>
-        {/* Discover stays mounted so its Pick, filters, run results and stale state survive tab switches. */}
-        <div hidden={active !== "Discover"}>{children}</div>
-        {active !== "Discover" && (
+        {/* Scout stays mounted so its Pick, filters, run results and stale state survive tab switches. */}
+        <div hidden={active !== "Scout"}>{children}</div>
+        {active !== "Scout" && (
           <section data-testid="coming-soon" style={{ background: "#fff", border: "1px solid #ddd", borderRadius: 12, padding: 24 }}>
             <h1 style={{ fontSize: 22, margin: "0 0 8px" }}>{active}</h1>
             <p style={{ margin: 0, fontSize: 15, color: "#555" }}>Coming soon. This screen is a later slice.</p>

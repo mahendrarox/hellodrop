@@ -6,7 +6,7 @@ export function DiscoverView() {
   const data = loadShortlist();
   return (
     <>
-      <h1 style={{ fontSize: 24, margin: "0 0 8px" }}>Discover</h1>
+      <h1 style={{ fontSize: 24, margin: "0 0 8px" }}>Scout</h1>
       <p style={{ margin: "0 0 8px", fontSize: 15 }}>{data.area}</p>
       <p data-testid="ranking-rule" style={{ margin: "0 0 8px", fontSize: 14, color: "#333" }}>
         {data.rankingRule}
