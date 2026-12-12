@@ -593,6 +593,18 @@ jobs:
           gh issue edit "$ISSUE_NUMBER" --repo "$REPO" --add-label building
           echo "claimed=true" >> "$GITHUB_OUTPUT"
 
+      # Start Claude in a real checkout of the default branch, not an empty
+      # workspace. Without this, a flake in the action's own clone/git-auth
+      # setup ("fatal: not in a git directory") let Claude report success
+      # with nothing pushed, and the run blocked as no-branch. Same `if` as
+      # the Claude step: skipped and recovery runs check out nothing.
+      # persist-credentials is false: the action mints its own App token.
+      - name: Check out the default branch for Claude
+        if: steps.preflight.outputs.skip != 'true' && steps.preflight.outputs.recovery != 'true'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
       # NOT run on a recovery. Re-running the job would otherwise build the
       # task a second time while the first attempt's pull request was still
       # open, which Issue #10 requires it not to do.
