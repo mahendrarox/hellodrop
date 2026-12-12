@@ -44,3 +44,65 @@ test("[#157 RD-06] triggers are unchanged", () => {
   assert.deepEqual(Object.keys(d.on).sort(), ["schedule", "workflow_dispatch"]);
   assert.deepEqual(Object.keys(load("promote-production.yml").on), ["workflow_dispatch"]);
 });
+
+// ---- Issue #164: checkout before the Claude step ----
+const job = () => load("claude-task.yml").jobs["claude-task"];
+const idx = (name: string) => {
+  const i = job().steps.findIndex((s: any) => s.name === name);
+  assert.ok(i >= 0, `step "${name}" exists`);
+  return i;
+};
+const claudeIdx = () => idx("Run Claude Code");
+const newCheckoutIdx = () => {
+  const i = job().steps.findIndex((s: any) => /^actions\/checkout@v4$/.test(s.uses ?? "") && job().steps.indexOf(s) < claudeIdx());
+  assert.ok(i >= 0, "checkout step before Run Claude Code exists");
+  return i;
+};
+
+test("[#164 RD-01] claude-task.yml parses as valid YAML", () => {
+  assert.doesNotThrow(() => load("claude-task.yml"));
+});
+
+test("[#164 RD-02] actions/checkout@v4 step comes before Run Claude Code", () => {
+  assert.ok(newCheckoutIdx() < claudeIdx());
+});
+
+test("[#164 RD-03] new checkout has exactly the same if as Run Claude Code", () => {
+  const steps = job().steps;
+  assert.equal(steps[newCheckoutIdx()].if, steps[claudeIdx()].if);
+  assert.equal(steps[claudeIdx()].if, "steps.preflight.outputs.skip != 'true' && steps.preflight.outputs.recovery != 'true'");
+});
+
+test("[#164 RD-04] new checkout sets persist-credentials to false", () => {
+  assert.equal(job().steps[newCheckoutIdx()].with["persist-credentials"], false);
+});
+
+test("[#164 RD-05] Run Claude Code keeps its pinned action and workflows write grant", () => {
+  const s = job().steps[claudeIdx()];
+  assert.equal(s.uses, "anthropics/claude-code-action@4411a9e9b0283becf4b924f7bce360fd7756c78c");
+  assert.equal(s.with.additional_permissions, "workflows: write\n");
+});
+
+test("[#164 RD-06] pushed-branch checkout still follows the branch lookup with exact inputs", () => {
+  const lookup = idx("Look for the pushed branch");
+  const i = idx("Check out the pushed branch");
+  assert.ok(i > lookup);
+  const s = job().steps[i];
+  assert.equal(s.uses, "actions/checkout@v4");
+  assert.equal(s.with.ref, "${{ steps.preflight.outputs.expected_branch }}");
+  assert.equal(s.with["fetch-depth"], 0);
+  assert.equal(s.with["persist-credentials"], false);
+});
+
+test("[#164 RD-07] Preflight and Claim the Issue precede the new checkout", () => {
+  const c = newCheckoutIdx();
+  assert.ok(idx("Preflight") < idx("Claim the Issue"));
+  assert.ok(idx("Claim the Issue") < c);
+});
+
+test("[#164 RD-08] triggers and Implement job permissions are unchanged", () => {
+  const d = load("claude-task.yml");
+  assert.deepEqual(Object.keys(d.on).sort(), ["issues", "workflow_dispatch"]);
+  assert.deepEqual(d.on.issues, { types: ["labeled"] });
+  assert.deepEqual(job().permissions, { contents: "write", "pull-requests": "read", issues: "write", "id-token": "write" });
+});
