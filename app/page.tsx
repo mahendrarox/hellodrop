@@ -5,8 +5,13 @@ export const metadata = {
 };
 
 import { SiteShell } from "./site-shell";
+import { HomeSections } from "./home-sections";
 
-/** Customer homepage: brand shell only. No drop data (UC-370); layout and empty state are later PRs. */
+/** Customer homepage: static Concept C layout (UC-371). No drop data; the empty state is a later PR (UC-374). */
 export default function Home() {
-  return <SiteShell />;
+  return (
+    <SiteShell>
+      <HomeSections />
+    </SiteShell>
+  );
 }

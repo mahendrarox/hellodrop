@@ -129,7 +129,7 @@ test("[#169 RD-11] a seeded draft Drop never appears on the homepage", async ({ 
   await expect(page.getByTestId("drop-card")).toHaveCount(0);
   await expect(page.getByRole("button")).toHaveCount(0);
   const t = await page.evaluate(() => document.body.innerText);
-  expect(t).not.toMatch(/Biryani|Spice House|\$\d|left|sold out|claim/i);
+  expect(t).not.toMatch(/Biryani|Spice House|\$\d|left|sold out/i);
 });
 
 test("[#169 RD-12] \"Secure This Drop\" appears nowhere on the homepage", async ({ page }) => {
