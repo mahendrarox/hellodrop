@@ -7,7 +7,7 @@ export const metadata = {
 import { SiteShell } from "./site-shell";
 import { HomeSections } from "./home-sections";
 
-/** Customer homepage: static Concept C layout (UC-371). No drop data; the empty state is a later PR (UC-374). */
+/** UC-374: public release calendar, independent of Studio drafts. */
 export default function Home() {
   return (
     <SiteShell>
@@ -15,3 +15,4 @@ export default function Home() {
     </SiteShell>
   );
 }
+
