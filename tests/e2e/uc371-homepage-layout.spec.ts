@@ -77,7 +77,7 @@ test("[#179 RD-08] footer promise and opt-in / STOP text are exact", async ({ pa
   await expect(f.getByTestId("footer-optin")).toHaveText("Text alerts are opt-in. Reply STOP at any time to opt out.");
 });
 
-test("[#179 RD-09] no mailto, support address, email input or signup form, and no /studio link", async ({ page }) => {
+test("[#179 RD-09] [#184 RD-11] no mailto, support address, email input or signup form, and no /studio link", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
   const html = await page.content();
@@ -135,7 +135,7 @@ test("[#179 RD-15] DM Sans, #000 background, #fff text, Hello white and Drop #F9
   await expect(page.getByTestId("wordmark-drop")).toHaveCSS("color", "rgb(249, 58, 37)");
 });
 
-test("[#179 RD-17] title, description and robots keep the UC-370 values", async ({ page }) => {
+test("[#179 RD-17] [#184 RD-06] title, description and robots keep the UC-370 values", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("HelloDrop — Limited Food Drops Near You");
   await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", "Discover limited-batch food drops from local restaurants. Prepaid orders. Fresh pickup.");
