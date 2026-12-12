@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { BUNDLE_SERVES, MAX_MEDIA_BYTES, PICKUP_TIMEZONE_LABEL, TIMING_KEYS, timingErrors, type TimingKey, confirmDrop as validateForConfirm, createDrop, editDrop, formatCents, moneyComplete, parseMoneyToCents, parseQuantity, validateDrop, validateStored, type Drop } from "../../lib/drops/drop";
-import { MSG, authorizeDrop, confirmLinkPath, offerVersion, publishCheck, recordConfirmation, recordRejection, submitDrop } from "../../lib/drops/gates";
+import { BUNDLE_SERVES, MAX_MEDIA_BYTES, PICKUP_TIMEZONE_LABEL, TIMING_KEYS, timingErrors, type TimingKey, confirmDrop as validateForConfirm, createDrop, editDrop, formatCents, moneyComplete, parseMoneyToCents, parseQuantity, validateDrop, validateStored, type Drop } from "../../../lib/drops/drop";
+import { MSG, authorizeDrop, confirmLinkPath, offerVersion, publishCheck, recordConfirmation, recordRejection, submitDrop } from "../../../lib/drops/gates";
 import { DropCard, DropReview } from "./drop-views";
 import { createLlmDraft } from "./llm-create";
 import { addDrop, DROPS_KEY, loadDrops, saveDrop } from "./store";

@@ -2,7 +2,7 @@
  * Post-deploy smoke check (Issue #135). Pure logic: the caller supplies fetch,
  * so the same code is tested offline and run against staging.
  */
-export const SMOKE_PATHS = ["/", "/discover", "/drops"] as const;
+export const SMOKE_PATHS = ["/", "/studio", "/studio/discover", "/studio/drops"] as const;
 
 export type SmokeResult = { ok: boolean; failures: string[] };
 type FetchLike = (url: string) => Promise<{ status: number; ok: boolean; json(): Promise<unknown> }>;

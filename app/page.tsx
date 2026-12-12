@@ -1,11 +1,12 @@
-import { StudioShell } from "./studio-shell";
-import { DiscoverView } from "./discover/discover-view";
+export const metadata = {
+  title: "HelloDrop — Limited Food Drops Near You",
+  description: "Discover limited-batch food drops from local restaurants. Prepaid orders. Fresh pickup.",
+  robots: "index, follow",
+};
 
-/** Studio home: the shell with Discover as the landing tab. */
+import { SiteShell } from "./site-shell";
+
+/** Customer homepage: brand shell only. No drop data (UC-370); layout and empty state are later PRs. */
 export default function Home() {
-  return (
-    <StudioShell>
-      <DiscoverView />
-    </StudioShell>
-  );
+  return <SiteShell />;
 }

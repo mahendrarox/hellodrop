@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { Drop } from "../../lib/drops/drop";
-import { CustomerDrop } from "../drops/drop-views";
-import { loadDrops } from "../drops/store";
+import { CustomerDrop } from "../studio/drops/drop-views";
+import { loadDrops } from "../studio/drops/store";
 
 /** The Drop id is the last path segment of the address the browser shows (`/d/<id>`). */
 export function dropIdFromPath(pathname: string): string {

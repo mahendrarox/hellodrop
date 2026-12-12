@@ -2,7 +2,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createDrop, editDrop, type Drop } from "../../lib/drops/drop";
-import { addDrop, loadDrops, saveDrop } from "../../app/drops/store";
+import { addDrop, loadDrops, saveDrop } from "../../app/studio/drops/store";
 import { MSG, STATE_LABEL, authorizeDrop, gateLabel, offerVersion, openConfirmLink, publishCheck, publishDrop, recordConfirmation, recordRejection, setGateClock, submitDrop, validConfirmation } from "../../lib/drops/gates";
 
 const base = { restaurant: "Fuzzy's Taco Shop", dishName: "Taco Box", description: "Tacos", portion: "12 tacos", dropType: "bundle", serves: "4", mediaUrl: "data:video/mp4;base64,AAA", mediaKind: "video", priceText: "24.00", regularPriceText: "30.00", maxQtyText: "20", pickupDate: "2026-12-17", pickupStart: "17:00", pickupEnd: "19:00" };

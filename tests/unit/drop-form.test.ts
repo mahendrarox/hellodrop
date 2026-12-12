@@ -108,7 +108,7 @@ describe("Drop timing (Issue #92)", () => {
 });
 
 import { existsInPickupZone } from "../../lib/drops/drop";
-import { addDrop, saveDrop, DROPS_KEY, loadDrops } from "../../app/drops/store";
+import { addDrop, saveDrop, DROPS_KEY, loadDrops } from "../../app/studio/drops/store";
 describe("Issue #105 store-level timing validation", () => {
   const mem = new Map<string, string>();
   (globalThis as unknown as { localStorage: unknown }).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k) };

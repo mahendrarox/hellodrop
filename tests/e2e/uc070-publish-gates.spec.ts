@@ -24,7 +24,7 @@ async function submit(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/drops");
+  await page.goto("/studio/drops");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await newDraft(page);

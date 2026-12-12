@@ -18,7 +18,7 @@ async function fillMoney(page: Page) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/drops");
+  await page.goto("/studio/drops");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
 });
@@ -95,7 +95,7 @@ test("[#77 RD-01] clearing the portion cannot persist or confirm; reload keeps s
 
 test("[#77 RD-02] two tabs keep each other's drafts; a stale edit is detected", async ({ page, context }) => {
   const page2 = await context.newPage();
-  await page2.goto("/drops");
+  await page2.goto("/studio/drops");
   await fill(page);
   await page.getByTestId("save-draft").click();
   await page2.getByTestId("f-restaurant").fill("Taco Town");
@@ -161,7 +161,7 @@ test("[#81 RD-01] competing writes from the same revision: one success, one conf
   await page.getByTestId("open-review").click();
   await submitDraft(page); // both tabs must hold the same revision (1) and a submitted Drop
   const b = await context.newPage();
-  await b.goto("/drops");
+  await b.goto("/studio/drops");
   await page.getByTestId("open-review").click();
   await b.getByTestId("open-review").click();
   await Promise.all([phoneConfirm(page), b.getByTestId("e-serves").selectOption("5")]);
@@ -176,7 +176,7 @@ test("[#81 RD-02] edits to different Drops in two tabs both survive reload", asy
   await addDropVia(page, "Alpha", "p1");
   await addDropVia(page, "Beta", "p2");
   const b = await context.newPage();
-  await b.goto("/drops");
+  await b.goto("/studio/drops");
   await expect(b.getByTestId("drop-card")).toHaveCount(2);
   // list order is newest first: index 0 = Beta, 1 = Alpha
   await page.getByTestId("open-review").nth(0).click();
@@ -194,7 +194,7 @@ test("[#81 RD-03] storage events on: a mid-edit portion is not re-based onto ano
   await fill(page);
   await page.getByTestId("save-draft").click();
   const b = await context.newPage();
-  await b.goto("/drops");
+  await b.goto("/studio/drops");
   await page.getByTestId("e-portion").fill("");
   await b.getByTestId("open-review").click();
   await phoneConfirm(b);
@@ -220,7 +220,7 @@ test("[#80 RD-01] a selected photo shows as the Drop's hero on card, review and 
   await expect(page.getByTestId("drop-review").getByTestId("hero-media")).toBeVisible();
   await page.getByTestId("open-customer").click();
   await expect(page.getByTestId("hero").getByTestId("hero-media")).toBeVisible();
-  await page.goto("/drops");
+  await page.goto("/studio/drops");
   await page.getByTestId("f-media").setInputFiles({ name: "dish.mp4", mimeType: "video/mp4", buffer: Buffer.from("00") });
   await expect(page.getByTestId("media-selected")).toContainText("dish.mp4");
   await page.getByTestId("f-media").setInputFiles({ name: "x.txt", mimeType: "text/plain", buffer: Buffer.from("x") });
@@ -251,7 +251,7 @@ test("[#80 RD-03] regular price shown beside selling price; saving is real, and 
   await page.getByTestId("open-customer").click();
   await expect(page.getByTestId("price-saving")).toHaveText("You save $6.00");
   expect(await page.locator("body").innerText()).not.toMatch(/%|off\b/i);
-  await page.goto("/drops");
+  await page.goto("/studio/drops");
   await fill(page);
   await page.getByTestId("f-regular").fill("");
   await page.getByTestId("save-draft").click();
@@ -299,7 +299,7 @@ test("[#80 RD-06] a price change in one tab and a quantity change in the other: 
   await fill(page);
   await page.getByTestId("save-draft").click();
   const b = await context.newPage();
-  await b.goto("/drops");
+  await b.goto("/studio/drops");
   await page.getByTestId("open-review").click();
   await b.getByTestId("open-review").click();
   await page.getByTestId("e-price").fill("26.00");
@@ -325,7 +325,7 @@ test("[#85 RD-01] [#85 RD-02] [#87 RD-01] [#87 RD-02] a money edit queued behind
   await fill(page);
   await page.getByTestId("save-draft").click();
   const b = await context.newPage();
-  await b.goto("/drops");
+  await b.goto("/studio/drops");
   await holdSaveLock(page);
   await page.getByTestId("e-serves").selectOption("3"); // pending save, blocked on the lock
   await page.getByTestId("e-qty").fill("7"); // queued behind it; base captured now
@@ -350,7 +350,7 @@ test("[#85 RD-02] [#87 RD-01] [#87 RD-02] [#89 RD-05] the queued edit alone cann
   await phoneConfirm(page);
   await expect(page.getByTestId("confirmation-state")).toHaveText("Confirmed — awaiting operator authorization");
   const b = await context.newPage();
-  await b.goto("/drops");
+  await b.goto("/studio/drops");
   await holdSaveLock(page);
   await page.getByTestId("e-serves").selectOption("3");
   await page.getByTestId("e-qty").fill("9");
@@ -430,7 +430,7 @@ test("[#87 RD-03] [#89 RD-06] edit A, switch to B, edit B while A's save is pend
 test("[#87 RD-04] [#89 RD-06] cross-tab confirm of A, then edit B while a save is pending: B's edit uses B's base", async ({ page, context }) => {
   await twoDrops(page);
   const b = await context.newPage();
-  await b.goto("/drops");
+  await b.goto("/studio/drops");
   await page.getByTestId("open-review").nth(1).click(); // A
   await holdSaveLock(page);
   await page.getByTestId("e-serves").selectOption("3"); // A's pending save
@@ -455,7 +455,7 @@ test("[#89 RD-01] an unfinished price edit keeps its base: another tab's confirm
   await fill(page);
   await page.getByTestId("save-draft").click();
   const b = await context.newPage();
-  await b.goto("/drops");
+  await b.goto("/studio/drops");
   await page.getByTestId("e-price").fill(""); // unfinished: invalid value stays on screen
   await expect(page.getByTestId("money-error")).toBeVisible();
   await page.waitForTimeout(300); // let the queued handler finish and the queue drain
@@ -519,7 +519,7 @@ test("[#89 RD-03] [#99 RD-01] [#99 RD-02] confirmation is refused while a displa
 test("[#89 RD-04] a conflict on a deselected Drop shows its notice when that Drop is reopened", async ({ page, context }) => {
   await twoDrops(page);
   const b = await context.newPage();
-  await b.goto("/drops");
+  await b.goto("/studio/drops");
   const reviews = page.getByTestId("open-review");
   await reviews.nth(1).click(); // A
   await holdSaveLock(page);
@@ -602,7 +602,7 @@ test("[#92 RD-04] [#105 RD-14] a saved draft reloads intact in another tab: iden
   await page.getByTestId("save-draft").click();
   await expect(page.getByTestId("drop-card")).toHaveCount(1);
   const b = await context.newPage();
-  await b.goto("/drops");
+  await b.goto("/studio/drops");
   const d = (await stored92(b))[0];
   expect([d.restaurant, d.dishName, d.serves, d.priceCents, d.regularPriceCents, d.maxQty, d.timezone]).toEqual(["Spice House", "Biryani Feast", "4", 2400, 3000, 20, "America/Chicago"]);
   expect([d.status, d.description, d.portion]).toEqual(["draft", "Family biryani", "2 lb rice, 1 lb curry"]);
@@ -644,7 +644,7 @@ test("[#92 RD-06] [#105 RD-13] an unfinished timing edit keeps its base after th
   await fillTiming(page);
   await page.getByTestId("save-draft").click();
   const b = await context.newPage();
-  await b.goto("/drops");
+  await b.goto("/studio/drops");
   await page.getByTestId("open-review").click();
   await page.getByTestId("e-pickup-end").fill("15:00"); // unfinished: end before start, refused, stays on screen
   await expect(page.getByTestId("timing-error")).toBeVisible();
@@ -727,7 +727,7 @@ test("[#105 RD-06] the confirm callback's click-time capture refuses a confirmat
   await page.getByTestId("open-review").nth(1).click();
   await submitDraft(page); // D1 is submitted first, so the queued confirmation is the only save left behind the lock
   const b = await context.newPage();
-  await b.goto("/drops");
+  await b.goto("/studio/drops");
   const reviews = page.getByTestId("open-review");
   await holdSaveLock(page);
   await reviews.nth(0).click(); // D2 (newest first): an earlier action held in A's queue on a different Drop
@@ -875,7 +875,7 @@ test("[#97 RD-02] a Drop created as serves 4 shows serves 4 on the Drop page aft
   await expect(page.getByTestId("customer-serving")).toHaveText("Bundle · Serves 4");
   await page.reload();
   await expect(page.getByTestId("customer-serving")).toHaveText("Bundle · Serves 4");
-  await page.goto("/drops");
+  await page.goto("/studio/drops");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await fill(page, "4");

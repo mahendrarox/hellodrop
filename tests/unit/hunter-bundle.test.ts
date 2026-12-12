@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createHunterStore, draftAdvancedBundle, draftBundle } from "../../lib/hunter/hunter";
 import { SERVES_FLOOR_MESSAGE, createDrop, editDrop, validateDrop, savingCents } from "../../lib/drops/drop";
-import { addDrop, loadDrops, saveDrop } from "../../app/drops/store";
+import { addDrop, loadDrops, saveDrop } from "../../app/studio/drops/store";
 
 const ok = { restaurant: "Spice House", dishName: "Biryani Feast", description: "d", portion: "p", dropType: "bundle", serves: "4", mediaUrl: "", mediaKind: "", priceText: "24.00", regularPriceText: "30.00", maxQtyText: "20" };
 

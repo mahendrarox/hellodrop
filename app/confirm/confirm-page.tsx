@@ -2,8 +2,8 @@
 import { useEffect, useState } from "react";
 import type { Drop } from "../../lib/drops/drop";
 import { offerVersion, openConfirmLink } from "../../lib/drops/gates";
-import { loadDrops } from "../drops/store";
-import { Hero, Pricing, Timing } from "../drops/drop-views";
+import { loadDrops } from "../studio/drops/store";
+import { Hero, Pricing, Timing } from "../studio/drops/drop-views";
 
 /**
  * VIEW-ONLY (Issue #155). This page reads the Drop from this browser's storage, so the restaurant cannot open it on

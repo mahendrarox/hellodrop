@@ -13,7 +13,7 @@ async function create(page: Page, instruction: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/drops");
+  await page.goto("/studio/drops");
   await page.evaluate(() => localStorage.clear());
   await page.reload();
 });
@@ -139,7 +139,7 @@ test("[#127 RD-07] a second draft is stored beside an existing one, which is byt
 
 test("[#127 RD-08] two tabs creating drafts concurrently lose neither", async ({ page, context }) => {
   const other = await context.newPage();
-  await other.goto("/drops");
+  await other.goto("/studio/drops");
   await Promise.all([create(page, "Haleem on Friday"), create(other, "Mandi on Friday")]);
   await expect.poll(async () => (await stored(page)).map((d) => d.dishName).sort()).toEqual(["Haleem", "Mandi"]);
   expect(new Set((await stored(page)).map((d) => d.id)).size).toBe(2);

@@ -73,7 +73,7 @@ test.describe("§50 / UC-568 — claim interactive within budget", () => {
     test.skip(testInfo.project.name !== "mobile-chromium", "the budget is defined on a phone");
     await throttleTo4G(page);
     const started = Date.now();
-    await page.goto("/");
+    await page.goto("/studio");
     await page.getByTestId("studio-nav").waitFor({ state: "visible" });
     const elapsed = Date.now() - started;
     testInfo.annotations.push({ type: "skeleton-elapsed-ms", description: String(elapsed) });
