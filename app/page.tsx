@@ -7,8 +7,6 @@ export const metadata = {
 import { SiteShell } from "./site-shell";
 import { HomeSections } from "./home-sections";
 
-export const dynamic = "force-dynamic"; // the ended state must be decided per request
-
 /** UC-374: public release calendar, independent of Studio drafts. */
 export default function Home() {
   return (
