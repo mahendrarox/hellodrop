@@ -4,7 +4,7 @@ import { test, expect, type Page } from "@playwright/test";
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const link = (page: Page) => page.getByRole("banner").getByRole("link", { name: "HelloDrop", exact: true });
 
-test("[#187 RD-01] header shows the speech-bubble icon with droplet and tail beside the wordmark, no circle", async ({ page }) => {
+test("[#187 RD-01][#190 RD-08] header shows the speech-bubble icon with droplet and tail beside the wordmark, no circle", async ({ page }) => {
   await page.goto("/");
   const l = link(page);
   await expect(l).toHaveCount(1);

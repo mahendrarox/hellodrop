@@ -3,12 +3,11 @@ import { test, expect, type Page } from "@playwright/test";
 
 const H1 = "Great food. Limited drops. Gone fast.";
 const SUPPORT = "Limited, prepaid Food Drops from local restaurants. When they're gone, they're gone.";
-const PLACEHOLDER = "Drops will appear here when a restaurant release is live. Nothing is listed until it's real.";
-const STEP_TITLES = ["Claim this Drop", "Prepay", "Pick up with your QR"];
+const STEP_TITLES = ["Claim this Drop", "Prepay", "Pick up at the counter"];
 const STEP_BODIES = [
   "Pick a limited Food Drop before it sells out.",
   "Pay ahead, so the restaurant cooks against confirmed demand.",
-  "Show your QR code at pickup during the Drop window.",
+  "For Drop #1, give your name and phone number at the counter.",
 ];
 const REST_COPY = "HelloDrop brings restaurants prepaid orders they would not otherwise have received — limited Food Drops, claimed and paid before production starts.";
 const SECTIONS = ["hero", "release-calendar", "how-drops-work", "restaurants"];
@@ -32,13 +31,13 @@ test("[#179 RD-02] the hero supporting line is exact", async ({ page }) => {
   await expect(page.getByTestId("hero-support")).toHaveText(SUPPORT);
 });
 
-test("[#179 RD-03] release calendar heading and placeholder are exact", async ({ page }) => {
+test("[#179 RD-03] release calendar heading and featured dish are exact", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("release-calendar").getByRole("heading", { level: 2 })).toHaveText("Release calendar");
-  await expect(page.getByTestId("calendar-placeholder")).toHaveText(PLACEHOLDER);
+  await expect(page.getByTestId("featured").locator("h3")).toHaveText("Regular Taco Family Meal");
 });
 
-test("[#179 RD-04] no Drop card, price, units-left, sold-out, release number or claim button, even with a seeded draft", async ({ page }) => {
+test("[#179 RD-04] only authorized featured content, even with a seeded draft", async ({ page }) => {
   await page.goto("/studio");
   await page.evaluate(() => localStorage.setItem("hellodrop.drops.v1", JSON.stringify([
     { id: "seed-1", restaurant: "Spice House", dishName: "Biryani Feast", sellingPriceCents: 2400, regularPriceCents: 3000, maxQty: 20, status: "draft" },
@@ -46,10 +45,11 @@ test("[#179 RD-04] no Drop card, price, units-left, sold-out, release number or 
   await page.goto("/");
   await expect(page.getByTestId("hero")).toBeVisible();
   await expect(page.getByTestId("drop-card")).toHaveCount(0);
-  await expect(page.getByRole("button")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: /claim/i })).toHaveCount(0);
+  await expect(page.getByTestId("meal-price")).toHaveText("$25");
+  await expect(page.locator("button:enabled")).toHaveCount(0);
+  await expect(page.getByTestId("featured")).toHaveCount(1);
   const t = await page.evaluate(() => document.body.innerText);
-  expect(t).not.toMatch(/Biryani|Spice House|\$\s?\d|\d+\s+left|sold out|release\s*#|release no/i);
+  expect(t).not.toMatch(/Biryani|Spice House|\$24|\d+\s+left|sold out|release\s*#|release no/i);
 });
 
 test("[#179 RD-05] How Drops Work has exactly three steps in order", async ({ page }) => {
@@ -107,7 +107,7 @@ test("[#179 RD-12] one header, main and footer; section headings are H2 in order
   await expect(page.getByRole("main")).toHaveCount(1);
   await expect(page.getByRole("contentinfo")).toHaveCount(1);
   const levels = await page.locator("h1, h2, h3, h4, h5, h6").evaluateAll((hs) => hs.map((h) => h.tagName));
-  expect(levels).toEqual(["H1", "H2", "H2", "H3", "H3", "H3", "H2"]);
+  expect(levels).toEqual(["H1", "H2", "H3", "H2", "H3", "H3", "H3", "H2"]);
   await expect(page.locator("h2")).toHaveText(["Release calendar", "How Drops Work", "Know what to sell before you cook"]);
 });
 
@@ -144,7 +144,7 @@ test("[#179 RD-17] [#184 RD-06] title, description and robots keep the UC-370 va
 
 test("[#179 RD-18] interactive elements are keyboard reachable, named, focus-visible and at least 44px", async ({ page }) => {
   await page.goto("/");
-  const count = await page.locator("a[href], button, input, select, textarea, [tabindex]").count();
+  const count = await page.locator("a[href], button:enabled, input, select, textarea, [tabindex]").count();
   expect(count).toBeGreaterThan(0);
   for (let i = 0; i < count; i++) {
     await page.keyboard.press("Tab");
@@ -161,3 +161,4 @@ test("[#179 RD-18] interactive elements are keyboard reachable, named, focus-vis
     expect(info.h).toBeGreaterThanOrEqual(44);
   }
 });
+
