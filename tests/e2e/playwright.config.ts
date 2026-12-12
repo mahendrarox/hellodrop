@@ -23,6 +23,10 @@ const RESULTS_DIR = resolve(ROOT_DIR, "playwright-results");
  */
 const PORT = Number(process.env.PORT || 3000);
 const BASE_URL = process.env.E2E_BASE_URL || `http://127.0.0.1:${PORT}`;
+// UC-374: a second server over the SAME build with a test-only payment URL, to exercise the live claim state.
+// The page reads the variable at request time, so no second build is needed.
+const LIVE_PORT = Number(process.env.E2E_LIVE_PORT || 3101);
+const LIVE_URL = `http://127.0.0.1:${LIVE_PORT}`;
 
 export default defineConfig({
   testDir: ".",
@@ -53,7 +57,7 @@ export default defineConfig({
     // SECONDARY — desktop.
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
   ],
-  webServer: {
+  webServer: [{
     command: "npm run build && npm run start",
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
@@ -67,5 +71,18 @@ export default defineConfig({
       NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
       DEALSPRO_PRODUCTION_SUPABASE_REF: "productionprojref",
     },
-  },
+  }, {
+    command: `sh -c 'until curl -sf ${BASE_URL} >/dev/null; do sleep 1; done; exec npx next start -p ${LIVE_PORT}'`,
+    url: LIVE_URL,
+    cwd: ROOT_DIR,
+    reuseExistingServer: !process.env.CI,
+    timeout: 240_000,
+    env: {
+      DEALSPRO_ENV: "staging",
+      STRIPE_SECRET_KEY: "sk_test_e2e_placeholder",
+      NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
+      DEALSPRO_PRODUCTION_SUPABASE_REF: "productionprojref",
+      NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL: "https://pay.example.test/e2e-drop-one",
+    },
+  }],
 });

@@ -4,14 +4,20 @@ export const metadata = {
   robots: "index, follow",
 };
 
+// Read at request time so setting the variable and redeploying is the whole go-live step.
+export const dynamic = "force-dynamic";
+
 import { SiteShell } from "./site-shell";
 import { HomeSections } from "./home-sections";
+import { DROP_1, PAYMENT_URL_ENV } from "../lib/home/featured-drop";
 
-/** Customer homepage: static Concept C layout (UC-371). No drop data; the empty state is a later PR (UC-374). */
+/** Customer homepage: Concept C layout with the Drop #1 listing (UC-374). Render-only external payment link. */
 export default function Home() {
+  // Computed key: deliberately not a build-time inlined literal.
+  const paymentUrl = process.env[PAYMENT_URL_ENV];
   return (
     <SiteShell>
-      <HomeSections />
+      <HomeSections featured={DROP_1} paymentUrl={paymentUrl} now={new Date()} />
     </SiteShell>
   );
 }
