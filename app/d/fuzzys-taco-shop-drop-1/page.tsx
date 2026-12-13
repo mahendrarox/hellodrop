@@ -4,8 +4,7 @@ import "../../home.css";
 import "../../r/[slug]/restaurant.css";
 
 /** Canonical public Drop page (Issue #226) for Drop #1. Static segment so it
- *  prerenders (dynamic route would 500 in production: startup guard, no Stripe
- *  secret yet). Any other /d/:id rewrites to the Studio preview shell.
+ *  prerenders (dynamic route would 500 in production via startup guard). Any other /d/:id rewrites to the Studio preview shell.
  *  No DropList banner mounted: membership/actions do not work yet and
  *  Drop #1 is excluded from First Access (UC-852, visual kit README). */
 export const metadata = {
