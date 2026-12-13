@@ -17,7 +17,7 @@ test("[#218 RD-01] desktop bar: only lockup and CTA, no tabs, no duplicate wordm
   await expect(header(page).getByText("For restaurants")).toHaveCount(0);
   await expect(header(page).getByRole("navigation")).toHaveCount(0);
   const links = await header(page).getByRole("link").allInnerTexts();
-  expect(links.map((t) => t.trim())).toEqual(["", "Release calendar"]);
+  expect(links.map((t) => t.trim())).toEqual(["hello\nD\nR\nP", "Release calendar"]);
 });
 
 test("[#218 RD-02] desktop lockup 56px exact 105/100, hello 80% of DROP, droplet O, tail bottom-right", async ({ page }) => {

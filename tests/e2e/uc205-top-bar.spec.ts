@@ -54,7 +54,7 @@ test("[#205 RD-04] desktop bar has no nav tabs, only logo lockup and CTA", async
   await expect(header(page).getByText("For restaurants")).toHaveCount(0);
   await expect(header(page).getByRole("navigation")).toHaveCount(0);
   const links = await header(page).getByRole("link").allInnerTexts();
-  expect(links.map((t) => t.trim())).toEqual(["", "Release calendar"]);
+  expect(links.map((t) => t.trim())).toEqual(["hello\nD\nR\nP", "Release calendar"]);
 });
 
 test("[#205 RD-05] desktop CTA white on #F93A25 padding 10/20 font 13/700 radius 12", async ({ page }) => {

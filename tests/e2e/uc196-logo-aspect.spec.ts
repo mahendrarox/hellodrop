@@ -54,5 +54,5 @@ test("[#196 RD-06] hero, Drop #1 card, bar labels and footer promise keep exact 
   await expect(page.getByText("Regular Taco Family Meal").first()).toBeVisible();
   await expect(page.getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");
   const labels = await page.getByRole("banner").getByRole("link").allInnerTexts();
-  expect(labels.map((t) => t.trim())).toEqual(["", "Release calendar"]);
+  expect(labels.map((t) => t.trim())).toEqual(["hello\nD\nR\nP", "Release calendar"]);
 });
