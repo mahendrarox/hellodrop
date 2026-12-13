@@ -3,7 +3,7 @@
 # The scan is a real gate, not decoration: findings fail CI. This file
 # therefore allowlists as little as possible.
 #
-# WHAT IS EXEMPT: six exact placeholder VALUES, and nothing else.
+# WHAT IS EXEMPT: exact placeholder VALUES, and nothing else.
 #
 # The allowlist matches against the secret gitleaks extracted — never
 # against the source line. Line matching would exempt every finding on
@@ -31,6 +31,14 @@
 # sequential-pattern value in a seeded snapshot's secret field). It was
 # added Dec 12, 2026 after investigation proved it synthetic.
 #
+# The eighth is a descriptive synthetic fixture from the unmerged
+# env-isolation repair branch (commit 8374288, Issue #225): a live-mode
+# prefix plus an English-word suffix, not a credential. Because CI
+# checks out full history for all branches, that one commit failed the
+# secret scan on every branch including main (Dec 13, 2026). Issue #228
+# removes the literal at the source; this exact-value exemption keeps
+# the already-published history scannable without weakening the scan.
+#
 # Adding to this list is a deliberate act. Before adding anything, check
 # that the value is genuinely inert — never add a value to make a build
 # green.
@@ -49,4 +57,5 @@ regexes = [
   '''^sk_test_ci_placeholder$''',
   '''^sk_live_should_be_refused$''',
   '''^00112233445566778899aabbccddeeff$''',
+  '''^sk_live_secretvalue$''',
 ]
