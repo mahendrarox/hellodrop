@@ -14,7 +14,10 @@ const PATH_RE = /^\/(test_)?([A-Za-z0-9]+)$/;
 /** Parse an approved payment link, or null when it is not one. */
 export function parsePaymentLink(input: unknown): { mode: PaymentMode; url: URL } | null {
   if (typeof input !== "string" || input === "" || /[\s\\]/.test(input)) return null;
-  if (!/^https:\/\/buy\.stripe\.com(?=[/?#]|$)/.test(input)) return null;
+  // Validate the RAW path before (and independent of) WHATWG normalization, which would
+  // silently turn /extra/../test_abc into /test_abc and decode %2e dot segments.
+  const raw = /^https:\/\/buy\.stripe\.com(\/[^?#]*)?(?:[?#]|$)/.exec(input);
+  if (!raw || raw[1] === undefined || !PATH_RE.test(raw[1])) return null;
   let url: URL;
   try {
     url = new URL(input);
@@ -23,6 +26,7 @@ export function parsePaymentLink(input: unknown): { mode: PaymentMode; url: URL 
   }
   if (url.protocol !== "https:" || url.hostname !== "buy.stripe.com") return null;
   if (url.username || url.password || url.port) return null;
+  if (url.pathname !== raw[1]) return null;
   const m = PATH_RE.exec(url.pathname);
   if (!m) return null;
   return { mode: m[1] ? "test" : "live", url };

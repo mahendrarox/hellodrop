@@ -41,6 +41,10 @@ export async function runSmoke(opts: {
   return { ok: failures.length === 0, failures };
 }
 
+/** Same project-ref format as lib/env/guards.ts; staging alone may report the two explicit local identifiers the startup guard returns. */
+const PROJECT_REF_RE = /^[a-z0-9]{8,}$/;
+const STAGING_LOCAL_REFS = ["local:localhost", "local:127.0.0.1"];
+
 /** Complete schema + safety validation. Only comparison with expectations is optional. */
 export function validateDiagnostics(
   body: Record<string, unknown> | null,
@@ -52,6 +56,8 @@ export function validateDiagnostics(
   const envOk = environment === "staging" || environment === "production";
   if (!envOk) f.push(`environment is ${JSON.stringify(environment ?? null)}; must be exactly staging or production`);
   if (typeof supabaseRef !== "string" || supabaseRef === "") f.push("supabaseRef is missing or invalid");
+  else if (!PROJECT_REF_RE.test(supabaseRef) && !(environment === "staging" && STAGING_LOCAL_REFS.includes(supabaseRef)))
+    f.push("supabaseRef is not a legal database identity for this environment");
   if (!["test", "live", "none"].includes(paymentMode as string)) {
     f.push(`paymentMode is ${JSON.stringify(paymentMode ?? null)}; must be test, live or none`);
   } else if (envOk) {

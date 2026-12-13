@@ -18,6 +18,7 @@ const refuses = (fn: () => unknown, why: string) =>
   assert.throws(fn, (e: unknown) => e instanceof GuardRefusal, why);
 
 const stagingEnv = (over: Record<string, string | undefined> = {}) => ({
+  NODE_ENV: "development", // explicit local boundary (no Vercel signals)
   DEALSPRO_ENV: "staging",
   STRIPE_SECRET_KEY: "sk_test_abc",
   NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",

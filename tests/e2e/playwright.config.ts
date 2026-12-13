@@ -63,6 +63,11 @@ export default defineConfig({
       // off. If any guard refused, the server would not boot and the
       // suite would fail here rather than silently test an unsafe build.
       DEALSPRO_ENV: "staging",
+      // Explicit hosted identity: a built server is NODE_ENV=production, which is
+      // never provably local, so it must state a permitted Vercel identity.
+      VERCEL: "1",
+      VERCEL_ENV: "preview",
+      VERCEL_TARGET_ENV: "preview",
       STRIPE_SECRET_KEY: "sk_test_e2e_placeholder",
       NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
       DEALSPRO_PRODUCTION_SUPABASE_REF: "productionprojref",

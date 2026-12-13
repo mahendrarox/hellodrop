@@ -30,6 +30,10 @@ function freePort() {
 }
 
 const SAFE = {
+  // Explicit hosted identity: `next start` is NODE_ENV=production, never provably local.
+  VERCEL: "1",
+  VERCEL_ENV: "preview",
+  VERCEL_TARGET_ENV: "preview",
   DEALSPRO_ENV: "staging",
   STRIPE_SECRET_KEY: "sk_test_ci_placeholder",
   NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
@@ -97,7 +101,15 @@ const checks = [
   ["missing DEALSPRO_ENV", { ...SAFE, DEALSPRO_ENV: "" }, false],
   ["missing opposite Supabase ref", { ...SAFE, DEALSPRO_PRODUCTION_SUPABASE_REF: "" }, false],
   ["missing own-environment Supabase ref", { ...SAFE, DEALSPRO_STAGING_SUPABASE_REF: "" }, false],
-  ["a correct staging configuration", SAFE, true],
+  ["missing hosted Vercel identity", { ...SAFE, VERCEL: "", VERCEL_ENV: "", VERCEL_TARGET_ENV: "" }, false],
+  ["swapped Supabase ref mapping with the correct expected ref", {
+    ...SAFE,
+    NEXT_PUBLIC_SUPABASE_URL: "https://prodprojectrefxx.supabase.co",
+    DEALSPRO_STAGING_SUPABASE_REF: "prodprojectrefxx",
+    DEALSPRO_PRODUCTION_SUPABASE_REF: "stagingprojectref",
+    DEALSPRO_EXPECTED_SUPABASE_REF: "stagingprojectref",
+  }, false],
+  ["a correct staging configuration", { ...SAFE, DEALSPRO_EXPECTED_SUPABASE_REF: "stagingprojectref" }, true],
 ];
 
 let failed = 0;
