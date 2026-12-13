@@ -13,4 +13,4 @@
 @media(min-width:1180px){.hd-restaurant-drop{margin-inline:auto}}
 .hd-restaurant-how{padding:0 var(--edge) 64px;max-width:1120px;margin:0 auto}
 .hd-restaurant-how p{color:#b3b3bd;line-height:1.6;max-width:62ch;margin:0}
-.hd-ticket .hd-restaurant-link{color:#18181b;text-decoration:underline;text-underline-offset:3px}
+.hd-ticket .hd-restaurant-link{color:#18181b;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px}

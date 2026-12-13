@@ -118,3 +118,6 @@
 /* Issue #218: hello DROP lockup alone in the bar, exact 105/100 proportions. */
 .hd-site header .hd-lockup{height:56px;width:auto;aspect-ratio:105/100;transition:all .3s ease}
 .hd-site header[data-scrolled="true"] .hd-lockup{height:50px}
+
+/* Issue #221: storefront link in Drop card, 44px tap target. */
+.hd-ticket .hd-restaurant-link{color:#18181b;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;min-height:44px}
