@@ -13,10 +13,14 @@ import { register } from "../../instrumentation.ts";
 import { GuardRefusal } from "../../lib/env/guards.ts";
 
 const SAFE = {
+  VERCEL: "1",
+  VERCEL_ENV: "preview",
+  VERCEL_TARGET_ENV: "preview",
   DEALSPRO_ENV: "staging",
   STRIPE_SECRET_KEY: "sk_test_abc",
   NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
   DEALSPRO_PRODUCTION_SUPABASE_REF: "prodprojectrefxx",
+  DEALSPRO_STAGING_SUPABASE_REF: "stagingprojectref",
 };
 
 const saved = { ...process.env };
