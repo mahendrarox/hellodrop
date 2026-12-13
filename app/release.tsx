@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { paymentLinkForEnv } from "../lib/env/payment-link";
 
 
 // LAUNCH SCAFFOLDING (Drop #1 only): the restaurant, price, cap and end time below are
@@ -13,14 +14,6 @@ const first = {
   end: Date.parse("2026-12-17T20:00:00-06:00"),
 };
 
-function paymentLink(input?: string) {
-  if (!input || !/^https:\/\/[^/\\\s?#]/i.test(input) || /[\s\\]/.test(input)) return null;
-  try {
-    const url = new URL(input);
-    return url.protocol === "https:" && !url.username && !url.password ? input : null;
-  } catch { return null; }
-}
-
 const ATTRIBUTION = "client_reference_id=hellodrop-site";
 
 /** Append site attribution (§70) to a validated payment URL, keeping origin, path and existing parameters exactly. */
@@ -32,15 +25,16 @@ export function attributedLink(href: string) {
   return `${base}${sep}${ATTRIBUTION}${tail}`;
 }
 
-export function Release({ offer = first, url, now, mobile }: {
-  offer?: typeof first | null; url?: string; now: number; mobile: boolean;
+export function Release({ offer = first, url, env, now, mobile }: {
+  offer?: typeof first | null; url?: string; env?: string; now: number; mobile: boolean;
 }) {
   if (!offer) return <div className="hd-empty">
     <h3>Next Drop coming soon</h3>
     <p data-testid="calendar-placeholder">Drops will appear here when a restaurant release is live. Nothing is listed until it's real.</p>
   </div>;
   const ended = now >= offer.end;
-  const href = paymentLink(url);
+  // Checkout only when the link is an approved Stripe link whose mode matches this deployment's marker (§76).
+  const href = paymentLinkForEnv(url, env);
   const action = href
     ? <a className="hd-action" target="_blank" rel="noopener noreferrer" href={attributedLink(href)}>Claim this Drop — {offer.price}</a>
     : <button className="hd-action" disabled>Opening soon</button>;
@@ -88,5 +82,6 @@ export function Calendar({ serverNow = 0 }: { serverNow?: number }) {
     };
   }, []);
   return <Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false}
-    url={clock ? process.env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL : undefined} />;
+    url={clock ? process.env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL : undefined}
+    env={clock ? process.env.NEXT_PUBLIC_DEALSPRO_ENV : undefined} />;
 }

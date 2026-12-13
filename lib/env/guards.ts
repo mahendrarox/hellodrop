@@ -14,6 +14,8 @@
  *   nothing auto-publishes         — hard rule 1 (two human gates)
  */
 
+import { checkPaymentLink, requiredPaymentMode } from "./payment-link";
+
 export type DealsProEnv = "staging" | "production";
 
 /**
@@ -137,60 +139,45 @@ export function assertPublishAuthorized(auth: PublishAuthorization): void {
 /** A Supabase project ref: the first label of <ref>.supabase.co. */
 const PROJECT_REF_RE = /^[a-z0-9]{8,}$/;
 
-/** Which variable names the opposite environment's project ref. */
-function oppositeRefVar(target: DealsProEnv): string {
-  return target === "staging"
-    ? "DEALSPRO_PRODUCTION_SUPABASE_REF"
-    : "DEALSPRO_STAGING_SUPABASE_REF";
+/** Which variable names a project ref for the given environment. */
+function refVar(target: DealsProEnv): string {
+  return target === "staging" ? "DEALSPRO_STAGING_SUPABASE_REF" : "DEALSPRO_PRODUCTION_SUPABASE_REF";
+}
+
+function readRef(env: EnvLike, name: string): string {
+  const v = env[name];
+  if (!v) throw new GuardRefusal("supabase", `${name} is not set — separation cannot be proven, so it is not assumed`);
+  if (!PROJECT_REF_RE.test(v)) {
+    throw new GuardRefusal("supabase", `${name}=${JSON.stringify(v)} is not a valid Supabase project ref`);
+  }
+  return v;
 }
 
 /**
- * Staging and production must be DIFFERENT Supabase projects, and both
- * must be known.
+ * EXACT match (spec §76, UC-798): both environments' refs are required,
+ * valid and distinct, and the database URL must name THIS environment's own
+ * project. Anything else — the other project, an unknown third project, a
+ * missing ref — is refused; nothing defaults permissive.
  *
- * FAIL-CLOSED. An earlier version compared the two refs only when the
- * opposite one happened to be configured:
- *
- *     if (other && other === ref) throw ...
- *
- * which meant a missing opposite ref SKIPPED the check and accepted
- * whatever the current environment pointed at — so staging could point
- * straight at production and pass, purely because nobody had set the
- * production ref. Absence of the comparison is not evidence of
- * separation. Both refs are now required, validated, and compared.
- *
- * Loopback targets are identified as local but are NOT exempt: the
- * opposite ref must still be configured, so a half-configured
- * environment is refused wherever it points.
+ * Loopback is allowed in staging only, and only with both refs present and
+ * distinct. Production never accepts a loopback or unidentifiable host.
  */
 export function assertSupabaseSeparation(env: EnvLike = process.env): string {
   const target = resolveEnv(env);
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   if (!url) throw new GuardRefusal("supabase", "NEXT_PUBLIC_SUPABASE_URL is not set");
 
-  // The opposite environment's project must be named, whatever this one
-  // turns out to be. Checked before parsing, so a missing ref is refused
-  // even for a loopback target.
-  const otherVar = oppositeRefVar(target);
-  const other = env[otherVar];
-  if (!other) {
-    throw new GuardRefusal(
-      "supabase",
-      `${otherVar} is not set — separation cannot be proven, so it is not assumed`,
-    );
-  }
-  if (!PROJECT_REF_RE.test(other)) {
-    throw new GuardRefusal(
-      "supabase",
-      `${otherVar}=${JSON.stringify(other)} is not a valid Supabase project ref`,
-    );
+  const own = readRef(env, refVar(target));
+  const other = readRef(env, refVar(target === "staging" ? "production" : "staging"));
+  if (own === other) {
+    throw new GuardRefusal("supabase", "staging and production project refs are identical");
   }
 
   let host: string;
   try {
     host = new URL(url).hostname.toLowerCase();
   } catch {
-    throw new GuardRefusal("supabase", `NEXT_PUBLIC_SUPABASE_URL is not a URL: ${url}`);
+    throw new GuardRefusal("supabase", "NEXT_PUBLIC_SUPABASE_URL is not a URL");
   }
 
   const labels = host.split(".");
@@ -198,19 +185,44 @@ export function assertSupabaseSeparation(env: EnvLike = process.env): string {
     labels.length >= 3 && labels.slice(1).join(".") === "supabase.co" ? labels[0] : null;
 
   if (!ref) {
-    if (host === "127.0.0.1" || host === "localhost") return `local:${host}`;
-    throw new GuardRefusal("supabase", `cannot identify a Supabase project from host ${host}`);
+    if (target === "staging" && (host === "127.0.0.1" || host === "localhost")) return `local:${host}`;
+    throw new GuardRefusal("supabase", `${target} cannot use host ${host}: not a Supabase project of its own`);
   }
   if (!PROJECT_REF_RE.test(ref)) {
     throw new GuardRefusal("supabase", `${ref} is not a valid Supabase project ref`);
   }
-  if (other === ref) {
+  if (ref !== own) {
     throw new GuardRefusal(
       "supabase",
-      `${target} points at project ${ref}, which is also the other environment's project`,
+      `${target} points at project ${ref}, which is not its own project (${own})`,
     );
   }
   return ref;
+}
+
+/* ── Payment link / environment marker ────────────────────────────── */
+
+/**
+ * A configured payment link must be an approved Stripe link whose mode
+ * matches DEALSPRO_ENV (staging=test, production=live), and a configured
+ * NEXT_PUBLIC_DEALSPRO_ENV marker must equal DEALSPRO_ENV. An UNSET link is
+ * allowed: the site then shows "Opening soon".
+ */
+export function assertPaymentConfig(env: EnvLike = process.env): void {
+  const target = resolveEnv(env);
+  const marker = env.NEXT_PUBLIC_DEALSPRO_ENV;
+  if (marker !== undefined && marker !== target) {
+    throw new GuardRefusal("payment-link", "NEXT_PUBLIC_DEALSPRO_ENV does not match DEALSPRO_ENV");
+  }
+  const url = env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL;
+  if (url === undefined || url === "") return;
+  const c = checkPaymentLink(url);
+  if (!c.valid) {
+    throw new GuardRefusal("payment-link", "NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL is not an approved Stripe payment link");
+  }
+  if (c.mode !== requiredPaymentMode(target)) {
+    throw new GuardRefusal("payment-link", `a ${c.mode}-mode payment link is configured in ${target}`);
+  }
 }
 
 /* ── Startup ──────────────────────────────────────────────────────── */
@@ -224,5 +236,6 @@ export function assertStartupSafety(env: EnvLike = process.env): {
   const environment = resolveEnv(env);
   assertStripeKeyMode(env);
   const supabaseRef = assertSupabaseSeparation(env);
+  assertPaymentConfig(env);
   return { environment, supabaseRef, smsLive: smsIsLive(env) };
 }

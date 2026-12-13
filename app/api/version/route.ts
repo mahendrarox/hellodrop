@@ -1,7 +1,8 @@
-/** Which commit is deployed. Vercel injects VERCEL_GIT_COMMIT_SHA at build. */
+import { describeDeployment } from "../../../lib/release/deployment-info";
+
+/** Which commit and which environment is deployed. Secret-free: see describeDeployment. */
 export const dynamic = "force-dynamic";
 
 export function GET() {
-  const commit = process.env.VERCEL_GIT_COMMIT_SHA ?? null;
-  return Response.json({ commit }, { headers: { "cache-control": "no-store" } });
+  return Response.json(describeDeployment(process.env), { headers: { "cache-control": "no-store" } });
 }

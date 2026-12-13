@@ -29,6 +29,9 @@ jobs:
         run: echo "EXPECTED_COMMIT=$(git ls-remote "https://github.com/${{ github.repository }}" refs/heads/main | cut -f1)" >> "$GITHUB_ENV"
       - name: Smoke test
         id: smoke
+        env:
+          EXPECTED_ENVIRONMENT: staging
+          EXPECTED_SUPABASE_REF: ${{ vars.STAGING_SUPABASE_REF }}
         run: node --import tsx scripts/smoke.ts
       - name: Mark staging verified
         if: ${{ steps.smoke.outcome == 'success' }}

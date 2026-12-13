@@ -4,7 +4,8 @@ import { Release, Calendar } from "../../app/release";
 const { renderToStaticMarkup } = require("react-dom/server");
 
 const before = Date.parse("2026-12-18T01:59:59.999Z");
-const link = new URL("/test", "https://example.invalid").href;
+// Approved staging (test-mode) Stripe link; staging marker is passed by fixture().
+const link = "https://buy.stripe.com/test_e2eplaceholder";
 const label = "Claim this Drop — $25";
 const card = (page: Page) => page.getByTestId("featured");
 const bar = (page: Page) => page.getByTestId("mobile-claim");
@@ -14,9 +15,9 @@ async function open(page: Page, width = 390) {
   await page.goto("/");
 }
 // Render alternative configurations without introducing test overrides into the checkout URL.
-async function fixture(page: Page, url?: string, empty = false) {
+async function fixture(page: Page, url?: string, empty = false, env: string | undefined = "staging") {
   const html = renderToStaticMarkup(createElement(Release, {
-    now: before, mobile: true, url, offer: empty ? null : undefined,
+    now: before, mobile: true, url, env, offer: empty ? null : undefined,
   }));
   await page.getByTestId("release-calendar").evaluate((el, markup) => {
     el.querySelectorAll(":scope > :not(h2)").forEach(node => node.remove());
@@ -50,7 +51,7 @@ test("[#186 RD-04] safe external payment link", async ({page}) => {
 });
 test("[#186 RD-05] invalid URLs fail closed", async ({page}) => {
   await open(page);
-  for (const s of ["https://","http://example.invalid","https:bad","https://a b",""]) {
+  for (const s of ["https://","http://buy.stripe.com/test_abc","https:bad","https://a b","","https://example.invalid/b/abc"]) {
     await fixture(page,s);
     await expect(card(page).getByRole("button",{name:"Opening soon",exact:true})).toBeDisabled();
     await expect(page.locator(".hd-action[href]")).toHaveCount(0);
@@ -166,15 +167,15 @@ test("[#190 RD-01] step 3 is pick up at the counter, with no QR anywhere", async
   expect(await page.content()).not.toMatch(/\bQR\b/i);
 });
 test("[#190 RD-02] claim href appends attribution to a URL with no query", async ({page}) => {
-  await open(page); await fixture(page,"https://pay.example.invalid/b/abc");
-  await expect(card(page).getByRole("link",{name:label,exact:true})).toHaveAttribute("href","https://pay.example.invalid/b/abc?"+REF);
+  await open(page); await fixture(page,"https://buy.stripe.com/test_abc");
+  await expect(card(page).getByRole("link",{name:label,exact:true})).toHaveAttribute("href","https://buy.stripe.com/test_abc?"+REF);
 });
 test("[#190 RD-03] claim href preserves an existing query and appends attribution", async ({page}) => {
-  await open(page); await fixture(page,"https://pay.example.invalid/b/abc?prefilled_promo_code=X&a=1");
-  await expect(card(page).getByRole("link",{name:label,exact:true})).toHaveAttribute("href","https://pay.example.invalid/b/abc?prefilled_promo_code=X&a=1&"+REF);
+  await open(page); await fixture(page,"https://buy.stripe.com/test_abc?prefilled_promo_code=X&a=1");
+  await expect(card(page).getByRole("link",{name:label,exact:true})).toHaveAttribute("href","https://buy.stripe.com/test_abc?prefilled_promo_code=X&a=1&"+REF);
 });
 test("[#190 RD-04] mobile sticky bar href equals the card href", async ({page}) => {
-  const url = "https://pay.example.invalid/b/abc?a=1";
+  const url = "https://buy.stripe.com/test_abc?a=1";
   await open(page); await fixture(page,url);
   const want = url+"&"+REF;
   await expect(card(page).getByRole("link",{name:label,exact:true})).toHaveAttribute("href",want);
