@@ -53,20 +53,20 @@ const prodCfg = {
 const refused = (env: Record<string, string | undefined>, msg: string) =>
   assert.throws(() => assertStartupSafety(env), (e: unknown) => e instanceof GuardRefusal, msg);
 
-test("[#228 RD-01] staging: enabled Claim only for a test_ link, one independent attribution; live link is Opening soon", () => {
+test("[#233 RD-01] staging: enabled Claim only for a test_ link, one independent attribution; live link is Opening soon", () => {
   for (const [q, want] of QUERY_FORMS) assertAttributed(render("staging", TEST_LINK + q), TEST_LINK, want);
   assertAttributed(render("staging", TEST_LINK + "#frag"), TEST_LINK, {});
   assert.ok(opensSoon(render("staging", LIVE_LINK)));
   assert.ok(opensSoon(render("staging", LIVE_LINK + "?foo=bar")));
 });
 
-test("[#228 RD-02] production: enabled Claim only for a live link, one independent attribution; test_ link is Opening soon", () => {
+test("[#233 RD-02] production: enabled Claim only for a live link, one independent attribution; test_ link is Opening soon", () => {
   for (const [q, want] of QUERY_FORMS) assertAttributed(render("production", LIVE_LINK + q), LIVE_LINK, want);
   assert.ok(opensSoon(render("production", TEST_LINK)));
   assert.ok(opensSoon(render("production", TEST_LINK + "?foo=?")));
 });
 
-test("[#228 RD-03] unapproved destinations are Opening soon in both environments", () => {
+test("[#233 RD-03] unapproved destinations are Opening soon in both environments", () => {
   const bad = [
     "https://example.com/test_abc", "https://checkout.stripe.com/test_abc", "https://evil.buy.stripe.com/test_abc",
     "https://buy.stripe.com.evil.com/test_abc", "https://notbuy.stripe.com/abc", "http://buy.stripe.com/test_abc",
@@ -77,7 +77,7 @@ test("[#228 RD-03] unapproved destinations are Opening soon in both environments
   for (const env of ["staging", "production"]) for (const u of bad) assert.ok(opensSoon(render(env, u)), `${env} ${u}`);
 });
 
-test("[#228 RD-04] missing URL, missing/invalid marker, or unbound host disables checkout", () => {
+test("[#233 RD-04] missing URL, missing/invalid marker, or unbound host disables checkout", () => {
   assert.ok(opensSoon(render("staging", undefined)));
   assert.ok(opensSoon(render("production", undefined)));
   for (const marker of [undefined, "", "Staging", "prod", "development", "production "]) {
@@ -91,7 +91,7 @@ test("[#228 RD-04] missing URL, missing/invalid marker, or unbound host disables
   assert.ok(opensSoon(renderToStaticMarkup(createElement(Release, { now: NOW, mobile: false, url: TEST_LINK, env: "staging" }))));
 });
 
-test("[#228 RD-05] startup refuses payment/marker/deployment mismatches in both directions; legitimate configs start", () => {
+test("[#233 RD-05] startup refuses payment/marker/deployment mismatches in both directions; legitimate configs start", () => {
   // payment mode vs environment
   refused({ ...stagingCfg, NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL: LIVE_LINK }, "live link in staging");
   refused({ ...prodCfg, NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL: TEST_LINK }, "test link in production");
@@ -127,7 +127,7 @@ test("[#228 RD-05] startup refuses payment/marker/deployment mismatches in both 
   assert.equal(assertStartupSafety(noMarker).environment, "staging");
 });
 
-test("[#228 RD-06] supabase exact-match matrix", () => {
+test("[#233 RD-06] supabase exact-match matrix", () => {
   const S = "stagingprojectref", P = "prodprojectrefxx";
   const base = { DEALSPRO_STAGING_SUPABASE_REF: S, DEALSPRO_PRODUCTION_SUPABASE_REF: P };
   const run = (e: string, url: string, over: Record<string, string | undefined> = {}) =>
@@ -151,7 +151,7 @@ test("[#228 RD-06] supabase exact-match matrix", () => {
   no(() => run("staging", "http://localhost:54321", { DEALSPRO_STAGING_SUPABASE_REF: undefined }), "local needs both refs");
 });
 
-test("[#228 RD-07] /api/version is secret-free and reports bad config instead of throwing", async () => {
+test("[#233 RD-07] /api/version is secret-free and reports bad config instead of throwing", async () => {
   const saved = { ...process.env };
   const reset = () => { for (const k of Object.keys(process.env)) if (!(k in saved)) delete process.env[k]; Object.assign(process.env, saved); };
   try {
@@ -174,7 +174,7 @@ test("[#228 RD-07] /api/version is secret-free and reports bad config instead of
   } finally { reset(); }
 });
 
-test("[#228 RD-08] smoke always validates the full schema and safety; only comparisons are optional", async () => {
+test("[#233 RD-08] smoke always validates the full schema and safety; only comparisons are optional", async () => {
   const SHA = "a".repeat(40);
   const GOOD = { commit: SHA, environment: "production", supabaseRef: "prodprojectrefxx", paymentMode: "live", messaging: "off" };
   const smoke = (body: unknown, extra: { expectedEnvironment?: string; expectedSupabaseRef?: string } = {}) =>
@@ -209,7 +209,7 @@ test("[#228 RD-08] smoke always validates the full schema and safety; only compa
   assert.match(cli, /EXPECTED_SUPABASE_REF/);
 });
 
-test("[#228 RD-09] promote workflow verifies www and studio as production after promote; ordering and trigger preserved", () => {
+test("[#233 RD-09] promote workflow verifies www and studio as production after promote; ordering and trigger preserved", () => {
   const p = readFileSync(".github/workflows/promote-production.yml", "utf8");
   const promote = p.indexOf("vercel promote");
   const verify = p.indexOf("Verify production serves main HEAD");
@@ -229,7 +229,7 @@ test("[#228 RD-09] promote workflow verifies www and studio as production after 
   assert.match(readFileSync(".github/workflows/staging-smoke.yml", "utf8"), /EXPECTED_ENVIRONMENT: staging/);
 });
 
-test("[#228 RD-10] DEPLOY.md states current truth, config matrix, identity mapping, rollback, kill switch and the Drop-window rule", () => {
+test("[#233 RD-10] DEPLOY.md states current truth, config matrix, identity mapping, rollback, kill switch and the Drop-window rule", () => {
   const d = readFileSync("docs/DEPLOY.md", "utf8");
   for (const s of [
     "hellodrop-studio", "www.hellodrop.ai", "studio.hellodrop.ai", "staging.hellodrop.ai",
@@ -237,4 +237,31 @@ test("[#228 RD-10] DEPLOY.md states current truth, config matrix, identity mappi
     "Deployment identity", "Rollback", "Payment-link kill switch", "EXPECTED_ENVIRONMENT", "six secrets",
     "No production promotion during a live Drop window.",
   ]) assert.ok(d.includes(s), `DEPLOY.md missing: ${s}`);
+});
+
+test("[#233 RD-11] startup-refusal SAFE fixture carries both Supabase refs and keeps/adds refusal checks", () => {
+  const s = readFileSync("scripts/verify-startup-refusal.mjs", "utf8");
+  const safe = s.slice(s.indexOf("const SAFE"), s.indexOf("};", s.indexOf("const SAFE")));
+  assert.match(safe, /NEXT_PUBLIC_SUPABASE_URL: "https:\/\/stagingprojectref\.supabase\.co"/);
+  assert.match(safe, /DEALSPRO_STAGING_SUPABASE_REF: "stagingprojectref"/);
+  const prod = safe.match(/DEALSPRO_PRODUCTION_SUPABASE_REF: "([^"]+)"/);
+  assert.ok(prod && prod[1] !== "stagingprojectref");
+  for (const name of ["live Stripe key in staging", "missing DEALSPRO_ENV", "missing opposite Supabase ref", "missing own-environment Supabase ref", "a correct staging configuration"]) {
+    assert.ok(s.includes(`["${name}"`), name);
+  }
+});
+
+test("[#233 RD-12] CI history secret scan is scoped to HEAD ancestry; safeguards retained; no new allowlist", () => {
+  const ci = readFileSync(".github/workflows/ci.yml", "utf8");
+  const hist = ci.slice(ci.indexOf("- name: Scan git history"), ci.indexOf("- name: Scan working tree"));
+  assert.match(hist, /gitleaks" git \./);
+  assert.match(hist, /--log-opts="HEAD"/);
+  assert.match(hist, /--redact/);
+  assert.match(hist, /--exit-code 1/);
+  assert.match(ci, /fetch-depth: 0/);
+  assert.match(ci, /scripts\/verify-secret-scan\.mjs/);
+  const tree = ci.slice(ci.indexOf("- name: Scan working tree"));
+  assert.match(tree, /gitleaks" dir \./);
+  assert.match(tree, /--redact/);
+  assert.match(tree, /--exit-code 1/);
 });

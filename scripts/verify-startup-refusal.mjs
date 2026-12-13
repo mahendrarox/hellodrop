@@ -33,6 +33,7 @@ const SAFE = {
   DEALSPRO_ENV: "staging",
   STRIPE_SECRET_KEY: "sk_test_ci_placeholder",
   NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
+  DEALSPRO_STAGING_SUPABASE_REF: "stagingprojectref",
   DEALSPRO_PRODUCTION_SUPABASE_REF: "prodprojectrefxx",
 };
 
@@ -95,6 +96,7 @@ const checks = [
   ["live Stripe key in staging", { ...SAFE, STRIPE_SECRET_KEY: "sk_live_should_be_refused" }, false],
   ["missing DEALSPRO_ENV", { ...SAFE, DEALSPRO_ENV: "" }, false],
   ["missing opposite Supabase ref", { ...SAFE, DEALSPRO_PRODUCTION_SUPABASE_REF: "" }, false],
+  ["missing own-environment Supabase ref", { ...SAFE, DEALSPRO_STAGING_SUPABASE_REF: "" }, false],
   ["a correct staging configuration", SAFE, true],
 ];
 
