@@ -34,6 +34,6 @@ test("[#129 RD-02] assertStartupSafety passes with a staging-shaped env and refu
     DEALSPRO_PRODUCTION_SUPABASE_REF: "prodprojectrefxx",
     DEALSPRO_STAGING_SUPABASE_REF: "stagingprojectref",
   };
-  assert.equal(assertStartupSafety(staging).environment, "staging");
+  assert.equal(assertStartupSafety({ ...staging, NODE_ENV: "development" }).environment, "staging");
   assert.throws(() => assertStartupSafety({}), (e: unknown) => e instanceof GuardRefusal);
 });

@@ -68,6 +68,11 @@ export default defineConfig({
       DEALSPRO_PRODUCTION_SUPABASE_REF: "productionprojref",
       DEALSPRO_STAGING_SUPABASE_REF: "stagingprojectref",
       NEXT_PUBLIC_DEALSPRO_ENV: "staging",
+      // A built server is NODE_ENV=production, never "local": it must carry
+      // an explicit permitted deployment identity or startup refuses.
+      VERCEL: "1",
+      VERCEL_ENV: "preview",
+      VERCEL_TARGET_ENV: "preview",
     },
   },
 });

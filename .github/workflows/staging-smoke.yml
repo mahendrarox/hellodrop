@@ -31,7 +31,10 @@ jobs:
         id: smoke
         env:
           EXPECTED_ENVIRONMENT: staging
-        run: node --import tsx scripts/smoke.ts
+          EXPECTED_SUPABASE_REF: ${{ vars.EXPECTED_STAGING_SUPABASE_REF }}
+        run: |
+          [ -n "$EXPECTED_SUPABASE_REF" ] || { echo "::error::GitHub variable EXPECTED_STAGING_SUPABASE_REF is not set; smoke is red"; exit 1; }
+          node --import tsx scripts/smoke.ts
       - name: Mark staging verified
         if: ${{ steps.smoke.outcome == 'success' }}
         env:

@@ -161,12 +161,12 @@ describe("supabase project separation", () => {
 
 describe("startup safety", () => {
   test("a correct staging environment starts", () => {
-    const r = assertStartupSafety(stagingEnv());
+    const r = assertStartupSafety(stagingEnv({ NODE_ENV: "development" }));
     assert.equal(r.environment, "staging");
     assert.equal(r.smsLive, false, "SMS must be off unless explicitly allowed");
   });
   test("startup refuses when any single guard fails", () =>
-    refuses(() => assertStartupSafety(stagingEnv({ STRIPE_SECRET_KEY: "sk_live_abc" })), "live key"));
+    refuses(() => assertStartupSafety(stagingEnv({ NODE_ENV: "development", STRIPE_SECRET_KEY: "sk_live_abc" })), "live key"));
 });
 
 describe("§50 / UC-568 budget", () => {

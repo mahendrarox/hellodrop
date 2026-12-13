@@ -61,7 +61,10 @@ jobs:
         env:
           STAGING_URL: ${{ env.DEPLOYMENT_URL }}
           EXPECTED_ENVIRONMENT: staging
-        run: node --import tsx scripts/smoke.ts
+          EXPECTED_SUPABASE_REF: ${{ vars.EXPECTED_STAGING_SUPABASE_REF }}
+        run: |
+          [ -n "$EXPECTED_SUPABASE_REF" ] || { echo "::error::GitHub variable EXPECTED_STAGING_SUPABASE_REF is not set; smoke is red"; exit 1; }
+          node --import tsx scripts/smoke.ts
       # Promotes the same DEPLOYMENT_ID that was resolved, validated and
       # smoked above. Vercel rebuilds a promoted preview with production env
       # vars, so the verify step below is what proves production.
@@ -74,9 +77,11 @@ jobs:
       - name: Verify production serves main HEAD after promotion
         env:
           EXPECTED_ENVIRONMENT: production
+          EXPECTED_SUPABASE_REF: ${{ vars.EXPECTED_PRODUCTION_SUPABASE_REF }}
           WWW_URL: ${{ vars.WWW_URL || 'https://www.hellodrop.ai' }}
           STUDIO_URL: ${{ vars.PRODUCTION_URL || 'https://studio.hellodrop.ai' }}
         run: |
+          [ -n "$EXPECTED_SUPABASE_REF" ] || { echo "::error::GitHub variable EXPECTED_PRODUCTION_SUPABASE_REF is not set; verification is red"; exit 1; }
           # BOTH production projects must serve main HEAD, safely, as production.
           for site in "$WWW_URL" "$STUDIO_URL"; do
             ok=0

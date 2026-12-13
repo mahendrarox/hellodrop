@@ -27,14 +27,44 @@ the reverse) cannot boot. Unknown or contradictory identity is refused (fail clo
 |---|---|---|
 | `production` / `production` | www.hellodrop.ai, studio.hellodrop.ai | `production` only |
 | `preview` / `preview` | staging.hellodrop.ai, preview URLs | `staging` only |
-| `preview` / `staging` (custom environment) | custom staging | `staging` only |
 | `development` / `development` | `vercel dev` | `staging` only |
-| any other value, or the two contradict | — | refused |
-| no Vercel variable present at all | local development | either (explicit local handling) |
+| any other combination (e.g. `preview`/`development`, `production`/`preview`, `preview`/`staging`), unknown values, or `VERCEL` not exactly `1` | — | refused |
+| no Vercel signal and `NODE_ENV` not exactly `development` | unidentified hosted/unknown | refused |
 
-Local handling applies only when none of `VERCEL`, `VERCEL_ENV`, `VERCEL_TARGET_ENV`,
-`VERCEL_URL`, `VERCEL_REGION`, `VERCEL_DEPLOYMENT_ID`, `VERCEL_PROJECT_ID`,
-`VERCEL_GIT_COMMIT_SHA`, `NOW_REGION` is set, so it is unreachable on a Vercel deployment.
+Only the three combinations above are permitted. There is no custom-environment combination
+today; if one is ever created it must be added to code, tests and this table together.
+
+### Explicit local boundary
+
+Local development is an affirmative condition, never an absence: `NODE_ENV` is exactly
+`development` AND none of `VERCEL`, `VERCEL_ENV`, `VERCEL_TARGET_ENV`, `VERCEL_URL`,
+`VERCEL_REGION`, `VERCEL_DEPLOYMENT_ID`, `VERCEL_PROJECT_ID`, `VERCEL_PROJECT_NAME`,
+`VERCEL_GIT_*`, `NOW_REGION` is set. There is no local-dev flag (`next dev` is
+`NODE_ENV=development`; every built or hosted app, staging included, is `NODE_ENV=production`).
+Any Vercel signal means hosted: identity must be complete and permitted or startup refuses.
+A local start with production application config is still subject to every other guard
+(Stripe key mode, Supabase exact match, payment link, marker); local is not a blessing.
+
+### Vercel system variables must be exposed (founder / M2 launch step)
+
+Vercel documents `VERCEL_ENV` and `VERCEL_TARGET_ENV` as available at build and runtime when
+"Automatically expose System Environment Variables" is on. The Vercel connector does not
+return that setting for `hellodrop` or `hellodrop-studio`, and staging/www/studio
+`/api/version` currently return HTTP 500 (six secrets unset), so runtime availability is
+NOT yet independently proven. Code fails closed if identity is missing. Before real
+payments, verify the setting is ON in BOTH Vercel projects (`hellodrop` and `hellodrop-studio`).
+
+### Expected database ref (independent channels)
+
+- `DEALSPRO_EXPECTED_SUPABASE_REF` (Vercel, per environment): optional. If set it must equal
+  this environment's own ref variable and the URL's project ref. Its absence alone does not
+  refuse startup (same-channel config).
+- GitHub repository variables `EXPECTED_STAGING_SUPABASE_REF` and
+  `EXPECTED_PRODUCTION_SUPABASE_REF` feed `EXPECTED_SUPABASE_REF` in the staging smoke and
+  both post-promote production smokes. Missing or empty is red. Founder sets the values.
+- Residual: if the expected ref is ALSO swapped consistently in every channel, in-app checks
+  cannot detect it. The GitHub-variable smoke gate is the independent channel and must be
+  maintained separately from Vercel environment configuration.
 
 ## Config matrix (dashboard, per Vercel environment)
 
@@ -47,6 +77,7 @@ Local handling applies only when none of `VERCEL`, `VERCEL_ENV`, `VERCEL_TARGET_
 | `NEXT_PUBLIC_SUPABASE_URL` | prod project URL | staging project URL | staging project URL |
 | `DEALSPRO_STAGING_SUPABASE_REF` | staging ref | staging ref | staging ref |
 | `DEALSPRO_PRODUCTION_SUPABASE_REF` | prod ref | prod ref | prod ref |
+| `DEALSPRO_EXPECTED_SUPABASE_REF` (optional) | prod ref | staging ref | staging ref |
 | `DEALSPRO_ALLOW_SMS` | unset | `true` only if SMS testing is wanted | unset |
 
 `assertStartupSafety` (via `instrumentation.ts`) refuses to boot when these are unset
@@ -89,3 +120,8 @@ preview 500. It is to be explicitly reverted at the server-side-store milestone,
 ## Rule
 
 **No production promotion during a live Drop window.**
+
+## Payment mode `none`
+
+`paymentMode=none` (no payment link configured) is infrastructure-safe (Opening soon) but is
+NOT checkout-ready. A separate live-checkout readiness check is required before opening Drop #1.

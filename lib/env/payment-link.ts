@@ -15,6 +15,10 @@ const PATH_RE = /^\/(test_)?([A-Za-z0-9]+)$/;
 export function parsePaymentLink(input: unknown): { mode: PaymentMode; url: URL } | null {
   if (typeof input !== "string" || input === "" || /[\s\\]/.test(input)) return null;
   if (!/^https:\/\/buy\.stripe\.com(?=[/?#]|$)/.test(input)) return null;
+  // Validate the RAW path before WHATWG normalization can rewrite it
+  // (dot segments, percent-encoded dots, extra segments).
+  const rawPath = input.slice("https://buy.stripe.com".length).split(/[?#]/, 1)[0];
+  if (!PATH_RE.test(rawPath)) return null;
   let url: URL;
   try {
     url = new URL(input);
