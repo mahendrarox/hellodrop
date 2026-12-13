@@ -30,7 +30,8 @@ test("[#194 RD-02] the lockup is vector SVG with no img or data:image and a tran
   expect(await page.content()).not.toContain("data:image");
   await expect(page.getByTestId("logo-lockup")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(link(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(page.getByRole("banner")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  // #198: the banner is now a dark translucent sticky header (was transparent); the logo itself stays transparent.
+  await expect(page.getByRole("banner")).toHaveCSS("background-color", "rgba(16, 16, 18, 0.72)");
   await expect(page.getByRole("banner").locator("xpath=..")).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });
 
