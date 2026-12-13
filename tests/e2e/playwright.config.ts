@@ -65,6 +65,8 @@ export default defineConfig({
       DEALSPRO_ENV: "staging",
       STRIPE_SECRET_KEY: "sk_test_e2e_placeholder",
       NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
+      // Compiles the claim page's test seam in for this e2e server only; a shipped build leaves it out (RD-55).
+      NEXT_PUBLIC_CLAIM_TEST_SEAM: "1",
       DEALSPRO_PRODUCTION_SUPABASE_REF: "productionprojref",
     },
   },
