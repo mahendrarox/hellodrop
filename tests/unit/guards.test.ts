@@ -22,6 +22,7 @@ const stagingEnv = (over: Record<string, string | undefined> = {}) => ({
   STRIPE_SECRET_KEY: "sk_test_abc",
   NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
   DEALSPRO_PRODUCTION_SUPABASE_REF: "prodprojectrefxx",
+  DEALSPRO_STAGING_SUPABASE_REF: "stagingprojectref",
   ...over,
 });
 
@@ -146,6 +147,7 @@ describe("supabase project separation", () => {
       DEALSPRO_ENV: "staging",
       NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
       DEALSPRO_PRODUCTION_SUPABASE_REF: "prodprojectrefxx",
+      DEALSPRO_STAGING_SUPABASE_REF: "stagingprojectref",
     }), "local:127.0.0.1"));
   test("an unidentifiable host is refused", () =>
     refuses(() => assertSupabaseSeparation(stagingEnv({
@@ -159,12 +161,12 @@ describe("supabase project separation", () => {
 
 describe("startup safety", () => {
   test("a correct staging environment starts", () => {
-    const r = assertStartupSafety(stagingEnv());
+    const r = assertStartupSafety(stagingEnv({ NODE_ENV: "development" }));
     assert.equal(r.environment, "staging");
     assert.equal(r.smsLive, false, "SMS must be off unless explicitly allowed");
   });
   test("startup refuses when any single guard fails", () =>
-    refuses(() => assertStartupSafety(stagingEnv({ STRIPE_SECRET_KEY: "sk_live_abc" })), "live key"));
+    refuses(() => assertStartupSafety(stagingEnv({ NODE_ENV: "development", STRIPE_SECRET_KEY: "sk_live_abc" })), "live key"));
 });
 
 describe("§50 / UC-568 budget", () => {
