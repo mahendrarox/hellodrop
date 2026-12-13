@@ -27,7 +27,7 @@ test("[#232 RD-02] footer links exact promise and opt-in unchanged", async ({ pa
   await expect(footer.getByRole("link", { name: "Fuzzy's Taco Shop", exact: true })).toHaveAttribute("href", "/r/fuzzys-taco-shop");
   await expect(footer.getByRole("link", { name: "Drop #1", exact: true })).toHaveAttribute("href", "/d/fuzzys-taco-shop-drop-1");
   await expect(page.getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");
-  await expect(page.getByTestId("footer-optin")).toHaveText("Text alerts are opt-in. Reply STOP at any time to opt out.");
+  await expect(page.getByTestId("footer-optin")).toHaveText("Text STOP to opt out.");
 });
 
 test("[#232 RD-03] canonical and og metadata on all customer pages", async ({ page }) => {

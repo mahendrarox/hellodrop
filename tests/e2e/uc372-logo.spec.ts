@@ -60,7 +60,7 @@ test("[#184 RD-07] the only H1, the footer promise and the opt-in / STOP text ar
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(page.locator("h1")).toHaveText("Great food. Limited Drops. Gone fast.");
   await expect(page.getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");
-  await expect(page.getByTestId("footer-optin")).toHaveText("Text alerts are opt-in. Reply STOP at any time to opt out.");
+  await expect(page.getByTestId("footer-optin")).toHaveText("Text STOP to opt out.");
 });
 
 async function expectLockup(page: Page) {

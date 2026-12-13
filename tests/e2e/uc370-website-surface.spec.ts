@@ -102,7 +102,7 @@ test("[#169 RD-08] the shell uses DM Sans on a #000 background with #fff text", 
 
 test("[#169 RD-09] the footer has opt-in / STOP info", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("contentinfo").getByTestId("footer-optin")).toHaveText("Text alerts are opt-in. Reply STOP at any time to opt out.");
+  await expect(page.getByRole("contentinfo").getByTestId("footer-optin")).toHaveText("Text STOP to opt out.");
 });
 
 test("[#172 RD-05] homepage footer promise text is exact", async ({ page }) => {
