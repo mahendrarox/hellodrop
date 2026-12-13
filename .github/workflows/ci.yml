@@ -137,6 +137,7 @@ jobs:
         run: |
           "$RUNNER_TEMP/gitleaks" git . \
             --config .gitleaks.toml \
+            --log-opts="HEAD" \
             --redact --verbose --no-banner --exit-code 1 \
             --report-format sarif --report-path gitleaks-history.sarif
 
