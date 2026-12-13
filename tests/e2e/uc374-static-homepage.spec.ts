@@ -27,7 +27,7 @@ test("[#192 RD-03] before the cutoff with no payment URL the card is not purchas
   await page.goto("/");
   const card = page.getByTestId("featured");
   await expect(card.getByText("Regular Taco Family Meal", { exact: true })).toBeVisible();
-  await expect(card.getByText("Only 25 available", { exact: true })).toBeVisible();
+  await expect(card.getByText("Serves 4–6 · 25 meals total", { exact: true })).toBeVisible();
   await expect(card.getByRole("button", { name: "Opening soon", exact: true })).toBeDisabled();
   expect(await page.content()).not.toContain("client_reference_id");
   expect(renderToStaticMarkup(createElement(Calendar, { serverNow: 0 }))).not.toContain("client_reference_id");

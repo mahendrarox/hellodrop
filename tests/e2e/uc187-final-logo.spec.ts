@@ -69,7 +69,7 @@ test("[#187 RD-06] title, meta description and robots are the locked values", as
 test("[#187 RD-07] the only H1, footer promise and opt-in / STOP text are exact", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("h1")).toHaveCount(1);
-  await expect(page.locator("h1")).toHaveText("Great food. Limited drops. Gone fast.");
+  await expect(page.locator("h1")).toHaveText("Great food. Limited Drops. Gone fast.");
   await expect(page.getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");
   await expect(page.getByTestId("footer-optin")).toContainText("STOP");
 });

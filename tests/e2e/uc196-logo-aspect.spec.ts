@@ -50,7 +50,7 @@ test("[#196 RD-05] logo background is transparent, bubble is #F93A25, Hello whit
 
 test("[#196 RD-06] hero, Drop #1 card, bar labels and footer promise keep exact copy (#205)", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("h1")).toHaveText("Great food. Limited drops. Gone fast.");
+  await expect(page.locator("h1")).toHaveText("Great food. Limited Drops. Gone fast.");
   await expect(page.getByText("Regular Taco Family Meal").first()).toBeVisible();
   await expect(page.getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");
   const labels = await page.getByRole("banner").getByRole("link").allInnerTexts();

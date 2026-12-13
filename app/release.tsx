@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 
 // LAUNCH SCAFFOLDING (Drop #1 only): the restaurant, price, cap and end time below are
@@ -32,8 +32,10 @@ export function attributedLink(href: string) {
   return `${base}${sep}${ATTRIBUTION}${tail}`;
 }
 
-export function Release({ offer = first, url, now, mobile }: {
+export function Release({ offer = first, url, now, mobile, barShown = true }: {
   offer?: typeof first | null; url?: string; now: number; mobile: boolean;
+  /** The sticky bar appears only once the card's own claim row has scrolled past (never duplicates it at rest). */
+  barShown?: boolean;
 }) {
   if (!offer) return <div className="hd-empty">
     <h3>Next Drop coming soon</h3>
@@ -46,27 +48,40 @@ export function Release({ offer = first, url, now, mobile }: {
     : <button className="hd-action" disabled>Opening soon</button>;
   return <>
     <article className="hd-ticket" data-testid="featured">
-      <div className="hd-art" aria-hidden="true" data-testid="brand-slot"><svg viewBox="0 0 64 64" width="92"><path fill="#F93A25" d="M4 19Q4 10 14 8L48 2Q60 0 60 14V39Q60 49 52 51V63L38 53L16 57Q4 59 4 46Z"/><path fill="white" d="M32 12C28 18 19 27 19 34a13 13 0 0 0 26 0C45 27 36 18 32 12Z"/></svg></div>
+      <div className="hd-art" data-testid="brand-slot">
+        <span className="hd-pill">DROP #01 · UPCOMING</span>
+        <svg aria-hidden="true" viewBox="0 0 64 64" width="92"><path fill="#F93A25" d="M4 19Q4 10 14 8L48 2Q60 0 60 14V39Q60 49 52 51V63L38 53L16 57Q4 59 4 46Z"/><path fill="white" d="M32 12C28 18 19 27 19 34a13 13 0 0 0 26 0C45 27 36 18 32 12Z"/></svg>
+      </div>
       <div className="hd-details">
-        <div className="hd-row"><strong>Drop #1</strong><span>{offer.cap}</span></div>
+        <b className="hd-rest"><a className="hd-restaurant-link" href="/r/fuzzys-taco-shop">{offer.restaurant}</a></b>
+        <span className="hd-city">Farmers Branch, TX</span>
         <h3><a className="hd-restaurant-link" href="/d/fuzzys-taco-shop-drop-1">{offer.name}</a></h3>
-        <b><a className="hd-restaurant-link" href="/r/fuzzys-taco-shop">{offer.restaurant}</a></b>
-        <p>{offer.address}</p>
-        <div className="hd-time"><b>{offer.date}</b><span>{offer.serves}</span></div>
-        <div className="hd-row"><strong data-testid="meal-price">{offer.price}</strong>
+        <p className="hd-meta">{offer.serves} · 25 meals total</p>
+        <p className="hd-meta hd-when"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>{offer.date.replace("Thu Dec", "Thu, Dec")}</p>
+        <div className="hd-row hd-row-cta"><strong data-testid="meal-price">{offer.price}</strong>
           {ended ? <b>This Drop has ended</b> : action}
         </div>
+        <p className="hd-fine">{offer.address}</p>
         <p className="hd-fine">Prepaid — give your name and phone number at the counter.</p>
         <p className="hd-fine">No-shows are not refunded — your meal is made for you.</p>
       </div>
     </article>
-    {mobile && !ended && <div className="hd-bar" data-testid="mobile-claim"><strong>{offer.price}</strong>{action}</div>}
+    {mobile && !ended && barShown && <div className="hd-bar" data-testid="mobile-claim"><strong>{offer.price}</strong>{action}</div>}
   </>;
 }
 
 // Start with a non-purchasable server render; after the cutoff the server render is already the ended state. Recheck on resume and at the exact pickup cutoff.
 export function Calendar({ serverNow = 0 }: { serverNow?: number }) {
   const [clock, setClock] = useState<{now:number; mobile:boolean} | null>(null);
+  const [past, setPast] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const cta = box.current?.querySelector(".hd-row-cta");
+    if (!cta || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([e]) => setPast(!e.isIntersecting && e.boundingClientRect.bottom < 0));
+    io.observe(cta);
+    return () => io.disconnect();
+  }, []);
   useEffect(() => {
     const screen = matchMedia("(max-width: 760px)");
     let timer: number;
@@ -87,6 +102,6 @@ export function Calendar({ serverNow = 0 }: { serverNow?: number }) {
       document.removeEventListener("visibilitychange", sync);
     };
   }, []);
-  return <Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false}
-    url={clock ? process.env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL : undefined} />;
+  return <div ref={box}><Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false} barShown={past}
+    url={clock ? process.env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL : undefined} /></div>;
 }

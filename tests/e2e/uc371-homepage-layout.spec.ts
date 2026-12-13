@@ -1,9 +1,9 @@
 /** Issue #179 - UC-371 static Concept C homepage layout. Tests carry [#179 RD-NN]. */
 import { test, expect, type Page } from "@playwright/test";
 
-const H1 = "Great food. Limited drops. Gone fast.";
-const SUPPORT = "Limited, prepaid Food Drops from local restaurants. When they're gone, they're gone.";
-const STEP_TITLES = ["Claim this Drop", "Prepay", "Pick up at the counter"];
+const H1 = "Great food. Limited Drops. Gone fast.";
+const SUPPORT = "Local meals. Prepaid pickup. No app.";
+const STEP_TITLES = ["Choose a Drop", "Prepay online", "Pick up at the counter"];
 const STEP_BODIES = [
   "Pick a limited Food Drop before it sells out.",
   "Pay ahead, so the restaurant cooks against confirmed demand.",
@@ -33,7 +33,7 @@ test("[#179 RD-02] the hero supporting line is exact", async ({ page }) => {
 
 test("[#179 RD-03] release calendar heading and featured dish are exact", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("release-calendar").getByRole("heading", { level: 2 })).toHaveText("Release calendar");
+  await expect(page.getByTestId("release-calendar").getByRole("heading", { level: 2 })).toHaveCount(0); // #238: no Release calendar wrapper label
   await expect(page.getByTestId("featured").locator("h3")).toHaveText("Regular Taco Family Meal");
 });
 
@@ -107,8 +107,8 @@ test("[#179 RD-12] one header, main and footer; section headings are H2 in order
   await expect(page.getByRole("main")).toHaveCount(1);
   await expect(page.getByRole("contentinfo")).toHaveCount(1);
   const levels = await page.locator("h1, h2, h3, h4, h5, h6").evaluateAll((hs) => hs.map((h) => h.tagName));
-  expect(levels).toEqual(["H1", "H2", "H3", "H2", "H3", "H3", "H3", "H2"]);
-  await expect(page.locator("h2")).toHaveText(["Release calendar", "How Drops Work", "Know what to sell before you cook"]);
+  expect(levels).toEqual(["H1", "H3", "H2", "H3", "H3", "H3", "H2"]);
+  await expect(page.locator("h2")).toHaveText(["How Drops Work", "Know what to sell before you cook"]);
 });
 
 test("[#179 RD-13] at 390px all five sections render without horizontal overflow", async ({ page }) => {

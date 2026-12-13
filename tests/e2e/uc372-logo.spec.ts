@@ -58,7 +58,7 @@ test("[#184 RD-05] head links a 180x180 PNG apple-touch-icon", async ({ page, re
 test("[#184 RD-07] the only H1, the footer promise and the opt-in / STOP text are exact", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("h1")).toHaveCount(1);
-  await expect(page.locator("h1")).toHaveText("Great food. Limited drops. Gone fast.");
+  await expect(page.locator("h1")).toHaveText("Great food. Limited Drops. Gone fast.");
   await expect(page.getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");
   await expect(page.getByTestId("footer-optin")).toHaveText("Text alerts are opt-in. Reply STOP at any time to opt out.");
 });
