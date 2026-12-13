@@ -131,7 +131,7 @@
 .hd-lead h1 span{background:linear-gradient(100deg,#fb8c3c,#f93a25 60%,#d4180f);background-clip:text;-webkit-background-clip:text}
 #release-calendar{padding:0;background:none;border:0;box-shadow:none;border-radius:24px}
 .hd-ticket{padding:0;border-radius:24px;overflow:hidden;display:block;box-shadow:0 24px 52px #0006}
-.hd-ticket .hd-art{float:none;position:relative;width:100%;height:150px;border-radius:0;
+.hd-ticket .hd-art{float:none;position:relative;left:auto;right:auto;width:100%;height:150px;border-radius:0;
   background:radial-gradient(circle at 80% 20%,#ffb48a,transparent 55%),linear-gradient(135deg,#ff6a3d,#c91f10 70%);}
 .hd-ticket .hd-art svg{width:72px;opacity:.9}
 .hd-pill{position:absolute;top:14px;left:14px;background:#000;color:#fff;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:800;letter-spacing:.08em}
