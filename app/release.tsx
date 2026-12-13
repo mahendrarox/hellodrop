@@ -49,7 +49,7 @@ export function Release({ offer = first, url, now, mobile, barShown = true }: {
   return <>
     <article className="hd-ticket" data-testid="featured">
       <div className="hd-art" data-testid="brand-slot">
-        <span className="hd-pill">DROP #01 · UPCOMING</span>
+        <span className="hd-pill">{ended ? "DROP #01 · ENDED" : "DROP #01 · UPCOMING"}</span>
         <svg aria-hidden="true" viewBox="0 0 64 64" width="92"><path fill="#F93A25" d="M4 19Q4 10 14 8L48 2Q60 0 60 14V39Q60 49 52 51V63L38 53L16 57Q4 59 4 46Z"/><path fill="white" d="M32 12C28 18 19 27 19 34a13 13 0 0 0 26 0C45 27 36 18 32 12Z"/></svg>
       </div>
       <div className="hd-details">
@@ -78,7 +78,7 @@ export function Calendar({ serverNow = 0 }: { serverNow?: number }) {
   useEffect(() => {
     const cta = box.current?.querySelector(".hd-row-cta");
     if (!cta || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([e]) => setPast(!e.isIntersecting && e.boundingClientRect.bottom < 0));
+    const io = new IntersectionObserver((entries) => { const e = entries[entries.length - 1]; setPast(!e.isIntersecting && e.boundingClientRect.bottom < 0); });
     io.observe(cta);
     return () => io.disconnect();
   }, []);

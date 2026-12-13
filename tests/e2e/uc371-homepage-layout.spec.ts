@@ -5,11 +5,11 @@ const H1 = "Great food. Limited Drops. Gone fast.";
 const SUPPORT = "Local meals. Prepaid pickup. No app.";
 const STEP_TITLES = ["Choose a Drop", "Prepay online", "Pick up at the counter"];
 const STEP_BODIES = [
-  "Pick a limited Food Drop before it sells out.",
-  "Pay ahead, so the restaurant cooks against confirmed demand.",
-  "For Drop #1, give your name and phone number at the counter.",
+  "Pick a limited Food Drop from a local restaurant.",
+  "Pay ahead, so the restaurant can cook for the confirmed demand.",
+  "Give your name and phone number at the restaurant.",
 ];
-const REST_COPY = "HelloDrop brings restaurants prepaid orders they would not otherwise have received — limited Food Drops, claimed and paid before production starts.";
+const REST_COPY = "Run limited Drops, fill orders fast, and reach more local customers.";
 const SECTIONS = ["hero", "release-calendar", "how-drops-work", "restaurants"];
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -54,7 +54,7 @@ test("[#179 RD-04] only authorized featured content, even with a seeded draft", 
 
 test("[#179 RD-05] How Drops Work has exactly three steps in order", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("how-drops-work").getByRole("heading", { level: 2 })).toHaveText("How Drops Work");
+  await expect(page.getByTestId("how-drops-work").getByRole("heading", { level: 2 })).toHaveText("How Drops work");
   await expect(page.getByTestId("step")).toHaveCount(3);
   await expect(page.getByTestId("step-title")).toHaveText(STEP_TITLES);
 });
@@ -66,7 +66,7 @@ test("[#179 RD-06] each step shows its exact supporting line", async ({ page }) 
 
 test("[#179 RD-07] restaurant heading and copy are exact", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("restaurants").getByRole("heading", { level: 2 })).toHaveText("Know what to sell before you cook");
+  await expect(page.getByTestId("for-restaurants-card").getByRole("heading", { level: 2 })).toHaveText("For restaurants");
   await expect(page.getByTestId("restaurant-copy")).toHaveText(REST_COPY);
 });
 
@@ -74,7 +74,7 @@ test("[#179 RD-08] footer promise and opt-in / STOP text are exact", async ({ pa
   await page.goto("/");
   const f = page.getByRole("contentinfo");
   await expect(f.getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");
-  await expect(f.getByTestId("footer-optin")).toHaveText("Text alerts are opt-in. Reply STOP at any time to opt out.");
+  await expect(f.getByTestId("footer-optin")).toHaveText("Text STOP to opt out.");
 });
 
 test("[#179 RD-09] [#184 RD-11] no mailto, support address, email input or signup form, and no /studio link", async ({ page }) => {
@@ -107,8 +107,8 @@ test("[#179 RD-12] one header, main and footer; section headings are H2 in order
   await expect(page.getByRole("main")).toHaveCount(1);
   await expect(page.getByRole("contentinfo")).toHaveCount(1);
   const levels = await page.locator("h1, h2, h3, h4, h5, h6").evaluateAll((hs) => hs.map((h) => h.tagName));
-  expect(levels).toEqual(["H1", "H3", "H2", "H3", "H3", "H3", "H2"]);
-  await expect(page.locator("h2")).toHaveText(["How Drops Work", "Know what to sell before you cook"]);
+  expect(levels).toEqual(["H1", "H3", "H2", "H3", "H3", "H3", "H2", "H2"]);
+  await expect(page.locator("h2")).toHaveText(["How Drops work", "For restaurants", "For creators"]);
 });
 
 test("[#179 RD-13] at 390px all five sections render without horizontal overflow", async ({ page }) => {

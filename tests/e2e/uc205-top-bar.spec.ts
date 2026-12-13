@@ -50,7 +50,7 @@ test("[#205 RD-03] desktop logo: hello DROP lockup alone 56px, scrolled 50px (#2
 
 test("[#205 RD-04] desktop bar has no nav tabs, only logo lockup and CTA", async ({ page }) => {
   await page.setViewportSize(D); await page.goto("/");
-  await expect(header(page).getByText("How Drops Work")).toHaveCount(0);
+  await expect(header(page).getByText("How Drops work")).toHaveCount(0);
   await expect(header(page).getByText("For restaurants")).toHaveCount(0);
   await expect(header(page).getByRole("navigation")).toHaveCount(0);
   const links = await header(page).getByRole("link").allInnerTexts();
@@ -71,7 +71,7 @@ test("[#205 RD-05] desktop CTA white on #F93A25 padding 10/20 font 13/700 radius
 test("[#205 RD-06] mobile 390 top: 64px, no tabs no hamburger, lockup 56px, CTA visible, no overflow (#218)", async ({ page }) => {
   await page.setViewportSize(M); await page.goto("/"); await scrollTo(page, 0);
   const b = (await header(page).boundingBox())!; expect(b.height).toBe(64);
-  await expect(header(page).getByText("How Drops Work")).toHaveCount(0);
+  await expect(header(page).getByText("How Drops work")).toHaveCount(0);
   await expect(header(page).getByText("For restaurants")).toHaveCount(0);
   await expect(header(page).getByRole("button")).toHaveCount(0);
   const icon = (await page.getByTestId("logo-lockup").boundingBox())!;
@@ -90,7 +90,7 @@ test("[#205 RD-07] mobile scrolled: white .92 blur, lockup 50px, CTA unchanged, 
   await expect(page.getByTestId("wordmark")).toHaveCount(0);
   await expect(cta(page)).toBeVisible();
   await expect(cta(page)).toHaveCSS("background-color", "rgb(249, 58, 37)");
-  await expect(header(page).getByText("How Drops Work")).toHaveCount(0);
+  await expect(header(page).getByText("How Drops work")).toHaveCount(0);
 });
 
 test("[#205 RD-08] hero badge 76-92px from top desktop and mobile; anchors scroll-margin-top 76", async ({ page }) => {

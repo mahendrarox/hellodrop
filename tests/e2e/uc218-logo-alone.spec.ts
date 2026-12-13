@@ -13,7 +13,7 @@ test("[#218 RD-01] desktop bar: only lockup and CTA, no tabs, no duplicate wordm
   await page.setViewportSize(D); await page.goto("/");
   await expect(page.getByTestId("logo-lockup")).toBeVisible();
   await expect(page.getByTestId("wordmark")).toHaveCount(0);
-  await expect(header(page).getByText("How Drops Work")).toHaveCount(0);
+  await expect(header(page).getByText("How Drops work")).toHaveCount(0);
   await expect(header(page).getByText("For restaurants")).toHaveCount(0);
   await expect(header(page).getByRole("navigation")).toHaveCount(0);
   const links = await header(page).getByRole("link").allInnerTexts();
@@ -61,7 +61,7 @@ test("[#218 RD-04] scrolled: white .92 blur border, lockup 50px, no tabs/wordmar
     const b = (await page.getByTestId("logo-lockup").boundingBox())!;
     expect(b.height).toBe(50);
     await expect(page.getByTestId("wordmark")).toHaveCount(0);
-    await expect(header(page).getByText("How Drops Work")).toHaveCount(0);
+    await expect(header(page).getByText("How Drops work")).toHaveCount(0);
   }
 });
 
