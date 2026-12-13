@@ -118,13 +118,13 @@ test("[#186 RD-14] home link and footer",async({page})=>{
   await open(page);
   await expect(page.getByTestId("home-link")).toHaveAccessibleName("HelloDrop");
   await expect(page.getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");
-  await expect(page.getByTestId("footer-optin")).toHaveText("Text alerts are opt-in. Reply STOP at any time to opt out.");
+  await expect(page.getByTestId("footer-optin")).toHaveText("Text STOP to opt out.");
 });
 test("[#186 RD-15] approved section headings",async({page})=>{
   await open(page);
   await expect(page.locator("h1")).toHaveText("Great food. Limited Drops. Gone fast.");
   await expect(page.getByTestId("step-title")).toHaveText(["Choose a Drop","Prepay online","Pick up at the counter"]);
-  await expect(page.locator("#restaurants h2")).toHaveText("Know what to sell before you cook");
+  await expect(page.locator("#restaurants h2")).toHaveText(["For restaurants","For creators"]);
 });
 test("[#186 RD-16] no unavailable services",async({page})=>{
   await open(page);
@@ -138,7 +138,8 @@ test("[#186 RD-17] palette and contrast",async({page})=>{
   await expect(shell).toHaveCSS("background-color","rgb(0, 0, 0)");
   await expect(shell).toHaveCSS("color","rgb(255, 255, 255)");
   expect(await shell.evaluate(e=>getComputedStyle(e).fontFamily.split(",")[0].replace(/"/g,""))).toBe("DM Sans");
-  await expect(card(page).locator(".hd-action")).toHaveCSS("background-color","rgb(249, 58, 37)");
+  // #248: the disabled Opening soon pill is now an outline pill (red border and text on white).
+  await expect(card(page).locator(".hd-action")).toHaveCSS("border-top-color","rgb(249, 58, 37)");
   await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill","rgb(249, 58, 37)");
   const gray=await page.locator("footer").evaluate(e=>getComputedStyle(e).color);
   expect(gray).toBe("rgb(179, 179, 179)");
@@ -166,7 +167,7 @@ const REF = "client_reference_id=hellodrop-site";
 test("[#190 RD-01] step 3 is pick up at the counter, with no QR anywhere", async ({page}) => {
   await open(page);
   await expect(page.getByTestId("step-title").nth(2)).toHaveText("Pick up at the counter");
-  await expect(page.getByTestId("step-body").nth(2)).toHaveText("For Drop #1, give your name and phone number at the counter.");
+  await expect(page.getByTestId("step-body").nth(2)).toHaveText("Give your name and phone number at the restaurant.");
   expect(await page.locator("body").innerText()).not.toMatch(/QR/i);
   expect(await page.content()).not.toMatch(/\bQR\b/i);
 });
