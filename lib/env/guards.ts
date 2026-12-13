@@ -14,6 +14,8 @@
  *   nothing auto-publishes         — hard rule 1 (two human gates)
  */
 
+import { parsePaymentLink } from "./payment-link";
+
 export type DealsProEnv = "staging" | "production";
 
 /**
@@ -132,59 +134,147 @@ export function assertPublishAuthorized(auth: PublishAuthorization): void {
   }
 }
 
+/* ── Deployment identity ──────────────────────────────────────────── */
+
+export type DeploymentIdentity =
+  | { kind: "local" }
+  | { kind: "vercel"; environment: DealsProEnv };
+
+/**
+ * Map a Vercel-provided environment name to the application environment.
+ * Topology (docs/DEPLOY.md): production deployments of BOTH projects
+ * (hellodrop = www.hellodrop.ai, hellodrop-studio = studio.hellodrop.ai)
+ * are production; preview deployments — which include
+ * staging.hellodrop.ai, the preview that follows main — and development
+ * are staging. Any other name (an unmapped custom environment) is unknown.
+ */
+function classifyVercelName(name: string | undefined): DealsProEnv | null {
+  if (name === "production") return "production";
+  if (name === "preview" || name === "development" || name === "staging") return "staging";
+  return null;
+}
+
+/**
+ * Independently establish where this process is running, from variables
+ * Vercel injects (not from application config). Local means NO Vercel
+ * variable at all; any VERCEL_* variable makes it a Vercel deployment,
+ * which then must carry a recognised, self-consistent identity. Unknown
+ * or contradictory identity is refused.
+ */
+export function resolveDeploymentIdentity(env: EnvLike = process.env): DeploymentIdentity {
+  const onVercel = Object.keys(env).some((k) => /^VERCEL(_|$)/.test(k) && env[k] !== undefined);
+  if (!onVercel) return { kind: "local" };
+
+  const fromEnv = env.VERCEL_ENV === "staging" ? null : classifyVercelName(env.VERCEL_ENV);
+  if (!fromEnv) {
+    throw new GuardRefusal(
+      "deployment",
+      `Vercel deployment identity is unknown: VERCEL_ENV=${JSON.stringify(env.VERCEL_ENV)}`,
+    );
+  }
+  const target = env.VERCEL_TARGET_ENV;
+  if (target !== undefined) {
+    const fromTarget = classifyVercelName(target);
+    if (fromTarget !== fromEnv) {
+      throw new GuardRefusal(
+        "deployment",
+        `VERCEL_TARGET_ENV=${JSON.stringify(target)} does not match VERCEL_ENV=${JSON.stringify(env.VERCEL_ENV)} — identity cannot be distinguished`,
+      );
+    }
+  }
+  return { kind: "vercel", environment: fromEnv };
+}
+
+/**
+ * The application environment must equal the deployment's own identity.
+ * Production config refuses on a preview/staging deployment; staging
+ * config refuses on a production deployment. Local (no Vercel identity)
+ * may run staging only — production config never runs off Vercel.
+ */
+export function assertDeploymentIdentity(env: EnvLike = process.env): DeploymentIdentity {
+  const app = resolveEnv(env);
+  const id = resolveDeploymentIdentity(env);
+  if (id.kind === "local") {
+    if (app !== "staging") {
+      throw new GuardRefusal("deployment", "production configuration cannot run without a production Vercel deployment identity");
+    }
+    return id;
+  }
+  if (id.environment !== app) {
+    throw new GuardRefusal(
+      "deployment",
+      `application environment ${app} does not match the ${id.environment} deployment it is running on`,
+    );
+  }
+  return id;
+}
+
+/* ── Browser-visible environment marker and payment link ──────────── */
+
+export function assertPublicMarker(env: EnvLike = process.env): void {
+  const app = resolveEnv(env);
+  const marker = env.NEXT_PUBLIC_DEALSPRO_ENV;
+  if (marker !== undefined && marker !== app) {
+    throw new GuardRefusal(
+      "marker",
+      `NEXT_PUBLIC_DEALSPRO_ENV=${JSON.stringify(marker)} does not equal DEALSPRO_ENV=${app}`,
+    );
+  }
+}
+
+/** An unset payment URL is allowed (Opening soon); a set one must be valid and mode-matched. */
+export function assertPaymentLink(env: EnvLike = process.env): void {
+  const app = resolveEnv(env);
+  const url = env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL;
+  if (url === undefined || url === "") return;
+  const link = parsePaymentLink(url);
+  if (!link) {
+    throw new GuardRefusal("payment-link", "NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL is not an approved buy.stripe.com link");
+  }
+  const want = app === "production" ? "live" : "test";
+  if (link.mode !== want) {
+    throw new GuardRefusal("payment-link", `a ${link.mode}-mode payment link is configured in ${app}; ${want} mode is required`);
+  }
+}
+
 /* ── Supabase project separation ──────────────────────────────────── */
 
 /** A Supabase project ref: the first label of <ref>.supabase.co. */
 const PROJECT_REF_RE = /^[a-z0-9]{8,}$/;
 
-/** Which variable names the opposite environment's project ref. */
-function oppositeRefVar(target: DealsProEnv): string {
-  return target === "staging"
-    ? "DEALSPRO_PRODUCTION_SUPABASE_REF"
-    : "DEALSPRO_STAGING_SUPABASE_REF";
+const REF_VARS = {
+  staging: "DEALSPRO_STAGING_SUPABASE_REF",
+  production: "DEALSPRO_PRODUCTION_SUPABASE_REF",
+} as const;
+
+function readRef(env: EnvLike, name: string): string {
+  const v = env[name];
+  if (!v) throw new GuardRefusal("supabase", `${name} is not set — separation cannot be proven, so it is not assumed`);
+  if (!PROJECT_REF_RE.test(v)) {
+    throw new GuardRefusal("supabase", `${name}=${JSON.stringify(v)} is not a valid Supabase project ref`);
+  }
+  return v;
 }
 
 /**
- * Staging and production must be DIFFERENT Supabase projects, and both
- * must be known.
- *
- * FAIL-CLOSED. An earlier version compared the two refs only when the
- * opposite one happened to be configured:
- *
- *     if (other && other === ref) throw ...
- *
- * which meant a missing opposite ref SKIPPED the check and accepted
- * whatever the current environment pointed at — so staging could point
- * straight at production and pass, purely because nobody had set the
- * production ref. Absence of the comparison is not evidence of
- * separation. Both refs are now required, validated, and compared.
- *
- * Loopback targets are identified as local but are NOT exempt: the
- * opposite ref must still be configured, so a half-configured
- * environment is refused wherever it points.
+ * Exact-match database identity. FAIL-CLOSED: both refs are required,
+ * valid and distinct, and the configured URL must name THIS environment's
+ * own ref — not merely "not the other one". An unknown third project is
+ * refused. A production target must be a real <ref>.supabase.co host
+ * (never localhost); staging may use loopback only once both refs are
+ * present and distinct.
  */
 export function assertSupabaseSeparation(env: EnvLike = process.env): string {
   const target = resolveEnv(env);
   const url = env.NEXT_PUBLIC_SUPABASE_URL;
   if (!url) throw new GuardRefusal("supabase", "NEXT_PUBLIC_SUPABASE_URL is not set");
 
-  // The opposite environment's project must be named, whatever this one
-  // turns out to be. Checked before parsing, so a missing ref is refused
-  // even for a loopback target.
-  const otherVar = oppositeRefVar(target);
-  const other = env[otherVar];
-  if (!other) {
-    throw new GuardRefusal(
-      "supabase",
-      `${otherVar} is not set — separation cannot be proven, so it is not assumed`,
-    );
+  const stagingRef = readRef(env, REF_VARS.staging);
+  const productionRef = readRef(env, REF_VARS.production);
+  if (stagingRef === productionRef) {
+    throw new GuardRefusal("supabase", "the staging and production Supabase refs are identical");
   }
-  if (!PROJECT_REF_RE.test(other)) {
-    throw new GuardRefusal(
-      "supabase",
-      `${otherVar}=${JSON.stringify(other)} is not a valid Supabase project ref`,
-    );
-  }
+  const ownRef = target === "staging" ? stagingRef : productionRef;
 
   let host: string;
   try {
@@ -195,19 +285,19 @@ export function assertSupabaseSeparation(env: EnvLike = process.env): string {
 
   const labels = host.split(".");
   const ref =
-    labels.length >= 3 && labels.slice(1).join(".") === "supabase.co" ? labels[0] : null;
+    labels.length === 3 && labels.slice(1).join(".") === "supabase.co" ? labels[0] : null;
 
   if (!ref) {
-    if (host === "127.0.0.1" || host === "localhost") return `local:${host}`;
-    throw new GuardRefusal("supabase", `cannot identify a Supabase project from host ${host}`);
+    if (target === "staging" && (host === "127.0.0.1" || host === "localhost")) return `local:${host}`;
+    throw new GuardRefusal("supabase", `cannot identify a ${target} Supabase project from host ${host}`);
   }
   if (!PROJECT_REF_RE.test(ref)) {
     throw new GuardRefusal("supabase", `${ref} is not a valid Supabase project ref`);
   }
-  if (other === ref) {
+  if (ref !== ownRef) {
     throw new GuardRefusal(
       "supabase",
-      `${target} points at project ${ref}, which is also the other environment's project`,
+      `${target} points at project ${ref}, which is not this environment's project (${REF_VARS[target]})`,
     );
   }
   return ref;
@@ -220,9 +310,13 @@ export function assertStartupSafety(env: EnvLike = process.env): {
   environment: DealsProEnv;
   supabaseRef: string;
   smsLive: boolean;
+  deployment: DeploymentIdentity;
 } {
   const environment = resolveEnv(env);
+  const deployment = assertDeploymentIdentity(env);
+  assertPublicMarker(env);
   assertStripeKeyMode(env);
+  assertPaymentLink(env);
   const supabaseRef = assertSupabaseSeparation(env);
-  return { environment, supabaseRef, smsLive: smsIsLive(env) };
+  return { environment, supabaseRef, smsLive: smsIsLive(env), deployment };
 }

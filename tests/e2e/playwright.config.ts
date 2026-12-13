@@ -63,8 +63,10 @@ export default defineConfig({
       // off. If any guard refused, the server would not boot and the
       // suite would fail here rather than silently test an unsafe build.
       DEALSPRO_ENV: "staging",
+      NEXT_PUBLIC_DEALSPRO_ENV: "staging",
       STRIPE_SECRET_KEY: "sk_test_e2e_placeholder",
       NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
+      DEALSPRO_STAGING_SUPABASE_REF: "stagingprojectref",
       DEALSPRO_PRODUCTION_SUPABASE_REF: "productionprojref",
     },
   },

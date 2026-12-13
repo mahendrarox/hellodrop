@@ -7,9 +7,11 @@ import { runSmoke } from "../../lib/release/smoke.ts";
 import { GET } from "../../app/api/version/route.ts";
 
 const SHA = "a".repeat(40);
+// Complete diagnostic schema (#225): legacy commit-only fixtures were stale once smoke began validating it.
+const DIAG = { commit: SHA, environment: "staging", supabaseRef: "stagingprojectref", paymentMode: "test", messaging: "off" };
 const site = (over: Record<string, { status: number; body?: unknown }> = {}) => async (url: string) => {
   const path = new URL(url).pathname;
-  const r = over[path] ?? (path === "/api/version" ? { status: 200, body: { commit: SHA } } : { status: 200 });
+  const r = over[path] ?? (path === "/api/version" ? { status: 200, body: DIAG } : { status: 200 });
   return { status: r.status, ok: r.status < 400, json: async () => r.body ?? {} };
 };
 const wf = (n: string) => readFileSync(`.github/workflows/${n}`, "utf8");
@@ -27,7 +29,7 @@ test("[#141 RD-01] smoke passes when pages load and commit equals main HEAD; run
 
 test("[#141 RD-01] /api/version returns the deployed commit", async () => {
   process.env.VERCEL_GIT_COMMIT_SHA = SHA;
-  assert.deepEqual(await GET().json(), { commit: SHA });
+  assert.equal(((await GET().json()) as { commit: string }).commit, SHA);
 });
 
 test("[#141 RD-02] a failing smoke (page down or wrong commit) is red, and the workflows alert and gate on it", async () => {
@@ -99,7 +101,7 @@ function runCli(url: string, commit: string): Promise<{ code: number | null; out
 async function withStub(commit: string, fn: (url: string) => Promise<void>) {
   const srv = createServer((req, res) => {
     res.setHeader("content-type", "application/json");
-    res.end(req.url === "/api/version" ? JSON.stringify({ commit }) : "{}");
+    res.end(req.url === "/api/version" ? JSON.stringify({ ...DIAG, commit }) : "{}");
   });
   await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
   try {

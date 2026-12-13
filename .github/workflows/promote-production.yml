@@ -60,6 +60,7 @@ jobs:
       - name: Smoke gate on the resolved deployment (refuses promotion when red)
         env:
           STAGING_URL: ${{ env.DEPLOYMENT_URL }}
+          EXPECTED_ENVIRONMENT: staging
         run: node --import tsx scripts/smoke.ts
       # Promotes the same DEPLOYMENT_ID that was resolved, validated and
       # smoked above. Vercel rebuilds a promoted preview with production env
@@ -70,15 +71,18 @@ jobs:
         run: npx --yes vercel promote "$DEPLOYMENT_ID" --yes --token "$VERCEL_TOKEN"
       # The CLI returns before the production rebuild finishes. Poll
       # production until it serves main HEAD; otherwise fail loudly.
-      - name: Verify production serves main HEAD after promotion
+      - name: Verify production serves main HEAD after promotion (www and studio)
         env:
-          STAGING_URL: ${{ vars.PRODUCTION_URL || 'https://studio.hellodrop.ai' }}
+          EXPECTED_ENVIRONMENT: production
         run: |
-          for i in $(seq 1 30); do
-            if node --import tsx scripts/smoke.ts; then exit 0; fi
-            echo "production not serving ${EXPECTED_COMMIT} yet (attempt $i)"; sleep 20
+          for url in https://www.hellodrop.ai https://studio.hellodrop.ai; do
+            ok=0
+            for i in $(seq 1 30); do
+              if STAGING_URL="$url" node --import tsx scripts/smoke.ts; then ok=1; break; fi
+              echo "${url} not serving ${EXPECTED_COMMIT} as production yet (attempt $i)"; sleep 20
+            done
+            [ "$ok" = 1 ] || exit 1
           done
-          exit 1
       - name: Alert - production not verified
         if: ${{ failure() }}
         env:

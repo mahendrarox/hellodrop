@@ -17,6 +17,7 @@ jobs:
     timeout-minutes: 10
     env:
       STAGING_URL: ${{ vars.STAGING_URL || 'https://staging.hellodrop.ai' }}
+      EXPECTED_ENVIRONMENT: staging
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

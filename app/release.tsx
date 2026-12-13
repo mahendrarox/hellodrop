@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { checkoutHref } from "../lib/env/payment-link";
 
 
 // LAUNCH SCAFFOLDING (Drop #1 only): the restaurant, price, cap and end time below are
@@ -13,36 +14,19 @@ const first = {
   end: Date.parse("2026-12-17T20:00:00-06:00"),
 };
 
-function paymentLink(input?: string) {
-  if (!input || !/^https:\/\/[^/\\\s?#]/i.test(input) || /[\s\\]/.test(input)) return null;
-  try {
-    const url = new URL(input);
-    return url.protocol === "https:" && !url.username && !url.password ? input : null;
-  } catch { return null; }
-}
-
-const ATTRIBUTION = "client_reference_id=hellodrop-site";
-
-/** Append site attribution (§70) to a validated payment URL, keeping origin, path and existing parameters exactly. */
-export function attributedLink(href: string) {
-  const hash = href.indexOf("#");
-  const base = hash < 0 ? href : href.slice(0, hash);
-  const tail = hash < 0 ? "" : href.slice(hash);
-  const sep = !base.includes("?") ? "?" : /[?&]$/.test(base) ? "" : "&";
-  return `${base}${sep}${ATTRIBUTION}${tail}`;
-}
-
-export function Release({ offer = first, url, now, mobile }: {
-  offer?: typeof first | null; url?: string; now: number; mobile: boolean;
+// Checkout renders only when the payment URL, the build-time environment marker
+// (NEXT_PUBLIC_DEALSPRO_ENV) and the browser host all agree; otherwise "Opening soon".
+export function Release({ offer = first, url, appEnv, host, now, mobile }: {
+  offer?: typeof first | null; url?: string; appEnv?: string; host?: string; now: number; mobile: boolean;
 }) {
   if (!offer) return <div className="hd-empty">
     <h3>Next Drop coming soon</h3>
     <p data-testid="calendar-placeholder">Drops will appear here when a restaurant release is live. Nothing is listed until it's real.</p>
   </div>;
   const ended = now >= offer.end;
-  const href = paymentLink(url);
+  const href = checkoutHref(url, appEnv, host);
   const action = href
-    ? <a className="hd-action" target="_blank" rel="noopener noreferrer" href={attributedLink(href)}>Claim this Drop — {offer.price}</a>
+    ? <a className="hd-action" target="_blank" rel="noopener noreferrer" href={href}>Claim this Drop — {offer.price}</a>
     : <button className="hd-action" disabled>Opening soon</button>;
   return <>
     <article className="hd-ticket" data-testid="featured">
@@ -66,14 +50,14 @@ export function Release({ offer = first, url, now, mobile }: {
 
 // Start with a non-purchasable server render; after the cutoff the server render is already the ended state. Recheck on resume and at the exact pickup cutoff.
 export function Calendar({ serverNow = 0 }: { serverNow?: number }) {
-  const [clock, setClock] = useState<{now:number; mobile:boolean} | null>(null);
+  const [clock, setClock] = useState<{now:number; mobile:boolean; host:string} | null>(null);
   useEffect(() => {
     const screen = matchMedia("(max-width: 760px)");
     let timer: number;
     function sync() {
       clearTimeout(timer);
       const now = Date.now();
-      setClock({ now, mobile: screen.matches });
+      setClock({ now, mobile: screen.matches, host: location.hostname });
       if (now < first.end) timer = window.setTimeout(sync, Math.min(first.end - now, 60000));
     }
     sync();
@@ -88,5 +72,6 @@ export function Calendar({ serverNow = 0 }: { serverNow?: number }) {
     };
   }, []);
   return <Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false}
+    host={clock?.host} appEnv={clock ? process.env.NEXT_PUBLIC_DEALSPRO_ENV : undefined}
     url={clock ? process.env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL : undefined} />;
 }

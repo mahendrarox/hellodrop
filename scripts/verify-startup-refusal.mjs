@@ -31,8 +31,10 @@ function freePort() {
 
 const SAFE = {
   DEALSPRO_ENV: "staging",
+  NEXT_PUBLIC_DEALSPRO_ENV: "staging",
   STRIPE_SECRET_KEY: "sk_test_ci_placeholder",
   NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
+  DEALSPRO_STAGING_SUPABASE_REF: "stagingprojectref",
   DEALSPRO_PRODUCTION_SUPABASE_REF: "prodprojectrefxx",
 };
 
@@ -95,6 +97,8 @@ const checks = [
   ["live Stripe key in staging", { ...SAFE, STRIPE_SECRET_KEY: "sk_live_should_be_refused" }, false],
   ["missing DEALSPRO_ENV", { ...SAFE, DEALSPRO_ENV: "" }, false],
   ["missing opposite Supabase ref", { ...SAFE, DEALSPRO_PRODUCTION_SUPABASE_REF: "" }, false],
+  ["marker disagrees with DEALSPRO_ENV", { ...SAFE, NEXT_PUBLIC_DEALSPRO_ENV: "production" }, false],
+  ["production config on a preview deployment", { ...SAFE, DEALSPRO_ENV: "production", NEXT_PUBLIC_DEALSPRO_ENV: "production", STRIPE_SECRET_KEY: "sk_live_should_be_refused", NEXT_PUBLIC_SUPABASE_URL: "https://prodprojectrefxx.supabase.co", VERCEL: "1", VERCEL_ENV: "preview" }, false],
   ["a correct staging configuration", SAFE, true],
 ];
 
