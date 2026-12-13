@@ -96,7 +96,7 @@ test("[#205 RD-07] mobile scrolled: white .92 blur, lockup 50px, CTA unchanged, 
 test("[#205 RD-08] hero badge 76-92px from top desktop and mobile; anchors scroll-margin-top 76", async ({ page }) => {
   for (const vp of [D, M]) {
     await page.setViewportSize(vp); await page.goto("/"); await scrollTo(page, 0);
-    const badge = (await page.locator(".hd-badge").boundingBox())!;
+    const badge = (await page.locator(".hd-eyebrow").boundingBox())!;
     expect(badge.y).toBeGreaterThanOrEqual(76); expect(badge.y).toBeLessThanOrEqual(92);
   }
   for (const id of ["#how-drops-work", "#restaurants", "#release-calendar"])
@@ -108,8 +108,8 @@ test("[#205 RD-09] Drop card $25 Opening soon and mobile sticky claim bar unchan
   await expect(page.getByText("Regular Taco Family Meal").first()).toBeVisible();
   await expect(page.getByTestId("meal-price")).toHaveText("$25");
   await expect(page.getByRole("button", { name: "Opening soon", exact: true }).first()).toBeVisible();
-  await expect(page.locator(".hd-bar")).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator(".hd-bar")).toBeVisible();
   await page.waitForTimeout(500);
   const f = (await page.getByTestId("footer-promise").boundingBox())!;
   const bar = (await page.locator(".hd-bar").boundingBox())!;

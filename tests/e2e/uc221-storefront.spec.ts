@@ -18,9 +18,8 @@ test("[#221 RD-02] storefront Drop #1 card exact, Opening soon disabled, no Clai
   await page.goto("/r/fuzzys-taco-shop");
   const card = page.getByTestId("featured");
   await expect(card.getByText("Regular Taco Family Meal", { exact: true })).toBeVisible();
-  await expect(card.getByText("Thu Dec 17 · 5–8 PM pickup", { exact: true })).toBeVisible();
-  await expect(card.getByText("Serves 4–6", { exact: true })).toBeVisible();
-  await expect(card.getByText("Only 25 available", { exact: true })).toBeVisible();
+  await expect(card.getByText("Thu, Dec 17 · 5–8 PM pickup", { exact: true })).toBeVisible();
+  await expect(card.getByText("Serves 4–6 · 25 meals total", { exact: true })).toBeVisible();
   await expect(card.getByTestId("meal-price")).toHaveText("$25");
   await expect(card.getByRole("button", { name: "Opening soon", exact: true })).toBeDisabled();
   await expect(page.getByRole("link", { name: /Claim this Drop/ })).toHaveCount(0);

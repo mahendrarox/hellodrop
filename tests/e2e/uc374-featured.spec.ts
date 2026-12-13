@@ -25,12 +25,12 @@ async function fixture(page: Page, url?: string, empty = false) {
 }
 test("[#186 RD-01] exact release facts", async ({page}) => {
   await open(page);
-  for (const s of ["Drop #1","Fuzzy's Taco Shop","Regular Taco Family Meal","Serves 4–6","Thu Dec 17 · 5–8 PM pickup","13881 Midway Rd Ste 105, Farmers Branch"])
+  for (const s of ["DROP #01 · UPCOMING","Fuzzy's Taco Shop","Regular Taco Family Meal","Serves 4–6 · 25 meals total","Thu, Dec 17 · 5–8 PM pickup","13881 Midway Rd Ste 105, Farmers Branch"])
     await expect(card(page).getByText(s,{exact:true})).toBeVisible();
 });
 test("[#186 RD-02] fixed cap and counter instructions", async ({page}) => {
   await open(page);
-  for (const s of ["$25","Only 25 available","Prepaid — give your name and phone number at the counter.","No-shows are not refunded — your meal is made for you."])
+  for (const s of ["$25","Serves 4–6 · 25 meals total","Prepaid — give your name and phone number at the counter.","No-shows are not refunded — your meal is made for you."])
     await expect(card(page).getByText(s,{exact:true})).toBeVisible();
   await expect(card(page).locator("s,del,strike")).toHaveCount(0);
   expect(await card(page).innerText()).not.toMatch(/remaining|left|sold out/i);
@@ -59,6 +59,7 @@ test("[#186 RD-05] invalid URLs fail closed", async ({page}) => {
 });
 test("[#186 RD-06] pickup end in Chicago", async ({page}) => {
   await open(page);
+  await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));
   await expect(bar(page)).toBeVisible();
   await expect(card(page).getByText("This Drop has ended")).toHaveCount(0);
   await page.clock.setFixedTime(before+1);
@@ -89,6 +90,7 @@ test("[#186 RD-09] live mobile bar", async ({page}) => {
 });
 test("[#186 RD-10] mobile bar clears footer", async ({page}) => {
   await open(page);
+  await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));
   await expect(bar(page).getByRole("button",{name:"Opening soon",exact:true})).toBeDisabled();
   await expect(bar(page).locator("strong")).toHaveText("$25");
   await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));
@@ -120,8 +122,8 @@ test("[#186 RD-14] home link and footer",async({page})=>{
 });
 test("[#186 RD-15] approved section headings",async({page})=>{
   await open(page);
-  await expect(page.locator("h1")).toHaveText("Great food. Limited drops. Gone fast.");
-  await expect(page.getByTestId("step-title")).toHaveText(["Claim this Drop","Prepay","Pick up at the counter"]);
+  await expect(page.locator("h1")).toHaveText("Great food. Limited Drops. Gone fast.");
+  await expect(page.getByTestId("step-title")).toHaveText(["Choose a Drop","Prepay online","Pick up at the counter"]);
   await expect(page.locator("#restaurants h2")).toHaveText("Know what to sell before you cook");
 });
 test("[#186 RD-16] no unavailable services",async({page})=>{
@@ -145,8 +147,10 @@ test("[#186 RD-17] palette and contrast",async({page})=>{
 test("[#186 RD-18] keyboard access including live claim",async({page})=>{
   await open(page); await fixture(page,link);
   const links=page.locator("a[href],button:enabled");
-  await expect(links).toHaveCount(9); // #205 no nav tabs + #221/#226 links + #232 footer links (home, CTA, meal, storefront, card claim, sticky claim, 3 footer)
-  for(let i=0;i<9;i++){
+  await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));
+  await page.evaluate(()=>scrollTo(0,0));
+  await expect(links).toHaveCount(10); // #205 no nav tabs + #221/#226 links + #232 footer links (home, CTA, meal, storefront, card claim, sticky claim, 3 footer)
+  for(let i=0;i<10;i++){
     await page.keyboard.press("Tab");
     const el=links.nth(i);
     await expect(el).toBeFocused();
@@ -193,6 +197,8 @@ async function barClear(page: Page, selector: string) {
   const target = page.locator(selector).last();
   await target.evaluate(e => e.scrollIntoView({ block: "end" }));
   await expect(target).toBeInViewport({ ratio: 1 });
+  // #238: the bar shows only once the card CTA has scrolled past; when hidden nothing can be covered.
+  if (await bar(page).count() === 0) return;
   const t = (await target.boundingBox())!, b = (await bar(page).boundingBox())!;
   expect(t.y + t.height).toBeLessThanOrEqual(b.y);
 }

@@ -1,11 +1,11 @@
 .hd-dl { container-type:inline-size; width:100%; font-family:'DM Sans',system-ui,sans-serif; margin-block:7px; }
 .hd-dl-strip {
-  display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+  display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:nowrap;
   background:radial-gradient(ellipse 48% 160% at 0 0,#b4260b,transparent 88%),linear-gradient(115deg,#281514,#0a090a 60%);
   border-radius:clamp(12px,3cqw,18px); color:white; padding:8px clamp(9px,3cqw,20px);
   text-align:left; line-height:1.15;
 }
-.hd-dl-strip > div { flex:1 1 142px; min-width:0; }
+.hd-dl-strip > div { flex:1 1 0; min-width:0; }
 .hd-dl-title { font-size:clamp(18px,5.4cqw,25px); font-weight:800; letter-spacing:-.045em; }
 .hd-dl-detail { margin-top:3px; font-size:clamp(12px,3.2cqw,16px); font-weight:600; letter-spacing:-.02em; }
 .hd-dl .hd-dl-btn {
@@ -19,7 +19,6 @@
 .hd-dl-btn svg { flex:none; }
 .hd-dl .hd-dl-btn:focus-visible { outline:3px solid #ffca73 !important; outline-offset:2px; }
 .hd-dl-btn:disabled { cursor:progress; opacity:.85; }
-@container (max-width:335px) {
-  .hd-dl .hd-dl-btn { width:100%; }
-  .hd-dl-strip { text-align:center; }
+@container (max-width:300px) {
+  .hd-dl .hd-dl-btn { padding-inline:10px; font-size:14px; }
 }

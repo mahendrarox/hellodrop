@@ -8,9 +8,8 @@ test("[#226 RD-01] Drop page renders exact meal restaurant address window serves
   await expect(page.getByTestId("drop-page").getByRole("link", { name: "Fuzzy's Taco Shop", exact: true })).toHaveAttribute("href", "/r/fuzzys-taco-shop");
   await expect(page.getByText(/13881 Midway Rd Ste 105, Farmers Branch, TX 75244/)).toBeVisible();
   const card = page.getByTestId("featured");
-  await expect(card.getByText("Thu Dec 17 · 5–8 PM pickup", { exact: true })).toBeVisible();
-  await expect(card.getByText("Serves 4–6", { exact: true })).toBeVisible();
-  await expect(card.getByText("Only 25 available", { exact: true })).toBeVisible();
+  await expect(card.getByText("Thu, Dec 17 · 5–8 PM pickup", { exact: true })).toBeVisible();
+  await expect(card.getByText("Serves 4–6 · 25 meals total", { exact: true })).toBeVisible();
   await expect(card.getByTestId("meal-price")).toHaveText("$25");
 });
 
@@ -38,13 +37,13 @@ test("[#226 RD-04] unknown Drop id keeps preview shell Drop not found", async ({
   await expect(page.getByTestId("drop-page")).toHaveCount(0);
 });
 
-test("[#226 RD-05] mobile 390 no overflow Opening soon and sticky bar visible", async ({ page }) => {
+test("[#226 RD-05] mobile 390 no overflow Opening soon and sticky bar not duplicating", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(Date.parse("2026-12-13T15:00:00Z"));
   await page.goto("/d/fuzzys-taco-shop-drop-1");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
-  await expect(page.getByTestId("mobile-claim")).toBeVisible();
+  await expect(page.getByTestId("mobile-claim")).toHaveCount(0); // #238: no duplicate CTA while the card CTA is on screen
   await expect(page.getByRole("button", { name: "Opening soon", exact: true }).first()).toBeVisible();
 });
 

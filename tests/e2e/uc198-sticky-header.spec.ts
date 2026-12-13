@@ -61,8 +61,8 @@ test("[#198 RD-05] How Drops Work anchor jump leaves the heading below the fixed
 test("[#198 RD-06] mobile at max scroll: footer promise not covered by either bar", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/");
-  await expect(page.locator(".hd-bar")).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(page.locator(".hd-bar")).toBeVisible();
   await page.waitForTimeout(500);
   const f = (await page.getByTestId("footer-promise").boundingBox())!;
   const hb = (await header(page).boundingBox())!;
