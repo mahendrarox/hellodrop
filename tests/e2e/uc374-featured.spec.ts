@@ -39,7 +39,8 @@ test("[#186 RD-03][#190 RD-09] unset payment destination", async ({page}) => {
   await open(page);
   expect(await page.content()).not.toContain("client_reference_id");
   await expect(card(page).getByRole("button",{name:"Opening soon",exact:true})).toBeDisabled();
-  await expect(card(page).locator("a")).toHaveCount(0);
+  await expect(card(page).locator("a")).toHaveCount(1); // #221: storefront link only, no claim link
+  await expect(card(page).getByRole("link",{name:"Fuzzy's Taco Shop",exact:true})).toHaveAttribute("href","/r/fuzzys-taco-shop");
 });
 test("[#186 RD-04] safe external payment link", async ({page}) => {
   await open(page); await fixture(page,link);
@@ -144,8 +145,8 @@ test("[#186 RD-17] palette and contrast",async({page})=>{
 test("[#186 RD-18] keyboard access including live claim",async({page})=>{
   await open(page); await fixture(page,link);
   const links=page.locator("a[href],button:enabled");
-  await expect(links).toHaveCount(4); // #205: no nav tabs (home, CTA, card claim, sticky claim)
-  for(let i=0;i<4;i++){
+  await expect(links).toHaveCount(5); // #205 no nav tabs + #221 storefront link (home, CTA, storefront, card claim, sticky claim)
+  for(let i=0;i<5;i++){
     await page.keyboard.press("Tab");
     const el=links.nth(i);
     await expect(el).toBeFocused();
@@ -183,7 +184,7 @@ test("[#190 RD-04] mobile sticky bar href equals the card href", async ({page}) 
 test("[#190 RD-05] server-rendered HTML after the cutoff is the ended state", async () => {
   const html: string = renderToStaticMarkup(createElement(Calendar, { serverNow: Date.parse("2026-12-18T02:00:00Z") }));
   expect(html).toContain("This Drop has ended");
-  expect(html).not.toMatch(/Opening soon|Claim this Drop|<a |<button|hd-bar/);
+  expect(html).not.toMatch(/Opening soon|Claim this Drop|<button|hd-bar/); // #221: storefront link may remain after cutoff
   const early: string = renderToStaticMarkup(createElement(Calendar, { serverNow: before }));
   expect(early).toContain("Opening soon");
 });
