@@ -50,7 +50,7 @@ export function Release({ offer = first, url, now, mobile }: {
       <div className="hd-details">
         <div className="hd-row"><strong>Drop #1</strong><span>{offer.cap}</span></div>
         <h3>{offer.name}</h3>
-        <b>{offer.restaurant}</b>
+        <b><a className="hd-restaurant-link" href="/r/fuzzys-taco-shop">{offer.restaurant}</a></b>
         <p>{offer.address}</p>
         <div className="hd-time"><b>{offer.date}</b><span>{offer.serves}</span></div>
         <div className="hd-row"><strong data-testid="meal-price">{offer.price}</strong>

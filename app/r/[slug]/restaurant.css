@@ -1,0 +1,16 @@
+/* Issue #221: permanent restaurant storefront. */
+.hd-restaurant{padding:104px var(--edge) 36px;max-width:1120px;margin:0 auto}
+.hd-restaurant-kicker{color:#fb8c3c;font-size:13px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;margin:0 0 14px}
+.hd-restaurant h1{font-size:clamp(38px,6vw,64px);line-height:1.04;letter-spacing:-.04em;margin:0 0 14px}
+.hd-restaurant-address{color:#d4d4d8;font-size:17px;margin:0 0 22px}
+.hd-restaurant-actions{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:30px}
+.hd-restaurant-actions a{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:12px;border:1px solid #ffffff33;color:#fff;text-decoration:none;font-weight:700}
+.hd-restaurant-actions a:first-child{background:#F93A25;border-color:#F93A25;color:#fff}
+.hd-restaurant-hours{border-top:1px solid #ffffff20;padding-top:20px;max-width:520px}
+.hd-restaurant-hours h2,.hd-restaurant-how h2{font-size:20px;margin:0 0 12px;letter-spacing:-.02em}
+.hd-restaurant-hours ul{list-style:none;padding:0;margin:0;color:#d4d4d8;line-height:1.9}
+.hd-restaurant-drop{margin:0 var(--edge) 48px;max-width:720px}
+@media(min-width:1180px){.hd-restaurant-drop{margin-inline:auto}}
+.hd-restaurant-how{padding:0 var(--edge) 64px;max-width:1120px;margin:0 auto}
+.hd-restaurant-how p{color:#b3b3bd;line-height:1.6;max-width:62ch;margin:0}
+.hd-ticket .hd-restaurant-link{color:#18181b;text-decoration:underline;text-underline-offset:3px}
