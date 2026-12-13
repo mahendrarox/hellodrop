@@ -39,7 +39,7 @@ test("[#186 RD-03][#190 RD-09] unset payment destination", async ({page}) => {
   await open(page);
   expect(await page.content()).not.toContain("client_reference_id");
   await expect(card(page).getByRole("button",{name:"Opening soon",exact:true})).toBeDisabled();
-  await expect(card(page).locator("a")).toHaveCount(1); // #221: storefront link only, no claim link
+  await expect(card(page).locator("a")).toHaveCount(2); // #221 storefront + #226 Drop page links, no claim link
   await expect(card(page).getByRole("link",{name:"Fuzzy's Taco Shop",exact:true})).toHaveAttribute("href","/r/fuzzys-taco-shop");
 });
 test("[#186 RD-04] safe external payment link", async ({page}) => {
@@ -145,8 +145,8 @@ test("[#186 RD-17] palette and contrast",async({page})=>{
 test("[#186 RD-18] keyboard access including live claim",async({page})=>{
   await open(page); await fixture(page,link);
   const links=page.locator("a[href],button:enabled");
-  await expect(links).toHaveCount(5); // #205 no nav tabs + #221 storefront link (home, CTA, storefront, card claim, sticky claim)
-  for(let i=0;i<5;i++){
+  await expect(links).toHaveCount(6); // #205 no nav tabs + #221/#226 links (home, CTA, meal, storefront, card claim, sticky claim)
+  for(let i=0;i<6;i++){
     await page.keyboard.press("Tab");
     const el=links.nth(i);
     await expect(el).toBeFocused();

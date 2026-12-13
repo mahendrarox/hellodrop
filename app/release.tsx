@@ -49,7 +49,7 @@ export function Release({ offer = first, url, now, mobile }: {
       <div className="hd-art" aria-hidden="true" data-testid="brand-slot"><svg viewBox="0 0 64 64" width="92"><path fill="#F93A25" d="M4 19Q4 10 14 8L48 2Q60 0 60 14V39Q60 49 52 51V63L38 53L16 57Q4 59 4 46Z"/><path fill="white" d="M32 12C28 18 19 27 19 34a13 13 0 0 0 26 0C45 27 36 18 32 12Z"/></svg></div>
       <div className="hd-details">
         <div className="hd-row"><strong>Drop #1</strong><span>{offer.cap}</span></div>
-        <h3>{offer.name}</h3>
+        <h3><a className="hd-restaurant-link" href="/d/fuzzys-taco-shop-drop-1">{offer.name}</a></h3>
         <b><a className="hd-restaurant-link" href="/r/fuzzys-taco-shop">{offer.restaurant}</a></b>
         <p>{offer.address}</p>
         <div className="hd-time"><b>{offer.date}</b><span>{offer.serves}</span></div>

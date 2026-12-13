@@ -8,6 +8,8 @@ const regexes = [...block.matchAll(/'''(.+?)'''/g)].map((m) => m[1]);
 
 // Built dynamically so no new key-shaped literal is committed.
 const fixture = "0011223344556677".concat("8899aabbccddeeff");
+// Eighth: descriptive synthetic fixture from unmerged #225 branch (Dec 13).
+const eighthFixture = ["sk", "live", "secretvalue"].join("_");
 
 const SIX = [
   "^sk_test_abc$",
@@ -19,12 +21,13 @@ const SIX = [
 ];
 
 describe("gitleaks allowlist", () => {
-  it("[#182 RD-01] allowlists exactly seven values under regexTarget secret, the seventh an anchored regex", () => {
+  it("[#182 RD-01] allowlists exactly eight values under regexTarget secret, the seventh and eighth anchored regexes", () => {
     assert.match(block, /regexTarget = "secret"/);
-    assert.equal(regexes.length, 7);
+    assert.equal(regexes.length, 8);
     const seventh = regexes[6];
     assert.ok(seventh.startsWith("^") && seventh.endsWith("$"));
     assert.equal(seventh, `^${fixture}$`);
+    assert.equal(regexes[7], `^${eighthFixture}$`);
     assert.equal(toml.match(/\[\[allowlists\]\]/g)?.length, 1);
   });
 
