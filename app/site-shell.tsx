@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { LogoLockup } from "./logo-lockup";
+import { ScrollState } from "./scroll-state";
 
 export const ACCENT = "#F93A25";
 export const SHELL_BG = "#000";
@@ -21,6 +22,7 @@ export function SiteShell({ children }: { children?: ReactNode }) {
           <a href="#restaurants">For restaurants</a>
           <a href="#release-calendar">Release calendar</a>
         </nav>
+        <ScrollState />
       </header>
       <main style={{ flex: 1, padding: "0 16px" }}>{children}</main>
       <footer style={{ padding: 16, fontSize: 14, color: SHELL_MUTED }}>
