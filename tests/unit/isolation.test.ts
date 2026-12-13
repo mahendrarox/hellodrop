@@ -92,16 +92,21 @@ test("[#208 RD-06] exact own database, both pins required, local staging only", 
 const commit = "a".repeat(40);
 const status = {commit, environment:"staging", supabaseRef:"stagingproject", paymentMode:"test", messaging:"off"};
 test("[#208 RD-07] version only reports sanitized diagnostics, even on bad config", async () => {
-  const old = process.env;
+  const stub = {...config("staging"), VERCEL_GIT_COMMIT_SHA:commit, NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL:sandbox};
+  const old = Object.fromEntries(Object.keys(stub).map(k => [k, process.env[k]]));
   try {
-    process.env = {...config("staging"), VERCEL_GIT_COMMIT_SHA:commit, NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL:sandbox};
+    Object.assign(process.env, stub);
     assert.deepEqual(await GET().json(),status);
     process.env.NEXT_PUBLIC_SUPABASE_URL = "invalid";
     process.env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL = live;
     assert.deepEqual(await GET().json(),{...status,supabaseRef:null,paymentMode:"invalid"});
     process.env.DEALSPRO_ENV = "invalid";
     assert.deepEqual(await GET().json(),{...status,environment:null,supabaseRef:null,paymentMode:"invalid"});
-  } finally { process.env = old; }
+  } finally {
+    for (const [k, v] of Object.entries(old)) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  }
 });
 test("[#208 RD-08] smoke checks target, database, checkout and messaging", async () => {
   for (const target of ["staging","production"]) {
