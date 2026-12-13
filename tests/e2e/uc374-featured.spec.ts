@@ -145,8 +145,8 @@ test("[#186 RD-17] palette and contrast",async({page})=>{
 test("[#186 RD-18] keyboard access including live claim",async({page})=>{
   await open(page); await fixture(page,link);
   const links=page.locator("a[href],button:enabled");
-  await expect(links).toHaveCount(6); // #205 no nav tabs + #221/#226 links (home, CTA, meal, storefront, card claim, sticky claim)
-  for(let i=0;i<6;i++){
+  await expect(links).toHaveCount(9); // #205 no nav tabs + #221/#226 links + #232 footer links (home, CTA, meal, storefront, card claim, sticky claim, 3 footer)
+  for(let i=0;i<9;i++){
     await page.keyboard.press("Tab");
     const el=links.nth(i);
     await expect(el).toBeFocused();
