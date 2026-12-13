@@ -31,6 +31,8 @@ jobs:
         id: smoke
         env:
           EXPECTED_ENVIRONMENT: staging
+          EXPECTED_SUPABASE_REF: ${{ vars.EXPECTED_STAGING_SUPABASE_REF }}
+          REQUIRE_EXPECTED_SUPABASE_REF: "true"
         run: node --import tsx scripts/smoke.ts
       - name: Mark staging verified
         if: ${{ steps.smoke.outcome == 'success' }}

@@ -48,7 +48,7 @@ export function resolveEnv(env: EnvLike = process.env): DealsProEnv {
   if (raw === "staging" || raw === "production") return raw;
   throw new GuardRefusal(
     "env",
-    `DEALSPRO_ENV must be exactly "staging" or "production"; got ${JSON.stringify(raw)}`,
+    'DEALSPRO_ENV must be exactly "staging" or "production"',
   );
 }
 
@@ -137,7 +137,12 @@ export function assertPublishAuthorized(auth: PublishAuthorization): void {
 /* ── Supabase project separation ──────────────────────────────────── */
 
 /** A Supabase project ref: the first label of <ref>.supabase.co. */
-const PROJECT_REF_RE = /^[a-z0-9]{8,}$/;
+export const PROJECT_REF_RE = /^[a-z0-9]{8,}$/;
+
+/** The only local database identities the guard can report (staging only). */
+export const LOCAL_DB_IDENTITIES = ["local:localhost", "local:127.0.0.1"] as const;
+
+const EXPECTED_REF_VAR = "DEALSPRO_EXPECTED_SUPABASE_REF";
 
 function refVar(target: DealsProEnv): string {
   return target === "staging" ? "DEALSPRO_STAGING_SUPABASE_REF" : "DEALSPRO_PRODUCTION_SUPABASE_REF";
@@ -166,12 +171,24 @@ export function assertSupabaseSeparation(env: EnvLike = process.env): string {
       throw new GuardRefusal("supabase", `${name} is not set — separation cannot be proven, so it is not assumed`);
     }
     if (!PROJECT_REF_RE.test(v)) {
-      throw new GuardRefusal("supabase", `${name}=${JSON.stringify(v)} is not a valid Supabase project ref`);
+      throw new GuardRefusal("supabase", `${name} is not a valid Supabase project ref`);
     }
     refs[e] = v;
   }
   if (refs.staging === refs.production) {
     throw new GuardRefusal("supabase", "the staging and production Supabase refs are identical");
+  }
+  // Optional-if-set: an independently supplied expectation binds the database
+  // identity outside the staging/production mapping being validated, so a
+  // consistently swapped mapping is caught. Absence alone never refuses.
+  const expected = env[EXPECTED_REF_VAR];
+  if (expected !== undefined) {
+    if (!PROJECT_REF_RE.test(expected)) {
+      throw new GuardRefusal("supabase", `${EXPECTED_REF_VAR} is not a valid Supabase project ref`);
+    }
+    if (expected !== refs[target]) {
+      throw new GuardRefusal("supabase", `${EXPECTED_REF_VAR} does not match ${refVar(target)}`);
+    }
   }
 
   let host: string;
@@ -190,18 +207,21 @@ export function assertSupabaseSeparation(env: EnvLike = process.env): string {
       if (target === "production") {
         throw new GuardRefusal("supabase", "production may not use a local database");
       }
-      return `local:${host}`;
+      return host === "localhost" ? LOCAL_DB_IDENTITIES[0] : LOCAL_DB_IDENTITIES[1];
     }
-    throw new GuardRefusal("supabase", `cannot identify a Supabase project from host ${host}`);
+    throw new GuardRefusal("supabase", "NEXT_PUBLIC_SUPABASE_URL does not name a Supabase project");
   }
   if (!PROJECT_REF_RE.test(ref)) {
-    throw new GuardRefusal("supabase", `${ref} is not a valid Supabase project ref`);
+    throw new GuardRefusal("supabase", "the project ref in NEXT_PUBLIC_SUPABASE_URL is not valid");
   }
   if (ref !== refs[target]) {
     throw new GuardRefusal(
       "supabase",
-      `${target} points at project ${ref}, which is not ${target}'s project (${refVar(target)})`,
+      `${target} points at a project that is not ${target}'s project (${refVar(target)})`,
     );
+  }
+  if (expected !== undefined && expected !== ref) {
+    throw new GuardRefusal("supabase", `${EXPECTED_REF_VAR} does not match the project in NEXT_PUBLIC_SUPABASE_URL`);
   }
   return ref;
 }
@@ -213,47 +233,58 @@ export function assertSupabaseSeparation(env: EnvLike = process.env): string {
  * configuration can be wrong — or copied wholesale from another
  * environment. The platform's own identity is the independent witness.
  *
- * Mapping (docs/DEPLOY.md), Vercel system variables:
- *   VERCEL_ENV=production              -> may run DEALSPRO_ENV=production only
- *   VERCEL_ENV=preview (incl. main -> staging.hellodrop.ai)
- *                                      -> may run DEALSPRO_ENV=staging only
- *   VERCEL_ENV=development (vercel dev)-> staging only
- *   VERCEL_TARGET_ENV, when present, must agree with VERCEL_ENV; a custom
- *     environment named "staging" is staging, any other custom name is
- *     unknown and refused.
- *   no Vercel identity at all          -> local development
- * Unknown, malformed or contradictory identity is refused.
+ * LOCAL is an AFFIRMATIVE boundary, never an inference from absence:
+ * local only when NODE_ENV is exactly "development" AND no Vercel signal
+ * is present. Absence of identity is never proof of local development.
+ *   - any Vercel signal present            -> hosted: identity must be complete
+ *   - no signal, NODE_ENV !== "development"-> refused (hosted/unknown)
+ *   - no signal, NODE_ENV === "development"-> local (all other guards still apply)
+ *
+ * Hosted requires VERCEL exactly "1" plus VERCEL_ENV and VERCEL_TARGET_ENV
+ * forming one of the permitted combinations (docs/DEPLOY.md):
+ *   (production, production) -> production
+ *   (preview,    preview)    -> staging
+ *   (development,development)-> staging (never production)
+ * Every other combination, and any missing/empty value, is refused.
  */
 const VERCEL_SIGNALS = [
   "VERCEL", "VERCEL_ENV", "VERCEL_TARGET_ENV", "VERCEL_URL", "VERCEL_REGION",
-  "VERCEL_DEPLOYMENT_ID", "VERCEL_PROJECT_ID", "VERCEL_GIT_COMMIT_SHA", "NOW_REGION",
+  "VERCEL_DEPLOYMENT_ID", "VERCEL_PROJECT_ID", "VERCEL_PROJECT_NAME", "NOW_REGION",
 ] as const;
+
+const PERMITTED_IDENTITIES: Record<string, Record<string, DealsProEnv>> = {
+  production: { production: "production" },
+  preview: { preview: "staging" },
+  development: { development: "staging" },
+};
 
 export type DeploymentIdentity = { kind: "local" } | { kind: "vercel"; allows: DealsProEnv };
 
-export function resolveDeploymentIdentity(env: EnvLike = process.env): DeploymentIdentity {
-  if (!VERCEL_SIGNALS.some((k) => env[k] !== undefined && env[k] !== "")) return { kind: "local" };
+function hasVercelSignal(env: EnvLike): boolean {
+  const present = (k: string) => env[k] !== undefined && env[k] !== "";
+  return VERCEL_SIGNALS.some(present) || Object.keys(env).some((k) => k.startsWith("VERCEL_GIT_") && present(k));
+}
 
-  const venv = env.VERCEL_ENV;
-  const target = env.VERCEL_TARGET_ENV;
-  let allows: DealsProEnv;
-  if (venv === "production") allows = "production";
-  else if (venv === "preview" || venv === "development") allows = "staging";
-  else {
+export function resolveDeploymentIdentity(env: EnvLike = process.env): DeploymentIdentity {
+  if (!hasVercelSignal(env)) {
+    if (env.NODE_ENV === "development") return { kind: "local" };
     throw new GuardRefusal(
       "deployment",
-      `Vercel deployment identity is unknown (VERCEL_ENV=${JSON.stringify(venv)}); cannot tell which environment this is`,
+      'no Vercel deployment identity and NODE_ENV is not "development"; this is not provably local development, so it is treated as an unidentified hosted deployment',
     );
   }
-  if (target !== undefined && target !== "") {
-    const expected =
-      target === "production" ? "production" : target === "preview" || target === "development" || target === "staging" ? "staging" : null;
-    if (expected === null) {
-      throw new GuardRefusal("deployment", `custom Vercel environment ${JSON.stringify(target)} has no approved mapping`);
-    }
-    if (expected !== allows) {
-      throw new GuardRefusal("deployment", "VERCEL_ENV and VERCEL_TARGET_ENV contradict each other");
-    }
+  if (env.VERCEL !== "1") {
+    throw new GuardRefusal("deployment", 'VERCEL must be exactly "1" on a hosted deployment');
+  }
+  const venv = env.VERCEL_ENV;
+  const target = env.VERCEL_TARGET_ENV;
+  if (venv === undefined || venv === "") throw new GuardRefusal("deployment", "VERCEL_ENV is not set on a hosted deployment");
+  if (target === undefined || target === "") throw new GuardRefusal("deployment", "VERCEL_TARGET_ENV is not set on a hosted deployment");
+  const allows = Object.hasOwn(PERMITTED_IDENTITIES, venv) && Object.hasOwn(PERMITTED_IDENTITIES[venv], target)
+    ? PERMITTED_IDENTITIES[venv][target]
+    : undefined;
+  if (!allows) {
+    throw new GuardRefusal("deployment", "VERCEL_ENV and VERCEL_TARGET_ENV are not a permitted identity combination");
   }
   return { kind: "vercel", allows };
 }

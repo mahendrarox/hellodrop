@@ -10,6 +10,12 @@ async function main(): Promise<void> {
   }
   const expectedEnvironment = process.env.EXPECTED_ENVIRONMENT || undefined;
   const expectedSupabaseRef = process.env.EXPECTED_SUPABASE_REF || undefined;
+  // Release workflows set REQUIRE_EXPECTED_SUPABASE_REF: a missing/empty
+  // independent expectation is red, never silently skipped.
+  if (process.env.REQUIRE_EXPECTED_SUPABASE_REF === "true" && !expectedSupabaseRef) {
+    console.error("SMOKE RED: EXPECTED_SUPABASE_REF is not set (maintain the EXPECTED_*_SUPABASE_REF GitHub repository variables)");
+    process.exit(1);
+  }
   const res = await runSmoke({ baseUrl, expectedCommit, expectedEnvironment, expectedSupabaseRef, fetch: (u) => fetch(u, { cache: "no-store" }) });
   if (res.ok) console.log(`smoke green: ${baseUrl} serves ${expectedCommit}`);
   else {

@@ -2,6 +2,8 @@
  * Post-deploy smoke check (Issue #135). Pure logic: the caller supplies fetch,
  * so the same code is tested offline and run against staging.
  */
+import { LOCAL_DB_IDENTITIES, PROJECT_REF_RE } from "../env/guards";
+
 export const SMOKE_PATHS = ["/", "/studio", "/studio/discover", "/studio/drops"] as const;
 
 export type SmokeResult = { ok: boolean; failures: string[] };
@@ -51,7 +53,13 @@ export function validateDiagnostics(
   const { environment, supabaseRef, paymentMode, messaging } = body;
   const envOk = environment === "staging" || environment === "production";
   if (!envOk) f.push(`environment is ${JSON.stringify(environment ?? null)}; must be exactly staging or production`);
-  if (typeof supabaseRef !== "string" || supabaseRef === "") f.push("supabaseRef is missing or invalid");
+  // Format and environment legality, always: a project ref, or (staging only)
+  // exactly the explicit local identifiers the startup guard can report.
+  const refLegal =
+    typeof supabaseRef === "string" &&
+    (PROJECT_REF_RE.test(supabaseRef) ||
+      (environment === "staging" && (LOCAL_DB_IDENTITIES as readonly string[]).includes(supabaseRef)));
+  if (!refLegal) f.push("supabaseRef is missing, malformed or not legal for this environment");
   if (!["test", "live", "none"].includes(paymentMode as string)) {
     f.push(`paymentMode is ${JSON.stringify(paymentMode ?? null)}; must be test, live or none`);
   } else if (envOk) {

@@ -14,7 +14,11 @@ const PATH_RE = /^\/(test_)?([A-Za-z0-9]+)$/;
 /** Parse an approved payment link, or null when it is not one. */
 export function parsePaymentLink(input: unknown): { mode: PaymentMode; url: URL } | null {
   if (typeof input !== "string" || input === "" || /[\s\\]/.test(input)) return null;
-  if (!/^https:\/\/buy\.stripe\.com(?=[/?#]|$)/.test(input)) return null;
+  const raw = /^https:\/\/buy\.stripe\.com(?=[/?#]|$)([^?#]*)/.exec(input);
+  if (!raw) return null;
+  // Validate the RAW path before WHATWG normalization can fold dot segments
+  // (literal or percent-encoded) into a different path: exactly one segment.
+  if (!PATH_RE.test(raw[1])) return null;
   let url: URL;
   try {
     url = new URL(input);

@@ -13,6 +13,7 @@ import { register } from "../../instrumentation.ts";
 import { GuardRefusal } from "../../lib/env/guards.ts";
 
 const SAFE = {
+  NODE_ENV: "development", // explicit local boundary: no Vercel identity here
   DEALSPRO_ENV: "staging",
   STRIPE_SECRET_KEY: "sk_test_abc",
   NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
