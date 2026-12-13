@@ -2572,6 +2572,21 @@ Direction proposed (customer-first, superseding): HelloDrop is a **Consumer Dema
 - **Feature test:** every feature built must strengthen at least one of **customer demand, purchasing power, or unit economics** — otherwise it does not get built.
 - Immediate mission unchanged: **prove we can repeatedly sell out family-meal Drops profitably.**
 - **Think big. Start narrow. Scale what works.**
+**GUIDING PRINCIPLES (8) + QUALITY STANDARD — LOCKED Dec 13, 2026 (Mahendra):**
+1. Customers first. Always — household trust/value outranks every partner/platform interest.
+2. Own and aggregate consumer demand — households are the asset; DropList/intent is owned distribution.
+3. Suppliers compete on price, quality and reliability — lowest price never auto-wins.
+4. Monetize value created, never consumer access — consumers always free (UC-865).
+5. AI reduces costs, improves decisions, increases purchasing power — closed-loop action, not recommendations alone (UC-895).
+6. Master family meals before expanding categories (UC-896 gate).
+7. Scarcity, not cheapness — exclusive value, never train households to wait for discounts; "Don't sell SHIT."
+8. Think big, start narrow, scale what works — evidence gates every phase; KISS.
+
+**Decision hierarchy (conflicts resolve top-down): Trust > Quality > Value > Supplier sustainability > Profitability.** A profitable deal that breaks trust or quality is rejected; supplier terms must be sustainable (partner can fulfill profitably and rerun) before HelloDrop margin is optimized.
+
+**Quality promise — the Family Test:** every Drop must pass "would we proudly serve this to our own family, at this price, from this supplier, tonight?" If not, it does not publish — regardless of margin, scarcity, or sell-through forecast. Costco-trust standard: curated, limited, consistently excellent value; households trust HelloDrop's selection so they don't have to verify every offer themselves. Trust is earned per Drop and lost in one bad one.
+
+**Quality standard — all 6 conditions required before publish:** (1) Family Test passed by a named human; (2) supplier verified (identity, capacity, reliability/Marshall gates); (3) exact bundle, quantity, price and pickup terms confirmed by supplier; (4) genuine value vs regular price, no fake scarcity/counts/savings; (5) fulfillment + refund/recovery path defined before sale; (6) post-Drop outcome recorded (sell-through, pickup, satisfaction, repeat) feeding Hunter learning. Any condition missing = no publish.
 Direction approval ≠ implementation approval: engines/UCs below remain PROPOSED/gated by evidence (UC-887/889/896); no build, sales motion, or public claim authorized by this lock alone.
 
 **Consumers always free — HARD RULE LOCKED Dec 13, 2026 (Mahendra, §82 UC-865, §79 UC-830):** no platform access charges, memberships, convenience/service/early-access fees, ever. Consumers pay only for products they purchase. All six engines below are business-paid (restaurants, brands, chains, suppliers). Any consumer charge requires explicit founder reversal of the lock.
