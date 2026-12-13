@@ -2476,3 +2476,20 @@ Each phase is separately approved; completing a phase never auto-authorizes the 
 - **UC-834** Subscription willingness validation — NEW, Next. After each Drop, record restaurant value evidence + subscription intent/decline reasons (feeds UC-823 retention); no subscription pitch before value proof.
 
 **Counts after §79:** 5 cases added (UC-830–UC-834; 4 Next / 1 Build later); file now **806 counted cases**, highest UC-834. Now 410 · Next 270 · Build later 126 · Delete 8. PROPOSED pending founder approval.
+
+### §79 extension — per-restaurant monthly, direct mix, $200 value, intro path (Dec 12, 2026)
+
+**Per restaurant / month (illustrative, 4 Drops × 25 bundles × $25, full sell-through):** gross sales $2,500 · restaurant payout $2,125 · processing $103 · influencer $222 (if 100% influencer-sourced) · HelloDrop retention $50 + subscription $200 = **$250/month**. Restaurant payout after subscription $1,925 before food/labor; subscription = 8% of gross Drop sales. Scale (monthly subscription + retention): 10 restaurants $2,500 · 100 $25,000 · 500 $125,000 · 1,000 $250,000 · 5,000 $1,250,000.
+
+**Direct-mix retention:** as repeat/direct/organic share grows, influencer cost per month falls (100% influencer $222 → 50% $111 → 0% $0 illustrative). Freed distribution budget allocation is a founder decision, not locked: options retain as HelloDrop margin, reinvest in retention/reactivation, or share with restaurant. Either way direct repeat customers lower CAC and make subscription easier to justify — retention is where margin is made.
+
+**$200 = AI marketing department:** Hunter weekly Drop plan (what/price/quantity/when, profitability-checked) · Scout market/supply-gap/competitor intelligence · Gravity distribution, retention, reactivation within consent · influencer sourcing, attribution, commission reporting · permanent storefront + Drop pages · demand/feedback analytics · monthly value report (incremental orders, repeat, cross-restaurant). Pitched against hiring/agency cost, delivered continuously, measured on verified outcomes only.
+
+**Intro path:** performance-only first — no subscription, distribution budget only, HelloDrop earns when restaurant earns. Prove incremental orders + repeat behavior with value report, then convert to $200/mo. No subscription pitch before proof (UC-834); conversion, pause, cancel terms explicit before charge.
+
+- **UC-835** Performance-only intro then convert — NEW, Next. Intro Drops commission/distribution-budget only; subscription offered after value report; conversion recorded with evidence shown.
+- **UC-836** Direct-mix economics tracking — NEW, Next. Per-restaurant influencer vs direct/organic/repeat mix, CAC trend, freed distribution budget allocation per agreed terms; FI reporting.
+- **UC-837** Monthly restaurant value report — NEW, Next. Incremental orders/revenue, repeat + cross-restaurant, influencer ROI, demand insights, next Drops recommended — the $200 justification artifact.
+- **UC-838** Subscription retention guardrail — NEW, Next. Renewal risk flagged when value evidence weakens; pause/cancel honored without dark patterns; decline reasons into UC-823/834.
+
+**Counts after §79 extension:** 4 cases added (UC-835–UC-838, all Next); file now **810 counted cases**, highest UC-838. Now 410 · Next 274 · Build later 126 · Delete 8. PROPOSED.
