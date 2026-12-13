@@ -1,3 +1,4 @@
+import { paymentLink } from "./payment-link";
 /**
  * Day-one safety guards. Fail-closed by construction.
  *
@@ -46,7 +47,7 @@ export function resolveEnv(env: EnvLike = process.env): DealsProEnv {
   if (raw === "staging" || raw === "production") return raw;
   throw new GuardRefusal(
     "env",
-    `DEALSPRO_ENV must be exactly "staging" or "production"; got ${JSON.stringify(raw)}`,
+    `DEALSPRO_ENV must be exactly "staging" or "production"`,
   );
 }
 
@@ -137,80 +138,29 @@ export function assertPublishAuthorized(auth: PublishAuthorization): void {
 /** A Supabase project ref: the first label of <ref>.supabase.co. */
 const PROJECT_REF_RE = /^[a-z0-9]{8,}$/;
 
-/** Which variable names the opposite environment's project ref. */
-function oppositeRefVar(target: DealsProEnv): string {
-  return target === "staging"
-    ? "DEALSPRO_PRODUCTION_SUPABASE_REF"
-    : "DEALSPRO_STAGING_SUPABASE_REF";
-}
-
-/**
- * Staging and production must be DIFFERENT Supabase projects, and both
- * must be known.
- *
- * FAIL-CLOSED. An earlier version compared the two refs only when the
- * opposite one happened to be configured:
- *
- *     if (other && other === ref) throw ...
- *
- * which meant a missing opposite ref SKIPPED the check and accepted
- * whatever the current environment pointed at — so staging could point
- * straight at production and pass, purely because nobody had set the
- * production ref. Absence of the comparison is not evidence of
- * separation. Both refs are now required, validated, and compared.
- *
- * Loopback targets are identified as local but are NOT exempt: the
- * opposite ref must still be configured, so a half-configured
- * environment is refused wherever it points.
- */
 export function assertSupabaseSeparation(env: EnvLike = process.env): string {
   const target = resolveEnv(env);
-  const url = env.NEXT_PUBLIC_SUPABASE_URL;
-  if (!url) throw new GuardRefusal("supabase", "NEXT_PUBLIC_SUPABASE_URL is not set");
+  const staging = env.DEALSPRO_STAGING_SUPABASE_REF;
+  const production = env.DEALSPRO_PRODUCTION_SUPABASE_REF;
+  if (!staging || !production || !PROJECT_REF_RE.test(staging) ||
+      !PROJECT_REF_RE.test(production) || staging === production) {
+    throw new GuardRefusal("supabase", "Both distinct Supabase project references are required");
+  }
+  const raw = env.NEXT_PUBLIC_SUPABASE_URL;
+  const expected = target === "production" ? production : staging;
+  if (raw === "https://" + expected + ".supabase.co" || raw === "https://" + expected + ".supabase.co/") return expected;
+  if (target === "staging" && raw && /^https?:\/\/(localhost|127\.0\.0\.1)(?::[0-9]+)?\/?$/.test(raw)) {
+    try { return "local:" + new URL(raw).hostname; } catch { /* refuse below */ }
+  }
+  throw new GuardRefusal("supabase", "Database origin does not match this environment");
+}
 
-  // The opposite environment's project must be named, whatever this one
-  // turns out to be. Checked before parsing, so a missing ref is refused
-  // even for a loopback target.
-  const otherVar = oppositeRefVar(target);
-  const other = env[otherVar];
-  if (!other) {
-    throw new GuardRefusal(
-      "supabase",
-      `${otherVar} is not set — separation cannot be proven, so it is not assumed`,
-    );
+export function assertCheckout(env: EnvLike, target: DealsProEnv) {
+  const marker = env.NEXT_PUBLIC_DEALSPRO_ENV;
+  const url = env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL;
+  if ((marker !== undefined && marker !== target) || (url && !paymentLink(url, marker))) {
+    throw new GuardRefusal("checkout", "Payment destination or public environment is invalid");
   }
-  if (!PROJECT_REF_RE.test(other)) {
-    throw new GuardRefusal(
-      "supabase",
-      `${otherVar}=${JSON.stringify(other)} is not a valid Supabase project ref`,
-    );
-  }
-
-  let host: string;
-  try {
-    host = new URL(url).hostname.toLowerCase();
-  } catch {
-    throw new GuardRefusal("supabase", `NEXT_PUBLIC_SUPABASE_URL is not a URL: ${url}`);
-  }
-
-  const labels = host.split(".");
-  const ref =
-    labels.length >= 3 && labels.slice(1).join(".") === "supabase.co" ? labels[0] : null;
-
-  if (!ref) {
-    if (host === "127.0.0.1" || host === "localhost") return `local:${host}`;
-    throw new GuardRefusal("supabase", `cannot identify a Supabase project from host ${host}`);
-  }
-  if (!PROJECT_REF_RE.test(ref)) {
-    throw new GuardRefusal("supabase", `${ref} is not a valid Supabase project ref`);
-  }
-  if (other === ref) {
-    throw new GuardRefusal(
-      "supabase",
-      `${target} points at project ${ref}, which is also the other environment's project`,
-    );
-  }
-  return ref;
 }
 
 /* ── Startup ──────────────────────────────────────────────────────── */
@@ -223,6 +173,7 @@ export function assertStartupSafety(env: EnvLike = process.env): {
 } {
   const environment = resolveEnv(env);
   assertStripeKeyMode(env);
+  assertCheckout(env, environment);
   const supabaseRef = assertSupabaseSeparation(env);
   return { environment, supabaseRef, smsLive: smsIsLive(env) };
 }

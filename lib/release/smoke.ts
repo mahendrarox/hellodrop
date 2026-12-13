@@ -10,6 +10,8 @@ type FetchLike = (url: string) => Promise<{ status: number; ok: boolean; json():
 export async function runSmoke(opts: {
   baseUrl: string;
   expectedCommit: string;
+  expectedEnvironment?: string;
+  expectedSupabaseRef?: string;
   fetch: FetchLike;
 }): Promise<SmokeResult> {
   const base = opts.baseUrl.replace(/\/+$/, "");
@@ -24,11 +26,25 @@ export async function runSmoke(opts: {
   }
   try {
     const r = await opts.fetch(base + "/api/version");
-    const body = (await r.json()) as { commit?: string | null };
+    const body = (await r.json()) as Record<string, unknown>;
     if (!r.ok) failures.push(`/api/version returned HTTP ${r.status}`);
     else if (!opts.expectedCommit) failures.push("expected commit (main HEAD) not provided");
     else if (body.commit !== opts.expectedCommit)
-      failures.push(`deployed commit ${body.commit ?? "unknown"} is not main HEAD ${opts.expectedCommit}`);
+      failures.push("deployed commit is not main HEAD");
+    const target = opts.expectedEnvironment;
+    if (target !== undefined || "paymentMode" in body) {
+      const actual = body.environment;
+      if ((actual !== "production" && actual !== "staging") || (target !== undefined && target !== actual))
+        failures.push("environment mismatch");
+      if (body.paymentMode !== "off" && body.paymentMode !== (actual === "production" ? "live" : "test"))
+        failures.push("invalid checkout mode");
+      if (body.messaging !== "off" && !(actual === "staging" && body.messaging === "live"))
+        failures.push("invalid messaging mode");
+      if (typeof body.supabaseRef !== "string" || !/^[a-z0-9]{8,}$/.test(body.supabaseRef))
+        failures.push("invalid hosted database");
+    }
+    if (opts.expectedSupabaseRef !== undefined && (!opts.expectedSupabaseRef || body.supabaseRef !== opts.expectedSupabaseRef))
+      failures.push("database mismatch");
   } catch (e) {
     failures.push(`/api/version unreachable: ${(e as Error).message}`);
   }

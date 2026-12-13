@@ -8,7 +8,9 @@ async function main(): Promise<void> {
     console.error("STAGING_URL is not set");
     process.exit(1);
   }
-  const res = await runSmoke({ baseUrl, expectedCommit, fetch: (u) => fetch(u, { cache: "no-store" }) });
+  const res = await runSmoke({ baseUrl, expectedCommit, expectedEnvironment: process.env.EXPECTED_ENVIRONMENT,
+    expectedSupabaseRef: process.env.EXPECTED_SUPABASE_REF,
+    fetch: (u) => fetch(u, { cache: "no-store", redirect: "error" }) });
   if (res.ok) console.log(`smoke green: ${baseUrl} serves ${expectedCommit}`);
   else {
     for (const f of res.failures) console.error(`SMOKE RED: ${f}`);

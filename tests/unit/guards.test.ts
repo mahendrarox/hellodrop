@@ -21,6 +21,7 @@ const stagingEnv = (over: Record<string, string | undefined> = {}) => ({
   DEALSPRO_ENV: "staging",
   STRIPE_SECRET_KEY: "sk_test_abc",
   NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
+  DEALSPRO_STAGING_SUPABASE_REF: "stagingprojectref",
   DEALSPRO_PRODUCTION_SUPABASE_REF: "prodprojectrefxx",
   ...over,
 });
@@ -145,6 +146,7 @@ describe("supabase project separation", () => {
     assert.equal(assertSupabaseSeparation({
       DEALSPRO_ENV: "staging",
       NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
+      DEALSPRO_STAGING_SUPABASE_REF: "stagingprojectref",
       DEALSPRO_PRODUCTION_SUPABASE_REF: "prodprojectrefxx",
     }), "local:127.0.0.1"));
   test("an unidentifiable host is refused", () =>

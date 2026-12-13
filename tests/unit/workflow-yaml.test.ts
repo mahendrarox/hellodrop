@@ -106,3 +106,19 @@ test("[#164 RD-08] triggers and Implement job permissions are unchanged", () => 
   assert.deepEqual(d.on.issues, { types: ["labeled"] });
   assert.deepEqual(job().permissions, { contents: "write", "pull-requests": "read", issues: "write", "id-token": "write" });
 });
+
+test("[#208 RD-09] manual founder gate, staging first, both production domains after promotion", () => {
+  const flow = load("promote-production.yml");
+  assert.deepEqual(Object.keys(flow.on), ["workflow_dispatch"]);
+  const job = flow.jobs.promote;
+  assert.equal(job.steps[0].name, "Founder-only check");
+  assert.equal(job.env.EXPECTED_ENVIRONMENT, "staging");
+  const smoke = job.steps.findIndex((s: Step) => s.run?.includes("scripts/smoke.ts"));
+  const promote = job.steps.findIndex((s: Step) => s.run?.includes("vercel promote"));
+  assert.ok(smoke > 0 && promote > smoke);
+  const verify = job.steps[promote + 1];
+  assert.equal(verify.env.EXPECTED_ENVIRONMENT, "production");
+  assert.ok(verify.run.includes("for host in https://www.hellodrop.ai https://studio.hellodrop.ai; do"));
+  assert.ok(verify.run.includes('STAGING_URL="$host" node --import tsx scripts/smoke.ts || failed=1'));
+  assert.ok(verify.run.includes('if [ "$failed" = 0 ]; then exit 0; fi'));
+});

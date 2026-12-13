@@ -14,6 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
+      EXPECTED_ENVIRONMENT: staging
+      EXPECTED_SUPABASE_REF: ${{ vars.DEALSPRO_STAGING_SUPABASE_REF }}
       STAGING_URL: ${{ vars.STAGING_URL || 'https://staging.hellodrop.ai' }}
     steps:
       # Founder-only gate. Runs FIRST, before checkout, npm or any secret is
@@ -72,10 +74,15 @@ jobs:
       # production until it serves main HEAD; otherwise fail loudly.
       - name: Verify production serves main HEAD after promotion
         env:
-          STAGING_URL: ${{ vars.PRODUCTION_URL || 'https://studio.hellodrop.ai' }}
+          EXPECTED_ENVIRONMENT: production
+          EXPECTED_SUPABASE_REF: ${{ vars.DEALSPRO_PRODUCTION_SUPABASE_REF }}
         run: |
           for i in $(seq 1 30); do
-            if node --import tsx scripts/smoke.ts; then exit 0; fi
+            failed=0
+            for host in https://www.hellodrop.ai https://studio.hellodrop.ai; do
+              STAGING_URL="$host" node --import tsx scripts/smoke.ts || failed=1
+            done
+            if [ "$failed" = 0 ]; then exit 0; fi
             echo "production not serving ${EXPECTED_COMMIT} yet (attempt $i)"; sleep 20
           done
           exit 1

@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
+      EXPECTED_ENVIRONMENT: staging
+      EXPECTED_SUPABASE_REF: ${{ vars.DEALSPRO_STAGING_SUPABASE_REF }}
       STAGING_URL: ${{ vars.STAGING_URL || 'https://staging.hellodrop.ai' }}
     steps:
       - uses: actions/checkout@v4
