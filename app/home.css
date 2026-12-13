@@ -107,7 +107,7 @@
 .hd-wordmark-drop{color:#F93A25}
 .hd-cta{background:#F93A25;color:#fff;padding:10px 20px;font-size:13px;font-weight:700;letter-spacing:.03em;line-height:24px;border-radius:12px;text-decoration:none;white-space:nowrap;transition:background .3s ease}
 .hd-cta:hover{background:#E0311F}
-.hd-site header[data-scrolled="true"]{background:rgba(255,255,255,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid #E4E4E7;box-shadow:none}
+.hd-site header[data-scrolled="true"]{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-bottom:1px solid #E4E4E7;box-shadow:none}
 .hd-site header[data-scrolled="true"] .hd-logo-icon{width:40px;height:40px}
 .hd-site header[data-scrolled="true"] .hd-wordmark{font-size:19px}
 .hd-site header[data-scrolled="true"] .hd-wordmark-hello{color:#18181B}
