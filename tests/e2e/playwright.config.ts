@@ -66,6 +66,8 @@ export default defineConfig({
       STRIPE_SECRET_KEY: "sk_test_e2e_placeholder",
       NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
       DEALSPRO_PRODUCTION_SUPABASE_REF: "productionprojref",
+      DEALSPRO_STAGING_SUPABASE_REF: "stagingprojectref",
+      NEXT_PUBLIC_DEALSPRO_ENV: "staging",
     },
   },
 });
