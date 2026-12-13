@@ -37,7 +37,7 @@ export default defineConfig({
     ["list"],
     ["json", { outputFile: resolve(RESULTS_DIR, "results.json") }],
     ...(process.env.CI
-      ? [["html", { open: "never", outputFolder: REPORT_DIR }] as const]
+      ? [["html", { open: "never", outputFolder: REPORT_DIR }] as const, ["github"] as const]
       : []),
   ],
   timeout: 30_000,
