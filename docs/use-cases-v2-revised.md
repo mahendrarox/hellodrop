@@ -2295,3 +2295,104 @@ Read tools return structured, schema-validated results with provenance (source, 
 
 **Founder decisions required:** approve §75 as written or amend · when to expose MCP beyond Studio/Hunter (second AI application trigger) · external MCP allowlist policy · scope set for restaurant/creator callers · cost budgets (UC-793). **Counts after §75:** 8 cases added (UC-789–UC-796, all Next), 0 dropped; file now **768 counted cases**, highest ID UC-796. Now 406 · Next 239 · Build later 123 · Delete 8 = 776 ID slots (768 counted + 8 retired; reserved gaps unchanged).
 
+
+### Enterprise detail (Dec 12, 2026, same-day append; PROPOSED, counts unchanged)
+
+**Components + endpoint (PROPOSED).** One remote MCP endpoint — proposed `https://mcp.hellodrop.ai/mcp` (Streamable HTTP transport; staging equivalent on the staging domain) — behind the platform edge. Components, in request order: **(1) Edge/gateway** (TLS, WAF, rate limiting, request IDs) → **(2) Authorization server** (OAuth-style delegated access, scoped expiring tokens, revocation; UC-791) → **(3) HelloDrop MCP server** (tool/resource/prompt registry, schema validation, tool-version routing) → **(4) Policy engine** (scope check, tenant/restaurant isolation, read vs draft/record class enforcement, never-delegate denial UC-792) → **(5) Business service layer** (deterministic domain services shared with Studio; the only path to data) → **(6) Data plane** (Supabase/Postgres with row-level security as defense-in-depth, object storage for menus/media, queue + workers for Scout discovery jobs, event outbox for outcome/attribution feedback) → **(7) Cross-cutting** (append-only audit log UC-793, cost metering, tracing/metrics, secrets management). No MCP client, model, or external agent ever connects to Supabase, Stripe, or Twilio directly (UC-560/561).
+
+**Tool modules A–F (canonical prefixed names; §75 catalog names are the short forms).** Tools are grouped into six modules with a namespace prefix so ownership, scopes, and versioning are unambiguous as the catalog grows:
+
+| Module | Prefix | Owns | Initial tools |
+|---|---|---|---|
+| A. Customer Intelligence | `ci_` | Demand signals, unmet demand (UC-779) | `ci_get_demand` (= `get_customer_demand`), `ci_get_unmet_demand` (= `get_unmet_demand`) |
+| B. Restaurant Intelligence | `ri_` | RI profiles, approved menus (§73) | `ri_search_restaurants`, `ri_get_restaurant_intelligence`, `ri_get_approved_menu` |
+| C. Drop Intelligence | `di_` | Drop history, economics, drafts, predictions, outcomes (§65/§67) | `di_get_drop_history`, `di_evaluate_drop_economics`, `di_create_drop_draft`, `di_record_prediction`, `di_get_drop_outcomes` |
+| D. Influencer Intelligence | `ii_` | Creator performance, attribution reads (§70) | `ii_get_influencer_performance` |
+| E. Scout Discovery | `scout_` | Background discovery jobs (§71/UC-777/780) | `scout_discover_restaurants` |
+| F. Operator / Gravity | `ops_` | Opportunity queue + distribution reads (UC-785/786/788) | Reserved — no initial tool; future `ops_get_opportunities`, `ops_get_distribution_status` are PROPOSED names only, added only under UC-790 catalog discipline |
+
+Module boundaries mirror data ownership (UC-787): a module reads its own domain through its service and other domains only through their published contracts; no module writes another module's records except draft/record-class writes explicitly listed above.
+
+**Sequence — opportunity request (illustrative, Prosper/Frisco next Friday).**
+
+```text
+Operator/Hunter (or authorized Claude/ChatGPT)
+  │ 1. Authenticate (delegated token, scopes: ci:read ri:read di:read ii:read di:draft)
+  ▼
+MCP endpoint ──► policy check (scope + isolation + class) ──► audit (agent actor, on-behalf-of human)
+  │ 2. ci_get_demand(market, window)            ──► aggregated demand + sample size + confidence
+  │ 3. ci_get_unmet_demand(market)              ──► gaps with no fulfiller
+  │ 4. ri_search_restaurants(market, cuisine)   ──► candidate RI profiles (verification state shown)
+  │ 5. scout_discover_restaurants(brief)        ──► ONLY if RI lacks candidates; job ID, budget-capped
+  │ 6. ri_get_approved_menu(restaurant)         ──► owner-confirmed menu version or labelled unverified
+  │ 7. di_get_drop_history(filters)             ──► outcomes + prediction error (§65)
+  │ 8. ii_get_influencer_performance(market)    ──► attributed conversion/CAC (§70)
+  │ 9. di_evaluate_drop_economics(bundle,…)     ──► projected splits + break-even, assumptions labelled
+  │10. di_create_drop_draft(…) + di_record_prediction(…)   [draft/record class only]
+  ▼
+Drafts land in Marshall queue ──► restaurant confirmation ──► founder publish authorization
+  ──► Gravity distribution ──► Claim (deterministic) ──► outcomes ──► learning loop
+```
+
+Every step is independently authorized and audited; a failure mid-sequence leaves at most labelled drafts/records — never a published Drop, a sent message, or a money movement.
+
+**Example contract — `ci_get_demand` (schema shape, PROPOSED).**
+
+```jsonc
+// Input
+{
+  "market_id": "prosper-tx",              // required, enabled market (UC-776)
+  "neighborhood": "string?",              // optional sub-market filter
+  "cuisine_tags": ["andhra", "biryani"],  // optional
+  "window": { "start": "ISO-8601", "end": "ISO-8601" },  // required, bounded range
+  "price_band_usd": { "min": 25, "max": 45 },            // optional
+  "fulfillment": "pickup | dine_in | any",                // optional
+  "min_sample_size": 20                   // privacy/quality floor; server may raise, never lower
+}
+// Output
+{
+  "demand_signals": [{
+    "cuisine_tag": "biryani", "neighborhood": "…", "price_band_usd": {"min":30,"max":45},
+    "signal_count": 186, "signal_types": {"follow": 90, "request_again": 61, "nomination": 35},
+    "confidence": "low | medium | high", "is_measured_demand": false,
+    "provenance": {"sources": ["ci_signals"], "captured_through": "ISO-8601"}
+  }],
+  "sample_size": 186, "suppressed_cells": 2,   // cells below privacy minimum are suppressed, counted, never returned
+  "freshness": {"computed_at": "ISO-8601", "stale_after": "ISO-8601"},
+  "warnings": ["small-n: treat as hypothesis"]  // UC-779 labelling travels with the data
+}
+// Errors: unauthorized_scope · market_not_enabled · window_too_large · rate_limited · budget_exhausted
+```
+
+Contract rules for every tool (UC-790): strict schema validation both directions, unknown fields rejected, bounded result sizes with pagination, idempotency keys on draft/record writes, structured error codes with plain reasons, and provenance/freshness/confidence/sample-size on every intelligence output. No per-phone or per-customer record is ever returned by `ci_` tools — aggregates above the privacy minimum only (UC-723/743).
+
+**LLM placement.** The LLM sits **outside** the deterministic perimeter, in exactly three places: (a) inside Hunter (HelloDrop's agent, calling services/MCP as a client), (b) inside an authorized external application (Claude/ChatGPT) calling the MCP endpoint, and (c) behind HelloDrop's AI gateway (UC-675) for extraction/ranking/drafting tasks invoked by services. The LLM never sits inside the business service layer, never holds database/payment credentials, and never decides money/truth outcomes (UC-676/792). Prompts are configuration, not business logic (UC-794); every model output that reaches a record passes schema validation + provenance stamping.
+
+**Access matrix + scopes (PROPOSED).** Scopes are per module + class: `ci:read`, `ri:read`, `di:read`, `ii:read`, `ops:read`, `di:draft` (create draft), `di:predict` (record prediction), `scout:discover` (commission research job, budget-capped). There is deliberately **no** scope for publish/confirm/inventory/payment/QR/refund/payout/commission — those capabilities do not exist in the toolset at any privilege level (UC-792).
+
+| Principal | ci:read | ri:read | di:read | ii:read | di:draft / di:predict | scout:discover | Isolation |
+|---|---|---|---|---|---|---|---|
+| Founder/operator (human, Studio or delegated app) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | All markets; still no never-delegate tools |
+| Hunter service identity | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ (budget-capped) | Acts on behalf of operator; every action attributable |
+| Restaurant owner/staff | own-market aggregates only | own restaurant only | own Drops only | own campaigns only | propose draft for own restaurant only | — | Single-restaurant tenant (UC-791) |
+| Creator/influencer | — | public profile fields only | own attributed Drops only | own performance only | — | — | Own earnings only (§70 UC-769) |
+| Authorized external AI app | only scopes the delegating human granted | same | same | same | only if granted | only if granted | Inherits delegator's isolation; token expiring/revocable |
+| Public assistant channel (later phase) | — | public Drops/restaurants only | public Drop facts only | — | — | — | No private intelligence; deep-link checkout (§49 as reconciled) |
+
+**Audit — agent vs human (extends UC-793).** Every call records: `actor_type` (`human` | `agent` | `service`), `actor_id`, `on_behalf_of` (the human principal for delegated/agent calls — an agent action with no accountable human is rejected for write-class tools), acting application + model identifier/version where known, session/correlation ID, tool + version, scopes presented and used, isolation context (market/restaurant/creator), input hash + PII-minimized inputs, result summary, cost units, and — for anything entering the human workflow — the downstream approval IDs (Marshall, restaurant confirmation, founder authorization) once they exist. Human decisions and agent proposals are distinguishable in every report: the audit trail must always answer "who proposed this, who approved this" separately.
+
+**Learning loop over MCP.** Predictions recorded via `di_record_prediction` are immutable (UC-741); outcomes return via `di_get_drop_outcomes` and the §65 record; prediction error, acceptance, and attribution feed UC-742/745 scoring and RI/CI/II updates (§73). MCP is the transport, not the learner: learning state lives in HelloDrop's records, so swapping the model or client loses nothing. Eval re-runs (UC-679) gate any model/framework change before it touches draft-class tools.
+
+**Stack — modular monolith first (PROPOSED).** One deployable codebase, strict module boundaries (modules A–F + Marshall/Gravity/Claim services), one Postgres database with per-module schema ownership, in-process service calls internally, MCP as an adapter at the edge. No microservices until a measured scaling or isolation need exists; module boundaries are drawn so a module can be extracted later without changing tool contracts. Background work (Scout jobs, outcome finalization, reconciliation) runs as queue workers in the same codebase. Deterministic services are plain typed code; model calls go through the UC-675 gateway only.
+
+**Repo target (PROPOSED, no build authorized).** Same repo `mahendrarox/hellodrop`, target layout: `apps/studio` (operator UI), `apps/web` (customer marketplace), `apps/mcp` (MCP server adapter — thin, no business logic), `packages/domain` (business services, modules A–F + gates), `packages/contracts` (versioned tool/API schemas, single source for MCP + Studio + tests), `packages/db` (migrations, RLS policies). Current repo structure migrates incrementally when a phase below is approved; this section authorizes no restructuring by itself.
+
+**Phases.**
+- **Phase 0 — services first (now):** deterministic business services + outcome/attribution capture for Drop #1; MCP-ready contracts drafted in `packages/contracts` shape only. No MCP endpoint.
+- **Phase 1 — first five read-only tools, internal only:** `ri_search_restaurants`, `ri_get_restaurant_intelligence`, `ri_get_approved_menu`, `ci_get_demand`, `di_get_drop_history` — operator/Hunter identity only, full audit, isolation probes passing. Read-only means zero write risk while auth/audit/cost plumbing is proven.
+- **Phase 2 — remaining reads + draft/record writes:** `ci_get_unmet_demand`, `ii_get_influencer_performance`, `di_evaluate_drop_economics`, `di_get_drop_outcomes`, then `di_create_drop_draft`, `di_record_prediction`, `scout_discover_restaurants` (budget-capped). Drafts enter Marshall unchanged (UC-795).
+- **Phase 3 — authorized external applications:** delegated access for Claude/ChatGPT-class clients under operator-granted scopes; external MCP consumption allowlist (UC-794).
+- **Phase 4 — public assistant channel (later, separate decision):** consumer-facing discovery via public assistants — public Drop/restaurant facts only, deep-link into deterministic checkout, no private intelligence, no execute-form claim/cancel (§49 reconciliation, UC-792). Opens only on an explicit founder decision (the §49 MCP-open question), with its own scope set and abuse controls.
+
+Each phase is separately approved; completing a phase never auto-authorizes the next, and no phase adds a never-delegate capability.
+
