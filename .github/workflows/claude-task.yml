@@ -793,8 +793,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           EXPECTED_BRANCH: ${{ steps.preflight.outputs.expected_branch }}
+          ISSUE_NUMBER: ${{ steps.preflight.outputs.issue_number }}
         run: |
           set -uo pipefail
+          # The Issue body, for the RD-evidence check inside the gate below.
+          # Fetched here because the gate runs the branch's code with no
+          # credential. It is data for the criteria list, never evaluated.
+          mkdir -p "${RUNNER_TEMP}/evidence"
+          gh issue view "$ISSUE_NUMBER" --repo "$REPO" --json body --jq .body > "${RUNNER_TEMP}/evidence/issue-body.md" 2>/dev/null || rm -f "${RUNNER_TEMP}/evidence/issue-body.md"
           if [ -n "${EXPECTED_BRANCH:-}" ] && gh api "repos/${REPO}/branches/${EXPECTED_BRANCH}" >/dev/null 2>&1; then
             echo "found=true" >> "$GITHUB_OUTPUT"
           else
@@ -824,6 +830,9 @@ jobs:
         if: steps.claim.outputs.claimed == 'true'
         env:
           BRANCH_FOUND: ${{ steps.branch.outputs.found }}
+          # The RUNNING issue (a repair issue's own number, not the
+          # originating issue's): the RD tags are checked against this one.
+          ISSUE_NUMBER: ${{ steps.preflight.outputs.issue_number }}
           CI: "true"
           # The gate runs the branch's code with no credential in reach.
           GH_TOKEN: ""
@@ -891,6 +900,29 @@ jobs:
             cp -f test-reports/unit-junit.xml "${RUNNER_TEMP}/evidence/unit-junit.xml"
             if [ -f playwright-results/results.json ]; then
               cp -f playwright-results/results.json "${RUNNER_TEMP}/evidence/pw-results.json"
+            fi
+            # RD-EVIDENCE CHECK, while Claude's work can still be repaired:
+            # every RD criterion of the running issue needs a passing test
+            # tagged [#<issue> RD-NN]. The same script the publish job runs,
+            # so a failure here is the failure publish would have hit.
+            if [ -n "${ISSUE_NUMBER:-}" ]; then
+              rd_body="${RUNNER_TEMP}/evidence/issue-body.md"
+              if [ ! -s "$rd_body" ]; then
+                echo "The Issue body could not be read, so the RD-evidence check cannot run." | tee -a "$LOG"
+                echo "validation=failed" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              rd_args=(--issue "$ISSUE_NUMBER" --body "$rd_body" --junit test-reports/unit-junit.xml)
+              if [ -f playwright-results/results.json ]; then
+                rd_args+=(--pw-json playwright-results/results.json)
+              fi
+              if ! rd_table="$(node scripts/rd-evidence.mjs "${rd_args[@]}" 2>&1)"; then
+                echo "$rd_table" | tee -a "$LOG"
+                echo "::error::RD-evidence check failed in the pre-PR gate: not every RD criterion has a passing test tagged [#${ISSUE_NUMBER} RD-NN]. See the table above for the criterion with no test."
+                echo "validation=failed" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              echo "$rd_table" >> "$LOG"
             fi
             # The SHA is emitted ONLY here, on the path where the gate passed.
             echo "validated_sha=${validated_sha}" >> "$GITHUB_OUTPUT"
