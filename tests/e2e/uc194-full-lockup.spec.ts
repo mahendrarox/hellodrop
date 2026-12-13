@@ -30,8 +30,8 @@ test("[#194 RD-02] the lockup is vector SVG with no img or data:image and a tran
   expect(await page.content()).not.toContain("data:image");
   await expect(page.getByTestId("logo-lockup")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(link(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  // #198: the banner is now a dark translucent sticky header (was transparent); the logo itself stays transparent.
-  await expect(page.getByRole("banner")).toHaveCSS("background-color", "rgba(16, 16, 18, 0.72)");
+  // #198: the banner is now a transparent at top (#202); the logo itself stays transparent.
+  await expect(page.getByRole("banner")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(page.getByRole("banner").locator("xpath=..")).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });
 
@@ -44,7 +44,7 @@ test("[#194 RD-03] bubble fill is #F93A25 and the lettering is #fff", async ({ p
   }
 });
 
-test("[#194 RD-04] at 390px and 1440px the lockup is visible, within 60-160px wide, with no overflow", async ({ page }) => {
+test("[#194 RD-04] at 390px and 1440px the lockup is visible, within 54-160px wide (floor lowered by #202: mobile logo is 52px+ tall), with no overflow", async ({ page }) => {
   for (const [width, height] of [[390, 800], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await page.goto("/");
@@ -52,7 +52,7 @@ test("[#194 RD-04] at 390px and 1440px the lockup is visible, within 60-160px wi
     const lockup = page.getByTestId("logo-lockup");
     await expect(lockup).toBeVisible();
     const box = (await lockup.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(60);
+    expect(box.width).toBeGreaterThanOrEqual(54);
     expect(box.width).toBeLessThanOrEqual(160);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);
