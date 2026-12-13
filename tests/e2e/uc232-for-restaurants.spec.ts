@@ -12,6 +12,8 @@ test("[#232 RD-01] for-restaurants renders H1 pitch steps CTAs no fake claims", 
     .toHaveAttribute("href", "/d/fuzzys-taco-shop-drop-1");
   await expect(page.getByTestId("for-restaurants").getByRole("link", { name: "See a restaurant storefront", exact: true }))
     .toHaveAttribute("href", "/r/fuzzys-taco-shop");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Release calendar", exact: true }))
+    .toHaveAttribute("href", "/#release-calendar");
   const text = await page.locator("body").innerText();
   expect(text).not.toContain("DropList");
   expect(text).not.toContain("First Access");
