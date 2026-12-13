@@ -9,7 +9,8 @@ export default {
       { source: "/studio/confirm", destination: "/confirm", permanent: true },
     ];
   },
-  // `/d/:id` is served by the static shell at /d (see app/d/page.tsx): no per-request server function.
+  // `/d/:id` rewrites to the Studio preview shell at /d; the static segment
+  // app/d/fuzzys-taco-shop-drop-1 (Issue #226) wins for Drop #1 (afterFiles).
   async rewrites() {
     return [{ source: "/d/:id", destination: "/d" }];
   },
