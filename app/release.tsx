@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { attributePaymentUrl, hostMatchesEnv, paymentLinkFor } from "../lib/env/payment-link";
 
 
 // LAUNCH SCAFFOLDING (Drop #1 only): the restaurant, price, cap and end time below are
@@ -13,27 +14,15 @@ const first = {
   end: Date.parse("2026-12-17T20:00:00-06:00"),
 };
 
-function paymentLink(input?: string) {
-  if (!input || !/^https:\/\/[^/\\\s?#]/i.test(input) || /[\s\\]/.test(input)) return null;
-  try {
-    const url = new URL(input);
-    return url.protocol === "https:" && !url.username && !url.password ? input : null;
-  } catch { return null; }
+/** Attribute (§70) a payment link that is approved for this environment AND this host; null disables checkout. */
+export function checkoutHref(url: string | undefined, env: string | undefined, host: string | undefined) {
+  if (!hostMatchesEnv(host, env)) return null;
+  const link = paymentLinkFor(url, env);
+  return link ? attributePaymentUrl(link) : null;
 }
 
-const ATTRIBUTION = "client_reference_id=hellodrop-site";
-
-/** Append site attribution (§70) to a validated payment URL, keeping origin, path and existing parameters exactly. */
-export function attributedLink(href: string) {
-  const hash = href.indexOf("#");
-  const base = hash < 0 ? href : href.slice(0, hash);
-  const tail = hash < 0 ? "" : href.slice(hash);
-  const sep = !base.includes("?") ? "?" : /[?&]$/.test(base) ? "" : "&";
-  return `${base}${sep}${ATTRIBUTION}${tail}`;
-}
-
-export function Release({ offer = first, url, now, mobile, barShown = true }: {
-  offer?: typeof first | null; url?: string; now: number; mobile: boolean;
+export function Release({ offer = first, url, env, host, now, mobile, barShown = true }: {
+  offer?: typeof first | null; url?: string; env?: string; host?: string; now: number; mobile: boolean;
   /** The sticky bar appears only once the card's own claim row has scrolled past (never duplicates it at rest). */
   barShown?: boolean;
 }) {
@@ -42,9 +31,9 @@ export function Release({ offer = first, url, now, mobile, barShown = true }: {
     <p data-testid="calendar-placeholder">Drops will appear here when a restaurant release is live. Nothing is listed until it's real.</p>
   </div>;
   const ended = now >= offer.end;
-  const href = paymentLink(url);
+  const href = checkoutHref(url, env, host);
   const action = href
-    ? <a className="hd-action" target="_blank" rel="noopener noreferrer" href={attributedLink(href)}>Claim this Drop — {offer.price}</a>
+    ? <a className="hd-action" target="_blank" rel="noopener noreferrer" href={href}>Claim this Drop — {offer.price}</a>
     : <button className="hd-action" disabled>Opening soon</button>;
   return <>
     <article className="hd-ticket" data-testid="featured">
@@ -103,5 +92,6 @@ export function Calendar({ serverNow = 0 }: { serverNow?: number }) {
     };
   }, []);
   return <div ref={box}><Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false} barShown={past}
-    url={clock ? process.env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL : undefined} /></div>;
+    url={clock ? process.env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL : undefined}
+    env={process.env.NEXT_PUBLIC_DEALSPRO_ENV} host={clock ? location.hostname : undefined} /></div>;
 }
