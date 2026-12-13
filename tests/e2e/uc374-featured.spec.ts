@@ -144,8 +144,8 @@ test("[#186 RD-17] palette and contrast",async({page})=>{
 test("[#186 RD-18] keyboard access including live claim",async({page})=>{
   await open(page); await fixture(page,link);
   const links=page.locator("a[href],button:enabled");
-  await expect(links).toHaveCount(6);
-  for(let i=0;i<6;i++){
+  await expect(links).toHaveCount(4); // #205: no nav tabs (home, CTA, card claim, sticky claim)
+  for(let i=0;i<4;i++){
     await page.keyboard.press("Tab");
     const el=links.nth(i);
     await expect(el).toBeFocused();

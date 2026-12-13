@@ -2,7 +2,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 const header = (p: Page) => p.getByRole("banner");
-const link = (p: Page) => header(p).getByRole("link", { name: "How Drops Work" });
+const link = (p: Page) => header(p).getByTestId("logo-hello");
 const rgb = (s: string) => s.match(/[\d.]+/g)!.map(Number);
 async function scrollTo(p: Page, y: number) {
   await p.evaluate((n) => window.scrollTo(0, n), y);
@@ -12,13 +12,13 @@ async function scrollTo(p: Page, y: number) {
 const D = { width: 1440, height: 600 };
 const M = { width: 390, height: 800 };
 
-test("[#202 RD-01] desktop top: pinned, non-white bar, light nav text, H1 uncovered", async ({ page }) => {
+test("[#202 RD-01] desktop top: pinned, transparent bar, light Hello, H1 uncovered (#205)", async ({ page }) => {
   await page.setViewportSize(D);
   await page.goto("/");
   await scrollTo(page, 0);
   const b = (await header(page).boundingBox())!;
   expect(Math.abs(b.y)).toBeLessThanOrEqual(1);
-  expect(b.height).toBeLessThanOrEqual(96);
+  expect(b.height).toBe(64);
   const [r, g, bl, a = 1] = rgb(await header(page).evaluate((e) => getComputedStyle(e).backgroundColor));
   expect(a === 0 || Math.max(r, g, bl) < 100).toBe(true);
   const [cr, cg, cb] = rgb(await link(page).evaluate((e) => getComputedStyle(e).color));
@@ -28,20 +28,20 @@ test("[#202 RD-01] desktop top: pinned, non-white bar, light nav text, H1 uncove
   await expect(page.locator("h1").first()).toBeInViewport({ ratio: 1 });
 });
 
-test("[#202 RD-02] desktop scrolled 800px: pinned, white, dark nav, one row with all items", async ({ page }) => {
+test("[#202 RD-02] desktop scrolled 800px: pinned, white .92, dark Hello, one row logo + CTA (#205)", async ({ page }) => {
   await page.setViewportSize(D);
   await page.goto("/");
   await scrollTo(page, 800);
   const b = (await header(page).boundingBox())!;
   expect(Math.abs(b.y)).toBeLessThanOrEqual(1);
-  expect(b.height).toBeLessThanOrEqual(96);
+  expect(b.height).toBeLessThanOrEqual(65);
   const [r, g, bl, a = 1] = rgb(await header(page).evaluate((e) => getComputedStyle(e).backgroundColor));
   expect(Math.min(r, g, bl)).toBeGreaterThanOrEqual(245);
-  expect(a).toBeGreaterThanOrEqual(0.95);
+  expect(a).toBeGreaterThanOrEqual(0.9);
   const [cr, cg, cb] = rgb(await link(page).evaluate((e) => getComputedStyle(e).color));
   expect(Math.max(cr, cg, cb)).toBeLessThan(90);
-  const logo = (await page.getByTestId("logo-lockup").boundingBox())!;
-  for (const n of ["How Drops Work", "For restaurants", "Release calendar"]) {
+  const logo = (await page.getByTestId("logo-icon").boundingBox())!;
+  for (const n of ["Release calendar"]) {
     const l = header(page).getByRole("link", { name: n });
     await expect(l).toBeVisible();
     const lb = (await l.boundingBox())!;
@@ -51,44 +51,44 @@ test("[#202 RD-02] desktop scrolled 800px: pinned, white, dark nav, one row with
   expect(logo.y + logo.height).toBeLessThanOrEqual(b.y + b.height + 1);
 });
 
-test("[#202 RD-03] mobile scrolled 800px: pinned, white, logo visible, <=84px, no overflow", async ({ page }) => {
+test("[#202 RD-03] mobile scrolled 800px: pinned, white, logo visible, 64px bar, no overflow (#205)", async ({ page }) => {
   await page.setViewportSize(M);
   await page.goto("/");
   await scrollTo(page, 800);
   const b = (await header(page).boundingBox())!;
   expect(Math.abs(b.y)).toBeLessThanOrEqual(1);
-  expect(b.height).toBeLessThanOrEqual(84);
+  expect(b.height).toBeLessThanOrEqual(65);
   const [r, g, bl] = rgb(await header(page).evaluate((e) => getComputedStyle(e).backgroundColor));
   expect(Math.min(r, g, bl)).toBeGreaterThanOrEqual(245);
-  await expect(page.getByTestId("logo-lockup")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("logo-icon")).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  for (const n of ["How Drops Work", "For restaurants", "Release calendar"]) {
+  for (const n of ["Release calendar"]) {
     const lb = (await header(page).getByRole("link", { name: n }).boundingBox())!;
     expect(lb.x + lb.width).toBeLessThanOrEqual(390);
     expect(lb.y + lb.height).toBeLessThanOrEqual(b.y + b.height + 1);
   }
 });
 
-test("[#202 RD-04] desktop logo >=64x67, ratio 105/100, viewBox, meet, no textLength", async ({ page }) => {
+test("[#202 RD-04] desktop icon 44x44, ratio 1, viewBox, meet, no textLength (#205)", async ({ page }) => {
   await page.setViewportSize(D);
   await page.goto("/");
-  const svg = page.getByTestId("logo-lockup");
+  const svg = page.getByTestId("logo-icon");
   const b = (await svg.boundingBox())!;
-  expect(b.height).toBeGreaterThanOrEqual(64);
-  expect(b.width).toBeGreaterThanOrEqual(67);
-  expect(Math.abs(b.width / b.height / 1.05 - 1)).toBeLessThanOrEqual(0.02);
-  await expect(svg).toHaveAttribute("viewBox", "0 0 105 100");
+  expect(b.height).toBe(44);
+  expect(b.width).toBe(44);
+  expect(Math.abs(b.width / b.height - 1)).toBeLessThanOrEqual(0.02);
+  await expect(svg).toHaveAttribute("viewBox", "0 0 64 64");
   expect(await svg.getAttribute("preserveAspectRatio")).toContain("meet");
   await expect(svg.locator("[textLength]")).toHaveCount(0);
 });
 
-test("[#202 RD-05] mobile logo >=52px tall, ratio 105/100, fully in viewport", async ({ page }) => {
+test("[#202 RD-05] mobile icon 44px, ratio 1, fully in viewport (#205)", async ({ page }) => {
   await page.setViewportSize(M);
   await page.goto("/");
-  const svg = page.getByTestId("logo-lockup");
+  const svg = page.getByTestId("logo-icon");
   const b = (await svg.boundingBox())!;
-  expect(b.height).toBeGreaterThanOrEqual(52);
-  expect(Math.abs(b.width / b.height / 1.05 - 1)).toBeLessThanOrEqual(0.02);
+  expect(b.height).toBe(44);
+  expect(Math.abs(b.width / b.height - 1)).toBeLessThanOrEqual(0.02);
   await expect(svg).toBeInViewport({ ratio: 1 });
 });
 
@@ -111,7 +111,7 @@ test("[#202 RD-07] anchor heading clears the bar; mobile max scroll footer promi
   for (const vp of [D, M]) {
     await page.setViewportSize(vp);
     await page.goto("/");
-    await link(page).click();
+    await page.goto("/#how-drops-work");
     await page.waitForFunction(() => window.scrollY > 100);
     await page.waitForTimeout(800);
     const h = (await page.locator("#how-h").boundingBox())!;
@@ -134,19 +134,20 @@ test("[#202 RD-07] anchor heading clears the bar; mobile max scroll footer promi
   }
 });
 
-test("[#202 RD-08] vector lockup #F93A25 + white lettering, no raster, no duplicate wordmark, link name HelloDrop", async ({ page }) => {
+test("[#202 RD-08] vector icon #F93A25 + wordmark beside it, no raster, no duplicate wordmark, link name HelloDrop (#205)", async ({ page }) => {
   await page.setViewportSize(D);
   await page.goto("/");
   await expect(page.getByTestId("logo-bubble")).toHaveAttribute("fill", /^#f93a25$/i);
-  await expect(page.getByTestId("logo-hello")).toHaveAttribute("fill", "#fff");
+  await expect(page.getByTestId("logo-hello")).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(page.getByTestId("wordmark")).toHaveCount(1);
   await expect(header(page).locator("img, picture, image")).toHaveCount(0);
   expect(await header(page).innerHTML()).not.toContain("data:image");
   const txt = await header(page).evaluate((e) => {
     const c = e.cloneNode(true) as HTMLElement;
-    c.querySelectorAll("svg,nav").forEach((n) => n.remove());
+    c.querySelectorAll("svg").forEach((n) => n.remove());
     return (c.textContent || "").trim();
   });
-  expect(txt).toBe("");
+  expect(txt).toBe("HelloDropRelease calendar");
   const home = header(page).getByRole("link", { name: "HelloDrop", exact: true });
   await expect(home).toHaveCount(1);
   expect((await home.boundingBox())!.height).toBeGreaterThanOrEqual(44);

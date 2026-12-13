@@ -4,55 +4,51 @@ import { test, expect, type Page } from "@playwright/test";
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const link = (page: Page) => page.getByRole("banner").getByRole("link", { name: "HelloDrop", exact: true });
 
-test("[#194 RD-01] header renders the full lockup as the home link named HelloDrop, with no wordmark text or standalone icon", async ({ page }) => {
+test("[#194 RD-01] header renders the bubble icon beside the wordmark as the home link named HelloDrop (#205)", async ({ page }) => {
   await page.goto("/");
   const l = link(page);
   await expect(l).toHaveCount(1);
   await expect(l).toHaveAttribute("href", "/");
   await expect(l).toHaveAccessibleName("HelloDrop");
-  const lockup = l.locator("svg[data-testid='logo-lockup']");
+  const lockup = l.locator("svg[data-testid='logo-icon']");
   await expect(lockup).toHaveCount(1);
   await expect(lockup.getByTestId("logo-bubble")).toHaveCount(1);
-  await expect(lockup.getByTestId("logo-hello")).toHaveText("hello");
-  await expect(lockup.locator("text").filter({ hasText: /^(D|R|P)$/ })).toHaveCount(3);
-  await expect(lockup.getByTestId("logo-o")).toHaveCount(1);
+  await expect(l.getByTestId("wordmark")).toHaveText("HelloDrop");
   await expect(lockup.getByTestId("logo-droplet")).toHaveCount(1);
-  await expect(page.getByTestId("wordmark")).toHaveCount(0);
-  await expect(page.getByTestId("logo-icon")).toHaveCount(0);
-  await expect(page.getByRole("banner").locator("a").first().locator(":scope > :not(svg)")).toHaveCount(0);
-  await expect(page.getByRole("banner").getByText(/HelloDrop/)).toHaveCount(0);
+  await expect(page.getByTestId("wordmark")).toHaveCount(1);
+  await expect(page.getByTestId("logo-icon")).toHaveCount(1);
+  await expect(page.getByRole("banner").getByText("HelloDrop", { exact: true })).toHaveCount(1);
 });
 
 test("[#194 RD-02] the lockup is vector SVG with no img or data:image and a transparent background", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("logo-lockup")).toBeVisible();
+  await expect(page.getByTestId("logo-icon")).toBeVisible();
   await expect(page.locator("img, picture, image")).toHaveCount(0);
   expect(await page.content()).not.toContain("data:image");
-  await expect(page.getByTestId("logo-lockup")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(page.getByTestId("logo-icon")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(link(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   // #198: the banner is now a transparent at top (#202); the logo itself stays transparent.
   await expect(page.getByRole("banner")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(page.getByRole("banner").locator("xpath=..")).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });
 
-test("[#194 RD-03] bubble fill is #F93A25 and the lettering is #fff", async ({ page }) => {
+test("[#194 RD-03] bubble fill is #F93A25, Hello is white and Drop is #F93A25 (#205)", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
   await expect(page.getByTestId("logo-tail")).toHaveCSS("fill", "rgb(249, 58, 37)");
-  for (const id of ["logo-hello", "logo-d", "logo-r", "logo-o", "logo-p"]) {
-    await expect(page.getByTestId(id)).toHaveCSS("fill", "rgb(255, 255, 255)");
-  }
+  await expect(page.getByTestId("logo-hello")).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(page.getByTestId("logo-drop")).toHaveCSS("color", "rgb(249, 58, 37)");
 });
 
-test("[#194 RD-04] at 390px and 1440px the lockup is visible, within 54-160px wide (floor lowered by #202: mobile logo is 52px+ tall), with no overflow", async ({ page }) => {
+test("[#194 RD-04] at 390px and 1440px the lockup is visible, 44px wide (#205), with no overflow", async ({ page }) => {
   for (const [width, height] of [[390, 800], [1440, 900]]) {
     await page.setViewportSize({ width, height });
     await page.goto("/");
     expect(await overflow(page)).toBeLessThanOrEqual(0);
-    const lockup = page.getByTestId("logo-lockup");
+    const lockup = page.getByTestId("logo-icon");
     await expect(lockup).toBeVisible();
     const box = (await lockup.boundingBox())!;
-    expect(box.width).toBeGreaterThanOrEqual(54);
+    expect(box.width).toBe(44);
     expect(box.width).toBeLessThanOrEqual(160);
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(width);

@@ -87,8 +87,8 @@ test("[#169 RD-06] an unknown top-level path is a 404 with no Studio or drop sur
 test("[#169 RD-07] the wordmark reads Hello + Drop, Drop in #F93A25, Hello in white", async ({ page }) => {
   await page.goto("/");
   // #194: the text wordmark is replaced by the vector lockup (white lettering on a #F93A25 bubble).
-  await expect(page.getByRole("banner").getByTestId("wordmark")).toHaveCount(0);
-  await expect(page.getByTestId("logo-hello")).toHaveCSS("fill", "rgb(255, 255, 255)");
+  await expect(page.getByRole("banner").getByTestId("wordmark")).toHaveCount(1);
+  await expect(page.getByTestId("logo-hello")).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
 });
 
@@ -169,7 +169,7 @@ test("[#169 RD-17] at 1440px the shell does not overflow and wordmark and footer
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   expect(await overflow(page)).toBeLessThanOrEqual(0);
-  await expect(page.getByTestId("logo-lockup")).toBeVisible();
+  await expect(page.getByTestId("logo-icon")).toBeVisible();
   await expect(page.getByTestId("footer-promise")).toBeVisible();
   await expect(page.getByTestId("footer-optin")).toBeVisible();
 });
