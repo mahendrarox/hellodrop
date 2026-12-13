@@ -114,3 +114,7 @@
 .hd-lead{padding-top:84px;align-items:start}
 #how-drops-work,#restaurants,#release-calendar{scroll-margin-top:76px}
 @media(max-width:820px){.hd-lead{padding-top:84px}}
+
+/* Issue #218: hello DROP lockup alone in the bar, exact 105/100 proportions. */
+.hd-site header .hd-lockup{height:56px;width:auto;aspect-ratio:105/100;transition:all .3s ease}
+.hd-site header[data-scrolled="true"] .hd-lockup{height:50px}

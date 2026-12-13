@@ -2,7 +2,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 const header = (p: Page) => p.getByRole("banner");
-const link = (p: Page) => header(p).getByTestId("logo-hello");
+const link = (p: Page) => header(p).getByTestId("logo-bubble");
 const rgb = (s: string) => s.match(/[\d.]+/g)!.map(Number);
 async function scrollTo(p: Page, y: number) {
   await p.evaluate((n) => window.scrollTo(0, n), y);
@@ -12,7 +12,7 @@ async function scrollTo(p: Page, y: number) {
 const D = { width: 1440, height: 600 };
 const M = { width: 390, height: 800 };
 
-test("[#202 RD-01] desktop top: pinned, transparent bar, light Hello, H1 uncovered (#205)", async ({ page }) => {
+test("[#202 RD-01] desktop top: pinned, transparent bar, red bubble, H1 uncovered (#218)", async ({ page }) => {
   await page.setViewportSize(D);
   await page.goto("/");
   await scrollTo(page, 0);
@@ -21,14 +21,14 @@ test("[#202 RD-01] desktop top: pinned, transparent bar, light Hello, H1 uncover
   expect(b.height).toBe(64);
   const [r, g, bl, a = 1] = rgb(await header(page).evaluate((e) => getComputedStyle(e).backgroundColor));
   expect(a === 0 || Math.max(r, g, bl) < 100).toBe(true);
-  const [cr, cg, cb] = rgb(await link(page).evaluate((e) => getComputedStyle(e).color));
-  expect(Math.min(cr, cg, cb)).toBeGreaterThan(160);
+  const [cr, cg, cb] = rgb(await link(page).evaluate((e) => getComputedStyle(e).fill));
+  expect(cr).toBeGreaterThan(200);
   const h1 = (await page.locator("h1").first().boundingBox())!;
   expect(h1.y).toBeGreaterThanOrEqual(b.y + b.height);
   await expect(page.locator("h1").first()).toBeInViewport({ ratio: 1 });
 });
 
-test("[#202 RD-02] desktop scrolled 800px: pinned, white .92, dark Hello, one row logo + CTA (#205)", async ({ page }) => {
+test("[#202 RD-02] desktop scrolled 800px: pinned, white .92, red bubble, one row logo + CTA (#218)", async ({ page }) => {
   await page.setViewportSize(D);
   await page.goto("/");
   await scrollTo(page, 800);
@@ -38,9 +38,9 @@ test("[#202 RD-02] desktop scrolled 800px: pinned, white .92, dark Hello, one ro
   const [r, g, bl, a = 1] = rgb(await header(page).evaluate((e) => getComputedStyle(e).backgroundColor));
   expect(Math.min(r, g, bl)).toBeGreaterThanOrEqual(245);
   expect(a).toBeGreaterThanOrEqual(0.9);
-  const [cr, cg, cb] = rgb(await link(page).evaluate((e) => getComputedStyle(e).color));
-  expect(Math.max(cr, cg, cb)).toBeLessThan(90);
-  const logo = (await page.getByTestId("logo-icon").boundingBox())!;
+  const [cr, cg, cb] = rgb(await link(page).evaluate((e) => getComputedStyle(e).fill));
+  expect(cr).toBeGreaterThan(200); expect(Math.max(cg, cb)).toBeLessThan(90);
+  const logo = (await page.getByTestId("logo-lockup").boundingBox())!;
   for (const n of ["Release calendar"]) {
     const l = header(page).getByRole("link", { name: n });
     await expect(l).toBeVisible();
@@ -60,7 +60,7 @@ test("[#202 RD-03] mobile scrolled 800px: pinned, white, logo visible, 64px bar,
   expect(b.height).toBeLessThanOrEqual(65);
   const [r, g, bl] = rgb(await header(page).evaluate((e) => getComputedStyle(e).backgroundColor));
   expect(Math.min(r, g, bl)).toBeGreaterThanOrEqual(245);
-  await expect(page.getByTestId("logo-icon")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("logo-lockup")).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   for (const n of ["Release calendar"]) {
     const lb = (await header(page).getByRole("link", { name: n }).boundingBox())!;
@@ -69,26 +69,26 @@ test("[#202 RD-03] mobile scrolled 800px: pinned, white, logo visible, 64px bar,
   }
 });
 
-test("[#202 RD-04] desktop icon 44x44, ratio 1, viewBox, meet, no textLength (#205)", async ({ page }) => {
+test("[#202 RD-04] desktop lockup 56px, ratio 1.05, viewBox, meet, no textLength (#218)", async ({ page }) => {
   await page.setViewportSize(D);
   await page.goto("/");
-  const svg = page.getByTestId("logo-icon");
+  const svg = page.getByTestId("logo-lockup");
   const b = (await svg.boundingBox())!;
-  expect(b.height).toBe(44);
-  expect(b.width).toBe(44);
-  expect(Math.abs(b.width / b.height - 1)).toBeLessThanOrEqual(0.02);
-  await expect(svg).toHaveAttribute("viewBox", "0 0 64 64");
+  expect(b.height).toBe(56);
+  expect(Math.abs(b.width - 58.8)).toBeLessThanOrEqual(1);
+  expect(Math.abs(b.width / b.height - 1.05)).toBeLessThanOrEqual(0.02);
+  await expect(svg).toHaveAttribute("viewBox", "0 0 105 100");
   expect(await svg.getAttribute("preserveAspectRatio")).toContain("meet");
   await expect(svg.locator("[textLength]")).toHaveCount(0);
 });
 
-test("[#202 RD-05] mobile icon 44px, ratio 1, fully in viewport (#205)", async ({ page }) => {
+test("[#202 RD-05] mobile lockup 56px, ratio 1.05, fully in viewport (#218)", async ({ page }) => {
   await page.setViewportSize(M);
   await page.goto("/");
-  const svg = page.getByTestId("logo-icon");
+  const svg = page.getByTestId("logo-lockup");
   const b = (await svg.boundingBox())!;
-  expect(b.height).toBe(44);
-  expect(Math.abs(b.width / b.height - 1)).toBeLessThanOrEqual(0.02);
+  expect(b.height).toBe(56);
+  expect(Math.abs(b.width / b.height - 1.05)).toBeLessThanOrEqual(0.02);
   await expect(svg).toBeInViewport({ ratio: 1 });
 });
 
@@ -134,12 +134,12 @@ test("[#202 RD-07] anchor heading clears the bar; mobile max scroll footer promi
   }
 });
 
-test("[#202 RD-08] vector icon #F93A25 + wordmark beside it, no raster, no duplicate wordmark, link name HelloDrop (#205)", async ({ page }) => {
+test("[#202 RD-08] vector lockup #F93A25 alone, no raster, no duplicate wordmark, link name HelloDrop (#218)", async ({ page }) => {
   await page.setViewportSize(D);
   await page.goto("/");
   await expect(page.getByTestId("logo-bubble")).toHaveAttribute("fill", /^#f93a25$/i);
-  await expect(page.getByTestId("logo-hello")).toHaveCSS("color", "rgb(255, 255, 255)");
-  await expect(page.getByTestId("wordmark")).toHaveCount(1);
+  await expect(page.getByTestId("logo-hello")).toHaveCSS("fill", "rgb(255, 255, 255)");
+  await expect(page.getByTestId("wordmark")).toHaveCount(0);
   await expect(header(page).locator("img, picture, image")).toHaveCount(0);
   expect(await header(page).innerHTML()).not.toContain("data:image");
   const txt = await header(page).evaluate((e) => {
@@ -147,7 +147,7 @@ test("[#202 RD-08] vector icon #F93A25 + wordmark beside it, no raster, no dupli
     c.querySelectorAll("svg").forEach((n) => n.remove());
     return (c.textContent || "").trim();
   });
-  expect(txt).toBe("HelloDropRelease calendar");
+  expect(txt).toBe("Release calendar");
   const home = header(page).getByRole("link", { name: "HelloDrop", exact: true });
   await expect(home).toHaveCount(1);
   expect((await home.boundingBox())!.height).toBeGreaterThanOrEqual(44);

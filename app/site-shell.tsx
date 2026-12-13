@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { LogoIcon } from "./logo-icon";
+import { LogoLockup } from "./logo-lockup";
 import { ScrollState } from "./scroll-state";
 
 export const ACCENT = "#F93A25";
@@ -9,15 +9,14 @@ export const SHELL_TEXT = "#fff";
 export const SHELL_MUTED = "#b3b3b3";
 export const PROMISE = "Limited quantities. Prepaid orders. Fresh pickup.";
 
-/** Customer-facing brand shell: fixed top bar (Issue #205), main, footer. No drop data. */
+/** Customer-facing brand shell: fixed top bar (Issues #205/#218: hello DROP lockup alone, no duplicate wordmark), main, footer. No drop data. */
 export function SiteShell({ children }: { children?: ReactNode }) {
   return (
     <div className="hd-site" style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: SHELL_BG, color: SHELL_TEXT, fontFamily: "'DM Sans', system-ui, sans-serif" }}>
       <header>
         <div className="hd-header-inner">
           <a href="/" aria-label="HelloDrop" data-testid="home-link" className="hd-logo-link">
-            <LogoIcon size={44} className="hd-logo-icon" />
-            <span data-testid="wordmark" className="hd-wordmark"><span data-testid="logo-hello" className="hd-wordmark-hello">Hello</span><span data-testid="logo-drop" className="hd-wordmark-drop">Drop</span></span>
+            <LogoLockup />
           </a>
           <a href="#release-calendar" className="hd-cta">Release calendar</a>
         </div>

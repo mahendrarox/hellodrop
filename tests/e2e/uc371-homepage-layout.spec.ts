@@ -131,7 +131,7 @@ test("[#179 RD-15] DM Sans, #000 background, #fff text, Hello white and Drop #F9
   await expect(shell).toHaveCSS("background-color", "rgb(0, 0, 0)");
   await expect(shell).toHaveCSS("color", "rgb(255, 255, 255)");
   expect(await shell.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/^"?DM Sans"?,/);
-  await expect(page.getByTestId("logo-hello")).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(page.getByTestId("logo-hello")).toHaveCSS("fill", "rgb(255, 255, 255)");
   await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
 });
 
