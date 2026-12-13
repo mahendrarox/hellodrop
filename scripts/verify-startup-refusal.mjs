@@ -33,7 +33,14 @@ const SAFE = {
   DEALSPRO_ENV: "staging",
   STRIPE_SECRET_KEY: "sk_test_ci_placeholder",
   NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
+  DEALSPRO_STAGING_SUPABASE_REF: "stagingprojectref",
   DEALSPRO_PRODUCTION_SUPABASE_REF: "prodprojectrefxx",
+  DEALSPRO_EXPECTED_SUPABASE_REF: "stagingprojectref",
+  // Explicit hosted identity: a booted `next start` has NODE_ENV=production,
+  // which is never local. (preview, preview) => staging.
+  VERCEL: "1",
+  VERCEL_ENV: "preview",
+  VERCEL_TARGET_ENV: "preview",
 };
 
 /** Start the built server and report whether it served a request. */
@@ -95,6 +102,11 @@ const checks = [
   ["live Stripe key in staging", { ...SAFE, STRIPE_SECRET_KEY: "sk_live_should_be_refused" }, false],
   ["missing DEALSPRO_ENV", { ...SAFE, DEALSPRO_ENV: "" }, false],
   ["missing opposite Supabase ref", { ...SAFE, DEALSPRO_PRODUCTION_SUPABASE_REF: "" }, false],
+  ["missing own-environment Supabase ref", { ...SAFE, DEALSPRO_STAGING_SUPABASE_REF: "" }, false],
+  ["missing hosted identity", { ...SAFE, VERCEL: "", VERCEL_ENV: "", VERCEL_TARGET_ENV: "" }, false],
+  ["partial hosted identity", { ...SAFE, VERCEL_TARGET_ENV: "" }, false],
+  ["missing expected ref", { ...SAFE, DEALSPRO_EXPECTED_SUPABASE_REF: "" }, false],
+  ["swapped Supabase ref mapping", { ...SAFE, NEXT_PUBLIC_SUPABASE_URL: "https://prodprojectrefxx.supabase.co", DEALSPRO_STAGING_SUPABASE_REF: "prodprojectrefxx", DEALSPRO_PRODUCTION_SUPABASE_REF: "stagingprojectref" }, false],
   ["a correct staging configuration", SAFE, true],
 ];
 

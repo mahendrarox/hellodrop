@@ -32,6 +32,9 @@ test("[#129 RD-02] assertStartupSafety passes with a staging-shaped env and refu
     STRIPE_SECRET_KEY: "sk_test_abc",
     NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
     DEALSPRO_PRODUCTION_SUPABASE_REF: "prodprojectrefxx",
+    DEALSPRO_STAGING_SUPABASE_REF: "stagingprojectref",
+    NODE_ENV: "development",
+    DEALSPRO_LOCAL_DEV: "true",
   };
   assert.equal(assertStartupSafety(staging).environment, "staging");
   assert.throws(() => assertStartupSafety({}), (e: unknown) => e instanceof GuardRefusal);
