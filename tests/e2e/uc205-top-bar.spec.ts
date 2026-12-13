@@ -18,7 +18,7 @@ test("[#205 RD-01] desktop top: fixed 64px bar, inner max 1120 centered, padding
   expect(await css(page, "header", "position")).toBe("fixed");
   const inner = (await page.locator(".hd-header-inner").boundingBox())!;
   expect(inner.height).toBe(64); expect(inner.width).toBe(1120);
-  expect(Math.abs(inner.x - 160)).toBeLessThanOrEqual(1);
+  expect(Math.abs(inner.x - (1440 - inner.width) / 2)).toBeLessThanOrEqual(8); // centered (scrollbar shifts it)
   expect(await css(page, "header", "padding-left")).toBe("20px");
   expect(await css(page, "header", "padding-right")).toBe("20px");
   expect(await css(page, "header", "background-color")).toBe("rgba(0, 0, 0, 0)");

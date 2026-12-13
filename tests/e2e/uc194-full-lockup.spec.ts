@@ -17,7 +17,7 @@ test("[#194 RD-01] header renders the bubble icon beside the wordmark as the hom
   await expect(lockup.getByTestId("logo-droplet")).toHaveCount(1);
   await expect(page.getByTestId("wordmark")).toHaveCount(1);
   await expect(page.getByTestId("logo-icon")).toHaveCount(1);
-  await expect(page.getByRole("banner").getByText("HelloDrop")).toHaveCount(1);
+  await expect(page.getByRole("banner").getByText("HelloDrop", { exact: true })).toHaveCount(1);
 });
 
 test("[#194 RD-02] the lockup is vector SVG with no img or data:image and a transparent background", async ({ page }) => {
