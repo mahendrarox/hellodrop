@@ -36,9 +36,9 @@ test("[#192 RD-03] before the cutoff with no payment URL the card is not purchas
 test("[#192 RD-04] header carries the speech-bubble lockup with droplet and tail and no circle", async ({ page }) => {
   await page.goto("/");
   const l = page.getByRole("banner").getByRole("link", { name: "HelloDrop", exact: true });
-  const icon = l.getByTestId("logo-lockup");
+  const icon = l.getByTestId("logo-icon");
   await expect(icon.getByTestId("logo-droplet")).toHaveCount(1);
   await expect(icon.getByTestId("logo-tail")).toHaveCount(1);
-  await expect(l.getByTestId("wordmark")).toHaveCount(0);
+  await expect(l.getByTestId("wordmark")).toHaveCount(1);
   await expect(page.getByRole("banner").locator("circle")).toHaveCount(0);
 });

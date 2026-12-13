@@ -8,9 +8,9 @@ export const BUBBLE_TRANSFORM = "rotate(-6 32 28)";
 export const DROPLET_PATH = "M32 14 C32 14 22 25 22 31 A10 10 0 0 0 42 31 C42 25 32 14 32 14 Z";
 
 /** Brand symbol: red speech bubble with a white droplet. Pure vector, no bitmap. */
-export function LogoIcon({ size = 32 }: { size?: number }) {
+export function LogoIcon({ size = 32, className }: { size?: number; className?: string }) {
   return (
-    <svg data-testid="logo-icon" width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false" style={{ display: "block", flex: "none" }}>
+    <svg data-testid="logo-icon" className={className} width={size} height={size} viewBox="0 0 64 64" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false" style={{ display: "block", flex: "none" }}>
       <g transform={BUBBLE_TRANSFORM} fill={LOGO_RED}>
         <rect data-testid="logo-bubble" {...BUBBLE} fill={LOGO_RED} />
         <path data-testid="logo-tail" d={TAIL_PATH} fill={LOGO_RED} />

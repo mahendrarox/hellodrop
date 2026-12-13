@@ -13,8 +13,8 @@ test("[#198 RD-01] desktop header stays pinned at viewport top after 800px scrol
   await scrollBy(page, 800);
   const b = (await header(page).boundingBox())!;
   expect(Math.abs(b.y)).toBeLessThanOrEqual(1);
-  await expect(page.getByTestId("logo-lockup")).toBeInViewport();
-  await expect(header(page).getByRole("link", { name: "How Drops Work" })).toBeInViewport();
+  await expect(page.getByTestId("logo-icon")).toBeInViewport();
+  await expect(header(page).getByRole("link", { name: "Release calendar" })).toBeInViewport();
 });
 
 test("[#198 RD-02] mobile header stays pinned at viewport top after 800px scroll", async ({ page }) => {
@@ -23,7 +23,7 @@ test("[#198 RD-02] mobile header stays pinned at viewport top after 800px scroll
   await scrollBy(page, 800);
   const b = (await header(page).boundingBox())!;
   expect(Math.abs(b.y)).toBeLessThanOrEqual(1);
-  await expect(page.getByTestId("logo-lockup")).toBeInViewport();
+  await expect(page.getByTestId("logo-icon")).toBeInViewport();
 });
 
 test("[#198 RD-03] header is transparent over the dark hero at the top (backdrop blur superseded by #202)", async ({ page }) => {
@@ -32,23 +32,23 @@ test("[#198 RD-03] header is transparent over the dark hero at the top (backdrop
   expect(bg).toBe("rgba(0, 0, 0, 0)");
 });
 
-test("[#198 RD-04] logo keeps 105/100 proportions, viewBox and no textLength", async ({ page }) => {
+test("[#198 RD-04] logo keeps square proportions (#205), viewBox and no textLength", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 600 });
   await page.goto("/");
   await scrollBy(page, 800);
-  const svg = page.getByTestId("logo-lockup");
+  const svg = page.getByTestId("logo-icon");
   const b = (await svg.boundingBox())!;
-  expect(Math.abs(b.width / b.height / 1.05 - 1)).toBeLessThanOrEqual(0.02);
-  await expect(svg).toHaveAttribute("viewBox", "0 0 105 100");
+  expect(Math.abs(b.width / b.height - 1)).toBeLessThanOrEqual(0.02);
+  await expect(svg).toHaveAttribute("viewBox", "0 0 64 64");
   await expect(svg.locator("[textLength]")).toHaveCount(0);
   expect(await svg.getAttribute("textLength")).toBeNull();
 });
 
-test("[#198 RD-05] How Drops Work nav jump leaves the heading below the sticky header", async ({ page }) => {
+test("[#198 RD-05] How Drops Work anchor jump leaves the heading below the fixed header (#205)", async ({ page }) => {
   for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 800 }]) {
     await page.setViewportSize(vp);
     await page.goto("/");
-    await header(page).getByRole("link", { name: "How Drops Work" }).click();
+    await page.goto("/#how-drops-work");
     await page.waitForFunction(() => window.scrollY > 100);
     await page.waitForTimeout(800);
     const h = (await page.locator("#how-h").boundingBox())!;

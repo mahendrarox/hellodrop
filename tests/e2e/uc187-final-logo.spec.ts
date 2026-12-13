@@ -9,17 +9,17 @@ test("[#187 RD-01][#190 RD-08] header shows the speech-bubble icon with droplet 
   const l = link(page);
   await expect(l).toHaveCount(1);
   await expect(l).toHaveAttribute("href", "/");
-  const icon = l.getByTestId("logo-lockup");
+  const icon = l.getByTestId("logo-icon");
   await expect(icon.locator("rect[rx]")).toHaveCount(1);
   await expect(icon.getByTestId("logo-tail")).toHaveCount(1);
   await expect(icon.getByTestId("logo-droplet")).toHaveCount(1);
   await expect(page.getByRole("banner").locator("circle")).toHaveCount(0);
-  await expect(l.getByTestId("wordmark")).toHaveCount(0);
+  await expect(l.getByTestId("wordmark")).toHaveCount(1);
 });
 
 test("[#187 RD-02] the icon is an SVG node with no img or data:image logo", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("logo-lockup")).toBeVisible();
+  await expect(page.getByTestId("logo-icon")).toBeVisible();
   await expect(page.locator("img, picture, image")).toHaveCount(0);
   expect(await page.content()).not.toContain("data:image");
 });
@@ -28,7 +28,7 @@ test("[#187 RD-03] icon fill and Drop are #F93A25, Hello is white on black", asy
   await page.goto("/");
   await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
   await expect(page.getByTestId("logo-tail")).toHaveCSS("fill", "rgb(249, 58, 37)");
-  await expect(page.getByTestId("logo-hello")).toHaveCSS("fill", "rgb(255, 255, 255)");
+  await expect(page.getByTestId("logo-hello")).toHaveCSS("color", "rgb(255, 255, 255)");
   await expect(page.getByRole("banner").locator("xpath=..")).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });
 
@@ -79,7 +79,7 @@ test("[#187 RD-08] at 390px and 1440px the lockup has no overflow and icon and w
     await page.setViewportSize({ width, height });
     await page.goto("/");
     expect(await overflow(page)).toBeLessThanOrEqual(0);
-    await expect(page.getByTestId("logo-lockup")).toBeVisible();
+    await expect(page.getByTestId("logo-icon")).toBeVisible();
   }
 });
 

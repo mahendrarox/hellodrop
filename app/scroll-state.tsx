@@ -1,8 +1,8 @@
 "use client";
 import { useEffect } from "react";
 
-/** Issue #200: render-only. Marks the site header as scrolled (data-scrolled) past a small threshold. No state is stored. */
-export function ScrollState({ threshold = 24 }: { threshold?: number }) {
+/** Issue #205: render-only. Marks the site header as scrolled (data-scrolled) past a small threshold. No state is stored. */
+export function ScrollState({ threshold = 60 }: { threshold?: number }) {
   useEffect(() => {
     const header = document.querySelector<HTMLElement>(".hd-site header");
     if (!header) return;
