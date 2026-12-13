@@ -2212,3 +2212,20 @@ Gravity acts only after Marshall/founder approval and before Claim; nothing is d
 - **Founder decisions required:** approve §73 as written or amend · push local spec to GitHub (V2.29→V2.43) before implementation · freshness windows + trigger thresholds + budgets (UC-780/782/783) · ranking weights (UC-784) · nomination surface timing (UC-778).
 
 **Counts after §73:** 13 cases added (UC-776–UC-788, all Next), 0 dropped; file now **760 counted cases**, highest ID UC-788. Now 406 · Next 231 · Build later 123 · Delete 8 = 768 ID slots (760 counted + 8 retired; reserved gaps unchanged).
+
+## §74 Platform classification — multiple applications, one shared ecosystem (Dec 12, 2026; DECIDED direction, no builds, no new UCs)
+
+HelloDrop is a **platform**, not a single application. An application solves a specific user problem and primarily serves its users (e.g. a calculator); a platform connects multiple participants, enables interactions and transactions, and creates value across an ecosystem (e.g. Uber, Airbnb, DoorDash). HelloDrop has multiple applications serving different participants within a shared ecosystem: customers, restaurants, influencers, and operators all connect through the HelloDrop Platform, which provides AI intelligence, the Drop marketplace, payments and payouts, and demand analytics. AI intelligence comprises Scout (invisible discovery, §71), Hunter, and Restaurant Intelligence (§73).
+
+**Applications on the platform:** HelloDrop.ai (customer-facing marketplace) · HelloDrop Studio (internal business operations) · restaurant storefront (restaurant-specific customer experience) · restaurant dashboard (manage offers, fulfillment, earnings) · influencer dashboard (track attribution, sales, commissions, §70) · Drop Pass (customer purchase and redemption experience). All share the same underlying platform, business services, and intelligence — no per-application or per-city codebase, no duplicate authoritative records (master-direction audit, Dec 12).
+
+**Classification:**
+- **Business model:** three-sided marketplace (customers · restaurants · influencers, §70).
+- **Technology model:** AI-native SaaS and marketplace platform.
+- **Intelligence model:** hyperlocal demand intelligence (§67/§71/§73).
+- **Transaction model:** limited-quantity, prepaid Drops.
+- **Distribution model:** restaurants, influencers, and direct customer relationships — operated by **Gravity** (§72/UC-788), which distributes approved Drops across those channels with attribution (§70) proving who sold.
+
+**Investor line:** "HelloDrop is an AI-powered hyperlocal demand intelligence platform that connects consumers, local businesses and creators through limited-availability, prepaid Drops."
+
+**Category stance:** platform architecture stays deliberately **category-agnostic** (participants, Drops, attribution, payments, intelligence generalize beyond food), while the initial business focuses entirely on food. Food is the first vertical; Drops are the core product; intelligence is the competitive advantage; HelloDrop is the platform. Today HelloDrop is an early-stage application evolving into that platform — classification is direction, not a claim of current scale. Counts unchanged: 760 counted, highest UC-788.
