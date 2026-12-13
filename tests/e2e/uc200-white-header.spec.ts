@@ -44,22 +44,22 @@ test("[#200 RD-03] mobile 390px scrolled 800px: pinned, white, logo visible", as
   await expect(page.getByTestId("logo-lockup")).toBeInViewport({ ratio: 1 });
 });
 
-test("[#200 RD-04] desktop logo at least 88px tall, ratio 105/100, viewBox, no textLength", async ({ page }) => {
+test("[#200 RD-04] desktop logo at least 64px tall (#202), ratio 105/100, viewBox, no textLength", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 600 });
   await page.goto("/");
   const svg = page.getByTestId("logo-lockup");
   const b = (await svg.boundingBox())!;
-  expect(b.height).toBeGreaterThanOrEqual(87.5);
+  expect(b.height).toBeGreaterThanOrEqual(63.5);
   expect(Math.abs(b.width / b.height / 1.05 - 1)).toBeLessThanOrEqual(0.02);
   await expect(svg).toHaveAttribute("viewBox", "0 0 105 100");
   await expect(svg.locator("[textLength]")).toHaveCount(0);
 });
 
-test("[#200 RD-05] mobile logo at least 72px tall with ratio 105/100", async ({ page }) => {
+test("[#200 RD-05] mobile logo at least 52px tall (#202) with ratio 105/100", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/");
   const b = (await page.getByTestId("logo-lockup").boundingBox())!;
-  expect(b.height).toBeGreaterThanOrEqual(71.5);
+  expect(b.height).toBeGreaterThanOrEqual(51.5);
   expect(Math.abs(b.width / b.height / 1.05 - 1)).toBeLessThanOrEqual(0.02);
 });
 

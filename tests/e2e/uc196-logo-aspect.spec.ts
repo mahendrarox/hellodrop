@@ -1,21 +1,21 @@
 /** Issue #196 - header logo restored to the original lockup aspect ratio. Tests carry [#196 RD-NN]. */
 import { test, expect } from "@playwright/test";
 
-test("[#196 RD-01] desktop header logo is 92x88 within 1px (size superseded by #200), ratio 1.05", async ({ page }) => {
+test("[#196 RD-01] desktop header logo is 71x68 within 1px (size superseded by #202), ratio 1.05", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const b = (await page.getByTestId("logo-lockup").boundingBox())!;
-  expect(Math.abs(b.width - 92.4)).toBeLessThanOrEqual(1);
-  expect(Math.abs(b.height - 88)).toBeLessThanOrEqual(1);
+  expect(Math.abs(b.width - 71.4)).toBeLessThanOrEqual(1);
+  expect(Math.abs(b.height - 68)).toBeLessThanOrEqual(1);
   expect(Math.abs(b.width / b.height - 1.05)).toBeLessThanOrEqual(0.02);
 });
 
-test("[#196 RD-02] mobile 390px header logo is 76x72 within 1px (size superseded by #200) and does not overlap nav", async ({ page }) => {
+test("[#196 RD-02] mobile 390px header logo is 57x54 within 1px (size superseded by #202) and does not overlap nav", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/");
   const b = (await page.getByTestId("logo-lockup").boundingBox())!;
-  expect(Math.abs(b.width - 75.6)).toBeLessThanOrEqual(1);
-  expect(Math.abs(b.height - 72)).toBeLessThanOrEqual(1);
+  expect(Math.abs(b.width - 56.7)).toBeLessThanOrEqual(1);
+  expect(Math.abs(b.height - 54)).toBeLessThanOrEqual(1);
   expect(Math.abs(b.width / b.height - 1.05)).toBeLessThanOrEqual(0.02);
   for (const a of await page.getByRole("banner").getByRole("navigation").getByRole("link").all()) {
     const n = await a.boundingBox();

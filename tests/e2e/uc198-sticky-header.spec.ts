@@ -26,18 +26,10 @@ test("[#198 RD-02] mobile header stays pinned at viewport top after 800px scroll
   await expect(page.getByTestId("logo-lockup")).toBeInViewport();
 });
 
-test("[#198 RD-03] header has translucent dark background and backdrop blur", async ({ page }) => {
+test("[#198 RD-03] header is transparent over the dark hero at the top (backdrop blur superseded by #202)", async ({ page }) => {
   await page.goto("/");
-  const s = await header(page).evaluate((el) => {
-    const c = getComputedStyle(el);
-    return { bg: c.backgroundColor, bf: c.backdropFilter || c.getPropertyValue("-webkit-backdrop-filter") };
-  });
-  expect(s.bf).toContain("blur");
-  const m = s.bg.match(/rgba\((\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\)/)!;
-  expect(m).not.toBeNull();
-  expect(Number(m[4])).toBeGreaterThan(0);
-  expect(Number(m[4])).toBeLessThan(1);
-  expect(Math.max(Number(m[1]), Number(m[2]), Number(m[3]))).toBeLessThan(60);
+  const bg = await header(page).evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(bg).toBe("rgba(0, 0, 0, 0)");
 });
 
 test("[#198 RD-04] logo keeps 105/100 proportions, viewBox and no textLength", async ({ page }) => {
