@@ -33,6 +33,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title: `${r.name} on HelloDrop`,
     description: `Limited, prepaid Food Drops from ${r.name}, ${r.address}.`,
+    alternates: { canonical: `https://www.hellodrop.ai/r/${slug}` },
+    openGraph: {
+      title: `${r.name} on HelloDrop`,
+      description: `Limited, prepaid Food Drops from ${r.name}, ${r.address}.`,
+      url: `https://www.hellodrop.ai/r/${slug}`,
+      siteName: "HelloDrop",
+      type: "website",
+    },
   };
 }
 

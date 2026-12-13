@@ -25,7 +25,12 @@ export function SiteShell({ children }: { children?: ReactNode }) {
       <main style={{ flex: 1, padding: "0 16px" }}>{children}</main>
       <footer style={{ padding: 16, fontSize: 14, color: SHELL_MUTED }}>
         <p data-testid="footer-promise" style={{ margin: "0 0 8px" }}>{PROMISE}</p>
-        <p data-testid="footer-optin" style={{ margin: 0 }}>Text alerts are opt-in. Reply STOP at any time to opt out.</p>
+        <p data-testid="footer-optin" style={{ margin: "0 0 8px" }}>Text alerts are opt-in. Reply STOP at any time to opt out.</p>
+        <nav aria-label="Footer" style={{ display: "flex", gap: 20, flexWrap: "wrap", justifyContent: "center" }}>
+          <a href="/for-restaurants" style={{ color: "#fff", background: "transparent", padding: 0, minHeight: 44, display: "inline-flex", alignItems: "center" }}>For restaurants</a>
+          <a href="/r/fuzzys-taco-shop" style={{ color: "#fff", background: "transparent", padding: 0, minHeight: 44, display: "inline-flex", alignItems: "center" }}>Fuzzy&apos;s Taco Shop</a>
+          <a href="/d/fuzzys-taco-shop-drop-1" style={{ color: "#fff", background: "transparent", padding: 0, minHeight: 44, display: "inline-flex", alignItems: "center" }}>Drop #1</a>
+        </nav>
       </footer>
     </div>
   );

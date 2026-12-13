@@ -10,6 +10,14 @@ import "../../r/[slug]/restaurant.css";
 export const metadata = {
   title: "Regular Taco Family Meal at Fuzzy's Taco Shop — HelloDrop Drop #1",
   description: "Drop #1: Regular Taco Family Meal, serves 4–6, $25 prepaid, Thu Dec 17 5–8 PM pickup at Fuzzy's Taco Shop, Farmers Branch.",
+  alternates: { canonical: "https://www.hellodrop.ai/d/fuzzys-taco-shop-drop-1" },
+  openGraph: {
+    title: "Regular Taco Family Meal at Fuzzy's Taco Shop — HelloDrop Drop #1",
+    description: "Drop #1: Regular Taco Family Meal, serves 4–6, $25 prepaid, Thu Dec 17 5–8 PM pickup at Fuzzy's Taco Shop, Farmers Branch.",
+    url: "https://www.hellodrop.ai/d/fuzzys-taco-shop-drop-1",
+    siteName: "HelloDrop",
+    type: "website",
+  },
 };
 
 export default function DropPage() {

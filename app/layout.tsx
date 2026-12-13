@@ -1,8 +1,16 @@
 import type { ReactNode } from "react";
 
 export const metadata = {
+  metadataBase: new URL("https://www.hellodrop.ai"),
   title: "HelloDrop",
   description: "HelloDrop: limited, prepaid food Drops you pick up.",
+  openGraph: {
+    siteName: "HelloDrop",
+    type: "website",
+    title: "HelloDrop",
+    description: "HelloDrop: limited, prepaid food Drops you pick up.",
+  },
+  twitter: { card: "summary" },
 };
 
 /** Mobile-first by default: the viewport meta is the one non-negotiable. */
