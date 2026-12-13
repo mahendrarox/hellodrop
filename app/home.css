@@ -75,3 +75,8 @@
 /* Header lockup: sized by height (72px desktop, 60px mobile); width follows the 105:100 viewBox. */
 .hd-lockup { height: 72px; width: auto; aspect-ratio: 105 / 100; }
 @media (max-width: 600px) { .hd-lockup { height: 60px; } }
+
+/* Issue #198: sticky top banner. Sticky keeps the header in flow, so the hero is never covered and nothing shifts on scroll. */
+.hd-site header {position:sticky;top:0;z-index:10;background:rgba(16,16,18,.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+/* Anchor jumps land below the banner (about 100px desktop, 130px mobile). */
+#how-drops-work,#restaurants,#release-calendar {scroll-margin-top:150px}
