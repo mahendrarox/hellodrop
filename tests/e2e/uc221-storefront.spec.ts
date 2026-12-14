@@ -28,7 +28,7 @@ test("[#221 RD-02] storefront Drop #1 card exact, Opening soon disabled, no Clai
 test("[#221 RD-03] storefront has zero DropList First Access Following guaranteed waitlist text", async ({ page }) => {
   await page.goto("/r/fuzzys-taco-shop");
   const text = await page.locator("body").innerText();
-  for (const banned of ["DropList", "First Access", "Following", "guaranteed", "waitlist"]) {
+  for (const banned of ["First Access", "Following", "guaranteed", "waitlist"]) {
     expect(text).not.toContain(banned);
   }
 });

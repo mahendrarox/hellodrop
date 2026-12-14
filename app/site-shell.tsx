@@ -30,6 +30,8 @@ export function SiteShell({ children, ctaHref = "#release-calendar" }: { childre
             <a href="/for-restaurants">For restaurants</a>
             <a href="/r/fuzzys-taco-shop">Fuzzy&apos;s Taco Shop</a>
             <a href="/d/fuzzys-taco-shop-drop-1">Drop #1</a>
+            <a href="/terms">Terms</a>
+            <a href="/privacy">Privacy</a>
           </nav>
           <span data-testid="footer-optin" className="hd-foot-stop">Text STOP to opt out.</span>
         </div>

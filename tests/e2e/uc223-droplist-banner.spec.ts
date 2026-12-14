@@ -57,14 +57,9 @@ test("[#223 RD-04] pending disables with aria-busy, enabled click fires once", a
   expect(calls).toBe(1);
 });
 
-test("[#223 RD-05] no live surface mounts DropListBanner or shows DropList text", async ({ page }) => {
-  for (const f of ["app/page.tsx", "app/home-sections.tsx", "app/release.tsx", "app/r/[slug]/page.tsx", "app/d/customer-page.tsx"]) {
-    expect(readFileSync(f, "utf8"), f).not.toContain("DropListBanner");
-  }
-  for (const path of ["/", "/r/fuzzys-taco-shop"]) {
-    await page.goto(path);
-    expect(await page.locator("body").innerText()).not.toContain("DropList");
-  }
+test("[#223 RD-05] the banner is mounted only through the signup wiring that persists via the API (Issue #253)", async () => {
+  expect(readFileSync("app/release.tsx", "utf8")).toContain("HeartDropList");
+  expect(readFileSync("app/droplist-ui.tsx", "utf8")).toContain("/api/droplist");
 });
 
 test("[#223 RD-06] 44px button and no overflow at fixture widths", async ({ page }) => {

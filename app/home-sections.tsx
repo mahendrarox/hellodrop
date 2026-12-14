@@ -1,4 +1,5 @@
 import { Calendar } from "./release";
+import { AlertsPanel } from "./droplist-ui";
 import "./home.css";
 
 export const HERO_SUB = "Local meals. Prepaid pickup. No app.";
@@ -40,6 +41,7 @@ export function HomeSections({ serverNow = 0 }: { serverNow?: number }) {
         </ol>
         <div className="hd-strip" data-testid="upcoming-strip"><strong>Upcoming Drops</strong><span>New dates coming soon</span></div>
       </section>
+      <AlertsPanel />
       <section id="restaurants" data-testid="restaurants" aria-labelledby="rest-h">
         <div className="hd-twin">
           <div className="hd-twin-card" data-testid="for-restaurants-card">

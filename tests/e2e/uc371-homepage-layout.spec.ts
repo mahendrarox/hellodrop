@@ -46,7 +46,7 @@ test("[#179 RD-04] only authorized featured content, even with a seeded draft", 
   await expect(page.getByTestId("hero")).toBeVisible();
   await expect(page.getByTestId("drop-card")).toHaveCount(0);
   await expect(page.getByTestId("meal-price")).toHaveText("$25");
-  await expect(page.locator("button:enabled")).toHaveCount(0);
+  await expect(page.locator("button.hd-action:enabled")).toHaveCount(0);
   await expect(page.getByTestId("featured")).toHaveCount(1);
   const t = await page.evaluate(() => document.body.innerText);
   expect(t).not.toMatch(/Biryani|Spice House|\$24|\d+\s+left|sold out|release\s*#|release no/i);
@@ -82,7 +82,7 @@ test("[#179 RD-09] [#184 RD-11] no mailto, support address, email input or signu
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
   const html = await page.content();
   expect(html).not.toMatch(/support@|mailto:/i);
-  await expect(page.locator('input, textarea, form, [type="email"]')).toHaveCount(0);
+  await expect(page.locator('input:not([type=tel]):not([type=checkbox]), textarea, [type="email"]')).toHaveCount(0);
   const paths = await page.locator("a[href]").evaluateAll((as) => as.map((a) => (a as HTMLAnchorElement).pathname));
   expect(paths.filter((p) => p === "/studio" || p.startsWith("/studio/"))).toEqual([]);
 });
@@ -107,8 +107,8 @@ test("[#179 RD-12] one header, main and footer; section headings are H2 in order
   await expect(page.getByRole("main")).toHaveCount(1);
   await expect(page.getByRole("contentinfo")).toHaveCount(1);
   const levels = await page.locator("h1, h2, h3, h4, h5, h6").evaluateAll((hs) => hs.map((h) => h.tagName));
-  expect(levels).toEqual(["H1", "H3", "H2", "H3", "H3", "H3", "H2", "H2"]);
-  await expect(page.locator("h2")).toHaveText(["How Drops work", "For restaurants", "For creators"]);
+  expect(levels).toEqual(["H1", "H3", "H2", "H3", "H3", "H3", "H2", "H2", "H2"]);
+  await expect(page.locator("h2")).toHaveText(["How Drops work", "Never miss a Drop", "For restaurants", "For creators"]);
 });
 
 test("[#179 RD-13] at 390px all five sections render without horizontal overflow", async ({ page }) => {
@@ -150,15 +150,16 @@ test("[#179 RD-18] interactive elements are keyboard reachable, named, focus-vis
     await page.keyboard.press("Tab");
     const info = await page.evaluate(() => {
       const el = document.activeElement as HTMLElement;
-      const r = el.getBoundingClientRect();
+      const lab = (el as HTMLInputElement).labels?.[0]; // form controls are named and sized by their label
+      const r = (lab ?? el).getBoundingClientRect();
       const cs = getComputedStyle(el);
-      return { name: (el.getAttribute("aria-label") || el.textContent || "").trim(), w: r.width, h: r.height, outline: cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0, focusVisible: el.matches(":focus-visible") };
+      return { name: (el.getAttribute("aria-label") || lab?.textContent || el.textContent || "").trim(), w: r.width, h: r.height, outline: cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0, focusVisible: el.matches(":focus-visible") };
     });
-    expect(info.name.length).toBeGreaterThan(0);
+    expect(info.name.length, JSON.stringify(info)).toBeGreaterThan(0);
     expect(info.focusVisible).toBe(true);
     expect(info.outline).toBe(true);
     expect(info.w).toBeGreaterThanOrEqual(44);
-    expect(info.h).toBeGreaterThanOrEqual(44);
+    expect(info.h, JSON.stringify(info)).toBeGreaterThanOrEqual(44);
   }
 });
 

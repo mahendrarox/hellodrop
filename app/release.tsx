@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { HeartDropList, Media, ReminderButton } from "./droplist-ui";
 
 
 // LAUNCH SCAFFOLDING (Drop #1 only): the restaurant, price, cap and end time below are
@@ -51,16 +52,19 @@ export function Release({ offer = first, url, now, mobile, barShown = true }: {
       <div className="hd-art" data-testid="brand-slot">
         <span className="hd-pill">DROP #01 · {ended ? "ENDED" : "UPCOMING"}</span>
         <svg aria-hidden="true" viewBox="0 0 64 64" width="92"><path fill="#F93A25" d="M4 19Q4 10 14 8L48 2Q60 0 60 14V39Q60 49 52 51V63L38 53L16 57Q4 59 4 46Z"/><path fill="white" d="M32 12C28 18 19 27 19 34a13 13 0 0 0 26 0C45 27 36 18 32 12Z"/></svg>
+      {!ended && <Media title={`${offer.name} at ${offer.restaurant}`} />}
       </div>
       <div className="hd-details">
         <b className="hd-rest"><a className="hd-restaurant-link" href="/r/fuzzys-taco-shop">{offer.restaurant}</a></b>
         <span className="hd-city">Farmers Branch, TX</span>
+        {!ended && <HeartDropList locationName={offer.restaurant} />}
         <h3><a className="hd-restaurant-link" href="/d/fuzzys-taco-shop-drop-1">{offer.name}</a></h3>
         <p className="hd-meta">{offer.serves} · 25 meals total</p>
         <p className="hd-meta hd-when"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>{offer.date.replace("Thu Dec", "Thu, Dec")}</p>
         <div className="hd-row hd-row-cta"><strong data-testid="meal-price">{offer.price}</strong>
           {ended ? <b>This Drop has ended</b> : action}
         </div>
+        {!ended && <ReminderButton />}
         <p className="hd-fine">{offer.address}</p>
         <p className="hd-fine">Prepaid — give your name and phone number at the counter.</p>
         <p className="hd-fine">No-shows are not refunded — your meal is made for you.</p>

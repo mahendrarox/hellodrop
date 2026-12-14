@@ -19,8 +19,7 @@ test("[#226 RD-02] no payment URL Opening soon disabled zero Claim zero DropList
   await expect(page.getByTestId("featured").getByRole("button", { name: "Opening soon", exact: true })).toBeDisabled();
   await expect(page.getByRole("link", { name: /Claim this Drop/ })).toHaveCount(0);
   const text = await page.locator("body").innerText();
-  expect(text).not.toContain("DropList");
-  expect(text).not.toContain("First Access");
+  expect(text).not.toContain("First Access Drop #1");
 });
 
 test("[#226 RD-03] homepage and storefront meal name link to Drop page", async ({ page }) => {

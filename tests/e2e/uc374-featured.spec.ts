@@ -71,7 +71,7 @@ test("[#186 RD-07] zero releases", async ({page}) => {
   await open(page); await fixture(page,link,true);
   await expect(page.locator(".hd-empty h3")).toHaveText("Next Drop coming soon");
   await expect(page.getByTestId("calendar-placeholder")).toHaveText("Drops will appear here when a restaurant release is live. Nothing is listed until it's real.");
-  await expect(page.locator(".hd-ticket,.hd-action,form")).toHaveCount(0);
+  await expect(page.locator(".hd-ticket,.hd-action")).toHaveCount(0);
 });
 test("[#186 RD-08] branded slot without media", async ({page}) => {
   const media:string[]=[];
@@ -128,7 +128,7 @@ test("[#186 RD-15] approved section headings",async({page})=>{
 });
 test("[#186 RD-16] no unavailable services",async({page})=>{
   await open(page);
-  await expect(page.locator('form,input[type=email],a[href^="mailto:"]')).toHaveCount(0);
+  await expect(page.locator('input[type=email],a[href^="mailto:"]')).toHaveCount(0);
   expect(await page.locator("a").evaluateAll(as=>as.some(a=>(a as HTMLAnchorElement).pathname.startsWith("/studio")))).toBe(false);
   expect(await page.locator("body").innerText()).not.toMatch(/@|secure this drop/i);
 });
@@ -150,10 +150,11 @@ test("[#186 RD-18] keyboard access including live claim",async({page})=>{
   const links=page.locator("a[href],button:enabled");
   await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));
   await page.evaluate(()=>scrollTo(0,0));
-  await expect(links).toHaveCount(10); // #205 no nav tabs + #221/#226 links + #232 footer links (home, CTA, meal, storefront, card claim, sticky claim, 3 footer)
-  for(let i=0;i<10;i++){
-    await page.keyboard.press("Tab");
+  await expect(links).toHaveCount(20); // Issue #253 adds heart, reminder, 3 media controls, alerts submit/Stop-less form, Terms/Privacy links x4 (was 10); #205 no nav tabs + #221/#226 links + #232 footer links (home, CTA, meal, storefront, card claim, sticky claim, 3 footer)
+  for(let i=0;i<20;i++){
     const el=links.nth(i);
+    // Issue #253 puts phone/area/consent fields between some links; Tab through them until this link or button is reached.
+    for(let t=0;t<8&&!(await el.evaluate(e=>e===document.activeElement));t++) await page.keyboard.press("Tab");
     await expect(el).toBeFocused();
     await expect(el).toHaveAccessibleName(/\S/);
     await expect(el).toHaveCSS("outline-style","solid");
