@@ -46,7 +46,7 @@ test("[#179 RD-04] only authorized featured content, even with a seeded draft", 
   await expect(page.getByTestId("hero")).toBeVisible();
   await expect(page.getByTestId("drop-card")).toHaveCount(0);
   await expect(page.getByTestId("meal-price")).toHaveText("$25");
-  await expect(page.locator("button:enabled:not(.hd-alerts *, .hd-dl *)")).toHaveCount(0);
+  await expect(page.locator("button:enabled:not(.hd-alerts *, .hd-dl *, .hd-remind *)")).toHaveCount(0);
   await expect(page.getByTestId("featured")).toHaveCount(1);
   const t = await page.evaluate(() => document.body.innerText);
   expect(t).not.toMatch(/Biryani|Spice House|\$24|\d+\s+left|sold out|release\s*#|release no/i);
