@@ -219,3 +219,12 @@
 .hd-legal h2{font-size:20px;margin:24px 0 6px}
 .hd-legal a{color:#fff;text-decoration:underline}
 .hd-site footer nav a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
+
+/* Issue #258: DropList signup sheet */
+.hd-dl-sheet { position:fixed; inset:auto 0 0 0; z-index:60; max-height:85vh; overflow:auto; background:#fff; color:#111; padding:20px 16px 24px; border-radius:16px 16px 0 0; box-shadow:0 -8px 30px rgba(0,0,0,.35); box-sizing:border-box; }
+.hd-dl-sheet label { display:block; margin:10px 0; }
+.hd-dl-sheet input[type=tel] { display:block; width:100%; box-sizing:border-box; min-height:44px; font-size:16px; padding:8px; }
+.hd-dl-sheet .hd-dl-consent { display:flex; gap:8px; align-items:flex-start; }
+.hd-dl-sheet button { min-height:44px; margin:6px 8px 6px 0; padding:0 16px; }
+.hd-dl-sheet [role=alert] { color:#b4260b; font-weight:700; }
+.hd-dl-fine { font-size:13px; }

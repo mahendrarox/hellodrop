@@ -112,7 +112,7 @@ test("[#248 RD-06] card price and Opening soon outline pill, fine print, no Drop
   await expect(card).toContainText("13881 Midway Rd Ste 105, Farmers Branch");
   await expect(card).toContainText("Prepaid — give your name and phone number at the counter.");
   await expect(card).toContainText("No-shows are not refunded");
-  await expect(page.locator("main")).not.toContainText(/DropList|First Access/i);
+  await expect(page.locator("main")).not.toContainText(/First Access/i);
 });
 
 test("[#248 RD-07] after the Dec 17 8 PM cutoff the badge is not UPCOMING and ended state shows", async ({ page }) => {

@@ -5,8 +5,7 @@ import "../../r/[slug]/restaurant.css";
 
 /** Canonical public Drop page (Issue #226) for Drop #1. Static segment so it
  *  prerenders (dynamic route would 500 in production via startup guard). Any other /d/:id rewrites to the Studio preview shell.
- *  No DropList banner mounted: membership/actions do not work yet and
- *  Drop #1 is excluded from First Access (UC-852, visual kit README). CI retrigger. */
+ *  DropList heart banner mounted (Issue #258): future-Drops interest only, no First Access promise for Drop #1. */
 export const metadata = {
   title: "Regular Taco Family Meal at Fuzzy's Taco Shop — HelloDrop Drop #1",
   description: "Drop #1: Regular Taco Family Meal, serves 4–6, $25 prepaid, Thu Dec 17 5–8 PM pickup at Fuzzy's Taco Shop, Farmers Branch.",
@@ -37,7 +36,7 @@ export default function DropPage() {
       </section>
       <section id="release-calendar" data-testid="release-calendar" aria-labelledby="release-calendar-h" className="hd-restaurant-drop">
         <h2 id="release-calendar-h">Claim</h2>
-        <Calendar serverNow={Date.now()} />
+        <Calendar serverNow={Date.now()} droplist />
       </section>
       <section className="hd-restaurant-how">
         <h2>How pickup works</h2>
