@@ -87,7 +87,7 @@ test("[#194 RD-07] H1, Drop #1 card and footer promise are preserved", async ({ 
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(page.locator("h1")).toHaveText("Great food. Limited Drops. Gone fast.");
   await expect(page.getByText("Regular Taco Family Meal").first()).toBeVisible();
-  await expect(page.getByRole("button", { name: "Opening soon", exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remind me about this Drop" }).first()).toBeVisible();
   await expect(page.getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");
 });
 

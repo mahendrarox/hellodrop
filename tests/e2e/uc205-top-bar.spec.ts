@@ -110,7 +110,7 @@ test("[#205 RD-09] Drop card $25 Opening soon and mobile sticky claim bar unchan
   await page.setViewportSize(M); await page.goto("/");
   await expect(page.getByText("Regular Taco Family Meal").first()).toBeVisible();
   await expect(page.getByTestId("meal-price")).toHaveText("$25");
-  await expect(page.getByRole("button", { name: "Opening soon", exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remind me about this Drop" }).first()).toBeVisible();
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(page.locator(".hd-bar")).toBeVisible();
   await page.waitForTimeout(500);

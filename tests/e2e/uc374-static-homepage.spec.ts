@@ -28,7 +28,8 @@ test("[#192 RD-03] before the cutoff with no payment URL the card is not purchas
   const card = page.getByTestId("featured");
   await expect(card.getByText("Regular Taco Family Meal", { exact: true })).toBeVisible();
   await expect(card.getByText("Serves 4–6 · 25 meals total", { exact: true })).toBeVisible();
-  await expect(card.getByRole("button", { name: "Opening soon", exact: true })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Opening soon", exact: true })).toHaveCount(0); // #275: Remind replaces the pill
+  await expect(card.getByRole("link", { name: /Claim this Drop/ })).toHaveCount(0);
   expect(await page.content()).not.toContain("client_reference_id");
   expect(renderToStaticMarkup(createElement(Calendar, { serverNow: 0 }))).not.toContain("client_reference_id");
 });
