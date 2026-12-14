@@ -14,7 +14,7 @@ test("[#198 RD-01] desktop header stays pinned at viewport top after 800px scrol
   const b = (await header(page).boundingBox())!;
   expect(Math.abs(b.y)).toBeLessThanOrEqual(1);
   await expect(page.getByTestId("logo-lockup")).toBeInViewport();
-  await expect(header(page).getByRole("link", { name: "Release calendar" })).toBeInViewport();
+  await expect(header(page).getByRole("link", { name: "Get Drop Alerts" })).toBeInViewport();
 });
 
 test("[#198 RD-02] mobile header stays pinned at viewport top after 800px scroll", async ({ page }) => {

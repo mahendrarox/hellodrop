@@ -74,7 +74,7 @@ test("[#238 RD-05] upcoming strip and restaurants/creators cards with truthful l
   await expect(page.getByTestId("for-creators-card").locator("a")).toHaveCount(0);
   const res = await page.request.get("/for-restaurants");
   expect(res.status()).toBe(200);
-  await expect(page.locator("main")).not.toContainText(/Never miss a Drop/);
+  await expect(page.locator("main")).toContainText(/Never miss a Drop/); // #255 deliberately adds this panel (was barred before alerts existed)
 });
 
 for (const state of ["invite", "joined", "open"] as const) {

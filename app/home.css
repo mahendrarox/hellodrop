@@ -199,3 +199,15 @@
 .hd-ticket .hd-fine{font-size:12px;margin:2px 0}
 .hd-action.hd-soon{background:#fff;color:var(--red);border:2px solid var(--red);border-radius:999px;opacity:1;cursor:default;flex:1 1 auto}
 .hd-ticket .hd-row-cta .hd-action.hd-soon{flex:1 1 190px;max-width:260px}
+.hd-alerts{max-width:480px;margin:32px auto;padding:20px 16px;border:1px solid #333;border-radius:16px;box-sizing:border-box}
+.hd-alerts form{display:grid;gap:14px}
+.hd-alerts label{display:grid;gap:6px;font-size:14px}
+.hd-alerts select,.hd-alerts input[type=tel]{min-height:44px;padding:8px 12px;font-size:16px;border-radius:10px;border:1px solid #666;background:#111;color:#fff;box-sizing:border-box;width:100%}
+.hd-alerts .hd-alerts-consent{grid-template-columns:auto 1fr;align-items:start;gap:10px;color:#b3b3b3}
+.hd-alerts .hd-alerts-consent input{width:22px;height:22px;margin:0}
+.hd-alerts a{color:#fff;text-decoration:underline}
+.hd-alerts button{min-height:44px;padding:10px 20px;border:0;border-radius:12px;background:#F93A25;color:#fff;font-weight:700;font-size:15px}
+.hd-alerts [role=alert]{margin:0;color:#ff8a7d}
+.hd-legal{max-width:640px;margin:0 auto;padding:24px 0;line-height:1.55}
+.hd-legal h2{margin-top:24px}
+.hd-site footer nav a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}

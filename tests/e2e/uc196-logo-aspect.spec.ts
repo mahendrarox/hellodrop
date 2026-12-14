@@ -17,7 +17,7 @@ test("[#196 RD-02] mobile 390px lockup 56px tall (#218) and does not overlap the
   expect(Math.abs(b.width - 58.8)).toBeLessThanOrEqual(1);
   expect(Math.abs(b.height - 56)).toBeLessThanOrEqual(1);
   expect(Math.abs(b.width / b.height - 1.05)).toBeLessThanOrEqual(0.02);
-  for (const a of await page.getByRole("banner").getByRole("link", { name: "Release calendar" }).all()) {
+  for (const a of await page.getByRole("banner").getByRole("link", { name: "Get Drop Alerts" }).all()) {
     const n = await a.boundingBox();
     if (!n) continue;
     const overlap = b.x < n.x + n.width && n.x < b.x + b.width && b.y < n.y + n.height && n.y < b.y + b.height;
@@ -54,5 +54,5 @@ test("[#196 RD-06] hero, Drop #1 card, bar labels and footer promise keep exact 
   await expect(page.getByText("Regular Taco Family Meal").first()).toBeVisible();
   await expect(page.getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");
   const labels = await page.getByRole("banner").getByRole("link").allInnerTexts();
-  expect(labels.map((t) => t.trim())).toEqual(["hello\nD\nR\nP", "Release calendar"]);
+  expect(labels.map((t) => t.trim())).toEqual(["hello\nD\nR\nP", "Get Drop Alerts"]);
 });

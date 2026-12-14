@@ -2,7 +2,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 const header = (p: Page) => p.getByRole("banner");
-const cta = (p: Page) => header(p).getByRole("link", { name: "Release calendar", exact: true });
+const cta = (p: Page) => header(p).getByRole("link", { name: "Get Drop Alerts", exact: true });
 const D = { width: 1440, height: 900 };
 const M = { width: 390, height: 800 };
 async function scrollTo(p: Page, y: number) {
@@ -54,7 +54,7 @@ test("[#205 RD-04] desktop bar has no nav tabs, only logo lockup and CTA", async
   await expect(header(page).getByText("For restaurants")).toHaveCount(0);
   await expect(header(page).getByRole("navigation")).toHaveCount(0);
   const links = await header(page).getByRole("link").allInnerTexts();
-  expect(links.map((t) => t.trim())).toEqual(["hello\nD\nR\nP", "Release calendar"]);
+  expect(links.map((t) => t.trim())).toEqual(["hello\nD\nR\nP", "Get Drop Alerts"]);
 });
 
 test("[#205 RD-05] desktop CTA white on #F93A25 padding 10/20 font 13/700 radius 12", async ({ page }) => {

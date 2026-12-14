@@ -38,7 +38,7 @@ test("[#248 RD-01] 1440px hero keeps three-line headline", async ({ page }) => {
   expect((await lines(page)).map((l) => l.trim())).toEqual(["Great food.", "Limited Drops.", "Gone fast."]);
 });
 
-test("[#248 RD-02] section order, strip on light section, no alerts", async ({ page }) => {
+test("[#248 RD-02] section order, strip on light section, alerts panel after how-it-works (#255)", async ({ page }) => {
   await open(page, 1440);
   const y = async (l: ReturnType<Page["locator"]>) => (await l.boundingBox())!.y;
   const how = page.getByTestId("how-drops-work");
@@ -49,8 +49,9 @@ test("[#248 RD-02] section order, strip on light section, no alerts", async ({ p
   expect(await y(page.getByTestId("upcoming-strip"))).toBeLessThan(await y(page.getByTestId("for-restaurants-card")));
   expect(await y(page.getByTestId("for-restaurants-card"))).toBeLessThan(await y(page.getByRole("contentinfo")));
   await expect(how).toHaveCSS("background-color", /rgb\(25[0-9], 24[0-9], 23[0-9]\)/);
-  await expect(page.locator("body")).not.toContainText(/get alerts/i);
-  await expect(page.locator("form, input")).toHaveCount(0);
+  // #255 deliberately adds the Never miss a Drop alerts panel (header Get Drop Alerts + form); the strip itself stays link-free
+  await expect(page.getByTestId("drop-alerts")).toHaveCount(1);
+  await expect(page.locator("form:not(#drop-alerts form), input:not(#drop-alerts input)")).toHaveCount(0);
 });
 
 test("[#248 RD-03] How Drops work heading, steps and 48px icons", async ({ page }) => {
@@ -87,14 +88,14 @@ test("[#248 RD-04] twin cards headings, copy, outline pills", async ({ page }) =
   await expect(c.getByText("Coming soon", { exact: true })).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
 });
 
-test("[#248 RD-05] footer wordmark, real links, STOP line, no Support/Privacy/Terms", async ({ page }) => {
+test("[#248 RD-05] footer wordmark, real links, STOP line, Terms/Privacy added by #255, no Support", async ({ page }) => {
   await open(page, 1440);
   const f = page.getByRole("contentinfo");
   await expect(f.getByTestId("footer-wordmark")).toHaveText("helloDROP");
-  await expect(f.getByRole("link")).toHaveText(["For restaurants", "Fuzzy's Taco Shop", "Drop #1"]);
+  await expect(f.getByRole("link")).toHaveText(["For restaurants", "Fuzzy's Taco Shop", "Drop #1", "Terms", "Privacy"]);
   await expect(f.getByText("Text STOP to opt out.", { exact: true })).toBeVisible();
   await expect(f.getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");
-  await expect(f).not.toContainText(/Support|Privacy|Terms/);
+  await expect(f).not.toContainText(/Support/);
   const m = (await f.getByTestId("footer-wordmark").boundingBox())!, s = (await f.getByTestId("footer-optin").boundingBox())!;
   expect(m.x).toBeLessThan(s.x);
 });
