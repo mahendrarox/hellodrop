@@ -38,8 +38,9 @@ export function RemindMe() {
       {saved ? (
         <p data-testid="remind-confirmed" role="status">Reminder saved. Text reminders are not live yet, so nothing will be sent for now.</p>
       ) : (
-        <button type="button" className="hd-remind-btn" onClick={() => { setError(""); setOpen(true); }}>Remind me</button>
+        <button type="button" className="hd-remind-btn" onClick={() => { setError(""); setOpen(true); }}>Remind me about this Drop</button>
       )}
+      {!saved && <p className="hd-remind-fine">One-time reminder only.</p>}
       {open && !saved && (
         <div role="dialog" aria-modal="true" aria-labelledby="rm-h" data-testid="remind-sheet" className="hd-dl-sheet">
           <h3 id="rm-h">Remind me about this Drop</h3>

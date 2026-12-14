@@ -70,10 +70,16 @@ export function Release({ offer = first, url, now, mobile, barShown = true, drop
         <h3><a className="hd-restaurant-link" href="/d/fuzzys-taco-shop-drop-1">{offer.name}</a></h3>
         <p className="hd-meta">{offer.serves} · 25 meals total</p>
         <p className="hd-meta hd-when"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>{offer.date.replace("Thu Dec", "Thu, Dec")}</p>
-        <div className="hd-row hd-row-cta"><strong data-testid="meal-price">{offer.price}</strong>
-          {ended ? <b>This Drop has ended</b> : action}
-        </div>
-        {remind && !ended && !href && <RemindMe />}
+        {remind && !ended && !href ? <>
+          <div className="hd-row hd-row-cta hd-row-remind"><strong data-testid="meal-price">{offer.price}</strong>
+            <RemindMe />
+          </div>
+          <div className="hd-row hd-row-soon">{action}</div>
+        </> : <>
+          <div className="hd-row hd-row-cta"><strong data-testid="meal-price">{offer.price}</strong>
+            {ended ? <b>This Drop has ended</b> : action}
+          </div>
+        </>}
         <p className="hd-fine">{offer.address}</p>
         <p className="hd-fine">Prepaid — give your name and phone number at the counter.</p>
         <p className="hd-fine">No-shows are not refunded — your meal is made for you.</p>

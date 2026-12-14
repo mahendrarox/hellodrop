@@ -12,6 +12,8 @@ test("[#255 RD-01] header shows Get Drop Alerts; panel has area, mobile, uncheck
   await expect(page.getByRole("banner").getByText("Release calendar")).toHaveCount(0);
   const panel = page.getByTestId("alerts-panel");
   await expect(panel.getByRole("heading", { name: "Never miss a Drop" })).toBeVisible();
+  await expect(panel.getByTestId("alerts-area")).toContainText("Prosper, TX");
+  await panel.getByRole("button", { name: "Change" }).click();
   await expect(panel.locator("select[name=area] option")).toHaveText(["Prosper", "Frisco"]);
   await expect(panel.locator("input[name=phone]")).toBeVisible();
   await expect(panel.locator("input[name=consent]")).not.toBeChecked();
@@ -24,11 +26,12 @@ test("[#255 RD-02] valid signup persists via API and shows confirmed state", asy
   await page.goto("/");
   const before = await count(request);
   const panel = page.getByTestId("alerts-panel");
+  await panel.getByRole("button", { name: "Change" }).click();
   await panel.locator("select[name=area]").selectOption("Prosper");
   await panel.locator("input[name=phone]").fill("(214) 555-0142");
   await panel.locator("input[name=consent]").check();
   await expect(page.getByTestId("alerts-confirmed")).toHaveCount(0);
-  await panel.getByRole("button", { name: "Get Drop Alerts" }).click();
+  await panel.getByRole("button", { name: "Get Free Drop Alerts" }).click();
   await expect(page.getByTestId("alerts-confirmed")).toContainText("You're on the list");
   expect(await count(request)).toBe(before + 1);
 });
@@ -39,11 +42,11 @@ test("[#255 RD-02] invalid phone or unchecked consent is refused with exact noti
   const panel = page.getByTestId("alerts-panel");
   await panel.locator("input[name=phone]").fill("12345");
   await panel.locator("input[name=consent]").check();
-  await panel.getByRole("button", { name: "Get Drop Alerts" }).click();
+  await panel.getByRole("button", { name: "Get Free Drop Alerts" }).click();
   await expect(page.getByTestId("alerts-error")).toHaveText(PHONE_REFUSAL);
   await panel.locator("input[name=phone]").fill("2145550142");
   await panel.locator("input[name=consent]").uncheck();
-  await panel.getByRole("button", { name: "Get Drop Alerts" }).click();
+  await panel.getByRole("button", { name: "Get Free Drop Alerts" }).click();
   await expect(page.getByTestId("alerts-error")).toHaveText(CONSENT_REFUSAL);
   await expect(page.getByTestId("alerts-confirmed")).toHaveCount(0);
   const direct = await request.post("/api/alerts", { data: { area: "Frisco", phone: "2145550142", consent: false } });

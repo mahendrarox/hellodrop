@@ -232,3 +232,24 @@
 /* Issue #260: Remind me */
 .hd-remind { margin:12px 0; max-width:100%; }
 .hd-remind-btn { min-height:44px; padding:0 20px; font-size:16px; font-weight:700; border-radius:999px; border:2px solid #fff; background:transparent; color:#fff; cursor:pointer; }
+
+/* Issue #268: homepage card + header fidelity vs mobile mockup (no media). */
+.hd-cta{display:inline-flex;align-items:center;gap:8px;background:transparent;border:1.5px solid #F93A25;color:#fff;padding:8px 14px;min-height:44px;box-sizing:border-box;border-radius:999px}
+.hd-cta:hover{background:#F93A2526}
+.hd-cta svg{flex:none}
+.hd-cta .hd-cta-menu{margin-left:2px;opacity:.9}
+.hd-site header[data-scrolled="true"] .hd-cta{color:#18181b}
+.hd-lead h1 span{background:linear-gradient(100deg,#ffa04a,#f93a25 55%,#ff3d1f);background-clip:text;-webkit-background-clip:text;filter:drop-shadow(0 0 18px #f93a2555)}
+.hd-lead h1+p{margin-top:14px}
+.hd-ticket .hd-row-remind{justify-content:space-between;align-items:center;gap:12px;flex-wrap:nowrap}
+.hd-ticket .hd-row-remind .hd-remind{margin:0;flex:1 1 auto;display:flex;flex-direction:column;align-items:flex-end}
+.hd-ticket .hd-remind-btn{border-color:#F93A25;color:#F93A25;background:#fff;padding:0 12px;font-size:14px;line-height:1.15;min-height:44px}
+.hd-remind-fine{font-size:12px;color:#71717a;margin:4px 0 0;text-align:right}
+.hd-ticket .hd-remind .hd-dl-sheet{align-self:stretch;text-align:left}
+.hd-ticket .hd-row-soon{margin:0 0 12px}
+.hd-alerts h2{display:flex;align-items:center;gap:10px}
+.hd-alerts-area{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px}
+.hd-alerts-area b{margin-left:6px}
+.hd-alerts .hd-alerts-change{background:transparent;border:0;color:#F93A25;text-decoration:underline;padding:0 8px;min-height:44px;font-weight:700}
+.hd-ticket .hd-row-remind{align-items:flex-start}
+.hd-ticket .hd-row-remind [data-testid=meal-price]{display:flex;align-items:center;min-height:44px}

@@ -24,7 +24,7 @@ for (const path of ["/", "/d/fuzzys-taco-shop-drop-1"]) {
     const a = await rest.boundingBox(), b = await banner.boundingBox();
     expect(b!.y).toBeGreaterThan(a!.y);
     await expect(banner.locator("svg path")).toHaveCount(1);
-    await expect(banner.getByText("First access")).toHaveCount(0);
+    await expect(banner.getByText(/first access/i)).toHaveText("Get first access"); // #268: exact banner title only
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     await banner.getByRole("button", { name: /Join DropList/ }).click();
     const sheet = page.getByTestId("droplist-sheet");

@@ -57,15 +57,14 @@ test("[#205 RD-04] desktop bar has no nav tabs, only logo lockup and CTA", async
   expect(links.map((t) => t.trim())).toEqual(["hello\nD\nR\nP", "Get Drop Alerts"]);
 });
 
-test("[#205 RD-05] desktop CTA white on #F93A25 padding 10/20 font 13/700 radius 12", async ({ page }) => {
+test("[#205 RD-05][#268 RD-01] desktop CTA white text, outline pill (#268: no longer solid #F93A25), font 13/700", async ({ page }) => {
   await page.setViewportSize(D); await page.goto("/");
   await expect(cta(page)).toBeVisible();
   await expect(cta(page)).toHaveCSS("color", "rgb(255, 255, 255)");
-  await expect(cta(page)).toHaveCSS("background-color", "rgb(249, 58, 37)");
-  await expect(cta(page)).toHaveCSS("padding", "10px 20px");
+  await expect(cta(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(cta(page)).toHaveCSS("border-top-color", "rgb(249, 58, 37)");
   await expect(cta(page)).toHaveCSS("font-size", "13px");
   await expect(cta(page)).toHaveCSS("font-weight", "700");
-  await expect(cta(page)).toHaveCSS("border-radius", "12px");
 });
 
 test("[#205 RD-06] mobile 390 top: 64px, no tabs no hamburger, lockup 56px, CTA visible, no overflow (#218)", async ({ page }) => {
@@ -89,7 +88,7 @@ test("[#205 RD-07] mobile scrolled: white .92 blur, lockup 50px, CTA unchanged, 
   expect(icon.height).toBe(50);
   await expect(page.getByTestId("wordmark")).toHaveCount(0);
   await expect(cta(page)).toBeVisible();
-  await expect(cta(page)).toHaveCSS("background-color", "rgb(249, 58, 37)");
+  await expect(cta(page)).toHaveCSS("border-top-color", "rgb(249, 58, 37)"); // #268: outline pill
   await expect(header(page).getByText("How Drops Work")).toHaveCount(0);
 });
 

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { DropListBanner, type DropListProps } from "../../app/drop-list-banner";
 const { renderToStaticMarkup } = require("react-dom/server");
 
-const FAKE = /First Access|testimonial|\b\d+\s+(claimed|sold|people|neighbors)\b/i;
+const FAKE = /(?<!Get )first access|testimonial|\b\d+\s+(claimed|sold|people|neighbors)\b/i;
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 async function open(page: Page, width: number, path = "/") {
   await page.setViewportSize({ width, height: 900 });
@@ -40,8 +40,8 @@ test("[#238 RD-02] drop card hierarchy, pill, disabled CTA, no wrapper or DropLi
   await expect(page.getByTestId("release-calendar").getByText("Release calendar")).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText(FAKE);
   await expect(page.locator("img, video")).toHaveCount(0);
-  const price = (await card.getByTestId("meal-price").boundingBox())!, cta = (await card.getByRole("button", { name: "Opening soon" }).boundingBox())!;
-  expect(Math.abs(price.y + price.height / 2 - (cta.y + cta.height / 2))).toBeLessThan(12); // same row
+  const price = (await card.getByTestId("meal-price").boundingBox())!, cta = (await card.getByRole("button", { name: "Remind me about this Drop" }).boundingBox())!;
+  expect(Math.abs(price.y + price.height / 2 - (cta.y + cta.height / 2))).toBeLessThan(12); // same row (#268: price sits left of the outline Remind me; Opening soon moved below)
 });
 
 test("[#238 RD-03] 390 sticky bar never overlaps card or duplicates $25 / Opening soon at rest", async ({ page }) => {
