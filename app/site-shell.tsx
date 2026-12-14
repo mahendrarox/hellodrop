@@ -18,7 +18,11 @@ export function SiteShell({ children, ctaHref = "#never-miss" }: { children?: Re
           <a href="/" aria-label="HelloDrop" data-testid="home-link" className="hd-logo-link">
             <LogoLockup />
           </a>
-          <a href={ctaHref} className="hd-cta">Get Drop Alerts</a>
+          <a href={ctaHref} className="hd-cta">
+            <svg aria-hidden="true" className="hd-cta-bell" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            Get Drop Alerts
+            <svg aria-hidden="true" className="hd-cta-menu" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </a>
         </div>
         <ScrollState threshold={60} />
       </header>
