@@ -228,3 +228,7 @@
 .hd-dl-sheet button { min-height:44px; margin:6px 8px 6px 0; padding:0 16px; }
 .hd-dl-sheet [role=alert] { color:#b4260b; font-weight:700; }
 .hd-dl-fine { font-size:13px; }
+
+/* Issue #260: Remind me */
+.hd-remind { margin:12px 0; max-width:100%; }
+.hd-remind-btn { min-height:44px; padding:0 20px; font-size:16px; font-weight:700; border-radius:999px; border:2px solid #fff; background:transparent; color:#fff; cursor:pointer; }

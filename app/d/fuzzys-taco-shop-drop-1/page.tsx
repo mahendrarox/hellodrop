@@ -1,5 +1,6 @@
 import { SiteShell } from "../../site-shell";
 import { Calendar } from "../../release";
+import { RemindMe } from "../../remind-me";
 import "../../home.css";
 import "../../r/[slug]/restaurant.css";
 
@@ -36,6 +37,7 @@ export default function DropPage() {
       </section>
       <section id="release-calendar" data-testid="release-calendar" aria-labelledby="release-calendar-h" className="hd-restaurant-drop">
         <h2 id="release-calendar-h">Claim</h2>
+        <RemindMe />
         <Calendar serverNow={Date.now()} droplist />
       </section>
       <section className="hd-restaurant-how">
