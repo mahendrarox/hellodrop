@@ -66,6 +66,11 @@ export default defineConfig({
       STRIPE_SECRET_KEY: "sk_test_e2e_placeholder",
       NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
       DEALSPRO_PRODUCTION_SUPABASE_REF: "productionprojref",
+      // Hunter research (#254): deterministic fixtures only, never a real provider key in CI.
+      HUNTER_RESEARCH_PROVIDER: "fixture",
+      HUNTER_OPERATOR_TOKEN: "e2e-operator-token",
+      HUNTER_RATE_PER_MINUTE: "10000",
+      HUNTER_MAX_CONCURRENT: "50",
     },
   },
 });

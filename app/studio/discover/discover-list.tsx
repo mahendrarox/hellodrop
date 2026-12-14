@@ -202,6 +202,17 @@ export function DiscoverList({ entries: allEntries }: { entries: DiscoverEntry[]
           ? `Picked for a Hunter run: ${pickedEntry.name}. Nothing has been contacted or published.`
           : "Needs review: waiting on your pick."}
       </p>
+      {pickedEntry && (
+        <p style={{ margin: "0 0 16px" }}>
+          <a
+            data-testid="research-in-hunter"
+            href={`/studio/hunter?name=${encodeURIComponent(pickedEntry.name)}&cityState=${encodeURIComponent(`${filters.subCity}, ${filters.state}`)}`}
+            style={{ ...linkStyle, fontWeight: 700 }}
+          >
+            Research {pickedEntry.name} in Hunter
+          </a>
+        </p>
+      )}
       <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 16 }}>
         {entries.map((e) => (
           <li
