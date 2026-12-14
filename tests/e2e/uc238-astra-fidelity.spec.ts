@@ -74,7 +74,8 @@ test("[#238 RD-05] upcoming strip and restaurants/creators cards with truthful l
   await expect(page.getByTestId("for-creators-card").locator("a")).toHaveCount(0);
   const res = await page.request.get("/for-restaurants");
   expect(res.status()).toBe(200);
-  await expect(page.locator("main")).not.toContainText(/Never miss a Drop/);
+  await page.goto("/for-restaurants");
+  await expect(page.locator("main")).not.toContainText(/Never miss a Drop/); // #255: the panel lives on the homepage only
 });
 
 for (const state of ["invite", "joined", "open"] as const) {

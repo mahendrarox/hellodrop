@@ -17,7 +17,7 @@ test("[#218 RD-01] desktop bar: only lockup and CTA, no tabs, no duplicate wordm
   await expect(header(page).getByText("For restaurants")).toHaveCount(0);
   await expect(header(page).getByRole("navigation")).toHaveCount(0);
   const links = await header(page).getByRole("link").allInnerTexts();
-  expect(links.map((t) => t.trim())).toEqual(["hello\nD\nR\nP", "Release calendar"]);
+  expect(links.map((t) => t.trim())).toEqual(["hello\nD\nR\nP", "Get Drop Alerts"]);
 });
 
 test("[#218 RD-02] desktop lockup 56px exact 105/100, hello 80% of DROP, droplet O, tail bottom-right", async ({ page }) => {
@@ -45,7 +45,7 @@ test("[#218 RD-03] mobile 390 lockup 56px readable, CTA visible, no tabs/hamburg
   const b = (await page.getByTestId("logo-lockup").boundingBox())!;
   expect(b.height).toBe(56);
   expect(Math.abs(b.width / b.height - 1.05)).toBeLessThanOrEqual(0.02);
-  await expect(header(page).getByRole("link", { name: "Release calendar" })).toBeVisible();
+  await expect(header(page).getByRole("link", { name: "Get Drop Alerts" })).toBeVisible();
   await expect(header(page).getByRole("button")).toHaveCount(0);
   await expect(page.getByTestId("wordmark")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);

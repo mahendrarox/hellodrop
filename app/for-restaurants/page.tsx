@@ -28,7 +28,7 @@ const STEPS = [
 
 export default function ForRestaurantsPage() {
   return (
-    <SiteShell ctaHref="/#release-calendar">
+    <SiteShell ctaHref="/#never-miss">
       <section className="hd-restaurant" data-testid="for-restaurants">
         <p className="hd-restaurant-kicker">For restaurants</p>
         <h1>Know what to sell before you cook.</h1>

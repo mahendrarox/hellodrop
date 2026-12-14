@@ -1,4 +1,5 @@
 import { Calendar } from "./release";
+import { AlertsPanel } from "./alerts-panel";
 import "./home.css";
 
 export const HERO_SUB = "Local meals. Prepaid pickup. No app.";
@@ -27,6 +28,7 @@ export function HomeSections({ serverNow = 0 }: { serverNow?: number }) {
         <Calendar serverNow={serverNow} />
       </section>
       </div>
+      <AlertsPanel />
       <section id="how-drops-work" data-testid="how-drops-work" aria-labelledby="how-h">
         <h2 id="how-h">How Drops work</h2>
         <ol>
