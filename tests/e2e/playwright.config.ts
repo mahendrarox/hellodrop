@@ -66,6 +66,11 @@ export default defineConfig({
       STRIPE_SECRET_KEY: "sk_test_e2e_placeholder",
       NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
       DEALSPRO_PRODUCTION_SUPABASE_REF: "productionprojref",
+      // Hunter research runs on deterministic fixtures in CI: no network, no API spend (Issue #254).
+      HUNTER_RESEARCH_PROVIDER: "fixture",
+      HUNTER_OPERATOR_TOKEN: "e2e-operator-token",
+      HUNTER_RESEARCH_MAX_PER_HOUR: "10000",
+      HUNTER_RESEARCH_MAX_CONCURRENT: "20",
     },
   },
 });

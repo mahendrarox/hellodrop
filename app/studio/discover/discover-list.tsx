@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { DiscoverEntry, Fact } from "../../../lib/discover/shortlist-file";
 import {
-  applyFilters, areaLabel, sameFilters, DEFAULT_FILTERS, STATES, METROS, SUB_CITIES, SEGMENTS,
+  applyFilters, areaLabel, DATA_SUB_CITY, sameFilters, DEFAULT_FILTERS, STATES, METROS, SUB_CITIES, SEGMENTS,
   CUISINE_OPTIONS, MERCHANT_TYPES, RATING_CHIPS, type Filters,
 } from "../../../lib/discover/filters";
 
@@ -202,6 +202,14 @@ export function DiscoverList({ entries: allEntries }: { entries: DiscoverEntry[]
           ? `Picked for a Hunter run: ${pickedEntry.name}. Nothing has been contacted or published.`
           : "Needs review: waiting on your pick."}
       </p>
+      {pickedEntry && (
+        <p style={{ margin: "0 0 16px" }}>
+          <a data-testid="research-with-hunter" style={linkStyle}
+            href={`/studio/hunter?${new URLSearchParams({ name: pickedEntry.name, city: DATA_SUB_CITY, state: "TX" }).toString()}`}>
+            Research with Hunter
+          </a>
+        </p>
+      )}
       <ol style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 16 }}>
         {entries.map((e) => (
           <li

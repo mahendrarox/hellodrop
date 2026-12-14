@@ -14,6 +14,7 @@
     "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
     "test:e2e:install": "playwright install --with-deps chromium",
     "scout:shortlist": "node --import tsx scripts/scout-shortlist.ts",
+    "hunter:smoke": "node --import tsx scripts/hunter-research-smoke.ts",
     "rtm": "node scripts/rtm.mjs",
     "rtm:check": "node scripts/rtm.mjs --check",
     "test": "npm run typecheck && npm run test:unit && npm run rtm:check",
