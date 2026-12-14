@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { DropListBanner, type DropListProps } from "../../app/drop-list-banner";
 const { renderToStaticMarkup } = require("react-dom/server");
 
-const FAKE = /First Access|DropList|testimonial|\b\d+\s+(claimed|sold|people|neighbors)\b/i;
+const FAKE = /First Access|testimonial|\b\d+\s+(claimed|sold|people|neighbors)\b/i;
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 async function open(page: Page, width: number, path = "/") {
   await page.setViewportSize({ width, height: 900 });
@@ -94,7 +94,7 @@ for (const state of ["invite", "joined", "open"] as const) {
 
 test("[#238 RD-06] DropList banner stays unmounted in production pages", async () => {
   const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : /\.tsx?$/.test(n) ? [p] : []; });
-  for (const f of walk("app")) if (!f.endsWith("drop-list-banner.tsx")) expect(readFileSync(f, "utf8"), f).not.toMatch(/drop-list-banner"|DropListBanner/);
+  for (const f of walk("app")) if (!f.endsWith("drop-list-banner.tsx") && !f.endsWith("droplist-join.tsx")) expect(readFileSync(f, "utf8"), f).not.toMatch(/drop-list-banner"|DropListBanner/);
 });
 
 test("[#238 RD-07] storefront, Drop page and for-restaurants render 200 with consistent card and no fakes", async ({ page }) => {

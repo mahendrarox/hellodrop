@@ -1,6 +1,6 @@
 "use client";
 /** Astra visual kit component (Dec 13, 2026), integrated verbatim for §80/§81.
- *  DO NOT MOUNT until membership is known and join/manage actions work server-side.
+ *  Mounted by Issue #258 via droplist-join.tsx (join/opt-out work server-side).
  *  Joined only after confirmed success; open only with server-confirmed eligibility,
  *  window and early allocation. Joining grants no access to an active release. */
 import * as React from "react";
@@ -9,6 +9,7 @@ import "./drop-list-banner.css";
 export type DropListProps = {
   locationName: string;
   pending?: boolean;
+  title?: string; detail?: string; // optional copy override (Issue #258: no First Access promise)
   onAction: () => void; // join or manage, supplied by the existing parent
 } & ({state: "invite" | "joined"} | {state: "open"; publicTime: string});
 
@@ -19,10 +20,11 @@ export function DropListBanner(props: DropListProps): React.ReactElement {
     member ? "You’re on the list" : "Get first access";
   const detail = props.state === "open" ? "Public release at " + props.publicTime + "." :
     member ? "Manage your membership anytime." : "To this restaurant’s next Drops.";
+  const shownTitle = props.title ?? title, shownDetail = props.detail ?? detail;
   return <div className="hd-dl" data-state={props.state}>
     <div className="hd-dl-strip">
-      <div aria-live="polite"><div className="hd-dl-title">{title}</div>
-        <div className="hd-dl-detail">{detail}</div></div>
+      <div aria-live="polite"><div className="hd-dl-title">{shownTitle}</div>
+        <div className="hd-dl-detail">{shownDetail}</div></div>
       <button type="button" className="hd-dl-btn" onClick={props.onAction}
         aria-label={label + " — " + (member ? "manage membership at " : "") + props.locationName}
         disabled={props.pending} aria-busy={!!props.pending}>

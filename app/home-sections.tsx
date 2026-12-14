@@ -25,7 +25,7 @@ export function HomeSections({ serverNow = 0 }: { serverNow?: number }) {
         <p data-testid="hero-support">{HERO_SUB}</p>
       </section>
       <section id="release-calendar" data-testid="release-calendar" aria-label="Upcoming Drop">
-        <Calendar serverNow={serverNow} />
+        <Calendar serverNow={serverNow} droplist />
       </section>
       </div>
       <AlertsPanel />

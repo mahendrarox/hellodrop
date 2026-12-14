@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { DropListJoin } from "./droplist-join";
 
 
 // LAUNCH SCAFFOLDING (Drop #1 only): the restaurant, price, cap and end time below are
@@ -32,7 +33,8 @@ export function attributedLink(href: string) {
   return `${base}${sep}${ATTRIBUTION}${tail}`;
 }
 
-export function Release({ offer = first, url, now, mobile, barShown = true }: {
+export function Release({ offer = first, url, now, mobile, barShown = true, droplist = false }: {
+  droplist?: boolean;
   offer?: typeof first | null; url?: string; now: number; mobile: boolean;
   /** The sticky bar appears only once the card's own claim row has scrolled past (never duplicates it at rest). */
   barShown?: boolean;
@@ -55,6 +57,7 @@ export function Release({ offer = first, url, now, mobile, barShown = true }: {
       <div className="hd-details">
         <b className="hd-rest"><a className="hd-restaurant-link" href="/r/fuzzys-taco-shop">{offer.restaurant}</a></b>
         <span className="hd-city">Farmers Branch, TX</span>
+        {droplist && <DropListJoin />}
         <h3><a className="hd-restaurant-link" href="/d/fuzzys-taco-shop-drop-1">{offer.name}</a></h3>
         <p className="hd-meta">{offer.serves} · 25 meals total</p>
         <p className="hd-meta hd-when"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>{offer.date.replace("Thu Dec", "Thu, Dec")}</p>
@@ -71,7 +74,7 @@ export function Release({ offer = first, url, now, mobile, barShown = true }: {
 }
 
 // Start with a non-purchasable server render; after the cutoff the server render is already the ended state. Recheck on resume and at the exact pickup cutoff.
-export function Calendar({ serverNow = 0 }: { serverNow?: number }) {
+export function Calendar({ serverNow = 0, droplist = false }: { serverNow?: number; droplist?: boolean }) {
   const [clock, setClock] = useState<{now:number; mobile:boolean} | null>(null);
   const [past, setPast] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -102,6 +105,6 @@ export function Calendar({ serverNow = 0 }: { serverNow?: number }) {
       document.removeEventListener("visibilitychange", sync);
     };
   }, []);
-  return <div ref={box}><Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false} barShown={past}
+  return <div ref={box}><Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false} barShown={past} droplist={droplist}
     url={clock ? process.env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL : undefined} /></div>;
 }

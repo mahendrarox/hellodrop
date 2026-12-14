@@ -19,7 +19,7 @@ test("[#226 RD-02] no payment URL Opening soon disabled zero Claim zero DropList
   await expect(page.getByTestId("featured").getByRole("button", { name: "Opening soon", exact: true })).toBeDisabled();
   await expect(page.getByRole("link", { name: /Claim this Drop/ })).toHaveCount(0);
   const text = await page.locator("body").innerText();
-  expect(text).not.toContain("DropList");
+  // Issue #258 deliberately mounts the DropList heart banner; the First Access promise stays forbidden.
   expect(text).not.toContain("First Access");
 });
 
