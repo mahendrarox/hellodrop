@@ -6,7 +6,7 @@ const KEY = "hd-reminder-phone";
 
 /** Issue #260: Remind me on the Drop page. Confirmed only after server success.
  *  Reminder interest only: no text message is sent until a messaging backend exists. */
-export function RemindMe() {
+export function RemindMe({ home = false }: { home?: boolean }) {
   const [saved, setSaved] = useState(false);
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState("");
@@ -38,8 +38,9 @@ export function RemindMe() {
       {saved ? (
         <p data-testid="remind-confirmed" role="status">Reminder saved. Text reminders are not live yet, so nothing will be sent for now.</p>
       ) : (
-        <button type="button" className="hd-remind-btn" onClick={() => { setError(""); setOpen(true); }}>Remind me</button>
+        <button type="button" className="hd-remind-btn" onClick={() => { setError(""); setOpen(true); }}>{home ? "Remind me about this Drop" : "Remind me"}</button>
       )}
+      {home && !saved && <p className="hd-remind-note">One-time reminder only.</p>}
       {open && !saved && (
         <div role="dialog" aria-modal="true" aria-labelledby="rm-h" data-testid="remind-sheet" className="hd-dl-sheet">
           <h3 id="rm-h">Remind me about this Drop</h3>
