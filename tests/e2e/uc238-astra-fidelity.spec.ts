@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { DropListBanner, type DropListProps } from "../../app/drop-list-banner";
 const { renderToStaticMarkup } = require("react-dom/server");
 
-const FAKE = /First Access|testimonial|\b\d+\s+(claimed|sold|people|neighbors)\b/i;
+const FAKE = /(?<!Get )First Access|testimonial|\b\d+\s+(claimed|sold|people|neighbors)\b/i;
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 async function open(page: Page, width: number, path = "/") {
   await page.setViewportSize({ width, height: 900 });

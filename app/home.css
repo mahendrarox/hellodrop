@@ -232,3 +232,17 @@
 /* Issue #260: Remind me */
 .hd-remind { margin:12px 0; max-width:100%; }
 .hd-remind-btn { min-height:44px; padding:0 20px; font-size:16px; font-weight:700; border-radius:999px; border:2px solid #fff; background:transparent; color:#fff; cursor:pointer; }
+
+/* Issue #270: header outline pill, hero gradient + subhead spacing (mobile mockup). Render-only. */
+.hd-cta{display:inline-flex;align-items:center;gap:8px;background:transparent;border:1.5px solid #F93A25;color:#fff;padding:10px 14px}
+.hd-cta:hover{background:#F93A2526}
+.hd-cta svg{flex:none}
+.hd-cta-bell{color:#F93A25}
+.hd-site header[data-scrolled="true"] .hd-cta{color:#18181b}
+.hd-lead h1 span{background-image:linear-gradient(100deg,#ff9a3c,#f93a25 70%);-webkit-text-fill-color:transparent}
+@media(max-width:820px){
+  .hd-lead h1{margin:16px 0 14px}
+  .hd-lead h1 span{font-size:1.18em;line-height:1.05;padding-bottom:.06em}
+  .hd-lead p{margin-top:0;line-height:1.5}
+  .hd-cta{font-size:12px;padding:10px 10px;gap:6px}
+}
