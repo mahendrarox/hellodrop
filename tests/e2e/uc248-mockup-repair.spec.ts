@@ -102,11 +102,10 @@ test("[#248 RD-05] footer wordmark, real links, STOP line, no Support/Privacy/Te
 test("[#248 RD-06] card price and Opening soon outline pill, fine print, no DropList", async ({ page }) => {
   await open(page, 1440);
   const card = page.getByTestId("featured");
-  const price = card.getByTestId("meal-price"), soon = card.getByRole("button", { name: "Opening soon", exact: true });
+  const price = card.getByTestId("meal-price"), soon = card.getByRole("button", { name: "Remind me about this Drop" }); // #275: outline Remind replaces the Opening soon pill
   expect(parseFloat(await price.evaluate((e) => getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(40);
   expect(parseFloat(await card.locator(".hd-rest").evaluate((e) => getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(20);
-  await expect(soon).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await expect(soon).toHaveCSS("color", "rgb(249, 58, 37)");
+  await expect(soon).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(soon).toHaveCSS("border-top-color", "rgb(249, 58, 37)");
   expect((await soon.boundingBox())!.width).toBeGreaterThanOrEqual(150);
   await expect(card).toContainText("13881 Midway Rd Ste 105, Farmers Branch");

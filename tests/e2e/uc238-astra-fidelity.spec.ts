@@ -31,24 +31,24 @@ test("[#238 RD-02] drop card hierarchy, pill, disabled CTA, no wrapper or DropLi
   await open(page, 390);
   const card = page.getByTestId("featured");
   const text = (await card.innerText()).replace(/\s+/g, " ");
-  const order = ["DROP #01 · UPCOMING", "Fuzzy's Taco Shop", "Farmers Branch, TX", "Regular Taco Family Meal", "Serves 4–6 · 25 meals total", "Thu, Dec 17 · 5–8 PM pickup", "$25", "Opening soon"];
+  const order = ["DROP #01 · UPCOMING", "Fuzzy's Taco Shop", "Farmers Branch, TX", "Regular Taco Family Meal", "Serves 4–6 · 25 meals total", "Thu, Dec 17 · 5–8 PM pickup", "$25", "Remind me about this Drop"];
   let at = -1;
   for (const s of order) { const i = text.toUpperCase().indexOf(s.toUpperCase(), at + 1); expect(i, s).toBeGreaterThan(at); at = i; }
-  await expect(card.getByRole("button", { name: "Opening soon", exact: true })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Opening soon", exact: true })).toHaveCount(0); // #275: no duplicate pill beside $25
   await expect(card.locator(".hd-pill")).toHaveCSS("background-color", "rgb(0, 0, 0)");
   await expect(page.getByTestId("release-calendar").getByRole("heading", { level: 2 })).toHaveCount(0);
   await expect(page.getByTestId("release-calendar").getByText("Release calendar")).toHaveCount(0);
   await expect(page.locator("main")).not.toContainText(FAKE);
   await expect(page.locator("img, video")).toHaveCount(0);
-  const price = (await card.getByTestId("meal-price").boundingBox())!, cta = (await card.getByRole("button", { name: "Opening soon" }).boundingBox())!;
-  expect(Math.abs(price.y + price.height / 2 - (cta.y + cta.height / 2))).toBeLessThan(12); // same row
+  const price = (await card.getByTestId("meal-price").boundingBox())!, cta = (await card.getByRole("button", { name: "Remind me about this Drop" }).boundingBox())!;
+  expect(cta.y).toBeGreaterThanOrEqual(price.y + price.height - 2); // #275: Remind sits directly below the price
 });
 
 test("[#238 RD-03] 390 sticky bar never overlaps card or duplicates $25 / Opening soon at rest", async ({ page }) => {
   await open(page, 390);
   await expect(page.locator(".hd-bar")).toHaveCount(0);
   await expect(page.getByText("$25", { exact: true })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Opening soon" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Opening soon" })).toHaveCount(0); // #275
   await expect(async () => { await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await expect(page.locator(".hd-bar")).toBeVisible({ timeout: 500 }); }).toPass();
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   const bar = (await page.locator(".hd-bar").boundingBox())!;

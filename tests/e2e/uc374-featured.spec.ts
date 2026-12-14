@@ -38,7 +38,7 @@ test("[#186 RD-02] fixed cap and counter instructions", async ({page}) => {
 test("[#186 RD-03][#190 RD-09] unset payment destination", async ({page}) => {
   await open(page);
   expect(await page.content()).not.toContain("client_reference_id");
-  await expect(card(page).getByRole("button",{name:"Opening soon",exact:true})).toBeDisabled();
+  await expect(card(page).getByRole("button",{name:"Opening soon",exact:true})).toHaveCount(0); // #275: homepage shows Remind instead
   await expect(card(page).locator("a")).toHaveCount(2); // #221 storefront + #226 Drop page links, no claim link
   await expect(card(page).getByRole("link",{name:"Fuzzy's Taco Shop",exact:true})).toHaveAttribute("href","/r/fuzzys-taco-shop");
 });
@@ -139,7 +139,7 @@ test("[#186 RD-17] palette and contrast",async({page})=>{
   await expect(shell).toHaveCSS("color","rgb(255, 255, 255)");
   expect(await shell.evaluate(e=>getComputedStyle(e).fontFamily.split(",")[0].replace(/"/g,""))).toBe("DM Sans");
   // #248: the disabled Opening soon pill is now an outline pill (red border and text on white).
-  await expect(card(page).locator(".hd-action")).toHaveCSS("border-top-color","rgb(249, 58, 37)");
+  await expect(card(page).getByRole("button",{name:"Remind me about this Drop"})).toHaveCSS("border-top-color","rgb(249, 58, 37)"); // #275
   await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill","rgb(249, 58, 37)");
   const gray=await page.locator("footer").evaluate(e=>getComputedStyle(e).color);
   expect(gray).toBe("rgb(179, 179, 179)");

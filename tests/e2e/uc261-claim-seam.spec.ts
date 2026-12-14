@@ -32,7 +32,9 @@ for (const path of ["/", "/d/fuzzys-taco-shop-drop-1"]) {
 
   test(`[#261 RD-02] unset URL has no claim link and shows Opening soon on ${path}`, async ({ page }) => {
     await open(page, path);
-    await expect(page.getByTestId("featured").getByRole("button", { name: "Opening soon", exact: true })).toBeDisabled();
+    const soon = page.getByTestId("featured").getByRole("button", { name: "Opening soon", exact: true });
+    if (path === "/") await expect(soon).toHaveCount(0); // #275: homepage shows Remind instead
+    else await expect(soon).toBeDisabled();
     await expect(page.getByRole("link", { name: /Claim this Drop/ })).toHaveCount(0);
     expect(await page.content()).not.toContain("client_reference_id");
   });
@@ -62,7 +64,8 @@ test("[#261 RD-03] malformed URL config renders no broken claim link", async ({ 
   await open(page, "/");
   for (const s of ["https://", "http://pay.example.invalid/x", "https:bad", "https://a b", "javascript:alert(1)", "https://u:p@pay.example.invalid/x"]) {
     await fixture(page, s);
-    await expect(page.getByTestId("featured").getByRole("button", { name: "Opening soon", exact: true })).toBeDisabled();
+    const soon = page.getByTestId("featured").getByRole("button", { name: "Opening soon", exact: true });
+    await expect(soon).toBeDisabled(); // fixture renders the plain card (no homepage Remind)
     await expect(page.locator(".hd-action[href]")).toHaveCount(0);
   }
 });

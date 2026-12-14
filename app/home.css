@@ -255,3 +255,12 @@
 .hd-alerts .hd-alerts-hidden{display:none}
 .hd-alerts .hd-alerts-area{display:block}
 .hd-alerts button.hd-alerts-change{min-height:44px;padding:0 8px;background:transparent;color:#fff;text-decoration:underline;font-weight:600}
+
+/* Issue #275: alerts panel uses its full width (the generic `.hd-lead ~ section` rules were squeezing it); card with Remind shows no Opening soon pill. */
+.hd-lead ~ section.hd-alerts{max-width:560px;width:calc(100% - 40px);margin:32px auto;padding:24px 20px;text-align:left}
+.hd-lead ~ section.hd-alerts h2{margin:0 0 12px}
+.hd-lead ~ section.hd-alerts p{margin:0;color:inherit}
+.hd-lead ~ section.hd-alerts .hd-alerts-fine{color:#b3b3b3}
+.hd-lead ~ section.hd-alerts .hd-alerts-error{color:#ffb4a8}
+.hd-alerts form>*{min-width:0}
+.hd-alerts button[type=submit]{width:100%;padding:0 20px;white-space:normal}
