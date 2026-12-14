@@ -73,7 +73,7 @@ export function Release({ offer = first, url, now, mobile, barShown = true, drop
         <div className="hd-row hd-row-cta"><strong data-testid="meal-price">{offer.price}</strong>
           {ended ? <b>This Drop has ended</b> : action}
         </div>
-        {remind && !ended && !href && <RemindMe />}
+        {remind && !ended && !href && <RemindMe home />}
         <p className="hd-fine">{offer.address}</p>
         <p className="hd-fine">Prepaid — give your name and phone number at the counter.</p>
         <p className="hd-fine">No-shows are not refunded — your meal is made for you.</p>

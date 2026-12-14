@@ -108,7 +108,7 @@ test("[#179 RD-12] one header, main and footer; section headings are H2 in order
   await expect(page.getByRole("contentinfo")).toHaveCount(1);
   const levels = await page.locator("h1, h2, h3, h4, h5, h6").evaluateAll((hs) => hs.map((h) => h.tagName));
   expect(levels).toEqual(["H1", "H3", "H2", "H2", "H3", "H3", "H3", "H2", "H2"]);
-  await expect(page.locator("h2")).toHaveText(["Never miss a Drop", "How Drops work", "For restaurants", "For creators"]);
+  await expect(page.locator("h2")).toHaveText(["Never miss a Drop.", "How Drops work", "For restaurants", "For creators"]);
 });
 
 test("[#179 RD-13] at 390px all five sections render without horizontal overflow", async ({ page }) => {

@@ -246,3 +246,12 @@
   .hd-lead p{margin-top:0;line-height:1.5}
   .hd-cta{font-size:12px;padding:10px 10px;gap:6px}
 }
+
+/* Issue #272: card + alerts panel (mobile mockup). Render-only. */
+.hd-remind-btn{border-color:#F93A25;color:#18181b;background:transparent}
+.hd-remind-note{margin:6px 0 0;font-size:13px;color:#52525b}
+.hd-alerts{background:#18181b}
+.hd-alerts-bell{display:block;margin-bottom:6px}
+.hd-alerts .hd-alerts-hidden{display:none}
+.hd-alerts .hd-alerts-area{display:block}
+.hd-alerts button.hd-alerts-change{min-height:44px;padding:0 8px;background:transparent;color:#fff;text-decoration:underline;font-weight:600}
