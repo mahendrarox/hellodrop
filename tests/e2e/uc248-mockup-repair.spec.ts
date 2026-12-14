@@ -49,8 +49,8 @@ test("[#248 RD-02] section order, strip on light section, no alerts", async ({ p
   expect(await y(page.getByTestId("upcoming-strip"))).toBeLessThan(await y(page.getByTestId("for-restaurants-card")));
   expect(await y(page.getByTestId("for-restaurants-card"))).toBeLessThan(await y(page.getByRole("contentinfo")));
   await expect(how).toHaveCSS("background-color", /rgb\(25[0-9], 24[0-9], 23[0-9]\)/);
-  await expect(page.locator("body")).not.toContainText(/get alerts/i);
-  await expect(page.locator("form, input")).toHaveCount(0);
+  // #255: the approved Never miss a Drop panel is now real; the old "no alerts" rule is superseded.
+  await expect(page.locator("form:not(.hd-alerts *), input:not(.hd-alerts *)")).toHaveCount(0);
 });
 
 test("[#248 RD-03] How Drops work heading, steps and 48px icons", async ({ page }) => {
@@ -91,10 +91,10 @@ test("[#248 RD-05] footer wordmark, real links, STOP line, no Support/Privacy/Te
   await open(page, 1440);
   const f = page.getByRole("contentinfo");
   await expect(f.getByTestId("footer-wordmark")).toHaveText("helloDROP");
-  await expect(f.getByRole("link")).toHaveText(["For restaurants", "Fuzzy's Taco Shop", "Drop #1"]);
+  await expect(f.getByRole("link")).toHaveText(["For restaurants", "Fuzzy's Taco Shop", "Drop #1", "Terms", "Privacy"]); // #255: real Terms/Privacy pages now exist and are footer-linked
   await expect(f.getByText("Text STOP to opt out.", { exact: true })).toBeVisible();
   await expect(f.getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");
-  await expect(f).not.toContainText(/Support|Privacy|Terms/);
+  await expect(f).not.toContainText(/Support/);
   const m = (await f.getByTestId("footer-wordmark").boundingBox())!, s = (await f.getByTestId("footer-optin").boundingBox())!;
   expect(m.x).toBeLessThan(s.x);
 });

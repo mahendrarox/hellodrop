@@ -71,7 +71,7 @@ test("[#186 RD-07] zero releases", async ({page}) => {
   await open(page); await fixture(page,link,true);
   await expect(page.locator(".hd-empty h3")).toHaveText("Next Drop coming soon");
   await expect(page.getByTestId("calendar-placeholder")).toHaveText("Drops will appear here when a restaurant release is live. Nothing is listed until it's real.");
-  await expect(page.locator(".hd-ticket,.hd-action,form")).toHaveCount(0);
+  await expect(page.locator(".hd-ticket,.hd-action,form:not(.hd-alerts *)")).toHaveCount(0);
 });
 test("[#186 RD-08] branded slot without media", async ({page}) => {
   const media:string[]=[];
@@ -128,7 +128,7 @@ test("[#186 RD-15] approved section headings",async({page})=>{
 });
 test("[#186 RD-16] no unavailable services",async({page})=>{
   await open(page);
-  await expect(page.locator('form,input[type=email],a[href^="mailto:"]')).toHaveCount(0);
+  await expect(page.locator('form:not(.hd-alerts *),input[type=email],a[href^="mailto:"]')).toHaveCount(0);
   expect(await page.locator("a").evaluateAll(as=>as.some(a=>(a as HTMLAnchorElement).pathname.startsWith("/studio")))).toBe(false);
   expect(await page.locator("body").innerText()).not.toMatch(/@|secure this drop/i);
 });
@@ -147,12 +147,13 @@ test("[#186 RD-17] palette and contrast",async({page})=>{
 });
 test("[#186 RD-18] keyboard access including live claim",async({page})=>{
   await open(page); await fixture(page,link);
-  const links=page.locator("a[href],button:enabled");
+  const links=page.locator("a[href]:not(.hd-alerts *),button:enabled:not(.hd-alerts *)");
   await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));
   await page.evaluate(()=>scrollTo(0,0));
-  await expect(links).toHaveCount(10); // #205 no nav tabs + #221/#226 links + #232 footer links (home, CTA, meal, storefront, card claim, sticky claim, 3 footer)
-  for(let i=0;i<10;i++){
+  await expect(links).toHaveCount(12); // #205 no nav tabs + #221/#226 links + #232 footer links + #255 Terms/Privacy (home, CTA, meal, storefront, card claim, sticky claim, 5 footer); alerts panel excluded
+  for(let i=0;i<12;i++){
     await page.keyboard.press("Tab");
+    while (await page.evaluate(() => !!document.activeElement?.closest(".hd-alerts"))) await page.keyboard.press("Tab"); // #255: panel has its own tests
     const el=links.nth(i);
     await expect(el).toBeFocused();
     await expect(el).toHaveAccessibleName(/\S/);

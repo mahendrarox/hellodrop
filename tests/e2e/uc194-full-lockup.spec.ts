@@ -107,7 +107,7 @@ test("[#194 RD-08] the logo link has keyboard focus, a 44px target, and the page
   expect(info.h).toBeGreaterThanOrEqual(44);
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
   expect(await page.content()).not.toMatch(/support@|mailto:/i);
-  await expect(page.locator('input[type="email"], form')).toHaveCount(0);
+  await expect(page.locator('input[type="email"], form:not(.hd-alerts *)')).toHaveCount(0);
   const hrefs = await page.locator("a[href]").evaluateAll((as) => as.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
   expect(hrefs.filter((p) => p === "/studio" || p.startsWith("/studio/"))).toEqual([]);
 });

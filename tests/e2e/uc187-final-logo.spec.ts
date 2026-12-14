@@ -100,7 +100,7 @@ test("[#187 RD-09] the logo link has focus, a 44px target, and no mailto, suppor
   await expect(page.locator('a[href^="mailto:"]')).toHaveCount(0);
   const html = await page.content();
   expect(html).not.toMatch(/support@|mailto:/i);
-  await expect(page.locator('input[type="email"], form')).toHaveCount(0);
+  await expect(page.locator('input[type="email"], form:not(.hd-alerts *)')).toHaveCount(0);
   const hrefs = await page.locator("a[href]").evaluateAll((as) => as.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
   expect(hrefs.filter((p) => p === "/studio" || p.startsWith("/studio/"))).toEqual([]);
 });

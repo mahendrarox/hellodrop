@@ -41,7 +41,7 @@ test("[#202 RD-02] desktop scrolled 800px: pinned, white .92, red bubble, one ro
   const [cr, cg, cb] = rgb(await link(page).evaluate((e) => getComputedStyle(e).fill));
   expect(cr).toBeGreaterThan(200); expect(Math.max(cg, cb)).toBeLessThan(90);
   const logo = (await page.getByTestId("logo-lockup").boundingBox())!;
-  for (const n of ["Release calendar"]) {
+  for (const n of ["Get Drop Alerts"]) {
     const l = header(page).getByRole("link", { name: n });
     await expect(l).toBeVisible();
     const lb = (await l.boundingBox())!;
@@ -62,7 +62,7 @@ test("[#202 RD-03] mobile scrolled 800px: pinned, white, logo visible, 64px bar,
   expect(Math.min(r, g, bl)).toBeGreaterThanOrEqual(245);
   await expect(page.getByTestId("logo-lockup")).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  for (const n of ["Release calendar"]) {
+  for (const n of ["Get Drop Alerts"]) {
     const lb = (await header(page).getByRole("link", { name: n }).boundingBox())!;
     expect(lb.x + lb.width).toBeLessThanOrEqual(390);
     expect(lb.y + lb.height).toBeLessThanOrEqual(b.y + b.height + 1);
@@ -147,7 +147,7 @@ test("[#202 RD-08] vector lockup #F93A25 alone, no raster, no duplicate wordmark
     c.querySelectorAll("svg").forEach((n) => n.remove());
     return (c.textContent || "").trim();
   });
-  expect(txt).toBe("Release calendar");
+  expect(txt).toBe("Get Drop Alerts");
   const home = header(page).getByRole("link", { name: "HelloDrop", exact: true });
   await expect(home).toHaveCount(1);
   expect((await home.boundingBox())!.height).toBeGreaterThanOrEqual(44);
