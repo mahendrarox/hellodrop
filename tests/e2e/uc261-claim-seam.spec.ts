@@ -6,7 +6,7 @@ const { renderToStaticMarkup } = require("react-dom/server");
 
 const before = Date.parse("2026-12-18T01:59:59.999Z");
 const REF = "client_reference_id=hellodrop-site";
-const PAY = "https://pay.example.invalid/b/abc";
+const PAY = "https://buy.stripe.com/test_abc"; // approved staging (test-mode) destination (Issue #274)
 const LABEL = "Claim this Drop — $25";
 
 async function open(page: Page, path: string) {
@@ -15,7 +15,7 @@ async function open(page: Page, path: string) {
   await page.goto(path);
 }
 async function fixture(page: Page, url?: string) {
-  const html = renderToStaticMarkup(createElement(Release, { now: before, mobile: false, url }));
+  const html = renderToStaticMarkup(createElement(Release, { now: before, mobile: false, url, env: "staging", host: "localhost" }));
   await page.getByTestId("release-calendar").evaluate((el, markup) => {
     el.querySelectorAll(":scope > :not(h2)").forEach((n) => n.remove());
     el.insertAdjacentHTML("beforeend", markup);

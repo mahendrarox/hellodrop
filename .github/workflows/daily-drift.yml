@@ -27,6 +27,10 @@ jobs:
       - name: Resolve main HEAD
         run: echo "EXPECTED_COMMIT=$(git ls-remote "https://github.com/${{ github.repository }}" refs/heads/main | cut -f1)" >> "$GITHUB_ENV"
       - name: Staging-serves-main-HEAD check
+        env:
+          EXPECTED_ENVIRONMENT: staging
+          EXPECTED_SUPABASE_REF: ${{ vars.EXPECTED_STAGING_SUPABASE_REF }}
+          REQUIRE_EXPECTED_SUPABASE_REF: "true"
         run: node --import tsx scripts/smoke.ts
       - name: Alert on drift
         if: ${{ failure() }}

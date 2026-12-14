@@ -7,9 +7,10 @@ import { runSmoke } from "../../lib/release/smoke.ts";
 import { GET } from "../../app/api/version/route.ts";
 
 const SHA = "a".repeat(40);
+const FULL = { commit: SHA, environment: "staging", supabaseRef: "stagingprojectref", paymentMode: "test", messaging: "off" };
 const site = (over: Record<string, { status: number; body?: unknown }> = {}) => async (url: string) => {
   const path = new URL(url).pathname;
-  const r = over[path] ?? (path === "/api/version" ? { status: 200, body: { commit: SHA } } : { status: 200 });
+  const r = over[path] ?? (path === "/api/version" ? { status: 200, body: FULL } : { status: 200 });
   return { status: r.status, ok: r.status < 400, json: async () => r.body ?? {} };
 };
 const wf = (n: string) => readFileSync(`.github/workflows/${n}`, "utf8");
@@ -27,7 +28,7 @@ test("[#141 RD-01] smoke passes when pages load and commit equals main HEAD; run
 
 test("[#141 RD-01] /api/version returns the deployed commit", async () => {
   process.env.VERCEL_GIT_COMMIT_SHA = SHA;
-  assert.deepEqual(await GET().json(), { commit: SHA });
+  assert.equal((await GET().json()).commit, SHA);
 });
 
 test("[#141 RD-02] a failing smoke (page down or wrong commit) is red, and the workflows alert and gate on it", async () => {
@@ -36,7 +37,7 @@ test("[#141 RD-02] a failing smoke (page down or wrong commit) is red, and the w
   const stale = await runSmoke({
     baseUrl: "https://s.example",
     expectedCommit: SHA,
-    fetch: site({ "/api/version": { status: 200, body: { commit: "b".repeat(40) } } }),
+    fetch: site({ "/api/version": { status: 200, body: { ...FULL, commit: "b".repeat(40) } } }),
   });
   assert.equal(stale.ok, false);
   assert.match(stale.failures[0], /not main HEAD/);
@@ -99,7 +100,7 @@ function runCli(url: string, commit: string): Promise<{ code: number | null; out
 async function withStub(commit: string, fn: (url: string) => Promise<void>) {
   const srv = createServer((req, res) => {
     res.setHeader("content-type", "application/json");
-    res.end(req.url === "/api/version" ? JSON.stringify({ commit }) : "{}");
+    res.end(req.url === "/api/version" ? JSON.stringify({ ...FULL, commit }) : "{}");
   });
   await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r));
   try {
