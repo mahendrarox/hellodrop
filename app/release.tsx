@@ -27,8 +27,14 @@ const ATTRIBUTION = "client_reference_id=hellodrop-site";
 /** Append site attribution (§70) to a validated payment URL, keeping origin, path and existing parameters exactly. */
 export function attributedLink(href: string) {
   const hash = href.indexOf("#");
-  const base = hash < 0 ? href : href.slice(0, hash);
+  let base = hash < 0 ? href : href.slice(0, hash);
   const tail = hash < 0 ? "" : href.slice(hash);
+  // Attribution must appear exactly once: drop any client_reference_id already in the configured URL, keep every other parameter as written.
+  const q = base.indexOf("?");
+  if (q >= 0) {
+    const kept = base.slice(q + 1).split("&").filter((p) => p !== "" && p.split("=")[0] !== "client_reference_id");
+    base = base.slice(0, q) + (kept.length ? "?" + kept.join("&") : "");
+  }
   const sep = !base.includes("?") ? "?" : /[?&]$/.test(base) ? "" : "&";
   return `${base}${sep}${ATTRIBUTION}${tail}`;
 }
