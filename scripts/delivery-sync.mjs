@@ -57,7 +57,7 @@ export function checkTrace(pr, issue, openPRs, repo) {
 export function verifyReceipt(receipt, {issue, merge, deployment, status, run, artifact, ancestors, repo}) {
   return !!receipt && receipt.author === owner(repo) &&
     receipt.issue === issue.number && ["staging","production"].includes(receipt.environment) &&
-    sha(receipt.commit) && sha(merge) && ancestors.has(merge) &&
+    sha(receipt.commit) && sha(merge) && ancestors.has(merge) && ancestors.has(receipt.commit) &&
     deployment?.id === receipt.deployment && deployment.sha === receipt.commit &&
     deployment.environment === receipt.environment && status?.state === "success" &&
     run?.id === receipt.run && run.path === ".github/workflows/delivery-acceptance.yml" &&
@@ -90,7 +90,11 @@ export function reconcile({issues, prs, ancestors, runs = [], receipts = new Map
       .sort((a,b)=>String(b.merged_at).localeCompare(String(a.merged_at)));
     if (linked.some(p=>p.merged_at && !merged.includes(p))) flags.push("merge not proven on main");
     const merge=merged[0];
-    const ci=merge ? runs.find(r=>r.head_sha===merge.head.sha && r.conclusion==="success") : undefined;
+    const relevant=active.length===1?active[0]:merge;
+    const exactRuns=relevant?runs.filter(r=>r.head_sha===relevant.head.sha).sort((a,b)=>Number(b.id)-Number(a.id)):[];
+    const ci=exactRuns.find(r=>r.conclusion==="success");
+    if(exactRuns[0]?.conclusion==="failure") flags.push("latest exact-head CI failed");
+    if(merge&&!ci) flags.push("exact-head CI evidence unavailable");
     const priority=priorities.filter(p=>ls.includes("priority:"+p));
     if(priority.length>1) flags.push("conflicting priorities");
     if(active.length>1) flags.push("multiple open implementation PRs");
@@ -103,7 +107,7 @@ export function reconcile({issues, prs, ancestors, runs = [], receipts = new Map
     if(i.state==="closed" && active.length) flags.push("closed with open PR");
     let stage="backlog";
     if(active.length>1 || (ls.includes("building") && build!=="active" && !active.length)) stage="blocked";
-    else if(active.length) stage="review";
+    else if(active.length) stage=exactRuns[0]?.conclusion==="failure"?"blocked":"review";
     else if(ls.includes("building") && build==="active") stage="building";
     else if(merge) {
       stage="merged";
@@ -140,6 +144,15 @@ export function report(snapshot,main) {
   for(const r of snapshot.rows) lines.push("| #"+r.number+" ("+r.state+") | "+r.priority+" | "+r.stage+" | "+r.prs.join(", ")+" | "+(r.merge??"unknown")+" | "+(r.ciRun??"unverified")+" | "+r.flags.join("; ")+" |");
   lines.push("","Unlinked/untrusted/ambiguous PRs: "+snapshot.unlinked.join(", "));
   return lines.join("\n")+"\n";
+}
+// Owner-attested, feature-specific receipt. Incidental links never count.
+export function parseReceipt(comment,issue,repo) {
+  if(comment.user?.login!==owner(repo)) return null;
+  const m=/^Delivery verified: (staging|production) ([a-f0-9]{40}) deployment=(\d+) run=(\d+) artifact=(\d+)$/m.exec(comment.body??"");
+  if(!m) return null;
+  const [deployment,run,artifact]=m.slice(3).map(Number);
+  if(![deployment,run,artifact].every(positive)) return null;
+  return {author:comment.user.login,issue,environment:m[1],commit:m[2],deployment,run,artifact};
 }
 export async function pages(api,path) {
   const out=[];
@@ -194,7 +207,32 @@ async function run() {
   }
   // A separate feature-specific acceptance workflow must exist before any
   // verified receipt can be recognized. Current smoke/CI are not that proof.
-  const result=reconcile({issues,prs,ancestors,runs,builds,repo});
+  const initial=reconcile({issues,prs,ancestors,runs,builds,repo});
+  const receipts=new Map();
+  const candidates=initial.rows.filter(r=>r.merge && r.state==="open");
+  // Read receipt comments as data only. A missing or expired artifact never
+  // advances a state. Check the most recent deployment, not any historical one.
+  for(const row of candidates) {
+    const issue=issues.find(i=>i.number===row.number);
+    const comments=await pages(api,"/issues/"+row.number+"/comments");
+    for(const comment of comments) {
+      const receipt=parseReceipt(comment,row.number,repo);
+      if(!receipt || !ancestors.has(receipt.commit)) continue;
+      try {
+        execFileSync("git",["merge-base","--is-ancestor",row.merge,receipt.commit],{stdio:"ignore"});
+        const deployments=await pages(api,"/deployments?environment="+receipt.environment);
+        const deployment=deployments[0];
+        if(deployment?.id!==receipt.deployment) continue;
+        const status=(await pages(api,"/deployments/"+receipt.deployment+"/statuses"))[0];
+        const run=await api("GET","/actions/runs/"+receipt.run);
+        const artifact=await api("GET","/actions/artifacts/"+receipt.artifact);
+        if(verifyReceipt(receipt,{issue,merge:row.merge,deployment,status,run,artifact,ancestors,repo})) {
+          receipts.set(row.number,[...(receipts.get(row.number)??[]),receipt.environment]);
+        }
+      } catch { /* Missing/deleted evidence is not acceptance. */ }
+    }
+  }
+  const result=reconcile({issues,prs,ancestors,runs,builds,receipts,repo});
   const md=report(result,main);
   writeFileSync("delivery-sync-report.md",md);
   if(process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY,
