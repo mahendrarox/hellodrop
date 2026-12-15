@@ -24,12 +24,12 @@ test("[#270 RD-01] 390px header outline pill with bell+hamburger, hero lines and
   await page.screenshot({ path: "test-results/issue-270-390.png" });
 });
 
-test("[#270 RD-02] banner shows Get first access copy with Join DropList at 390 and still opens the sheet", async ({ page }) => {
+test("[#270 RD-02] banner shows truthful future-Drop copy with Join DropList at 390 and still opens the sheet", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const banner = page.getByTestId("droplist-join");
-  await expect(banner.getByText("Get first access", { exact: true })).toBeVisible();
-  await expect(banner.getByText("To this restaurant’s next Drops.", { exact: true })).toBeVisible();
+  await expect(banner.getByText("Never miss their next Drop", { exact: true })).toBeVisible();
+  await expect(banner.getByText("Discover future Drops. Always free.", { exact: true })).toBeVisible();
   const rest = (await page.getByTestId("featured").locator(".hd-rest").boundingBox())!;
   const b = (await banner.boundingBox())!;
   const meal = (await page.getByTestId("featured").locator("h3").first().boundingBox())!;

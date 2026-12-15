@@ -342,3 +342,42 @@
 .hd-ticket .hd-dl-wrap .hd-dl-strip { background:white; color:#18181b; border:1px solid #d4d4d8; }
 .hd-ticket .hd-dl-wrap .hd-dl .hd-dl-btn { background:transparent; color:#a92012; border:1px solid #a92012; }
 .hd-ticket .hd-dl-wrap .hd-dl-btn:focus-visible { outline-color:#18181b !important; }
+
+/* #288 RD-05: premium shared Drop details; no invented inventory or verification. */
+.hd-ticket .hd-details { display:flex; flex-direction:column; gap:6px; }
+.hd-ticket .hd-restaurant-line { display:flex; align-items:center; justify-content:space-between; gap:8px; padding-bottom:8px; border-bottom:1px solid #e6e6e9; min-width:0; }
+.hd-ticket .hd-restaurant-line>div:first-child { min-width:0; }
+.hd-ticket .hd-restaurant-line .hd-city { display:block; }
+.hd-ticket .hd-share { position:relative; flex:none; }
+.hd-ticket .hd-share button { display:grid; place-items:center; min-width:44px; min-height:44px; padding:0; border:1px solid #d4d4d8; border-radius:50%; background:white; color:#18181b; cursor:pointer; }
+.hd-ticket .hd-share button:focus-visible { outline:3px solid #18181b; outline-offset:2px; }
+.hd-ticket .hd-share-status { position:absolute; top:100%; right:0; z-index:4; width:220px; max-width:calc(100vw - 52px); padding:8px; background:#18181b; color:white; border-radius:8px; font-size:12px; }
+.hd-ticket .hd-share-status input { width:100%; font:inherit; }
+.hd-ticket .hd-details>h3 { margin:4px 0 0; }
+.hd-ticket .hd-details>.hd-description { color:#52525b; font-size:14px; line-height:1.4; margin:0; max-width:none; }
+.hd-ticket .hd-serving { color:#333; font-weight:700; }
+.hd-ticket .hd-value { display:flex; align-items:center; gap:14px; padding:8px 0; }
+.hd-ticket .hd-value [data-testid=meal-price] { color:#166534; font-size:clamp(40px,9vw,48px); line-height:1.05; flex:none; }
+.hd-ticket .hd-value div { min-width:0; font-size:14px; }
+.hd-ticket .hd-value small,.hd-ticket .hd-pickup small { display:block; margin-top:3px; font-size:12px; color:#52525b; line-height:1.3; }
+.hd-ticket .hd-batch { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 12px; border-radius:10px; background:#fff3e8; color:#8a290f; font-size:13px; }
+.hd-ticket .hd-batch span { text-align:right; }
+.hd-ticket .hd-pickup { display:flex; gap:12px; align-items:center; margin:8px 0; font-size:14px; }
+.hd-ticket .hd-pickup>div:last-child { min-width:0; }
+.hd-ticket .hd-date-tile { flex:none; min-width:57px; border:1px solid #d4d4d8; border-radius:10px; padding:5px 9px; display:grid; justify-items:center; background:white; }
+.hd-ticket .hd-date-tile span { font-size:10px; font-weight:750; color:#52525b; }
+.hd-ticket .hd-date-tile b { font-size:27px; line-height:1.1; }
+.hd-ticket .hd-pickup .hd-when { border:0; padding:0; margin:3px 0; font-size:13px; gap:4px; }
+.hd-ticket .hd-pickup .hd-when svg { flex:none; }
+.hd-ticket .hd-details>.hd-row-cta { display:flex; flex-direction:column; align-items:stretch; order:0; gap:6px; margin:4px 0; }
+.hd-ticket .hd-details>.hd-row-cta>.hd-action { width:100%; flex:none; min-height:52px; max-width:none; }
+.hd-ticket .hd-details>.hd-row-cta>a.hd-action { background:#c92513; color:white; font-weight:800; font-size:17px; border-radius:12px; }
+.hd-ticket .hd-details>.hd-row-cta>.hd-remind { margin:0; width:100%; }
+.hd-ticket .hd-row-cta .hd-remind-btn { width:100%; min-height:48px; font-size:15px; }
+.hd-ticket .hd-row-cta .hd-remind-note { text-align:center; }
+.hd-ticket .hd-details>.hd-checkout-note { text-align:center; color:#52525b; font-size:12px; margin:0; }
+.hd-ticket .hd-details>.hd-trust-note { color:#52525b; font-size:12px; font-weight:700; text-align:center; margin:4px 0; }
+.hd-site:has(.hd-lead) .hd-ticket .hd-details>.hd-dl-wrap { margin:0; }
+.hd-site:has(.hd-lead) .hd-ticket .hd-value [data-testid=meal-price] { font-size:clamp(40px,10vw,48px); }
+.hd-site:has(.hd-lead) .hd-ticket .hd-details .hd-pickup .hd-when { border:0; padding:0; margin:3px 0; }
+.hd-site:has(.hd-lead) .hd-ticket .hd-dl[data-state="invite"] .hd-dl-btn { background:transparent; color:#a92012; border:1px solid #a92012; }

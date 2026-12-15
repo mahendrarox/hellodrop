@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { DropListJoin } from "./droplist-join";
 import { RemindMe } from "./remind-me";
 import { DropMedia } from "./drop-media";
+import { DropShare } from "./drop-share";
 import type { DropMediaSource } from "../lib/drops/drop-media";
 
 
@@ -13,7 +14,10 @@ import type { DropMediaSource } from "../lib/drops/drop-media";
 const first = {
   restaurant: "Fuzzy's Taco Shop", name: "Regular Taco Family Meal",
   date: "Thu Dec 17 · 5–8 PM pickup", address: "13881 Midway Rd Ste 105, Farmers Branch",
+  description: "A taco night for the whole family, without the cooking.",
   serves: "Serves 4–6", cap: "Only 25 available", price: "$25",
+  priceCents: 2500, maxServings: 6, pickupMonth: "DEC", pickupDay: "17", pickupWeekday: "THU",
+  canonical: "https://www.hellodrop.ai/d/fuzzys-taco-shop-drop-1",
   end: Date.parse("2026-12-17T20:00:00-06:00"),
 };
 
@@ -42,7 +46,8 @@ export function attributedLink(href: string) {
   return `${base}${sep}${ATTRIBUTION}${tail}`;
 }
 
-export function Release({ offer = first, url, now, mobile, barShown = true, droplist = false, remind = false, media }: {
+export function Release({ offer = first, url, now, mobile, barShown = true, droplist = false, remind = false, media, share = false }: {
+  share?: boolean;
   media?: DropMediaSource;
   droplist?: boolean;
   /** Issue #266: show Remind me on the card while there is no payment link (homepage only). */
@@ -67,16 +72,29 @@ export function Release({ offer = first, url, now, mobile, barShown = true, drop
         <DropMedia media={media} />
       </div>
       <div className="hd-details">
-        <b className="hd-rest"><a className="hd-restaurant-link" href="/r/fuzzys-taco-shop">{offer.restaurant}</a></b>
-        <span className="hd-city">Farmers Branch, TX</span>
-        <h3><a className="hd-restaurant-link" href="/d/fuzzys-taco-shop-drop-1">{offer.name}</a></h3>
-        <p className="hd-meta">{offer.serves} · 25 meals total</p>
-        <p className="hd-meta hd-when"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>{offer.date.replace("Thu Dec", "Thu, Dec")}</p>
-        <div className="hd-row hd-row-cta"><strong data-testid="meal-price">{offer.price}</strong>
-          {ended ? <b>This Drop has ended</b> : !(remind && !href) && action}
+        <div className="hd-restaurant-line">
+          <div><b className="hd-rest"><a className="hd-restaurant-link" href="/r/fuzzys-taco-shop">{offer.restaurant}</a></b>
+            <span className="hd-city">Farmers Branch, TX</span></div>
+          {share && !ended && <DropShare url={offer.canonical} title={offer.name + " at " + offer.restaurant} />}
         </div>
-        {remind && !ended && !href && <RemindMe home />}
+        <h3><a className="hd-restaurant-link" href="/d/fuzzys-taco-shop-drop-1">{offer.name}</a></h3>
+        <p className="hd-description" data-testid="drop-description">{offer.description}</p>
+        <p className="hd-meta hd-serving">{offer.serves} · 25 meals total</p>
+        <div className="hd-value" data-testid="drop-value">
+          <strong data-testid="meal-price">{offer.price}</strong>
+          <div><b>From {"$" + (offer.priceCents / 100 / offer.maxServings).toFixed(2)} per person</b><small>Based on {offer.maxServings} servings</small></div>
+        </div>
+        <div className="hd-batch" data-testid="drop-batch"><b>Limited batch</b><span>25 meals total</span></div>
+        <div className="hd-pickup" data-testid="pickup-window">
+          <div className="hd-date-tile" aria-hidden="true"><span>{offer.pickupMonth}</span><b>{offer.pickupDay}</b><span>{offer.pickupWeekday}</span></div>
+          <div><b>Your pickup window</b><p className="hd-meta hd-when"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>{offer.date.replace("Thu Dec", "Thu, Dec")}</span></p><small>Pick up fresh at the restaurant</small></div>
+        </div>
+        <div className="hd-row hd-row-cta">
+          {ended ? <b>This Drop has ended</b> : remind && !href ? <RemindMe home /> : action}
+        </div>
+        {!ended && href && <p className="hd-checkout-note">Prepaid checkout</p>}
         {droplist && <DropListJoin />}
+        <p className="hd-trust-note">Local restaurant · Fresh pickup</p>
         <p className="hd-fine">{offer.address}</p>
         <p className="hd-fine">Prepaid — give your name and phone number at the counter.</p>
         <p className="hd-fine">No-shows are not refunded — your meal is made for you.</p>
@@ -118,6 +136,6 @@ export function Calendar({ serverNow = 0, droplist = false, remind = false, medi
       document.removeEventListener("visibilitychange", sync);
     };
   }, []);
-  return <div ref={box}><Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false} barShown={past} droplist={droplist} remind={remind} media={media}
+  return <div ref={box}><Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false} barShown={past} droplist={droplist} remind={remind} media={media} share
     url={clock ? process.env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL : undefined} /></div>;
 }
