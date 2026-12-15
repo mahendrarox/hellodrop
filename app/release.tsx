@@ -111,10 +111,25 @@ export function Calendar({ serverNow = 0, droplist = false, remind = false, medi
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const cta = box.current?.querySelector(".hd-row-cta");
-    if (!cta || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver((entries) => { const e = entries[entries.length - 1]; setPast(!e.isIntersecting && e.boundingClientRect.bottom < 0); });
-    io.observe(cta);
-    return () => io.disconnect();
+    if (!cta) return;
+    // A tall media card can jump from below to above the viewport without
+    // crossing an IntersectionObserver threshold. Measure actual geometry
+    // on scroll as well; never duplicate the action while it is visible.
+    const measure = () => setPast(cta.getBoundingClientRect().bottom < 0);
+    measure();
+    const io = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(measure) : null;
+    io?.observe(cta);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (box.current) ro?.observe(box.current);
+    ro?.observe(cta);
+    window.addEventListener("scroll", measure, { passive: true });
+    window.addEventListener("resize", measure);
+    return () => {
+      io?.disconnect();
+      ro?.disconnect();
+      window.removeEventListener("scroll", measure);
+      window.removeEventListener("resize", measure);
+    };
   }, []);
   useEffect(() => {
     const screen = matchMedia("(max-width: 760px)");
