@@ -14,8 +14,9 @@ for (const width of [320, 390, 430]) {
     const panel = await page.getByTestId("alerts-panel").boundingBox();
     const ticket = await card.boundingBox();
     expect(price && reminder && panel && ticket).toBeTruthy();
-    expect(Math.abs(price!.y - reminder!.y)).toBeLessThan(25);
-    expect(reminder!.x).toBeGreaterThan(price!.x + price!.width);
+    // #288 RD-05 supersedes compact side-by-side geometry.
+    expect(reminder!.y).toBeGreaterThanOrEqual(price!.y + price!.height);
+    expect(reminder!.width).toBeGreaterThan(ticket!.width - 50);
     expect(panel!.y - ticket!.y - ticket!.height).toBeGreaterThanOrEqual(0);
     expect(panel!.y - ticket!.y - ticket!.height).toBeLessThan(25);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);

@@ -1,4 +1,5 @@
 import { Calendar } from "./release";
+import { getDrop1Media } from "../lib/drops/drop1-media.server";
 import { AlertsPanel } from "./alerts-panel";
 import "./home.css";
 
@@ -25,7 +26,7 @@ export function HomeSections({ serverNow = 0 }: { serverNow?: number }) {
         <p data-testid="hero-support">{HERO_SUB}</p>
       </section>
       <section id="release-calendar" data-testid="release-calendar" aria-label="Upcoming Drop">
-        <Calendar serverNow={serverNow} droplist remind />
+        <Calendar serverNow={serverNow} droplist remind media={getDrop1Media()} />
       </section>
       </div>
       <AlertsPanel />

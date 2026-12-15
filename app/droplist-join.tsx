@@ -48,8 +48,8 @@ export function DropListJoin() {
   return (
     <div data-testid="droplist-join" className="hd-dl-wrap">
       <DropListBanner locationName={NAME} state={joined ? "joined" : "invite"} pending={busy}
-        title={joined ? "You’re on the list" : undefined}
-        detail={joined ? "Future Drops only. Manage anytime." : undefined}
+        title={joined ? "You’re on the list" : "Never miss their next Drop"}
+        detail={joined ? "Future Drops only. Manage anytime." : "Discover future Drops. Always free."}
         onAction={() => { setError(""); setOpen(true); }} />
       {open && (
         <div role="dialog" aria-modal="true" aria-labelledby="dl-h" data-testid="droplist-sheet" className="hd-dl-sheet">

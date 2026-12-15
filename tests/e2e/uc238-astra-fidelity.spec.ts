@@ -31,7 +31,7 @@ test("[#238 RD-02] drop card hierarchy, pill, disabled CTA, no wrapper or DropLi
   await open(page, 390);
   const card = page.getByTestId("featured");
   const text = (await card.innerText()).replace(/\s+/g, " ");
-  const order = ["DROP #01 · UPCOMING", "Fuzzy's Taco Shop", "Farmers Branch, TX", "Regular Taco Family Meal", "Serves 4–6 · 25 meals total", "Thu, Dec 17 · 5–8 PM pickup", "$25", "Remind me about this Drop"];
+  const order = ["DROP #01 · UPCOMING", "Fuzzy's Taco Shop", "Farmers Branch, TX", "Regular Taco Family Meal", "Serves 4–6 · 25 meals total", "$25", "Thu, Dec 17 · 5–8 PM pickup", "Remind me about this Drop"];
   let at = -1;
   for (const s of order) { const i = text.toUpperCase().indexOf(s.toUpperCase(), at + 1); expect(i, s).toBeGreaterThan(at); at = i; }
   await expect(card.getByRole("button", { name: "Opening soon", exact: true })).toHaveCount(0); // #275: no duplicate pill beside $25
@@ -41,11 +41,9 @@ test("[#238 RD-02] drop card hierarchy, pill, disabled CTA, no wrapper or DropLi
   await expect(page.locator("main")).not.toContainText(FAKE);
   await expect(page.locator("img, video")).toHaveCount(0);
   const price = (await card.getByTestId("meal-price").boundingBox())!, cta = (await card.getByRole("button", { name: "Remind me about this Drop" }).boundingBox())!;
-  // #285: founder-selected mobile mockup supersedes #275's stacked layout.
-  // Require horizontal separation AND vertical alignment; keep all other RD-02 checks.
-  expect(cta.x).toBeGreaterThanOrEqual(price.x + price.width);
-  expect(Math.abs(cta.y - price.y)).toBeLessThan(25);
-  expect(cta.y + cta.height).toBeGreaterThan(price.y);
+  // #288 RD-05: value and pickup precede the full-width primary action.
+  expect(cta.y).toBeGreaterThanOrEqual(price.y + price.height);
+  expect(cta.width).toBeGreaterThan((await card.boundingBox())!.width - 50);
 });
 
 test("[#238 RD-03] 390 sticky bar never overlaps card or duplicates $25 / Opening soon at rest", async ({ page }) => {
