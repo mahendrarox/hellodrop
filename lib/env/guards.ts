@@ -33,6 +33,20 @@ export class GuardRefusal extends Error {
   }
 }
 
+/** During the namespace migration, equal aliases are allowed; conflicting
+ * values are never silently preferred. Empty strings are explicit values. */
+const CONFIG_SUFFIXES = ["ENV", "ALLOW_SMS", "STAGING_SUPABASE_REF", "PRODUCTION_SUPABASE_REF"] as const;
+type ConfigSuffix = typeof CONFIG_SUFFIXES[number];
+function configValue(env: EnvLike, suffix: ConfigSuffix): string | undefined {
+  const canonical = "HELLODROP_" + suffix;
+  const legacy = "DEALSPRO_" + suffix;
+  const next = env[canonical], old = env[legacy];
+  if (next !== undefined && old !== undefined && next !== old) {
+    throw new GuardRefusal("env", canonical + " conflicts with " + legacy);
+  }
+  return next ?? old;
+}
+
 /* ── Environment identity ─────────────────────────────────────────── */
 
 /**
@@ -42,11 +56,12 @@ export class GuardRefusal extends Error {
  * production and vice versa.
  */
 export function resolveEnv(env: EnvLike = process.env): DealsProEnv {
-  const raw = env.DEALSPRO_ENV;
+  for (const suffix of CONFIG_SUFFIXES) configValue(env, suffix);
+  const raw = configValue(env, "ENV");
   if (raw === "staging" || raw === "production") return raw;
   throw new GuardRefusal(
     "env",
-    `DEALSPRO_ENV must be exactly "staging" or "production"; got ${JSON.stringify(raw)}`,
+    `HELLODROP_ENV (or legacy DEALSPRO_ENV) must be exactly "staging" or "production"; got ${JSON.stringify(raw)}`,
   );
 }
 
@@ -84,8 +99,8 @@ export function assertSmsAllowed(env: EnvLike = process.env): void {
   if (target !== "staging") {
     throw new GuardRefusal("sms", `SMS dispatch is confined to staging; environment is ${target}`);
   }
-  if (env.DEALSPRO_ALLOW_SMS !== "true") {
-    throw new GuardRefusal("sms", 'SMS requires DEALSPRO_ALLOW_SMS="true"; staging alone is not enough');
+  if (configValue(env, "ALLOW_SMS") !== "true") {
+    throw new GuardRefusal("sms", 'SMS requires HELLODROP_ALLOW_SMS="true"; staging alone is not enough');
   }
 }
 
@@ -138,10 +153,10 @@ export function assertPublishAuthorized(auth: PublishAuthorization): void {
 const PROJECT_REF_RE = /^[a-z0-9]{8,}$/;
 
 /** Which variable names the opposite environment's project ref. */
-function oppositeRefVar(target: DealsProEnv): string {
+function oppositeRefVar(target: DealsProEnv): ConfigSuffix {
   return target === "staging"
-    ? "DEALSPRO_PRODUCTION_SUPABASE_REF"
-    : "DEALSPRO_STAGING_SUPABASE_REF";
+    ? "PRODUCTION_SUPABASE_REF"
+    : "STAGING_SUPABASE_REF";
 }
 
 /**
@@ -171,8 +186,9 @@ export function assertSupabaseSeparation(env: EnvLike = process.env): string {
   // The opposite environment's project must be named, whatever this one
   // turns out to be. Checked before parsing, so a missing ref is refused
   // even for a loopback target.
-  const otherVar = oppositeRefVar(target);
-  const other = env[otherVar];
+  const opposite = oppositeRefVar(target);
+  const otherVar = "HELLODROP_" + opposite;
+  const other = configValue(env, opposite);
   if (!other) {
     throw new GuardRefusal(
       "supabase",

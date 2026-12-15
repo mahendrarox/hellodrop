@@ -22,6 +22,6 @@ export function register(): void {
   // Deliberately terse and secret-free: environment, project ref and
   // whether SMS can leave the building. No keys, no URLs.
   console.log(
-    `[dealspro] startup guards passed — env=${environment} supabase=${supabaseRef} sms=${smsLive ? "LIVE" : "off"}`,
+    `[hellodrop] startup guards passed — env=${environment} supabase=${supabaseRef} sms=${smsLive ? "LIVE" : "off"}`,
   );
 }
