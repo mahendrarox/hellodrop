@@ -44,7 +44,7 @@ function tryBoot(env, port, timeoutMs = 25_000) {
     // npx wrapper left a live server holding the port — which then broke
     // the next check rather than this one.
     const child = spawn("npx", ["next", "start", "-p", String(port)], {
-      env: { ...process.env, ...env, PORT: String(port) },
+      env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(HELLODROP|DEALSPRO)_(ENV|ALLOW_SMS|STAGING_SUPABASE_REF|PRODUCTION_SUPABASE_REF)$/.test(k))), ...env, PORT: String(port) },
       stdio: ["ignore", "pipe", "pipe"],
       detached: true,
     });
@@ -96,6 +96,8 @@ const checks = [
   ["missing DEALSPRO_ENV", { ...SAFE, DEALSPRO_ENV: "" }, false],
   ["missing opposite Supabase ref", { ...SAFE, DEALSPRO_PRODUCTION_SUPABASE_REF: "" }, false],
   ["a correct staging configuration", SAFE, true],
+  ["canonical HelloDrop staging configuration", { HELLODROP_ENV:"staging", HELLODROP_PRODUCTION_SUPABASE_REF:"prodprojectrefxx", STRIPE_SECRET_KEY:SAFE.STRIPE_SECRET_KEY, NEXT_PUBLIC_SUPABASE_URL:SAFE.NEXT_PUBLIC_SUPABASE_URL }, true],
+  ["conflicting environment aliases", {...SAFE, HELLODROP_ENV:"production"}, false],
 ];
 
 let failed = 0;

@@ -22,7 +22,9 @@ const SAFE = {
 const saved = { ...process.env };
 function setEnv(vars: Record<string, string | undefined>) {
   for (const k of Object.keys(SAFE)) delete process.env[k];
-  delete process.env.DEALSPRO_ALLOW_SMS;
+  for (const prefix of ["DEALSPRO_", "HELLODROP_"]) {
+    for (const suffix of ["ENV", "ALLOW_SMS", "STAGING_SUPABASE_REF", "PRODUCTION_SUPABASE_REF"]) delete process.env[prefix + suffix];
+  }
   for (const [k, v] of Object.entries(vars)) if (v !== undefined) process.env[k] = v;
 }
 afterEach(() => {
@@ -31,6 +33,14 @@ afterEach(() => {
 });
 
 describe("startup wiring", () => {
+  test("[#290 RD-03] canonical HelloDrop configuration boots through register", () => {
+    setEnv({HELLODROP_ENV:"staging", HELLODROP_PRODUCTION_SUPABASE_REF:"prodprojectrefxx", STRIPE_SECRET_KEY:"sk_test_abc", NEXT_PUBLIC_SUPABASE_URL:"https://stagingprojectref.supabase.co"});
+    assert.doesNotThrow(() => register());
+  });
+  test("[#290 RD-03] conflicting alias stops actual startup", () => {
+    setEnv({...SAFE, HELLODROP_ENV:"production"});
+    assert.throws(() => register(), GuardRefusal);
+  });
   test("a safe staging configuration boots", () => {
     setEnv(SAFE);
     assert.doesNotThrow(() => register());
