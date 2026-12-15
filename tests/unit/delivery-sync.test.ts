@@ -45,12 +45,12 @@ test("[#280 RD-04] actual event projections and API mutations are idempotent",as
   await applyPlan(async (...args: unknown[])=>{calls.push(args);},row);
   assert.deepEqual(calls,[["POST","/issues/280/labels",{labels:["delivery:merged","delivery:exception"]}],["DELETE","/issues/280/labels/delivery%3Areview"]]);
   const settled={...row,labels:["delivery:merged","delivery:exception"]};
-  calls.length=0; await applyPlan(async (...args: unknown[])=>{calls.push(args);},settled); assert.equal(calls.length,0);
+  const repeatCalls: unknown[][]=[]; await applyPlan(async (...args: unknown[])=>{repeatCalls.push(args);},settled); assert.equal(repeatCalls.length,0);
 });
 test("[#280 RD-05] abandoned, duplicate, superseded and conflicting evidence detected",()=>{
   const r=snap([issue(280,["building"]),issue(279,[],"Supersedes: #280")],[],{builds:new Map([[280,"ended"]])});
   assert.equal(r.rows[0].stage,"blocked");
-  assert.ok(r.rows[0].flags.some(x=>x.includes("superseded")));
+  assert.ok(r.rows[0].flags.some((x:string)=>x.includes("superseded")));
   assert.ok(r.rows[0].flags.includes("abandoned build"));
   assert.equal(snap([issue()],[pr(),pr(282)]).rows[0].stage,"blocked");
   assert.equal(snap([issue()],[],{builds:new Map([[280,"conflict"]])}).rows[0].stage,"blocked");
