@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { primaryIssue, checkTrace, reconcile, labelPlan, applyPlan, report, pages, ownerRoute, parseReceipt, verifyReceipt } from "../../scripts/delivery-sync.mjs";
+import { primaryIssue, checkTrace, externalClaimState, reconcile, labelPlan, applyPlan, report, pages, ownerRoute, parseReceipt, verifyReceipt } from "../../scripts/delivery-sync.mjs";
 
 const repo = "owner/repo", main = "a".repeat(40), old = "b".repeat(40), head = "c".repeat(40);
 const owner = {login:"owner"};
@@ -106,4 +106,14 @@ test("[#280 RD-01] paginated audit reads every page and fails closed on malforme
   const result=await pages(async (_m: string,p: string)=>{paths.push(p);return paths.length===1?first:[100];},"/issues?state=all");
   assert.equal(result.length,101); assert.ok(paths[1].endsWith("page=2"));
   await assert.rejects(()=>pages(async()=>({error:"incomplete"}),"/issues"));
+});
+
+test("[#280 RD-04] retained external branch after squash merge cannot resurrect Building",()=>{
+  const i=issue(), p=merged(), b={name:p.head.ref,commit:{sha:p.head.sha}};
+  const args={issue:i,branch:b,prs:[p],ancestors,route:{builder:"chatgpt",at:"2026-12-14T00:00:00Z"},commit:{commit:{committer:{date:"2026-12-14T00:00:00Z"}}},repo,now:Date.parse("2026-12-14T01:00:00Z")};
+  assert.equal(externalClaimState(args),"settled");
+  const r=snap([i],[p],{builds:new Map([[280,"settled"]]),routes:new Map([[280,args.route]])});
+  assert.equal(r.rows[0].stage,"merged");
+  assert.equal(externalClaimState({...args,branch:{...b,commit:{sha:main}}}),"active");
+  assert.equal(externalClaimState({...args,issue:issue(280,["approved-task"])}),"conflict");
 });

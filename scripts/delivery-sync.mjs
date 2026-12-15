@@ -55,6 +55,7 @@ export function checkTrace(pr, issue, openPRs, repo, comments = []) {
       if (!names(issue).includes("approved-task")) errors.push("Claude task lacks founder authorization label");
     } else {
       if (pr.head?.ref !== "delivery/issue-" + issue.number) errors.push("non-Claude builder must claim canonical issue branch");
+      if (!(pr.body??"").split(/\r?\n/).includes("Delivery issue: #"+issue.number)) errors.push("missing explicit Delivery issue line");
       if (names(issue).includes("approved-task")) errors.push("Claude authorization already present; non-Claude route refused");
       if (!ownerRoute(comments,issue.number,repo)) errors.push("missing founder-recorded non-Claude builder route");
     }
@@ -78,6 +79,15 @@ export function verifyReceipt(receipt, {issue, merge, deployment, status, run, a
     artifact?.id === receipt.artifact && artifact.expired === false &&
     artifact.workflow_run?.id === run.id &&
     artifact.name === ["delivery-acceptance",issue.number,receipt.environment,receipt.commit].join("-");
+}
+export function externalClaimState({issue,branch,prs,ancestors,route,commit,repo,now}) {
+  const ls=names(issue);
+  if(ls.includes("approved-task")||ls.includes("building")) return "conflict";
+  const settled=prs.some(p=>trustedPR(p,repo)&&primaryIssue(p)===issue.number&&p.merged_at&&
+    ancestors.has(p.merge_commit_sha)&&p.head?.ref===branch.name&&p.head?.sha===branch.commit.sha);
+  if(settled) return "settled";
+  const age=now-Math.max(Date.parse(route.at)||0,Date.parse(commit.commit?.committer?.date)||0);
+  return age>48*3600000?"ended":"active";
 }
 export function reconcile({issues, prs, ancestors, runs = [], receipts = new Map(), builds = new Map(), routes = new Map(), repo}) {
   const byIssue = new Map();
@@ -223,8 +233,7 @@ async function run() {
     if(!route) continue;
     routes.set(i.number,route);
     const commit=await api("GET","/commits/"+b.commit.sha);
-    const age=Date.now()-Math.max(Date.parse(route.at)||0,Date.parse(commit.commit?.committer?.date)||0);
-    builds.set(i.number,names(i).includes("approved-task")||names(i).includes("building")?"conflict":age>48*3600000?"ended":"active");
+    builds.set(i.number,externalClaimState({issue:i,branch:b,prs,ancestors,route,commit,repo,now:Date.now()}));
   }
   // Existing Claude claim marker, read only from the GitHub Actions bot.
   for(const i of issues.filter(i=>names(i).includes("building"))) {
