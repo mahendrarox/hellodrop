@@ -271,7 +271,7 @@
    legal disclosures and all existing payment/signup behavior. */
 @media (max-width: 760px) {
   .hd-site:has(.hd-lead) { --edge: clamp(12px, 4vw, 20px); background-image: radial-gradient(ellipse 75% 260px at 78% 115px,#8e2818a8,transparent 95%),linear-gradient(#101012,#101012) !important; }
-  .hd-site:has(.hd-lead) .hd-lead { padding: 68px var(--edge) 0; gap: 18px; background: none; }
+  .hd-site:has(.hd-lead) .hd-lead { padding: 80px var(--edge) 0; gap: 18px; background: none; }
   .hd-site:has(.hd-lead) .hd-lead > section:first-child { padding-inline: 8px; min-width: 0; }
   .hd-site:has(.hd-lead) .hd-eyebrow { color:#fff; font-size:clamp(10px,2.7vw,14px); letter-spacing:.18em; gap:7px; }
   .hd-site:has(.hd-lead) .hd-eyebrow .hd-pin { fill:#ff8619; filter:none; }

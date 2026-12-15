@@ -41,7 +41,11 @@ test("[#238 RD-02] drop card hierarchy, pill, disabled CTA, no wrapper or DropLi
   await expect(page.locator("main")).not.toContainText(FAKE);
   await expect(page.locator("img, video")).toHaveCount(0);
   const price = (await card.getByTestId("meal-price").boundingBox())!, cta = (await card.getByRole("button", { name: "Remind me about this Drop" }).boundingBox())!;
-  expect(cta.y).toBeGreaterThanOrEqual(price.y + price.height - 2); // #275: Remind sits directly below the price
+  // #285: founder-selected mobile mockup supersedes #275's stacked layout.
+  // Require horizontal separation AND vertical alignment; keep all other RD-02 checks.
+  expect(cta.x).toBeGreaterThanOrEqual(price.x + price.width);
+  expect(Math.abs(cta.y - price.y)).toBeLessThan(25);
+  expect(cta.y + cta.height).toBeGreaterThan(price.y);
 });
 
 test("[#238 RD-03] 390 sticky bar never overlaps card or duplicates $25 / Opening soon at rest", async ({ page }) => {
