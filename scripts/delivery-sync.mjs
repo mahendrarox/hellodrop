@@ -30,7 +30,18 @@ export function primaryIssue(p) {
 export function criteria(issue) {
   return unique([...(issue.body ?? "").matchAll(/^\s*[-*]\s*(RD-\d+)\s*:/gm)].map(m => m[1]));
 }
-export function checkTrace(pr, issue, openPRs, repo) {
+export function ownerRoute(comments, issue, repo) {
+  const own=comments.filter(c=>c.user?.login===owner(repo));
+  for(const c of own.reverse()) {
+    const route=/^Delivery builder: ([a-z][a-z0-9-]*)$/m.exec(c.body??"");
+    if(!route) continue;
+    if(["none","claude"].includes(route[1])) return null;
+    if(!(c.body??"").split(/\r?\n/).includes("Delivery claim: delivery/issue-"+issue)) return null;
+    return {builder:route[1],at:c.updated_at??c.created_at??""};
+  }
+  return null;
+}
+export function checkTrace(pr, issue, openPRs, repo, comments = []) {
   const errors = [];
   if (!trustedPR(pr, repo)) errors.push("untrusted or non-main implementation PR");
   if (!issue || issue.pull_request || primaryIssue(pr) !== issue.number) errors.push("missing or ambiguous primary Issue");
@@ -45,6 +56,7 @@ export function checkTrace(pr, issue, openPRs, repo) {
     } else {
       if (pr.head?.ref !== "delivery/issue-" + issue.number) errors.push("non-Claude builder must claim canonical issue branch");
       if (names(issue).includes("approved-task")) errors.push("Claude authorization already present; non-Claude route refused");
+      if (!ownerRoute(comments,issue.number,repo)) errors.push("missing founder-recorded non-Claude builder route");
     }
   }
   return errors;
@@ -67,7 +79,7 @@ export function verifyReceipt(receipt, {issue, merge, deployment, status, run, a
     artifact.workflow_run?.id === run.id &&
     artifact.name === ["delivery-acceptance",issue.number,receipt.environment,receipt.commit].join("-");
 }
-export function reconcile({issues, prs, ancestors, runs = [], receipts = new Map(), builds = new Map(), repo}) {
+export function reconcile({issues, prs, ancestors, runs = [], receipts = new Map(), builds = new Map(), routes = new Map(), repo}) {
   const byIssue = new Map();
   const unlinked = [];
   for (const p of prs) {
@@ -100,22 +112,25 @@ export function reconcile({issues, prs, ancestors, runs = [], receipts = new Map
     if(active.length>1) flags.push("multiple open implementation PRs");
     if(ls.includes("building") && ls.includes("ready-for-review")) flags.push("conflicting legacy labels");
     const build=builds.get(i.number);
+    if(build==="conflict") flags.push("conflicting Claude and external claims");
+    if(routes.has(i.number) && build==="ended" && !active.length && !merge) flags.push("external claim inactive; owner must inspect");
+    if(ls.includes("approved-task") && !active.length && !merge && !ls.includes("building") && !ls.includes("blocked") && !ls.includes("ready-for-review")) flags.push("approved but no observed build; check queued/dropped task");
     if(ls.includes("building") && build!=="active") flags.push(build==="ended"?"abandoned build":"build ownership unverified");
     if(ls.includes("ready-for-review") && !active.length) flags.push(merge?"legacy review label after merge":"review label without open PR");
     if(superseded.has(i.number)) flags.push("superseded by #"+superseded.get(i.number)+"; confirm before closing");
     if(i.state==="closed" && !merge) flags.push("closed without primary merged evidence (may be intentional)");
     if(i.state==="closed" && active.length) flags.push("closed with open PR");
     let stage="backlog";
-    if(active.length>1 || (ls.includes("building") && build!=="active" && !active.length)) stage="blocked";
+    if(active.length>1 || build==="conflict" || ((ls.includes("building") || routes.has(i.number)) && build==="ended" && !active.length && !merge) || (ls.includes("building") && !build && !active.length && !merge)) stage="blocked";
     else if(active.length) stage=exactRuns[0]?.conclusion==="failure"?"blocked":"review";
-    else if(ls.includes("building") && build==="active") stage="building";
+    else if(build==="active" && (ls.includes("building") || routes.has(i.number))) stage="building";
     else if(merge) {
       stage="merged";
       const accepted=receipts.get(i.number) ?? [];
       if(accepted.includes("production")) stage="live-verified";
       else if(accepted.includes("staging")) stage="staging-verified";
     } else if(ls.includes("blocked") || ls.includes("ready-for-review") || superseded.has(i.number)) stage="blocked";
-    else if(ls.includes("approved-task")) stage="ready";
+    else if(ls.includes("approved-task") || routes.has(i.number)) stage="ready";
     // Closed issues are audited but never mutated; no bulk close/reopen.
     return {number:i.number,state:i.state,priority:priority.length===1?priority[0]:"unassigned",stage,
       prs:linked.map(p=>p.number),merge:merge?.merge_commit_sha ?? null,head:merge?.head.sha ?? null,
@@ -183,7 +198,8 @@ async function run() {
     const pr=await api("GET","/pulls/"+n), id=primaryIssue(pr);
     if(!id) throw Error("missing or ambiguous primary Issue");
     const issue=await api("GET","/issues/"+id), open=await pages(api,"/pulls?state=open");
-    const errors=checkTrace(pr,issue,open,repo);
+    const comments=await pages(api,"/issues/"+id+"/comments");
+    const errors=checkTrace(pr,issue,open,repo,comments);
     if(errors.length) throw Error(errors.join("; "));
     if(!sha(pr.head.sha)||pr.head.sha!==process.env.DELIVERY_HEAD) throw Error("PR head changed; re-run");
     writeFileSync(process.env.DELIVERY_ISSUE_FILE,issue.body??"");
@@ -195,19 +211,33 @@ async function run() {
   const issues=(await pages(api,"/issues?state=all")).filter(i=>!i.pull_request);
   const prs=await pages(api,"/pulls?state=all");
   const runs=await pages(async(method,path)=> (await api(method,path)).workflow_runs,"/actions/workflows/ci.yml/runs");
-  const builds=new Map();
+  const builds=new Map(), routes=new Map();
+  const branches=await pages(api,"/branches");
+  for(const b of branches) {
+    const m=/^delivery\/issue-(\d+)$/.exec(b.name??"");
+    if(!m) continue;
+    const i=issues.find(i=>i.number===Number(m[1])&&i.state==="open");
+    if(!i) continue;
+    const comments=await pages(api,"/issues/"+i.number+"/comments");
+    const route=ownerRoute(comments,i.number,repo);
+    if(!route) continue;
+    routes.set(i.number,route);
+    const commit=await api("GET","/commits/"+b.commit.sha);
+    const age=Date.now()-Math.max(Date.parse(route.at)||0,Date.parse(commit.commit?.committer?.date)||0);
+    builds.set(i.number,names(i).includes("approved-task")||names(i).includes("building")?"conflict":age>48*3600000?"ended":"active");
+  }
   // Existing Claude claim marker, read only from the GitHub Actions bot.
   for(const i of issues.filter(i=>names(i).includes("building"))) {
     const comments=await pages(api,"/issues/"+i.number+"/comments");
     const ids=comments.filter(c=>c.user?.login==="github-actions[bot]").flatMap(c=>[...(c.body??"").matchAll(/<!-- claude-task run=(\d+)\b/g)].map(m=>Number(m[1])));
     if(ids.length) {
       const r=await api("GET","/actions/runs/"+ids.at(-1));
-      if(r.path===".github/workflows/claude-task.yml") builds.set(i.number,r.status==="completed"?"ended":"active");
+      if(r.path===".github/workflows/claude-task.yml"&&!routes.has(i.number)) builds.set(i.number,r.status==="completed"?"ended":"active");
     }
   }
   // A separate feature-specific acceptance workflow must exist before any
   // verified receipt can be recognized. Current smoke/CI are not that proof.
-  const initial=reconcile({issues,prs,ancestors,runs,builds,repo});
+  const initial=reconcile({issues,prs,ancestors,runs,builds,routes,repo});
   const receipts=new Map();
   const candidates=initial.rows.filter(r=>r.merge && r.state==="open");
   // Read receipt comments as data only. A missing or expired artifact never
@@ -232,7 +262,7 @@ async function run() {
       } catch { /* Missing/deleted evidence is not acceptance. */ }
     }
   }
-  const result=reconcile({issues,prs,ancestors,runs,builds,receipts,repo});
+  const result=reconcile({issues,prs,ancestors,runs,builds,routes,receipts,repo});
   const md=report(result,main);
   writeFileSync("delivery-sync-report.md",md);
   if(process.env.GITHUB_STEP_SUMMARY) writeFileSync(process.env.GITHUB_STEP_SUMMARY,
@@ -245,7 +275,7 @@ async function run() {
     if(!labels.some(l=>l.name===name)) await api("POST","/labels",{name,color:"64748b",description:name.startsWith("priority:")?"Founder priority; sync never changes assignment":"Delivery Sync evidence classification"});
   }
   for(const row of result.rows) {
-    if(row.state!=="open") continue;
+    if(row.state!=="open" || (!labelPlan(row).add.length && !labelPlan(row).remove.length)) continue;
     // Re-read before label writes; if ownership/state changed, defer to next run.
     const live=await api("GET","/issues/"+row.number);
     if(live.state!==row.state || JSON.stringify(names(live).sort())!==JSON.stringify([...row.labels].sort())) continue;

@@ -35,6 +35,12 @@ jobs:
         run: npm run typecheck
       - name: Unit tests (guards)
         run: npm run test:unit
+      - uses: actions/upload-artifact@v4
+        with:
+          name: delivery-unit-evidence
+          path: test-reports/unit-junit.xml
+          if-no-files-found: error
+          retention-days: 7
       - name: RTM traceability check
         run: npm run rtm:check
       - name: Fail on known vulnerabilities
@@ -85,6 +91,53 @@ jobs:
             playwright-report/
             playwright-results/
             docs/RTM.md
+          retention-days: 7
+
+  delivery-trace:
+    name: Delivery traceability · executed RD evidence
+    if: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' }}
+    needs: [gate, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: delivery-unit-evidence
+          path: delivery-evidence/unit
+      - uses: actions/download-artifact@v4
+        with:
+          name: playwright-report
+          path: delivery-evidence/e2e
+      - name: Check exact PR and Issue linkage
+        id: trace
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DELIVERY_PR: ${{ github.event.pull_request.number }}
+          DELIVERY_HEAD: ${{ github.event.pull_request.head.sha }}
+          DELIVERY_ISSUE_FILE: delivery-evidence/issue.md
+        run: node scripts/delivery-sync.mjs --trace
+      - name: Require passing executed criteria from this run
+        env:
+          ISSUE_NUMBER: ${{ steps.trace.outputs.issue }}
+        run: |
+          set -euo pipefail
+          node scripts/rd-evidence.mjs --issue "$ISSUE_NUMBER" --body delivery-evidence/issue.md --junit delivery-evidence/unit/unit-junit.xml --pw-json delivery-evidence/e2e/playwright-results/results.json --counts-out delivery-evidence/counts.env
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: delivery-rd-evidence
+          path: delivery-evidence/counts.env
+          if-no-files-found: ignore
           retention-days: 7
 
   secrets:

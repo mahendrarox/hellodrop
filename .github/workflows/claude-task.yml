@@ -258,6 +258,19 @@ jobs:
             exit 0
           fi
 
+          # Delivery Sync non-Claude claim is a canonical same-issue branch.
+          # Refuse even when approved-task was accidentally tapped; leave all labels intact.
+          # A failed lookup is not proof that the claim is absent.
+          if ! external_claim="$(gh api "repos/${REPO}/git/matching-refs/heads/delivery/issue-${ISSUE_NUMBER}" --jq ".[] | select(.ref == \"refs/heads/delivery/issue-${ISSUE_NUMBER}\") | .ref")"; then
+            echo "::error::Could not verify external builder ownership; refusing to start."
+            exit 1
+          fi
+          if [ -n "$external_claim" ]; then
+            echo "::notice::Issue has an external builder claim; refusing to start Claude."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           # RECOVERY, OR A FRESH BUILD. Decided here, before any other gate,
           # because the gates differ for the two.
           #
