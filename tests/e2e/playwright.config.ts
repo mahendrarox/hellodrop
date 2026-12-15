@@ -24,6 +24,24 @@ const RESULTS_DIR = resolve(ROOT_DIR, "playwright-results");
 const PORT = Number(process.env.PORT || 3000);
 const BASE_URL = process.env.E2E_BASE_URL || `http://127.0.0.1:${PORT}`;
 
+const CONFIGURED_ENV_BASE = {
+      // The E2E server runs as staging, with a test Stripe key and SMS
+      // off. If any guard refused, the server would not boot and the
+      // suite would fail here rather than silently test an unsafe build.
+      DEALSPRO_ENV: "staging",
+      STRIPE_SECRET_KEY: "sk_test_e2e_placeholder",
+      NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
+      DEALSPRO_PRODUCTION_SUPABASE_REF: "productionprojref",
+      DEALSPRO_STAGING_SUPABASE_REF: "stagingprojectref",
+      NEXT_PUBLIC_DEALSPRO_ENV: "staging",
+      // A built server is never "local": declare an explicit permitted hosted identity.
+      VERCEL: "1",
+      VERCEL_ENV: "preview",
+      VERCEL_TARGET_ENV: "preview",
+};
+export const CONFIGURED_PAYMENT_URL =
+  "https://buy.stripe.com/test_cfg123?z=1&a=%2B%20x&a=2&b=a+b&empty=&prefilled_email=me%40x.co&client_reference_id=old";
+
 export default defineConfig({
   testDir: ".",
   testMatch: /uc\d{3}.*\.spec\.ts$/,
@@ -53,19 +71,25 @@ export default defineConfig({
     // SECONDARY — desktop.
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
   ],
-  webServer: {
+  webServer: [
+    {
     command: "npm run build && npm run start",
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
-    env: {
-      // The E2E server runs as staging, with a test Stripe key and SMS
-      // off. If any guard refused, the server would not boot and the
-      // suite would fail here rather than silently test an unsafe build.
-      DEALSPRO_ENV: "staging",
-      STRIPE_SECRET_KEY: "sk_test_e2e_placeholder",
-      NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
-      DEALSPRO_PRODUCTION_SUPABASE_REF: "productionprojref",
+    env: CONFIGURED_ENV_BASE,
     },
-  },
+    {
+      // Issue #278: a genuine second build with the payment URL configured at build time (no DOM injection).
+      command: "npm run build && npm run start -- -p 3100",
+      url: "http://127.0.0.1:3100",
+      reuseExistingServer: !process.env.CI,
+      timeout: 180_000,
+      env: {
+        ...CONFIGURED_ENV_BASE,
+        NEXT_DIST_DIR: ".next-configured",
+        NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL: CONFIGURED_PAYMENT_URL,
+      },
+    },
+  ],
 });
