@@ -56,18 +56,26 @@ export function paymentLinkFor(input: unknown, marker: unknown): URL | null {
 export const ATTRIBUTION_KEY = "client_reference_id";
 export const ATTRIBUTION_VALUE = "hellodrop-site";
 
+function isAttributionParam(raw: string): boolean {
+  const key = raw.split("=", 1)[0];
+  try {
+    return decodeURIComponent(key.replace(/\+/g, " ")) === ATTRIBUTION_KEY;
+  } catch {
+    return key === ATTRIBUTION_KEY;
+  }
+}
+
 /**
- * Site attribution by PARSING, never string concatenation: a trailing `?`
- * is a separator, not a value. Existing parameters are preserved and
- * exactly one independent client_reference_id is guaranteed. Fragment kept.
+ * Site attribution WITHOUT reserialization: every unrelated query parameter
+ * (order, duplicates, percent/plus encoding, empty values) is kept byte for
+ * byte as configured. Only existing client_reference_id parameters are
+ * removed, and exactly one is appended. Fragment kept as written.
  */
 export function attributePaymentUrl(link: URL): string {
-  const out = new URL(link.href);
-  const params = new URLSearchParams(out.search);
-  params.delete(ATTRIBUTION_KEY);
-  params.append(ATTRIBUTION_KEY, ATTRIBUTION_VALUE);
-  out.search = params.toString();
-  return out.href;
+  const raw = link.search.startsWith("?") ? link.search.slice(1) : link.search;
+  const kept = raw.split("&").filter((p) => p !== "" && !isAttributionParam(p));
+  kept.push(`${ATTRIBUTION_KEY}=${ATTRIBUTION_VALUE}`);
+  return `${link.origin}${link.pathname}?${kept.join("&")}${link.hash}`;
 }
 
 /**

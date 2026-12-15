@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 export default {
+  // A second, configured build (Issue #278) writes to its own folder so it never overwrites the default one.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   // Legacy Studio deep links keep working under /studio (query strings are preserved).
   async redirects() {
     return [
