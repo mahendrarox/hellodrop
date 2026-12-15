@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import { DropListJoin } from "./droplist-join";
 import { RemindMe } from "./remind-me";
+import { DropMedia } from "./drop-media";
+import type { DropMediaSource } from "../lib/drops/drop-media";
 
 
 // LAUNCH SCAFFOLDING (Drop #1 only): the restaurant, price, cap and end time below are
@@ -40,7 +42,8 @@ export function attributedLink(href: string) {
   return `${base}${sep}${ATTRIBUTION}${tail}`;
 }
 
-export function Release({ offer = first, url, now, mobile, barShown = true, droplist = false, remind = false }: {
+export function Release({ offer = first, url, now, mobile, barShown = true, droplist = false, remind = false, media }: {
+  media?: DropMediaSource;
   droplist?: boolean;
   /** Issue #266: show Remind me on the card while there is no payment link (homepage only). */
   remind?: boolean;
@@ -59,9 +62,9 @@ export function Release({ offer = first, url, now, mobile, barShown = true, drop
     : <button className="hd-action hd-soon" disabled>Opening soon</button>;
   return <>
     <article className="hd-ticket" data-testid="featured">
-      <div className="hd-art" data-testid="brand-slot">
+      <div className="hd-art hd-art-portrait" data-testid="brand-slot">
         <span className="hd-pill">DROP #01 · {ended ? "ENDED" : "UPCOMING"}</span>
-        <svg aria-hidden="true" viewBox="0 0 64 64" width="92"><path fill="#F93A25" d="M4 19Q4 10 14 8L48 2Q60 0 60 14V39Q60 49 52 51V63L38 53L16 57Q4 59 4 46Z"/><path fill="white" d="M32 12C28 18 19 27 19 34a13 13 0 0 0 26 0C45 27 36 18 32 12Z"/></svg>
+        <DropMedia media={media} />
       </div>
       <div className="hd-details">
         <b className="hd-rest"><a className="hd-restaurant-link" href="/r/fuzzys-taco-shop">{offer.restaurant}</a></b>
@@ -84,7 +87,7 @@ export function Release({ offer = first, url, now, mobile, barShown = true, drop
 }
 
 // Start with a non-purchasable server render; after the cutoff the server render is already the ended state. Recheck on resume and at the exact pickup cutoff.
-export function Calendar({ serverNow = 0, droplist = false, remind = false }: { serverNow?: number; droplist?: boolean; remind?: boolean }) {
+export function Calendar({ serverNow = 0, droplist = false, remind = false, media }: { serverNow?: number; droplist?: boolean; remind?: boolean; media?: DropMediaSource }) {
   const [clock, setClock] = useState<{now:number; mobile:boolean} | null>(null);
   const [past, setPast] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -115,6 +118,6 @@ export function Calendar({ serverNow = 0, droplist = false, remind = false }: { 
       document.removeEventListener("visibilitychange", sync);
     };
   }, []);
-  return <div ref={box}><Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false} barShown={past} droplist={droplist} remind={remind}
+  return <div ref={box}><Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false} barShown={past} droplist={droplist} remind={remind} media={media}
     url={clock ? process.env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL : undefined} /></div>;
 }

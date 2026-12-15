@@ -312,3 +312,18 @@
   .hd-site:has(.hd-lead) .hd-alerts button[type=submit] { border-radius:10px; font-size:17px; }
   .hd-site:has(.hd-lead) .hd-alerts .hd-alerts-fine { font-size:11px; line-height:1.4; text-align:center; }
 }
+
+/* Issue #288: full-width portrait food media; reserve the same space for poster and playback. */
+.hd-ticket .hd-art.hd-art-portrait { isolation:isolate; overflow:hidden; }
+.hd-ticket .hd-art .hd-pill { z-index:3; }
+.hd-media-frame { position:absolute; inset:0; overflow:hidden; }
+.hd-media-brand { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:8px; color:white; font-size:14px; font-weight:700; text-align:center; }
+.hd-media-brand span { background:#18110ecc; padding:5px 10px; border-radius:8px; }
+.hd-media-frame video,.hd-media-frame img { position:absolute; inset:0; width:100%; height:100%; display:block; object-fit:cover; object-position:center; background:#1c1210; }
+.hd-media-controls { position:absolute; z-index:2; bottom:10px; right:10px; display:flex; gap:8px; }
+.hd-media-controls button { min-height:44px; min-width:44px; padding:6px 12px; border-radius:999px; border:1px solid #fff; color:white; background:#161211e6; font:700 13px 'DM Sans',system-ui,sans-serif; cursor:pointer; }
+.hd-media-controls button:focus-visible { outline:3px solid #ffca73; outline-offset:2px; }
+.hd-ticket .hd-art.hd-art-portrait:has([data-media="video"],[data-media="fallback"]) { height:auto; aspect-ratio:4/5; max-height:500px; }
+@media(max-width:760px) {
+  .hd-ticket .hd-art.hd-art-portrait,.hd-site:has(.hd-lead) .hd-ticket .hd-art.hd-art-portrait { width:100%; height:auto; aspect-ratio:4/5; max-height:none; }
+}
