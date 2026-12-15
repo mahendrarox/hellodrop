@@ -34,7 +34,10 @@ test("[#270 RD-02] banner shows Get first access copy with Join DropList at 390 
   const b = (await banner.boundingBox())!;
   const meal = (await page.getByTestId("featured").locator("h3").first().boundingBox())!;
   expect(b.y).toBeGreaterThan(rest.y);
-  expect(b.y).toBeLessThan(meal.y);
+  // Founder-selected #288 RD-04: the primary action precedes the membership banner.
+  const reminder = (await page.getByTestId("featured").getByRole("button", { name: "Remind me about this Drop" }).boundingBox())!;
+  expect(b.y).toBeGreaterThanOrEqual(meal.y + meal.height);
+  expect(b.y).toBeGreaterThanOrEqual(reminder.y + reminder.height);
   await banner.getByRole("button", { name: /Join DropList/ }).click();
   await expect(page.getByTestId("droplist-sheet")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
