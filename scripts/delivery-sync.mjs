@@ -114,7 +114,7 @@ export function reconcile({issues, prs, ancestors, runs = [], receipts = new Map
     const merge=merged[0];
     const relevant=active.length===1?active[0]:merge;
     const exactRuns=relevant?runs.filter(r=>r.head_sha===relevant.head.sha).sort((a,b)=>Number(b.id)-Number(a.id)):[];
-    const ci=exactRuns.find(r=>r.conclusion==="success");
+    const ci=exactRuns[0]?.conclusion==="success"?exactRuns[0]:null;
     if(exactRuns[0]?.conclusion==="failure") flags.push("latest exact-head CI failed");
     if(merge&&!ci) flags.push("exact-head CI evidence unavailable");
     const priority=priorities.filter(p=>ls.includes("priority:"+p));

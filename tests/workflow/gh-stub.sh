@@ -68,6 +68,17 @@ case "${1:-} ${2:-}" in
 
   "api "*)
     case "$*" in
+      *"/git/matching-refs/heads/delivery/issue-"*)
+        die_if_marked external_claim
+        # Match the real --jq filtering, including prefix collisions.
+        query=""
+        while [ $# -gt 0 ]; do
+          if [ "$1" = "--jq" ]; then query="$2"; break; fi
+          shift
+        done
+        [ -n "$query" ] || { echo "stub: missing matching refs filter" >&2; exit 1; }
+        jq -r "$query" "$(fx external-refs.json)"
+        exit $? ;;
       *"/comments"*)
         die_if_marked comments
         [ -f "$(fx comments.txt)" ] && cat "$(fx comments.txt)"

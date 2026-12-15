@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
-import { resolve } from "node:path";
+import { resolve, join } from "node:path";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
 
 // Reporter output paths in a Playwright config resolve relative to the
 // CONFIG file (tests/e2e/), not the repo root — so left relative, the
@@ -23,14 +25,19 @@ const RESULTS_DIR = resolve(ROOT_DIR, "playwright-results");
  */
 const PORT = Number(process.env.PORT || 3000);
 const BASE_URL = process.env.E2E_BASE_URL || `http://127.0.0.1:${PORT}`;
+// Each managed server gets its own test-only files, never an existing server\'s state.
+const STORE_DIR = mkdtempSync(join(tmpdir(), "hellodrop-e2e-"));
 
 export default defineConfig({
   testDir: ".",
   testMatch: /uc\d{3}.*\.spec\.ts$/,
-  fullyParallel: true,
+  // The signup suites assert exact before/after global counts against one server.
+  // Run all cases serially until those stores have true per-test isolation.
+  // Preserve every assertion and both browser projects; no retries/skip changes.
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  workers: process.env.CI ? 2 : undefined,
+  workers: 1,
   // The JSON report is what the RTM reads to tell a test that PASSED
   // from one that merely exists. Always emitted, CI or not.
   reporter: [
@@ -56,12 +63,15 @@ export default defineConfig({
   webServer: {
     command: "npm run build && npm run start",
     url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     timeout: 180_000,
     env: {
       // The E2E server runs as staging, with a test Stripe key and SMS
       // off. If any guard refused, the server would not boot and the
       // suite would fail here rather than silently test an unsafe build.
+      ALERTS_FILE: join(STORE_DIR, "alerts.jsonl"),
+      DROPLIST_FILE: join(STORE_DIR, "droplist.json"),
+      REMINDERS_FILE: join(STORE_DIR, "reminders.json"),
       DEALSPRO_ENV: "staging",
       STRIPE_SECRET_KEY: "sk_test_e2e_placeholder",
       NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",

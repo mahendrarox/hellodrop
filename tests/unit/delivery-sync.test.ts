@@ -117,3 +117,13 @@ test("[#280 RD-04] retained external branch after squash merge cannot resurrect 
   assert.equal(externalClaimState({...args,branch:{...b,commit:{sha:main}}}),"active");
   assert.equal(externalClaimState({...args,issue:issue(280,["approved-task"])}),"conflict");
 });
+
+test("[#280 RD-06] latest exact-head failure or pending run never reports historical success as current",()=>{
+  const prior={id:1,head_sha:head,conclusion:"success"};
+  const failed=snap([issue()],[pr()],{runs:[prior,{id:2,head_sha:head,conclusion:"failure"}]}).rows[0];
+  assert.equal(failed.stage,"blocked"); assert.equal(failed.ciRun,null);
+  assert.ok(failed.flags.includes("latest exact-head CI failed"));
+  const pending=snap([issue()],[pr()],{runs:[prior,{id:3,head_sha:head,conclusion:null}]}).rows[0];
+  assert.equal(pending.ciRun,null);
+  assert.equal(snap([issue()],[pr()],{runs:[prior]}).rows[0].ciRun,1);
+});
