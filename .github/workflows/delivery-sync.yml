@@ -1,0 +1,90 @@
+name: Delivery Sync
+# Reconcile trusted main only; never execute code from an issue/PR or deploy.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Apply delivery labels (requires owner and opt-in variable)"
+        type: boolean
+        default: false
+  schedule:
+    - cron: "23 */6 * * *"
+  issues:
+    types: [opened, edited, labeled, unlabeled, closed, reopened]
+  issue_comment:
+    types: [created, edited, deleted]
+  pull_request_target:
+    types: [opened, reopened, synchronize, closed, edited, ready_for_review]
+  workflow_run:
+    workflows: ["CI", "AIDLC - Claude task", "Staging smoke", "Daily drift check", "Promote to production", "Delivery acceptance"]
+    types: [completed]
+  deployment_status:
+
+concurrency:
+  group: delivery-sync-main
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  actions: read
+  deployments: read
+
+jobs:
+  audit:
+    name: Read-only delivery reconciliation
+    if: ${{ github.repository == 'mahendrarox/hellodrop' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Audit GitHub evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/delivery-sync.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: delivery-sync-report
+          path: delivery-sync-report.md
+          retention-days: 30
+          if-no-files-found: error
+
+  sync:
+    name: Opt-in label reconciliation
+    needs: audit
+    if: ${{ vars.DELIVERY_SYNC_ENABLED == 'true' && (github.event_name != 'workflow_dispatch' || (inputs.apply && github.actor == github.repository_owner && github.ref == 'refs/heads/main')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      actions: read
+      deployments: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Re-read evidence and reconcile only delivery labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/delivery-sync.mjs --apply
+      - uses: actions/upload-artifact@v4
+        with:
+          name: delivery-sync-applied-snapshot
+          path: delivery-sync-report.md
+          retention-days: 30
+          if-no-files-found: error

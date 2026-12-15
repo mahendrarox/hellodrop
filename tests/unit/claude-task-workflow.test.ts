@@ -113,6 +113,7 @@ interface Fixtures {
   prs?: unknown[];
   issueBody?: string;
   specSha?: string;
+  externalRefs?: string[];
   fail?: string[];
 }
 
@@ -150,6 +151,7 @@ function setupFixtures(fx: Fixtures = {}): string {
     JSON.stringify([{ name: "use-cases-v2-revised.md", sha: fx.specSha ?? SPEC }]),
   );
   writeFileSync(join(fixtures, "prs.json"), JSON.stringify(fx.prs ?? []));
+  writeFileSync(join(fixtures, "external-refs.json"), JSON.stringify((fx.externalRefs ?? []).map(ref => ({ ref }))));
   for (const f of fx.fail ?? []) writeFileSync(join(fixtures, `${f}.fail`), "");
   return fixtures;
 }
@@ -950,6 +952,27 @@ describe("Issue #10: the ordinary chain still reaches ready-for-review", () => {
 });
 
 describe("ownership and provenance are not weakened", () => {
+  it("[#280 RD-08] exact external claim refuses Claude even with founder label, without mutating Issue", () => {
+    const r = preflight({}, { externalRefs: [`refs/heads/delivery/issue-${ISSUE}`] });
+    assert.equal(r.code, 0);
+    assert.equal(r.outputs.skip, "true");
+    assert.match(r.out, /external builder claim/);
+    assert.deepEqual(readLabels(r.fixtures), ["approved-task"]);
+    assert.equal(r.log.trim(), "");
+  });
+  it("[#280 RD-08] a prefix-only external ref does not block a different Issue", () => {
+    const r = preflight({}, { externalRefs: [`refs/heads/delivery/issue-${ISSUE}1`] });
+    assert.equal(r.code, 0);
+    assert.notEqual(r.outputs.skip, "true");
+    assert.equal(r.outputs.rev, REV);
+  });
+  it("[#280 RD-10] unavailable ownership lookup fails closed before changing labels", () => {
+    const r = preflight({}, { fail: ["external_claim"] });
+    assert.equal(r.code, 1);
+    assert.match(r.out, /Could not verify external builder ownership/);
+    assert.deepEqual(readLabels(r.fixtures), ["approved-task"]);
+    assert.equal(r.log.trim(), "");
+  });
   it("a marker naming another run is refused without touching labels", () => {
     const r = finalize({}, { prs: [pr(BRANCH_A1)], comments: [marker(BRANCH_A1, "88002")] });
     assert.equal(r.code, 1);
