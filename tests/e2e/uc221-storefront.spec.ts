@@ -13,7 +13,7 @@ test("[#221 RD-01] storefront renders exact name, address, phone and hours", asy
   await expect(hours.getByText("Tue/Thu/Fri/Sat 7 AM–10 PM", { exact: true })).toBeVisible();
 });
 
-test("[#221 RD-02] storefront Drop #1 card exact, Opening soon disabled, no Claim link", async ({ page }) => {
+test("[#221 RD-02] storefront Drop #1 card exact, Back soon disabled, no Claim link", async ({ page }) => {
   await page.clock.setFixedTime(Date.parse("2026-12-13T15:00:00Z"));
   await page.goto("/r/fuzzys-taco-shop");
   const card = page.getByTestId("featured");
@@ -21,7 +21,7 @@ test("[#221 RD-02] storefront Drop #1 card exact, Opening soon disabled, no Clai
   await expect(card.getByText("Thu, Dec 17 · 5–8 PM pickup", { exact: true })).toBeVisible();
   await expect(card.getByText("Serves 4–6 · 25 meals total", { exact: true })).toBeVisible();
   await expect(card.getByTestId("meal-price")).toHaveText("$25");
-  await expect(card.getByRole("button", { name: "Opening soon", exact: true })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Back soon", exact: true })).toBeDisabled();
   await expect(page.getByRole("link", { name: /Claim this Drop/ })).toHaveCount(0);
 });
 
@@ -51,11 +51,11 @@ test("[#221 RD-06] directions link maps query contains exact address", async ({ 
   expect(href).toBe("https://www.google.com/maps/search/?api=1&query=Fuzzy's%20Taco%20Shop%2C%2013881%20Midway%20Rd%20Ste%20105%2C%20Farmers%20Branch%2C%20TX%2075244");
 });
 
-test("[#221 RD-07] mobile 390px no horizontal overflow and Opening soon visible", async ({ page }) => {
+test("[#221 RD-07] mobile 390px no horizontal overflow and Back soon visible", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(Date.parse("2026-12-13T15:00:00Z"));
   await page.goto("/r/fuzzys-taco-shop");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
-  await expect(page.getByRole("button", { name: "Opening soon", exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back soon", exact: true }).first()).toBeVisible();
 });

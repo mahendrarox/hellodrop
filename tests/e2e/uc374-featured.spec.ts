@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createElement } from "react";
 import { Release, Calendar } from "../../app/release";
+import { legacyClaimHref } from "../../lib/release/legacy-claim";
 const { renderToStaticMarkup } = require("react-dom/server");
 
 const before = Date.parse("2026-12-18T01:59:59.999Z");
@@ -16,7 +17,7 @@ async function open(page: Page, width = 390) {
 // Render alternative configurations without introducing test overrides into the checkout URL.
 async function fixture(page: Page, url?: string, empty = false) {
   const html = renderToStaticMarkup(createElement(Release, {
-    now: before, mobile: true, url, offer: empty ? null : undefined,
+    now: before, mobile: true, claimHref: legacyClaimHref({ LIVE_PAYMENTS: "on", NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL: url }), offer: empty ? null : undefined,
   }));
   await page.getByTestId("release-calendar").evaluate((el, markup) => {
     el.querySelectorAll(":scope > :not(h2)").forEach(node => node.remove());
@@ -38,7 +39,7 @@ test("[#186 RD-02] fixed cap and counter instructions", async ({page}) => {
 test("[#186 RD-03][#190 RD-09] unset payment destination", async ({page}) => {
   await open(page);
   expect(await page.content()).not.toContain("client_reference_id");
-  await expect(card(page).getByRole("button",{name:"Opening soon",exact:true})).toHaveCount(0); // #275: homepage shows Remind instead
+  await expect(card(page).getByRole("button",{name:"Back soon",exact:true})).toBeDisabled(); // v9 disabled Claim, reminder retained
   await expect(card(page).locator("a")).toHaveCount(2); // #221 storefront + #226 Drop page links, no claim link
   await expect(card(page).getByRole("link",{name:"Fuzzy's Taco Shop",exact:true})).toHaveAttribute("href","/r/fuzzys-taco-shop");
 });
@@ -53,7 +54,7 @@ test("[#186 RD-05] invalid URLs fail closed", async ({page}) => {
   await open(page);
   for (const s of ["https://","http://example.invalid","https:bad","https://a b",""]) {
     await fixture(page,s);
-    await expect(card(page).getByRole("button",{name:"Opening soon",exact:true})).toBeDisabled();
+    await expect(card(page).getByRole("button",{name:"Back soon",exact:true})).toBeDisabled();
     await expect(page.locator(".hd-action[href]")).toHaveCount(0);
   }
 });
@@ -91,7 +92,7 @@ test("[#186 RD-09] live mobile bar", async ({page}) => {
 test("[#186 RD-10] mobile bar clears footer", async ({page}) => {
   await open(page);
   await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));
-  await expect(bar(page).getByRole("button",{name:"Opening soon",exact:true})).toBeDisabled();
+  await expect(bar(page).getByRole("button",{name:"Back soon",exact:true})).toBeDisabled();
   await expect(bar(page).locator("strong")).toHaveText("$25");
   await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));
   await expect(page.getByTestId("footer-promise")).toBeInViewport();
@@ -138,7 +139,7 @@ test("[#186 RD-17] palette and contrast",async({page})=>{
   await expect(shell).toHaveCSS("background-color","rgb(0, 0, 0)");
   await expect(shell).toHaveCSS("color","rgb(255, 255, 255)");
   expect(await shell.evaluate(e=>getComputedStyle(e).fontFamily.split(",")[0].replace(/"/g,""))).toBe("DM Sans");
-  // #248: the disabled Opening soon pill is now an outline pill (red border and text on white).
+  // #248: the disabled Back soon pill is now an outline pill (red border and text on white).
   await expect(card(page).getByRole("button",{name:"Remind me about this Drop"})).toHaveCSS("border-top-color","rgb(249, 58, 37)"); // #275
   await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill","rgb(249, 58, 37)");
   const gray=await page.locator("footer").evaluate(e=>getComputedStyle(e).color);
@@ -190,9 +191,9 @@ test("[#190 RD-04] mobile sticky bar href equals the card href", async ({page}) 
 test("[#190 RD-05] server-rendered HTML after the cutoff is the ended state", async () => {
   const html: string = renderToStaticMarkup(createElement(Calendar, { serverNow: Date.parse("2026-12-18T02:00:00Z") }));
   expect(html).toContain("This Drop has ended");
-  expect(html).not.toMatch(/Opening soon|Claim this Drop|<button|hd-bar/); // #221: storefront link may remain after cutoff
+  expect(html).not.toMatch(/Back soon|Claim this Drop|<button|hd-bar/); // #221: storefront link may remain after cutoff
   const early: string = renderToStaticMarkup(createElement(Calendar, { serverNow: before }));
-  expect(early).toContain("Opening soon");
+  expect(early).toContain("Back soon");
 });
 async function barClear(page: Page, selector: string) {
   await open(page);

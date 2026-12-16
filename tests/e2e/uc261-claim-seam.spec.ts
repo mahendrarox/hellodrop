@@ -2,6 +2,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { createElement } from "react";
 import { Release } from "../../app/release";
+import { legacyClaimHref } from "../../lib/release/legacy-claim";
 const { renderToStaticMarkup } = require("react-dom/server");
 
 const before = Date.parse("2026-12-18T01:59:59.999Z");
@@ -15,7 +16,7 @@ async function open(page: Page, path: string) {
   await page.goto(path);
 }
 async function fixture(page: Page, url?: string) {
-  const html = renderToStaticMarkup(createElement(Release, { now: before, mobile: false, url }));
+  const html = renderToStaticMarkup(createElement(Release, { now: before, mobile: false, claimHref: legacyClaimHref({ LIVE_PAYMENTS: "on", NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL: url }) }));
   await page.getByTestId("release-calendar").evaluate((el, markup) => {
     el.querySelectorAll(":scope > :not(h2)").forEach((n) => n.remove());
     el.insertAdjacentHTML("beforeend", markup);
@@ -30,11 +31,10 @@ for (const path of ["/", "/d/fuzzys-taco-shop-drop-1"]) {
     expect(await overflow(page)).toBeLessThanOrEqual(0);
   });
 
-  test(`[#261 RD-02] unset URL has no claim link and shows Opening soon on ${path}`, async ({ page }) => {
+  test(`[#261 RD-02] unset URL has no claim link and shows Back soon on ${path}`, async ({ page }) => {
     await open(page, path);
-    const soon = page.getByTestId("featured").getByRole("button", { name: "Opening soon", exact: true });
-    if (path === "/") await expect(soon).toHaveCount(0); // #275: homepage shows Remind instead
-    else await expect(soon).toBeDisabled();
+    const soon = page.getByTestId("featured").getByRole("button", { name: "Back soon", exact: true });
+    await expect(soon).toBeDisabled();
     await expect(page.getByRole("link", { name: /Claim this Drop/ })).toHaveCount(0);
     expect(await page.content()).not.toContain("client_reference_id");
   });
@@ -64,7 +64,7 @@ test("[#261 RD-03] malformed URL config renders no broken claim link", async ({ 
   await open(page, "/");
   for (const s of ["https://", "http://pay.example.invalid/x", "https:bad", "https://a b", "javascript:alert(1)", "https://u:p@pay.example.invalid/x"]) {
     await fixture(page, s);
-    const soon = page.getByTestId("featured").getByRole("button", { name: "Opening soon", exact: true });
+    const soon = page.getByTestId("featured").getByRole("button", { name: "Back soon", exact: true });
     await expect(soon).toBeDisabled(); // fixture renders the plain card (no homepage Remind)
     await expect(page.locator(".hd-action[href]")).toHaveCount(0);
   }

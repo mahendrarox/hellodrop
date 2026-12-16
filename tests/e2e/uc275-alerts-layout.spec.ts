@@ -1,4 +1,4 @@
-/** Issue #275 - alerts panel full width + no duplicate Opening soon pill. */
+/** Issue #275 - alerts panel full width + one disabled Back soon control. */
 import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
@@ -26,12 +26,12 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
   });
 }
 
-test("[#275 RD-02] homepage card shows $25 + outline Remind + One-time note and no Opening soon pill", async ({ page }) => {
+test("[#275 RD-02] homepage card shows $25 + outline Remind + One-time note and disabled Back soon", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const card = page.getByTestId("featured");
   await expect(card.getByTestId("meal-price")).toHaveText("$25");
   await expect(card.getByRole("button", { name: "Remind me about this Drop" })).toBeVisible();
   await expect(card.getByText("One-time reminder only.", { exact: true })).toBeVisible();
-  await expect(card.getByText("Opening soon")).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Back soon", exact: true })).toBeDisabled();
 });

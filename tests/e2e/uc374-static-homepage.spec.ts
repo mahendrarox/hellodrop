@@ -17,8 +17,8 @@ test("[#192 RD-02] after the cutoff the mounted Calendar shows only the ended st
   await page.goto("/");
   const card = page.getByTestId("featured");
   await expect(card.getByText("This Drop has ended", { exact: true })).toHaveCount(1);
-  await expect(card.getByText("Opening soon")).toHaveCount(0);
-  await expect(page.getByText("Opening soon")).toHaveCount(0);
+  await expect(card.getByText("Back soon")).toHaveCount(0);
+  await expect(page.getByText("Back soon")).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Claim this Drop/ })).toHaveCount(0);
 });
 
@@ -28,7 +28,7 @@ test("[#192 RD-03] before the cutoff with no payment URL the card is not purchas
   const card = page.getByTestId("featured");
   await expect(card.getByText("Regular Taco Family Meal", { exact: true })).toBeVisible();
   await expect(card.getByText("Serves 4–6 · 25 meals total", { exact: true })).toBeVisible();
-  await expect(card.getByRole("button", { name: "Opening soon", exact: true })).toHaveCount(0); // #275: Remind replaces the pill
+  await expect(card.getByRole("button", { name: "Back soon", exact: true })).toBeDisabled(); // v9 disabled Claim
   await expect(card.getByRole("link", { name: /Claim this Drop/ })).toHaveCount(0);
   expect(await page.content()).not.toContain("client_reference_id");
   expect(renderToStaticMarkup(createElement(Calendar, { serverNow: 0 }))).not.toContain("client_reference_id");
