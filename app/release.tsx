@@ -5,6 +5,8 @@ import { RemindMe } from "./remind-me";
 import { DropMedia } from "./drop-media";
 import { DropShare } from "./drop-share";
 import type { DropMediaSource } from "../lib/drops/drop-media";
+import { paymentLink } from "../lib/release/legacy-claim";
+import { ClaimAction } from "./claim-action";
 
 
 // LAUNCH SCAFFOLDING (Drop #1 only): the restaurant, price, cap and end time below are
@@ -21,38 +23,13 @@ const first = {
   end: Date.parse("2026-12-17T20:00:00-06:00"),
 };
 
-function paymentLink(input?: string) {
-  if (!input || !/^https:\/\/[^/\\\s?#]/i.test(input) || /[\s\\]/.test(input)) return null;
-  try {
-    const url = new URL(input);
-    return url.protocol === "https:" && !url.username && !url.password ? input : null;
-  } catch { return null; }
-}
-
-const ATTRIBUTION = "client_reference_id=hellodrop-site";
-
-/** Append site attribution (§70) to a validated payment URL, keeping origin, path and existing parameters exactly. */
-export function attributedLink(href: string) {
-  const hash = href.indexOf("#");
-  let base = hash < 0 ? href : href.slice(0, hash);
-  const tail = hash < 0 ? "" : href.slice(hash);
-  // Attribution must appear exactly once: drop any client_reference_id already in the configured URL, keep every other parameter as written.
-  const q = base.indexOf("?");
-  if (q >= 0) {
-    const kept = base.slice(q + 1).split("&").filter((p) => p !== "" && p.split("=")[0] !== "client_reference_id");
-    base = base.slice(0, q) + (kept.length ? "?" + kept.join("&") : "");
-  }
-  const sep = !base.includes("?") ? "?" : /[?&]$/.test(base) ? "" : "&";
-  return `${base}${sep}${ATTRIBUTION}${tail}`;
-}
-
-export function Release({ offer = first, url, now, mobile, barShown = true, droplist = false, remind = false, media, share = false }: {
+export function Release({ offer = first, claimHref, now, mobile, barShown = true, droplist = false, remind = false, media, share = false }: {
   share?: boolean;
   media?: DropMediaSource;
   droplist?: boolean;
   /** Issue #266: show Remind me on the card while there is no payment link (homepage only). */
   remind?: boolean;
-  offer?: typeof first | null; url?: string; now: number; mobile: boolean;
+  offer?: typeof first | null; claimHref?: string | null; now: number; mobile: boolean;
   /** The sticky bar appears only once the card's own claim row has scrolled past (never duplicates it at rest). */
   barShown?: boolean;
 }) {
@@ -61,10 +38,9 @@ export function Release({ offer = first, url, now, mobile, barShown = true, drop
     <p data-testid="calendar-placeholder">Drops will appear here when a restaurant release is live. Nothing is listed until it's real.</p>
   </div>;
   const ended = now >= offer.end;
-  const href = paymentLink(url);
-  const action = href
-    ? <a className="hd-action" target="_blank" rel="noopener noreferrer" href={attributedLink(href)}>Claim this Drop — {offer.price}</a>
-    : <button className="hd-action hd-soon" disabled>Opening soon</button>;
+  // claimHref comes exclusively from the server gate (not a public build variable).
+  const href = paymentLink(claimHref);
+  const action = <ClaimAction href={href} price={offer.price} />;
   return <>
     <article className="hd-ticket" data-testid="featured">
       <div className="hd-art hd-art-portrait" data-testid="brand-slot">
@@ -90,7 +66,10 @@ export function Release({ offer = first, url, now, mobile, barShown = true, drop
           <div><b>Your pickup window</b><p className="hd-meta hd-when"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>{offer.date.replace("Thu Dec", "Thu, Dec")}</span></p><small>Pick up fresh at the restaurant</small></div>
         </div>
         <div className="hd-row hd-row-cta">
-          {ended ? <b>This Drop has ended</b> : remind && !href ? <RemindMe home /> : action}
+          {ended ? <b>This Drop has ended</b> : <>
+            {action}
+            {remind && !href && <RemindMe home />}
+          </>}
         </div>
         {!ended && href && <p className="hd-checkout-note">Prepaid checkout</p>}
         {droplist && <DropListJoin />}
@@ -108,6 +87,7 @@ export function Release({ offer = first, url, now, mobile, barShown = true, drop
 export function Calendar({ serverNow = 0, droplist = false, remind = false, media }: { serverNow?: number; droplist?: boolean; remind?: boolean; media?: DropMediaSource }) {
   const [clock, setClock] = useState<{now:number; mobile:boolean} | null>(null);
   const [past, setPast] = useState(false);
+  const [claimHref, setClaimHref] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const cta = box.current?.querySelector(".hd-row-cta");
@@ -132,6 +112,38 @@ export function Calendar({ serverNow = 0, droplist = false, remind = false, medi
     };
   }, []);
   useEffect(() => {
+    // Static HTML is always blocked. Only the uncached server response may
+    // enable the link. On resuming a page, discard the old decision first.
+    let stopped = false;
+    let pending: AbortController | undefined;
+    async function refresh(clear = false) {
+      pending?.abort();
+      const controller = new AbortController();
+      pending = controller;
+      if (clear) setClaimHref(null);
+      const timeout = window.setTimeout(() => controller.abort(), 5000);
+      try {
+        const response = await fetch("/api/legacy-claim", { cache: "no-store", signal: controller.signal });
+        const data = response.ok ? await response.json() : null;
+        if (!stopped && pending === controller) setClaimHref(paymentLink(data?.href));
+      } catch {
+        if (!stopped && pending === controller) setClaimHref(null);
+      } finally { clearTimeout(timeout); }
+    }
+    const resume = () => { void refresh(true); };
+    resume();
+    const interval = window.setInterval(() => { void refresh(); }, 10000);
+    window.addEventListener("pageshow", resume);
+    document.addEventListener("visibilitychange", resume);
+    return () => {
+      stopped = true;
+      pending?.abort();
+      clearInterval(interval);
+      window.removeEventListener("pageshow", resume);
+      document.removeEventListener("visibilitychange", resume);
+    };
+  }, []);
+  useEffect(() => {
     const screen = matchMedia("(max-width: 760px)");
     let timer: number;
     function sync() {
@@ -152,5 +164,5 @@ export function Calendar({ serverNow = 0, droplist = false, remind = false, medi
     };
   }, []);
   return <div ref={box}><Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false} barShown={past} droplist={droplist} remind={remind} media={media} share
-    url={clock ? process.env.NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL : undefined} /></div>;
+    claimHref={clock ? claimHref : null} /></div>;
 }

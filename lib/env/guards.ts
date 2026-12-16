@@ -14,6 +14,8 @@
  *   nothing auto-publishes         — hard rule 1 (two human gates)
  */
 
+import { readLaunchSettings } from "./launch-settings";
+
 export type DealsProEnv = "staging" | "production";
 
 /**
@@ -89,10 +91,9 @@ export function assertStripeKeyMode(env: EnvLike = process.env): DealsProEnv {
 /* ── SMS confinement ──────────────────────────────────────────────── */
 
 /**
- * SMS may be dispatched only from staging, and only when explicitly
- * enabled. Production sending is NOT unlocked here: it is refused until
- * the case that owns production messaging is built and approved, so this
- * skeleton can never text a real customer.
+ * Legacy environment-level SMS configuration check. This is NOT recipient
+ * or purpose authorization. Future senders must use the purpose-specific
+ * checks below. Production remains unconditionally blocked in F1a.
  */
 export function assertSmsAllowed(env: EnvLike = process.env): void {
   const target = resolveEnv(env);
@@ -104,7 +105,8 @@ export function assertSmsAllowed(env: EnvLike = process.env): void {
   }
 }
 
-/** True only when a real send is permitted. Callers mock otherwise. */
+/** Legacy startup diagnostic: true only for staging with the master flag.
+ * Never use this diagnostic to authorize an individual message. */
 export function smsIsLive(env: EnvLike = process.env): boolean {
   try {
     assertSmsAllowed(env);
@@ -112,6 +114,49 @@ export function smsIsLive(env: EnvLike = process.env): boolean {
   } catch {
     return false;
   }
+}
+
+/* ── Purpose-specific SMS authorization (v9 M-5–23) ──────────────── */
+
+type SmsPurpose = "transactional" | "auth" | "marketing";
+const SMS_FLAGS: Record<SmsPurpose, string> = {
+  transactional: "HELLODROP_ALLOW_TRANSACTIONAL_SMS",
+  auth: "HELLODROP_ALLOW_AUTH_SMS",
+  marketing: "HELLODROP_ALLOW_MARKETING_SMS",
+};
+const E164 = /^\+[1-9][0-9]{7,14}$/;
+
+function assertSmsPurpose(purpose: SmsPurpose, recipient: string, consent: unknown, env: EnvLike): void {
+  const target = resolveEnv(env);
+  if (purpose === "transactional" && target === "production" && readLaunchSettings(env).livePayments === "off") {
+    throw new GuardRefusal("sms", "production transactional SMS requires payments enabled");
+  }
+  if (purpose === "marketing" && (env.DROPLIST_ENABLED !== "on" || !normalizeConsent(consent))) {
+    throw new GuardRefusal("sms", "marketing requires DropList enabled and affirmative consent");
+  }
+  // Preserve the original master switch and absolute production refusal.
+  // No Phase 2 sender or production unlock is introduced by these checks.
+  assertSmsAllowed(env);
+  if (env[SMS_FLAGS[purpose]] !== "true") {
+    throw new GuardRefusal("sms", "message purpose is not explicitly enabled");
+  }
+  const list = env.HELLODROP_SMS_ALLOWLIST?.split(",").map((n) => n.trim()) ?? [];
+  if (!E164.test(recipient) || list.length === 0 || list.some((n) => !E164.test(n)) || !list.includes(recipient)) {
+    throw new GuardRefusal("sms", "staging recipient is not on a valid test-number allowlist");
+  }
+}
+
+/** Guard checks only. This module contains no SMS sender. */
+export function assertTransactionalSmsAllowed(recipient: string, env: EnvLike = process.env): void {
+  assertSmsPurpose("transactional", recipient, undefined, env);
+}
+
+export function assertAuthSmsAllowed(recipient: string, env: EnvLike = process.env): void {
+  assertSmsPurpose("auth", recipient, undefined, env);
+}
+
+export function assertMarketingSmsAllowed(recipient: string, consent: unknown, env: EnvLike = process.env): void {
+  assertSmsPurpose("marketing", recipient, consent, env);
 }
 
 /* ── Consent ──────────────────────────────────────────────────────── */
