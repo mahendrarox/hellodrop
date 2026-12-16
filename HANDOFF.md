@@ -1,21 +1,33 @@
-# HANDOFF — DealsPro-v2
+# HANDOFF — HelloDrop (mahendrarox/hellodrop)
 
 The shared board for this repo. Every agent working here (Claude Code, ChatGPT, Muse) reads this file first. One task at a time; the human (Mahendra) is the trigger and the approver.
 
 ## Current task
 
-- **Test gate + repo skeleton** — Issue #1. Setup only, no features. Status: **built, CI green on branch `setup/test-gate`** (run #1: typecheck + 27 unit guards + RTM check + audit, and Playwright 6 passed / 4 skipped). Awaiting Mahendra's approval to merge to `main`.
-- Do NOT start Scout until the test gate is green on main and Mahendra says go.
+- **HelloDrop Rebaseline — Build Spec v9 FINAL (Dec 15, 2026).** v9
+  (`docs/build-spec-v9.md`) is the build source of truth, superseding
+  V2.60/917 cases (History/reference only). Controlled rebuild in this
+  repo; selectively reuse dealspro Stripe/Supabase/QR; rebuild server
+  commerce. S-1 reuse matrix + F0 corrections approved Dec 15.
+- Roles: Muse (M2) specification updates; ChatGPT/Codex F1a
+  implementation; Claude independent review. Mahendra: requirements +
+  gates/founder decisions only.
+- Status: F0 done. Next F1a (LIVE_PAYMENTS/CLAIMS_PAUSED + legacy Claim
+  gating + messaging guard split; no DB). F1b DB foundation only after
+  founder approval + Supabase verification (reuse the two existing
+  HelloDrop projects; do not create another pair; no destructive resets).
+- LIVE_PAYMENTS=off until v9 §13 gates. Do not set the legacy payment
+  URL in production until F1a merges.
 
 ## What's done
 
-- Master spec **V2.22 (600 cases, §§1–57; 54 sections present — §45, §54, §55 reserved)** is in the repo at `docs/use-cases-v2-revised.md`. It is the single home for requirements; every change references a UC number. (This line previously read V2.20 / 587 cases / §§1–53 — superseded by the V2.22 push of Nov 24. The count is verified by `npm run rtm`, which parses the spec independently rather than trusting the header.)
+- Build Spec **v9 FINAL (Dec 15, 2026)** is in the repo at `docs/build-spec-v9.md` and is the single home for requirements; every change references v9 requirement IDs. V2.60/917 cases (`docs/use-cases-v2-revised.md`) is archived History/reference only — where it differs from v9, v9 wins.
 - UI/UX companion at `docs/studio-ui-ux.md` — the screen reference for any UI work.
-- Repo is public: mahendrarox/DealsPro-v2, default branch `main`. Public since 2026-11-25 — treat every commit as world-readable; secrets never enter the tree.
+- Repo is public: mahendrarox/hellodrop, default branch `main`. Public since 2026-11-25 — treat every commit as world-readable; secrets never enter the tree.
 - Build approach (locked): one agent at a time (Scout first, then Hunter, then the rest); one use case at a time; staging first; production iteratively, each release approved by Mahendra; 3-repair limit per root defect; two human gates (restaurant confirms the offer, Mahendra authorizes every publish — no auto-publish ever); money reconciles to the cent before real money; staging/production fully separate (separate Supabase projects, Stripe test vs live); V1 live site untouched.
 - Receipt rule: no change counts as done until Mahendra has seen a plain-words receipt (2–3 lines: what changed, why) + a preview link. One change at a time.
 - Owner principle: Mahendra is the first user, not just the approver.
-- Repo is the board: GitHub Issues + Projects is the tracker. Linear is NOT used for build tracking (MAH-5 stays as the Scout record only). RTM: spec UC → GitHub issue `[UC-NNN]` → PR/commit → acceptance test; RTM report committed with every release.
+- Repo is the board: GitHub Issues + Projects is the tracker. Linear is NOT used for build tracking (MAH-5 stays as the Scout record only). RTM: v9 ID → GitHub issue → PR/commit → acceptance test (remap in `docs/rtm-v9-remap.md`); RTM report committed with every release.
 - Continuous delivery: automated tests are the gate (suite green + CI on every change). No upfront agreement phase.
 
 ## What's next (in order)
@@ -35,8 +47,8 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Rules for agents working here
 
-- Read the spec from `docs/use-cases-v2-revised.md` — never recreate requirements from memory.
-- One use case at a time. One change at a time. Never batch 10.
+- Read the spec from `docs/build-spec-v9.md` — never recreate requirements from memory.
+- One slice at a time. One change at a time. Never batch 10.
 - Never merge to main without Mahendra's approval. Never auto-publish. Never move real money.
 - Old code is forgotten; reference it only case by case when a need arises (QR code is the named example).
 - Update this file when the current task changes: move the finished task to "What's done", set the new current task, add open questions the same day they arise.

@@ -1,20 +1,23 @@
 # Working rules
 
-Binding for every agent and every change in this repo. The spec
-(`docs/use-cases-v2-revised.md`) owns requirements; this file owns how we
-work. `HANDOFF.md` is the live board.
+Binding for every agent and every change in this repo. Build Spec v9
+(`docs/build-spec-v9.md`, FINAL Dec 15 2026) owns requirements; V2.60 is
+archived History. Marshall two gates apply to v9 R-1 (restaurant confirms
+exact offer; founder authorizes; R-20 invalidation applies to both). This
+file owns how we work. `HANDOFF.md` is the live board.
 
 ## One at a time
-- **One use case per change.** Never batch. A PR that touches two UCs
-  should be two PRs.
+- **One slice per change** (one visible outcome; 30-min is a planning
+  preference, never a quality excuse). Serial by default.
 - **Three repair attempts per root defect**, then stop and report. Do not
   keep trying variations — report what was tried, what was learned, and
   what is blocked. A fourth attempt is a decision for Mahendra, not the agent.
 
-## Traceability — spec UC → issue → PR/commit → acceptance test
-- Every change references a UC number.
-- GitHub issue titles carry `[UC-NNN]`. Commit subjects carry `[UC-NNN]`.
-- Every case needs an acceptance test named `test_ucNNN_…`.
+## Traceability — v9 ID → issue → PR/commit → acceptance test
+- Every change references v9 requirement IDs; tests tagged
+  `[#<issue> RD-NN]` and mapped to T-ids. V2.60 UCs carry explicit
+  disposition (superseded/archived/carried); RTM remapped, not retired.
+- Commit subjects carry the v9 IDs they implement.
 - `npm run rtm` regenerates `docs/RTM.md`. **Commit it with every release.**
 - `npm run rtm:check` runs in CI and fails on a test naming a case the
   spec does not define.
@@ -32,7 +35,11 @@ not a test log. If he has not seen it, it is not done.
 - Never move real money. Staging carries test Stripe keys only; startup
   refuses a live key outside production.
 - Never send SMS outside staging, and not even there without an explicit
-  allow flag.
+  allow flag. Messaging channels are separately gated (transactional /
+  auth codes / marketing) per v9 §§6-8; production SMS stays blocked
+  until the Phase 2 sender + guards land. Staging: allowlist only.
+- No database modification before F1b approval; migrations staging-first
+  with backup + restore rehearsal; no destructive resets.
 - Never copy prototype HTML into production code. It is a visual reference.
 - Never recreate requirements from memory. Read the spec.
 
