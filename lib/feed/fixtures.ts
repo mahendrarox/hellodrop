@@ -23,21 +23,22 @@ const run=(drop_id:string,name:string,short_name:string|null,price_cents:number,
   opens_at:"2026-12-16T12:00:00Z",closes_at:"2026-12-17T19:00:00Z",use_starts_at:"2026-12-17T23:00:00Z",use_ends_at:"2026-12-18T02:00:00Z",use_window_text:"Thu, 5–8 PM",prep_lead_minutes:60,video_url:null,poster_url:"/p1a-fixtures/"+drop_id+".webp",cancelled_at:null,first_sold_out_at:null,final_count_sent_at:null,approved_at:stamped,approved_by:"fixture-approval",...more
 });
 const drop_runs:DropRun[]=[
-  run("taco","Taco Family Box",null,2500,25,7,{description:"Twelve tacos, rice, beans, chips and salsa.",includes:["12 tacos","Rice, 16 oz","Beans, 16 oz","Chips and salsa"],allergens:["wheat","milk"]}),
-  run("thali","Thali for Two","Thali",2400,20,14,{closes_at:"2027-01-03T20:00:00Z",use_starts_at:"2027-01-04T23:00:00Z",use_ends_at:"2027-01-15T02:00:00Z",use_window_text:"Jan 4–14"}),
+  run("taco","Taco Family Box",null,2500,25,7,{description:"Twelve tacos, rice, beans, chips and salsa. Dinner for four to six.",includes:["12 tacos","Rice, 16 oz","Beans, 16 oz","Chips and salsa"],allergens:["wheat","milk"]}),
+  run("thali","Thali for Two","Thali",2400,20,14,{description:"A thali for two with curries, rice, bread and dessert.",includes:["2 curries","Dal","Rice","Naan","Dessert"],allergens:["milk","wheat"],closes_at:"2027-01-03T20:00:00Z",use_starts_at:"2027-01-04T23:00:00Z",use_ends_at:"2027-01-15T02:00:00Z",use_window_text:"Jan 4–14"}),
   run("biryani","Biryani Family Tray","Biryani",3200,25,16,{closes_at:"2026-12-18T19:00:00Z",use_starts_at:"2026-12-18T23:00:00Z",use_ends_at:"2026-12-19T02:00:00Z",use_window_text:"Fri, 5–8 PM"}),
   run("pizza","Two Pies + Knots",null,2200,20,0,{opens_at:"2026-12-18T16:00:00Z",closes_at:"2026-12-19T20:00:00Z",use_starts_at:"2026-12-19T22:00:00Z",use_ends_at:"2026-12-20T01:00:00Z",use_window_text:"Sat, 4–7 PM"}),
   run("dim-sum","Dim Sum Night",null,2800,20,20,{opens_at:"2026-12-15T16:00:00Z",first_sold_out_at:"2026-12-15T19:00:00Z",closes_at:"2026-12-16T19:00:00Z",use_starts_at:"2026-12-16T23:00:00Z",use_ends_at:"2026-12-17T02:00:00Z"}),
 ];
 export const fixtureTables:FeedTables={areas,cuisines,restaurants,drops,drop_runs};
 export const fixtureSource:FeedReadSource={read:now=>readFeed(fixtureTables,now)};
-export const fixtureKeys=["taco","thali","biryani","scheduled","sold-out","closed","held","paused","single"] as const;
+export const fixtureKeys=["taco","thali","biryani","scheduled","sold-out","closed","held","paused","single","area-frisco","area-prosper"] as const;
 export type FixtureKey=typeof fixtureKeys[number];
 export function fixtureKey(value:unknown):FixtureKey|undefined {return fixtureKeys.find(k=>k===value);}
 export function fixtureView(key:FixtureKey, now=FIXTURE_NOW) {
-  const selectedDrop=key==="scheduled"?"pizza":key==="sold-out"?"dim-sum":key==="closed"||key==="held"||key==="paused"||key==="single"?"taco":key;
+  const selectedDrop=key==="area-frisco"?"taco":key==="area-prosper"?"thali":key==="scheduled"?"pizza":key==="sold-out"?"dim-sum":key==="closed"||key==="held"||key==="paused"||key==="single"?"taco":key;
   let tables=fixtureTables;
   if(key==="single")tables={...tables,restaurants:[restaurants[0]]};
+  if(key==="area-frisco"||key==="area-prosper")tables={...tables,restaurants:restaurants.filter(r=>r.area_id===key)};
   if(key==="closed"||key==="held")tables={...tables,drop_runs:tables.drop_runs.map(r=>r.drop_id!=="taco"?r:key==="closed"?{...r,closes_at:"2026-12-16T15:00:00Z"}:{...r,held_units:18})};
   const source:FeedReadSource=tables===fixtureTables?fixtureSource:{read:at=>readFeed(tables,at)};
   const snapshot=source.read(now);

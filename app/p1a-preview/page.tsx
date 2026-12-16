@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { cookies } from "next/headers";
+import { AREA_COOKIE,areaKey } from "../../lib/feed/sheets";
+import { notFound,redirect } from "next/navigation";
 import { fixtureKey,fixtureView } from "../../lib/feed/fixtures";
 import { wholeDollars } from "../../lib/feed/face";
 import { previewSettings,stagingPreviewAllowed } from "../../lib/feed/preview";
@@ -12,7 +14,9 @@ type Props={searchParams:Promise<{p1a?:string|string[];fixture?:string|string[]}
 async function getFixture({searchParams}:Props) {
   if(!stagingPreviewAllowed(process.env))notFound();
   const q=await searchParams;
-  const key=fixtureKey(q.fixture??q.p1a);
+  const selected=q.fixture??q.p1a;
+  if(selected==="area-last")redirect("/?p1a="+(areaKey((await cookies()).get(AREA_COOKIE)?.value)??"area-frisco"));
+  const key=fixtureKey(selected);
   if(!key)notFound();
   return key;
 }

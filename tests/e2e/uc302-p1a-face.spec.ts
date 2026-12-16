@@ -45,7 +45,9 @@ test("[#302 RD-01] D-10–D-16 exact face stack and 390px thali, taco, biryani s
       await expect(face.getByTestId("p1a-pills").locator("span")).toHaveText(["Thali","Biryani"]);
       await expect(face.getByTestId("p1a-pills").locator('[data-selected="true"]')).toHaveText(key==="thali"?"Thali":"Biryani");
     }
-    await expect(face.getByRole("button")).toHaveCount(1);
+    // P1b adds the existing quiet-line opener; still exactly one payment-position button.
+    await expect(face.getByRole("button")).toHaveCount(2);
+    await expect(face.getByRole("button",{name:/^View details:/})).toHaveCount(1);
     await expect(face.locator("a,input,progress")).toHaveCount(0);
     await expect(face.getByTestId("p1a-content")).not.toContainText(/DropList|early access|creator|batch of|per person|only|hurry/i);
     await info.attach(key+"-face-390",{body:await page.getByTestId("p1a-viewport").screenshot({animations:"disabled",scale:"css"}),contentType:"image/png"});
