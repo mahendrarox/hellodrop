@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Release } from "../../app/release";
+import { legacyClaimHref } from "../../lib/release/legacy-claim";
 const before=Date.parse("2026-12-17T12:00:00-06:00");
 const pay="https://pay.example.invalid/b/abc";
 for(const width of [320,390,430,1440]) {
@@ -10,7 +11,7 @@ for(const width of [320,390,430,1440]) {
     await page.clock.setFixedTime(before);
     await page.goto("/");
     // Render configured state without activating or contacting a payment provider.
-    const html=renderToStaticMarkup(createElement(Release,{now:before,url:pay,mobile:false,droplist:true,remind:true}));
+    const html=renderToStaticMarkup(createElement(Release,{now:before,claimHref:legacyClaimHref({LIVE_PAYMENTS:"on",NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL:pay}),mobile:false,droplist:true,remind:true}));
     await page.getByTestId("release-calendar").evaluate((el,markup)=>{el.innerHTML=markup;},html);
     const card=page.getByTestId("featured");
     const claim=card.getByRole("link",{name:"Claim this Drop — $25",exact:true});

@@ -34,7 +34,7 @@ test("[#238 RD-02] drop card hierarchy, pill, disabled CTA, no wrapper or DropLi
   const order = ["DROP #01 · UPCOMING", "Fuzzy's Taco Shop", "Farmers Branch, TX", "Regular Taco Family Meal", "Serves 4–6 · 25 meals total", "$25", "Thu, Dec 17 · 5–8 PM pickup", "Remind me about this Drop"];
   let at = -1;
   for (const s of order) { const i = text.toUpperCase().indexOf(s.toUpperCase(), at + 1); expect(i, s).toBeGreaterThan(at); at = i; }
-  await expect(card.getByRole("button", { name: "Opening soon", exact: true })).toHaveCount(0); // #275: no duplicate pill beside $25
+  await expect(card.getByRole("button", { name: "Back soon", exact: true })).toBeDisabled(); // v9 requires disabled Claim alongside the existing reminder
   await expect(card.locator(".hd-pill")).toHaveCSS("background-color", "rgb(0, 0, 0)");
   await expect(page.getByTestId("release-calendar").getByRole("heading", { level: 2 })).toHaveCount(0);
   await expect(page.getByTestId("release-calendar").getByText("Release calendar")).toHaveCount(0);
@@ -46,11 +46,11 @@ test("[#238 RD-02] drop card hierarchy, pill, disabled CTA, no wrapper or DropLi
   expect(cta.width).toBeGreaterThan((await card.boundingBox())!.width - 50);
 });
 
-test("[#238 RD-03] 390 sticky bar never overlaps card or duplicates $25 / Opening soon at rest", async ({ page }) => {
+test("[#238 RD-03] 390 sticky bar never overlaps card or duplicates $25 / Back soon at rest", async ({ page }) => {
   await open(page, 390);
   await expect(page.locator(".hd-bar")).toHaveCount(0);
   await expect(page.getByText("$25", { exact: true })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "Opening soon" })).toHaveCount(0); // #275
+  await expect(page.getByRole("button", { name: "Back soon", exact: true })).toBeDisabled(); // only the card control at rest
   await expect(async () => { await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await expect(page.locator(".hd-bar")).toBeVisible({ timeout: 500 }); }).toPass();
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   const bar = (await page.locator(".hd-bar").boundingBox())!;

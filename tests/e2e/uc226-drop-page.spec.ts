@@ -13,10 +13,10 @@ test("[#226 RD-01] Drop page renders exact meal restaurant address window serves
   await expect(card.getByTestId("meal-price")).toHaveText("$25");
 });
 
-test("[#226 RD-02] no payment URL Opening soon disabled zero Claim zero DropList First Access", async ({ page }) => {
+test("[#226 RD-02] no payment URL Back soon disabled zero Claim zero DropList First Access", async ({ page }) => {
   await page.clock.setFixedTime(Date.parse("2026-12-13T15:00:00Z"));
   await page.goto("/d/fuzzys-taco-shop-drop-1");
-  await expect(page.getByTestId("featured").getByRole("button", { name: "Opening soon", exact: true })).toBeDisabled();
+  await expect(page.getByTestId("featured").getByRole("button", { name: "Back soon", exact: true })).toBeDisabled();
   await expect(page.getByRole("link", { name: /Claim this Drop/ })).toHaveCount(0);
   const text = await page.locator("body").innerText();
   // Issue #258 deliberately mounts the DropList heart banner; the First Access promise stays forbidden.
@@ -37,14 +37,14 @@ test("[#226 RD-04] unknown Drop id keeps preview shell Drop not found", async ({
   await expect(page.getByTestId("drop-page")).toHaveCount(0);
 });
 
-test("[#226 RD-05] mobile 390 no overflow Opening soon and sticky bar not duplicating", async ({ page }) => {
+test("[#226 RD-05] mobile 390 no overflow Back soon and sticky bar not duplicating", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.setFixedTime(Date.parse("2026-12-13T15:00:00Z"));
   await page.goto("/d/fuzzys-taco-shop-drop-1");
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await expect(page.getByTestId("mobile-claim")).toHaveCount(0); // #238: no duplicate CTA while the card CTA is on screen
-  await expect(page.getByRole("button", { name: "Opening soon", exact: true }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Back soon", exact: true }).first()).toBeVisible();
 });
 
 test("[#226 RD-06] metadata title contains meal and restaurant", async ({ page }) => {
