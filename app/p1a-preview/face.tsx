@@ -152,7 +152,7 @@ function FeedFace({snapshot,initial,settings,canonical,customer=anonymous,onDela
     trigger.current=document.activeElement instanceof HTMLElement&&viewport.current?.contains(document.activeElement)?document.activeElement:fallback??null;
     setSheet(kind);
   }
-  function close(){setSheet(null);requestAnimationFrame(()=>trigger.current?.focus());}
+  function close(){setSheet(null);requestAnimationFrame(()=>trigger.current?.focus({preventScroll:true}));}
   useEffect(()=>{
     const keys=(e:globalThis.KeyboardEvent)=>{
       if(sheet||e.altKey||e.metaKey||e.ctrlKey)return;
@@ -201,11 +201,17 @@ function FeedFace({snapshot,initial,settings,canonical,customer=anonymous,onDela
           {snapshot.slides.map((s,i)=><button type="button" key={s.restaurant.id} data-current={i===highlighted} aria-current={i===highlighted?"true":undefined} className="p1a-menu-word" onClick={()=>go(i)}>{s.cuisine.label}</button>)}
         </div>}
       </header>
-      {slide?<div className="p1a-track" data-testid="p1c-track" data-dragging={dragging} data-nudge={nudge} style={{"--p1c-position":`calc(-${index*100}% + ${drag}px)`,"--p1c-nudge":index===snapshot.slides.length-1?"64px":"-64px"} as CSSProperties}
-        onAnimationEnd={e=>{if(e.animationName==="p1c-nudge")setNudge(false);}}
-        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onLostPointerCapture={()=>{if(start.current)cancel();}} onDragStart={e=>e.preventDefault()}
+      {/* Keep gesture capture on the stationary surface, not the translating
+          track: the outgoing inert slide may cover the next pointerdown. */}
+      {slide?<div className="p1c-gesture-surface" data-testid="p1c-gesture-surface"
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={e=>{if(start.current?.id===e.pointerId)cancel();}}
+        onLostPointerCapture={e=>{if(e.target===e.currentTarget&&start.current?.id===e.pointerId&&!e.currentTarget.hasPointerCapture(e.pointerId))cancel();}}
+        onDragStart={e=>e.preventDefault()}
         onClickCapture={e=>{if(suppressClick.current&&e.detail!==0){e.preventDefault();e.stopPropagation();suppressClick.current=false;}}}>
-        {snapshot.slides.map((s,i)=><FaceSlide key={s.restaurant.id} slide={s} entry={selectedEntry(s,selection,snapshot.now)} active={i===index} next={i===index+1} now={snapshot.now} settings={settings} customer={customer} onDetails={()=>open("details")} onSelect={choose}/>)}
+        <div className="p1a-track" data-testid="p1c-track" data-dragging={dragging} data-nudge={nudge} style={{"--p1c-position":`calc(-${index*100}% + ${drag}px)`,"--p1c-nudge":index===snapshot.slides.length-1?"64px":"-64px"} as CSSProperties}
+          onAnimationEnd={e=>{if(e.animationName==="p1c-nudge")setNudge(false);}}>
+          {snapshot.slides.map((s,i)=><FaceSlide key={s.restaurant.id} slide={s} entry={selectedEntry(s,selection,snapshot.now)} active={i===index} next={i===index+1} now={snapshot.now} settings={settings} customer={customer} onDetails={()=>open("details")} onSelect={choose}/>)}
+        </div>
       </div>:<div className="p1c-empty" data-testid="p1c-empty"><h1>No Drops near {area.name} right now</h1>{neighbour&&<a href={"/"+neighbour.slug}>See Drops in {neighbour.name}</a>}</div>}
       </div>
       {sheet&&<FeedSheet kind={sheet} onClose={close} onChange={()=>setSheet("area")} slide={slide} entry={entry} area={area} now={snapshot.now} settings={settings} customer={customer}/>}

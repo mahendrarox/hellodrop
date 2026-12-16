@@ -87,6 +87,29 @@ test("[#306 RD-03] first-visit nudge once, reduced motion, gesture intent, no ov
     expect(await page.evaluate(()=>[document.documentElement.scrollWidth,innerWidth,document.documentElement.scrollHeight,innerHeight])).toEqual([width,width,762,762]);
   }
 });
+test("[#306 RD-03] [#305 RD-01] immediate upward swipe during both sideways snap directions",async({page})=>{
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await open(page,"thali");
+  // Lengthen only the test's transition to make the in-flight hit-test
+  // deterministic under CI load; real production duration remains 200ms.
+  await page.addStyleTag({content:".p1a-track { transition-duration: 1200ms !important; }"});
+  const track=page.getByTestId("p1c-track");
+  const surface=page.getByTestId("p1c-gesture-surface");
+  const box=await surface.boundingBox();expect(box).not.toBeNull();
+  const sheet=page.getByRole("dialog",{name:"Drop details"});
+  for(const [dx,name] of [[80,"Taco Family Box"],[-80,"Thali for Two"]] as const){
+    await drag(page,180,300,dx,-30);
+    await expect.poll(()=>track.evaluate(e=>e.getAnimations().some(a=>a.playState==="running"))).toBe(true);
+    // The outgoing inert slide still covers this point; the gesture surface
+    // must be stationary, and the next pointerdown must not be lost.
+    await drag(page,180,300,10,-80);
+    await expect(sheet).toBeVisible();
+    await expect(sheet.getByTestId("p1b-name")).toHaveText(name);
+    expect(await surface.boundingBox()).toEqual(box);
+    await page.keyboard.press("Escape");await expect(sheet).toHaveCount(0);
+    await expect.poll(()=>track.evaluate(e=>e.getAnimations().every(a=>a.playState!=="running"))).toBe(true);
+  }
+});
 test("[#306 RD-04] poster, active-only muted looping media, tap sound, reset, reduced motion and states",async({page})=>{
   await page.emulateMedia({reducedMotion:"no-preference"});
   await open(page,"motion");
