@@ -43,7 +43,8 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .p1a-mark { padding:0; }
 .p1a-quiet { width:100%; min-height:44px; padding-inline:0; padding-bottom:0; }
 .p1a-mark:focus-visible,.p1a-quiet:focus-visible { outline:2px solid white; outline-offset:2px; border-radius:5px; }
-.p1a-track { touch-action:none; }
+.p1a-track { touch-action:none; user-select:none; -webkit-user-select:none; }
+.p1a-poster { -webkit-user-drag:none; }
 .p1b-layer { position:absolute; inset:0; z-index:5; color:#17171a; }
 .p1b-backdrop { position:absolute; inset:0; background:rgba(0,0,0,.61); }
 .p1b-sheet { position:absolute; bottom:0; left:0; right:0; max-height:92%; border-radius:24px 24px 0 0; background:#fff; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 -10px 40px rgba(0,0,0,.18); padding-bottom:env(safe-area-inset-bottom,0px); }

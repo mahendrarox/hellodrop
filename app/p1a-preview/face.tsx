@@ -22,7 +22,7 @@ function SlideMedia({entry,active,dimmed}:{entry:SlideDrop;active:boolean;dimmed
   },[active,dimmed,entry.run.video_url]);
   useEffect(()=>{const el=video.current;if(el&&play&&!failed)void el.play().catch(()=>setFailed(true));else el?.pause();},[play,failed]);
   return <div className={"p1a-media"+(dimmed?" p1a-dimmed":"")} data-testid="p1a-media" aria-hidden="true">
-    <img className="p1a-poster" src={entry.run.poster_url} alt="" />
+    <img className="p1a-poster" src={entry.run.poster_url} alt="" draggable={false} />
     {active&&!dimmed&&play&&!failed&&entry.run.video_url&&<video ref={video} src={entry.run.video_url} poster={entry.run.poster_url} muted loop playsInline preload="metadata" onError={()=>setFailed(true)} />}
   </div>;
 }
@@ -50,7 +50,7 @@ export function FeedFace({snapshot,index,selectedDrop,settings,customer=anonymou
   const [sheet,setSheet]=useState<SheetKind|null>(null);
   const trigger=useRef<HTMLElement|null>(null);
   const viewport=useRef<HTMLDivElement>(null);
-  const start=useRef<{x:number;y:number}|null>(null);
+  const start=useRef<{x:number;y:number;id:number}|null>(null);
   const slide=snapshot.slides[index];
   const entry=slide.drops.find(d=>d.drop.id===selectedDrop)??slide.drops[0];
   const open=(kind:SheetKind)=>{
@@ -64,8 +64,18 @@ export function FeedFace({snapshot,index,selectedDrop,settings,customer=anonymou
     const keys=(e:globalThis.KeyboardEvent)=>{if(!sheet&&e.key==="ArrowUp"){e.preventDefault();open("details");}};
     document.addEventListener("keydown",keys);return()=>document.removeEventListener("keydown",keys);
   },[sheet]);
-  const down=(e:PointerEvent<HTMLDivElement>)=>{if(!sheet&&e.isPrimary)start.current={x:e.clientX,y:e.clientY};};
-  const up=(e:PointerEvent<HTMLDivElement>)=>{const p=start.current;start.current=null;if(p&&!sheet&&sheetSwipe(e.clientX-p.x,e.clientY-p.y,"up"))open("details");};
+  const down=(e:PointerEvent<HTMLDivElement>)=>{
+    if(sheet||!e.isPrimary||e.button!==0)return;
+    start.current={x:e.clientX,y:e.clientY,id:e.pointerId};
+    // Keep the swipe even when a mouse leaves the slide. Do not capture
+    // button pointers: their existing taps must retain native click semantics.
+    if(e.target instanceof Element&&!e.target.closest("button,a,input"))e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const up=(e:PointerEvent<HTMLDivElement>)=>{
+    const p=start.current;if(!p||p.id!==e.pointerId)return;
+    start.current=null;
+    if(!sheet&&sheetSwipe(e.clientX-p.x,e.clientY-p.y,"up"))open("details");
+  };
   return <main className="p1a-shell" data-testid="p1a-shell">
     <div className="p1a-viewport" data-testid="p1a-viewport" ref={viewport}>
       <div inert={!!sheet} aria-hidden={!!sheet} style={{height:"100%"}}>
@@ -75,7 +85,7 @@ export function FeedFace({snapshot,index,selectedDrop,settings,customer=anonymou
           {snapshot.slides.map((s,i)=><span key={s.restaurant.id} data-current={i===index} className="p1a-menu-word">{s.cuisine.label}</span>)}
         </div>}
       </header>
-      <div className="p1a-track" style={{transform:"translateX(-"+index*100+"%)"}} onPointerDown={down} onPointerUp={up} onPointerCancel={()=>{start.current=null;}}>
+      <div className="p1a-track" style={{transform:"translateX(-"+index*100+"%)"}} onPointerDown={down} onPointerUp={up} onPointerCancel={()=>{start.current=null;}} onLostPointerCapture={()=>{start.current=null;}} onDragStart={e=>e.preventDefault()}>
         {snapshot.slides.map((slide,i)=>{
           const active=i===index;
           const entry=(active&&slide.drops.find(d=>d.drop.id===selectedDrop))||slide.drops[0];

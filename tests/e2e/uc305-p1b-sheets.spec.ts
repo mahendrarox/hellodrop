@@ -49,8 +49,21 @@ test("[#305 RD-01] exact v9 details for taco and thali, tap, key and vertical ge
     await expect(sheet).toHaveCount(0);
   }
   await page.keyboard.press("ArrowUp");await expect(details(page)).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");await expect(details(page)).toHaveCount(0);
+  // Keep the exact original mouse-drag requirement; an image must not
+  // start browser-native HTML drag-and-drop instead of the feed gesture.
+  await expect(face(page).locator("img")).toHaveAttribute("draggable","false");
+  await drag(page,180,300,80,-30);await expect(details(page)).toHaveCount(0);
   await drag(page,180,300,10,-80);await expect(details(page)).toBeVisible();
+  await page.keyboard.press("Escape");await expect(details(page)).toHaveCount(0);
+  // A real touch sequence exercises the same pointer path on the phone.
+  if(await page.evaluate(()=>navigator.maxTouchPoints>0)){
+    const cdp=await page.context().newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:180,y:300}]});
+    for(let i=1;i<=8;i++)await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:180+i*1.25,y:300-i*10}]});
+    await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+    await cdp.detach();await expect(details(page)).toBeVisible();
+  }
 });
 test("[#305 RD-02] about sheet exact content, genuine links, hidden gated features",async({page})=>{
   await open(page);await page.getByTestId("p1b-mark").click();
