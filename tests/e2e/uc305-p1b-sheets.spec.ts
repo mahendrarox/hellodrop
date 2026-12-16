@@ -119,16 +119,16 @@ test("[#305 RD-05] change area filters fixture feed and remembers area without g
   const chooser=page.getByRole("dialog",{name:"Change area"});
   await expect(chooser.locator(".p1b-area-option")).toHaveText(["Frisco✓","Prosper"]);
   await expect(chooser.getByRole("button",{name:"Frisco"})).toHaveAttribute("aria-current","true");
-  await chooser.getByRole("button",{name:"Prosper"}).click();await expect(page).toHaveURL(/p1a=area-prosper$/);
-  await expect(face(page).getByTestId("p1a-name")).toHaveText("Thali for Two");await expect(page.getByTestId("p1a-menu").locator("span")).toHaveText(["Indian","Pizza"]);
+  await chooser.getByRole("button",{name:"Prosper"}).click();await expect(page).toHaveURL(/\/prosper\/saffron-table\/biryani$/);
+  await expect(face(page).getByTestId("p1a-name")).toHaveText("Biryani Family Tray");await expect(page.getByTestId("p1a-menu").locator("button")).toHaveText(["Indian","Pizza"]);
   await page.getByTestId("p1b-mark").click();await expect(about(page).getByTestId("p1b-current-area")).toHaveText("Prosper");
   const saved=(await page.context().cookies()).find(c=>c.name==="p1a_last_area");
   expect(saved).toMatchObject({value:"prosper",httpOnly:true,secure:true,sameSite:"Lax"});
-  await open(page,"area-last");await expect(page).toHaveURL(/p1a=area-prosper$/);await expect(face(page).getByTestId("p1a-name")).toHaveText("Thali for Two");
+  await open(page,"area-last");await expect(page).toHaveURL(/\/prosper\/saffron-table\/biryani$/);await expect(face(page).getByTestId("p1a-name")).toHaveText("Biryani Family Tray");
   await page.getByTestId("p1b-mark").click();await about(page).getByRole("button",{name:"Change",exact:true}).click();
   await page.getByRole("dialog",{name:"Change area"}).getByRole("button",{name:"Frisco"}).click();
   await expect(face(page).getByTestId("p1a-name")).toHaveText("Taco Family Box");
-  await expect(page.getByTestId("p1a-menu").locator("span")).toHaveText(["Tacos","Dim sum"]);
+  await expect(page.getByTestId("p1a-menu").locator("button")).toHaveText(["Tacos","Dim sum"]);
 });
 test("[#305 RD-06] both sheets at 390px mobile and 430px wide column, side-by-side screenshots",async({page},info)=>{
   for(const [width,height,column] of [[390,762,390],[1440,840,430]]){

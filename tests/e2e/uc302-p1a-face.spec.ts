@@ -46,7 +46,8 @@ test("[#302 RD-01] D-10–D-16 exact face stack and 390px thali, taco, biryani s
       await expect(face.getByTestId("p1a-pills").locator('[data-selected="true"]')).toHaveText(key==="thali"?"Thali":"Biryani");
     }
     // P1b adds the existing quiet-line opener; still exactly one payment-position button.
-    await expect(face.getByRole("button")).toHaveCount(2);
+    await expect(face.getByRole("button")).toHaveCount(key==="taco"?2:4);
+    if(key!=="taco")for(const pill of await face.getByTestId("p1a-pills").getByRole("button").all())await expect(pill).toHaveCSS("min-height","44px");
     await expect(face.getByRole("button",{name:/^View details:/})).toHaveCount(1);
     await expect(face.locator("a,input,progress")).toHaveCount(0);
     await expect(face.getByTestId("p1a-content")).not.toContainText(/DropList|early access|creator|batch of|per person|only|hurry/i);
@@ -57,11 +58,11 @@ test("[#302 RD-01] D-10–D-16 exact face stack and 390px thali, taco, biryani s
 test("[#302 RD-02] D-4 D-6 D-7 D-9 exact menu highlight and single restaurant",async({page})=>{
   await open(page,"thali");
   const menu=page.getByTestId("p1a-menu");
-  await expect(menu.locator("span")).toHaveText(["Tacos","Indian","Pizza","Dim sum"]);
+  await expect(menu.locator("button")).toHaveText(["Tacos","Indian","Pizza","Dim sum"]);
   const current=menu.locator('[data-current="true"]');
   await expect(current).toHaveText("Indian");await expect(current).toHaveCSS("color","rgb(255, 255, 255)");await expect(current).toHaveCSS("font-weight","700");
   for(const word of await menu.locator('[data-current="false"]').all()) {await expect(word).toHaveCSS("color","rgba(255, 255, 255, 0.72)");await expect(word).toHaveCSS("font-weight","400");}
-  for(const word of await menu.locator("span").all()){await expect(word).toHaveCSS("text-decoration-line","none");await expect(word).toHaveCSS("min-height","44px");}
+  for(const word of await menu.locator("button").all()){await expect(word).toHaveCSS("text-decoration-line","none");await expect(word).toHaveCSS("min-height","44px");}
   await expect(page.getByTestId("p1a-header").getByTestId("logo-icon")).toHaveCount(1);
   await expect(page.getByTestId("p1a-header").getByTestId("logo-icon")).toHaveAttribute("width","34");
   await open(page,"single");await expect(page.getByTestId("p1a-menu")).toHaveCount(0);

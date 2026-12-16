@@ -5,7 +5,7 @@ import {LogoLockup} from "../logo-lockup";
 import {presentFace,type FaceCustomer,type FaceSettings} from "../../lib/feed/face";
 import {HOW_DROPS_WORK,shareCurrent,sheetFacts,sheetSwipe} from "../../lib/feed/sheets";
 import {fixtureTables} from "../../lib/feed/fixtures";
-import type {RestaurantSlide,SlideDrop} from "../../lib/feed/model";
+import type {Area,RestaurantSlide,SlideDrop} from "../../lib/feed/model";
 
 export type SheetKind="details"|"about"|"area";
 type Point={x:number;y:number;atTop:boolean};
@@ -78,6 +78,6 @@ function AreaChooser({current}:{current:string}){
     </form>
   </div>;
 }
-export function FeedSheet({kind,onClose,onChange,slide,entry,now,settings,customer}:{kind:SheetKind;onClose:()=>void;onChange:()=>void;slide:RestaurantSlide;entry:SlideDrop;now:number;settings:FaceSettings;customer:FaceCustomer}){
-  return <SheetFrame kind={kind} onClose={onClose}>{kind==="details"?<Details slide={slide} entry={entry} now={now} settings={settings} customer={customer}/>:kind==="about"?<About area={slide.area.name} onChange={onChange}/>:<AreaChooser current={slide.area.slug}/>}</SheetFrame>;
+export function FeedSheet({kind,onClose,onChange,slide,entry,area,now,settings,customer}:{kind:SheetKind;onClose:()=>void;onChange:()=>void;slide?:RestaurantSlide;entry?:SlideDrop;area:Area;now:number;settings:FaceSettings;customer:FaceCustomer}){
+  return <SheetFrame kind={kind} onClose={onClose}>{kind==="details"&&slide&&entry?<Details slide={slide} entry={entry} now={now} settings={settings} customer={customer}/>:kind==="about"?<About area={area.name} onChange={onChange}/>:<AreaChooser current={area.slug}/>}</SheetFrame>;
 }
