@@ -32,7 +32,6 @@ function SlideMedia({entry,active,next,dimmed,crossfade}:{entry:SlideDrop;active
       void el.play().catch(()=>{if(!cancelled&&video.current===el)setFailed(true);});
       return ()=>{cancelled=true;el.pause();el.muted=true;};
     }
-    return ()=>{if(el){el.pause();el.muted=true;}};
   },[active,mounted]);
   function toggleSound(){
     const el=video.current;if(!el||!active||!ready)return;
