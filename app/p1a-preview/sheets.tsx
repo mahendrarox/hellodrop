@@ -13,7 +13,9 @@ function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:ReactNode;o
   const panel=useRef<HTMLDivElement>(null);
   const scroll=useRef<HTMLDivElement>(null);
   const start=useRef<Point|null>(null);
-  useEffect(()=>{panel.current?.querySelector<HTMLElement>("[data-testid=p1b-handle]")?.focus();},[kind]);
+  // The handle starts offscreen during the entry animation. Move focus,
+  // but never let the browser reveal it by scrolling the underlying feed.
+  useEffect(()=>{panel.current?.querySelector<HTMLElement>("[data-testid=p1b-handle]")?.focus({preventScroll:true});},[kind]);
   function keys(event:KeyboardEvent<HTMLDivElement>){
     if(event.key==="Escape"){event.preventDefault();event.stopPropagation();onClose();return;}
     if(event.key!=="Tab")return;

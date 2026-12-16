@@ -97,6 +97,15 @@ test("[#306 RD-03] [#305 RD-01] immediate upward swipe during both sideways snap
   const surface=page.getByTestId("p1c-gesture-surface");
   const box=await surface.boundingBox();expect(box).not.toBeNull();
   const sheet=page.getByRole("dialog",{name:"Drop details"});
+  async function expectStationary(){
+    expect(await surface.boundingBox()).toEqual(box);
+    expect(await page.evaluate(()=>{
+      const shell=document.querySelector<HTMLElement>('[data-testid="p1a-shell"]')!;
+      const viewport=document.querySelector<HTMLElement>('[data-testid="p1a-viewport"]')!;
+      return [scrollX,scrollY,shell.scrollLeft,shell.scrollTop,viewport.scrollLeft,viewport.scrollTop];
+    })).toEqual([0,0,0,0,0,0]);
+  }
+  await expectStationary();
   for(const [dx,name] of [[80,"Taco Family Box"],[-80,"Thali for Two"]] as const){
     await drag(page,180,300,dx,-30);
     await expect.poll(()=>track.evaluate(e=>e.getAnimations().some(a=>a.playState==="running"))).toBe(true);
@@ -105,9 +114,15 @@ test("[#306 RD-03] [#305 RD-01] immediate upward swipe during both sideways snap
     await drag(page,180,300,10,-80);
     await expect(sheet).toBeVisible();
     await expect(sheet.getByTestId("p1b-name")).toHaveText(name);
-    expect(await surface.boundingBox()).toEqual(box);
+    await expect(sheet.getByTestId("p1b-handle")).toBeFocused();
+    await expectStationary();
+    // Check again after the actual sheet entry animation settles; scrolling
+    // the feed is forbidden both while entering and while open.
+    await expect.poll(()=>sheet.evaluate(e=>e.getAnimations().every(a=>a.playState!=="running"))).toBe(true);
+    await expectStationary();
     await page.keyboard.press("Escape");await expect(sheet).toHaveCount(0);
     await expect.poll(()=>track.evaluate(e=>e.getAnimations().every(a=>a.playState!=="running"))).toBe(true);
+    await expectStationary();
   }
 });
 test("[#306 RD-04] poster, active-only muted looping media, tap sound, reset, reduced motion and states",async({page})=>{
