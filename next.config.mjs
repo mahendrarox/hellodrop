@@ -12,6 +12,15 @@ export default {
   // `/d/:id` rewrites to the Studio preview shell at /d; the static segment
   // app/d/fuzzys-taco-shop-drop-1 (Issue #226) wins for Drop #1 (afterFiles).
   async rewrites() {
-    return [{ source: "/d/:id", destination: "/d" }];
+    // P1a: query-gated fixture preview at the existing root, staging only.
+    // Keep the legacy static homepage and deep links intact (S-2/S-3).
+    const canonical = process.env.HELLODROP_ENV;
+    const legacy = process.env.DEALSPRO_ENV;
+    const staging = (canonical ?? legacy) === "staging" && (canonical === undefined || legacy === undefined || canonical === legacy);
+    return {
+      beforeFiles: staging ? [{ source: "/", has: [{ type: "query", key: "p1a", value: "(?<fixture>taco|thali|biryani|scheduled|sold-out|closed|held|paused|single)" }], destination: "/p1a-preview?fixture=:fixture" }] : [],
+      afterFiles: [{ source: "/d/:id", destination: "/d" }],
+      fallback: [],
+    };
   },
 };

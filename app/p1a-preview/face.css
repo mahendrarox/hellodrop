@@ -1,0 +1,39 @@
+/* Scope every rule to the staged face, preserving the legacy site. */
+body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
+.p1a-shell,.p1a-shell * { box-sizing:border-box; }
+.p1a-shell { width:100%; height:100vh; height:100dvh; display:flex; justify-content:center; overflow:hidden; background:#000; color:#fff; font-family:"DM Sans",system-ui,sans-serif; }
+.p1a-viewport { width:100%; max-width:430px; height:100%; position:relative; overflow:hidden; isolation:isolate; }
+.p1a-track { width:100%; height:100%; display:flex; }
+.p1a-slide { position:relative; flex:0 0 100%; height:100%; overflow:hidden; background:#140805; }
+.p1a-media,.p1a-poster,.p1a-media video,.p1a-top-fade,.p1a-bottom-fade { position:absolute; inset:0; width:100%; height:100%; }
+.p1a-media { overflow:hidden; background:#140805; }
+.p1a-poster,.p1a-media video { object-fit:cover; display:block; }
+.p1a-dimmed { filter:grayscale(1) brightness(.64); }
+.p1a-top-fade { height:22%; background:linear-gradient(to bottom,rgba(0,0,0,.35),transparent); pointer-events:none; }
+.p1a-bottom-fade { top:auto; height:60%; background:linear-gradient(to bottom,transparent 0%,rgba(0,0,0,.16) 34%,rgba(0,0,0,.72) 76%,#000 100%); pointer-events:none; }
+.p1a-header { position:absolute; top:0; left:0; right:0; z-index:2; display:flex; align-items:center; gap:12px; padding:12px 18px 0; padding-top:calc(12px + env(safe-area-inset-top,0px)); min-width:0; }
+.p1a-mark { display:flex; align-items:center; justify-content:center; flex:none; width:44px; height:44px; }
+.p1a-menu { display:flex; gap:16px; min-width:0; overflow-x:auto; scrollbar-width:none; white-space:nowrap; align-items:center; }
+.p1a-menu::-webkit-scrollbar { display:none; }
+.p1a-menu-word { font-size:15px; color:rgba(255,255,255,.72); font-weight:400; min-height:44px; display:inline-flex; align-items:center; text-decoration:none; flex:none; }
+.p1a-menu-word[data-current="true"] { color:#fff; font-weight:700; }
+.p1a-content { position:absolute; z-index:1; bottom:0; left:0; right:0; padding:0 18px calc(20px + env(safe-area-inset-bottom,0px)); display:flex; flex-direction:column; align-items:stretch; gap:10px; }
+.p1a-content p,.p1a-content h1 { margin:0; }
+.p1a-restaurant { font-size:15px; line-height:20px; font-weight:400; color:rgba(255,255,255,.72); }
+.p1a-pills { display:flex; align-items:center; gap:6px; min-height:44px; }
+.p1a-pill { display:inline-flex; align-items:center; justify-content:center; height:32px; padding:0 12px; border:1px solid rgba(255,255,255,.64); border-radius:999px; font-size:13px; font-weight:700; color:#fff; }
+.p1a-pill-current { background:#fff; border-color:#fff; color:#141414; }
+.p1a-name { font-size:36px; line-height:1.08; font-weight:800; letter-spacing:-.035em; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.p1a-facts { display:flex; align-items:baseline; gap:12px; font-size:20px; line-height:1.3; color:rgba(255,255,255,.72); }
+.p1a-facts strong { color:#fff; font-weight:700; white-space:nowrap; }
+.p1a-facts span { min-width:0; }
+.p1a-button,.p1a-plain-status { font:700 17px/1.2 "DM Sans",system-ui,sans-serif; width:100%; min-height:56px; height:56px; display:flex; align-items:center; justify-content:center; border:0; border-radius:999px; padding:0 12px; }
+.p1a-button { margin-top:8px; color:#141414; background:#fff; opacity:1; cursor:default; -webkit-text-fill-color:#141414; }
+.p1a-plain-status { color:rgba(255,255,255,.72); font-weight:400; }
+.p1a-quiet { display:flex; flex-direction:column; align-items:center; gap:10px; padding-top:5px; color:rgba(255,255,255,.72); text-align:center; font-size:13px; line-height:18px; }
+.p1a-up { width:13px; height:13px; border-left:2px solid white; border-top:2px solid white; transform:translateY(5px) rotate(45deg); }
+@media(max-width:350px){.p1a-content{padding-inline:14px;gap:8px}.p1a-header{padding-inline:14px;gap:6px}.p1a-menu{gap:11px}.p1a-facts{gap:8px}}
+@media(max-height:520px){.p1a-content{gap:5px;padding-bottom:10px}.p1a-quiet{gap:4px}.p1a-button{margin-top:0}}
+
+@media(prefers-reduced-motion:no-preference){.p1a-media{transition:filter 150ms ease}.p1a-facts span{animation:p1a-fact-tick 150ms ease}}
+@keyframes p1a-fact-tick{from{opacity:.65}to{opacity:1}}

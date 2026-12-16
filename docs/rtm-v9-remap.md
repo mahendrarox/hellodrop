@@ -29,3 +29,17 @@ Each UC gets one of: `superseded-by-v9:<ID>`, `carried:<v9 ID>`, `archived-histo
 - Floor = verified v9 IDs, raised only by passing tagged tests; no bulk-rename farming (Issue #283 guardrails).
 - Report-only until first v9 slice (F1a) lands; then floor applies. RTM must not gate F1a at 0%.
 - F1a seeds first rows: S settings/LIVE_PAYMENTS, O-10 CLAIMS_PAUSED, M channel guards.
+
+## P1a — issue #302 (preview only, verification pending)
+| v9 IDs | P1a evidence | T IDs / disposition |
+|---|---|---|
+| D-1–D-16, D-46 | `app/p1a-preview/face.tsx`, `face.css`, [#302 RD-01], [#302 RD-02], [#302 RD-04], [#302 RD-06] | T-3/T-7/T-8/T-10 partial: visible face and menu only; gestures, sheets, selection behavior remain P1b/P1c. |
+| D-17–D-21, D-43–D-45, R-7/R-20, §4/§12 | `lib/feed/model.ts`, `face.ts`, `fixtures.ts`, [#302 RD-03], [#302 RD-04] | T-5, T-6, T-69, T-70, T-72 state presentation only; T-11/T-12 counter adapter cadence and derived state, live API updates pending F1b/F2. |
+| D-35, D-37 | fixture image, video fallback and dimmed state [#302 RD-05] | T-9 poster-only; video swipe deferred P1c. |
+| L-15, S-2/S-3 | staging root fixture metadata, legacy routes preserved [#302 RD-01] | T-15 plain preview only; permanent and creator routes deferred. |
+
+No archived UC test removed or skipped. The staging preview is query-gated on the
+existing root; the public homepage remains static until replacement acceptance.
+Mockup comparison images are cropped from the founder-supplied screenshots
+(device chrome excluded); the illustrations are synthetic fixture media, not
+approved restaurant photography. This table records mappings, not verified passes.
