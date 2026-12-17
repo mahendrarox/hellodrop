@@ -67,3 +67,15 @@ No production routes, payment, consent, messaging, or real customer data enabled
 The last-area root remains the explicit staging preview query until the legacy
 homepage replacement is authorized; the empty fixture does not collect phone
 numbers while DropList is disabled.
+
+## F1b candidate • #325
+
+All five criteria run in `tests/unit/inventory-postgres.test.ts` against the candidate SQL. No hosted, checkout or public launch acceptance is implied.
+
+| Requirements | Executed scope |
+|---|---|
+| §4, N-10, T-71 | [#325 RD-01] managed cuisine FK and browser-role denial. Studio form pending |
+| R-4, R-5, T-17 | [#325 RD-02] terms and pilot activation limits |
+| §12, C-20, R-9, T-20 | [#325 RD-03] timing, input constraints, bounded counters. Multi-buyer payment test pending |
+| R-1, R-7, R-10, R-20, O-9, T-18, T-73 | [#325 RD-04] gate decisions, audit, approved selection, cancellation and invalidation |
+| §13, N-13 | [#325 RD-05] synthetic rollback and restore. Hosted backup and release approval pending |
