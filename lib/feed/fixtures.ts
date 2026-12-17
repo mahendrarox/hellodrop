@@ -1,3 +1,5 @@
+import { marketTables,nearbyView,marketSlides } from "./markets";
+import type { Place } from "./locations";
 import { foodPreviewRun } from "./preview-food";
 import { anonymous, type FaceCustomer } from "./face";
 import {previewRoute,type RouteResult,type View} from "./navigation";
@@ -90,12 +92,15 @@ export function scenario(row:number):{key:FixtureKey; customer:FaceCustomer} {
 
 /** Extra synthetic links exercise retired/no-approved-run fallback without
  * altering the visible fixture feed. No real restaurant data. */
-const routeTables:FeedTables={...discoveryTables,drops:[...discoveryTables.drops,
+const markets=marketTables(discoveryTables);
+export const browseSlides=(now:number)=>marketSlides(markets,now);
+const routeTables:FeedTables={...markets,drops:[...markets.drops,
   {...drops[0],id:"retired-taco",slug:"retired-taco",status:"retired",redirect_drop_id:"taco"},
   {...drops[0],id:"cancelled-taco",slug:"cancelled-taco",status:"active"},
   {...drops[0],id:"no-run-taco",slug:"no-run-taco",status:"active"},
-],drop_runs:[...discoveryTables.drop_runs,{...drop_runs[0],id:"cancelled-run",drop_id:"cancelled-taco",cancelled_at:stamped}]};
-export type PreviewRequest={kind:"fixture";key:FixtureKey}|{kind:"route";area:string;restaurant?:string;drop?:string};
+],drop_runs:[...markets.drop_runs,{...drop_runs[0],id:"cancelled-run",drop_id:"cancelled-taco",cancelled_at:stamped}]};
+export type PreviewRequest={kind:"nearby";place:Place}|{kind:"fixture";key:FixtureKey}|{kind:"route";area:string;restaurant?:string;drop?:string};
 export function readPreview(request:PreviewRequest,now=FIXTURE_NOW,visitIds?:readonly string[]):RouteResult{
+  if(request.kind==="nearby")return {kind:"view",view:nearbyView(markets,request.place,now,visitIds)};
   return request.kind==="fixture"?{kind:"view",view:fixtureView(request.key,now,visitIds)}:previewRoute(routeTables,now,request.area,request.restaurant,request.drop,visitIds);
 }

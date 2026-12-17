@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
-import { AREA_COOKIE,areaKey } from "../../lib/feed/sheets";
+import { findCity,startingPlace,RANGE_COOKIE } from "../../lib/feed/locations";
+import { cookies,headers } from "next/headers";
+import { AREA_COOKIE } from "../../lib/feed/sheets";
 import { notFound,redirect } from "next/navigation";
 import { fixtureKey,readPreview,type PreviewRequest } from "../../lib/feed/fixtures";
 import { wholeDollars } from "../../lib/feed/face";
@@ -15,13 +16,16 @@ async function getView({searchParams}:Props) {
   if(!stagingPreviewAllowed(process.env))notFound();
   const q=await searchParams;
   let request:PreviewRequest;
-  if(typeof q.area==="string"){
+  if(q.nearby==="1"){
+    const jar=await cookies();
+    request={kind:"nearby",place:startingPlace(jar.get(AREA_COOKIE)?.value,jar.get(RANGE_COOKIE)?.value,await headers())};
+  }else if(typeof q.area==="string"){
     request={kind:"route",area:q.area,restaurant:typeof q.restaurant==="string"?q.restaurant:undefined,drop:typeof q.drop==="string"?q.drop:undefined};
   }else{
     const selected=q.fixture??q.p1a;
     if(selected==="area-last"){
-      const saved=areaKey((await cookies()).get(AREA_COOKIE)?.value)??"area-frisco";
-      redirect("/"+saved.slice(5));
+      const saved=findCity((await cookies()).get(AREA_COOKIE)?.value);
+      redirect("/"+(saved?.slug??"frisco"));
     }
     const key=fixtureKey(selected);if(!key)notFound();
     request={kind:"fixture",key};
@@ -32,6 +36,7 @@ async function getView({searchParams}:Props) {
 }
 export async function generateMetadata(props:Props):Promise<Metadata> {
   const {view}=await getView(props);
+  if("nearby" in await props.searchParams)return {title:"Nearby Drops · HelloDrop",robots:{index:false,follow:false}};
   const slide=view.snapshot.slides[view.index];
   if(!slide)return {title:"HelloDrop · "+view.area.name,description:"No Drops near "+view.area.name+" right now",robots:{index:false,follow:false}};
   const {run}=slide.drops.find(d=>d.drop.id===view.selectedDrop)!;

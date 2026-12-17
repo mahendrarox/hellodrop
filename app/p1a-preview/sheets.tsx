@@ -4,10 +4,11 @@ import {useEffect,useRef,useState,type KeyboardEvent,type ReactNode,type TouchEv
 import {LogoLockup} from "../logo-lockup";
 import {presentFace,type FaceCustomer,type FaceSettings} from "../../lib/feed/face";
 import {HOW_DROPS_WORK,shareCurrent,sheetFacts,sheetSwipe} from "../../lib/feed/sheets";
+import {dropPath} from "../../lib/feed/navigation";
 import {fixtureTables} from "../../lib/feed/fixtures";
 import type {Area,RestaurantSlide,SlideDrop} from "../../lib/feed/model";
 
-export type SheetKind="details"|"about"|"area"|"restaurants";
+export type SheetKind="details"|"about"|"area"|"location"|"restaurants";
 type Point={x:number;y:number;atTop:boolean};
 export function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:ReactNode;onClose:()=>void}){
   const panel=useRef<HTMLDivElement>(null);
@@ -30,7 +31,7 @@ export function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:Reac
   function touchEnd(event:TouchEvent){if(event.changedTouches.length===1)end(event.changedTouches[0].clientX,event.changedTouches[0].clientY);}
   return <div className="p1b-layer" data-testid="p1b-layer">
     <div className="p1b-backdrop" data-testid="p1b-backdrop" aria-hidden="true" onClick={onClose}/>
-    <div className="p1b-sheet" ref={panel} role="dialog" aria-modal="true" aria-label={kind==="restaurants"?"Choose a restaurant":kind==="details"?"Drop details":kind==="about"?"About HelloDrop":"Change area"} data-testid={"p1b-"+kind+"-sheet"} onKeyDown={keys}
+    <div className="p1b-sheet" ref={panel} role="dialog" aria-modal="true" aria-label={kind==="location"?"Change location":kind==="restaurants"?"Choose a restaurant":kind==="details"?"Drop details":kind==="about"?"About HelloDrop":"Change area"} data-testid={"p1b-"+kind+"-sheet"} onKeyDown={keys}
       onTouchStart={touchStart} onTouchEnd={touchEnd} onTouchCancel={()=>{start.current=null;}}
       onPointerDown={e=>{if(e.pointerType==="mouse")point(e.clientX,e.clientY);}}
       onPointerUp={e=>{if(e.pointerType==="mouse")end(e.clientX,e.clientY);}}
@@ -40,12 +41,12 @@ export function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:Reac
     </div>
   </div>;
 }
-function Share({title}:{title:string}){
+function Share({title,path}:{title:string;path:string}){
   const [status,setStatus]=useState("");
   return <div className="p1b-share">
     <button className="p1b-outline" type="button" aria-label="Share" onClick={async()=>{
       setStatus("");
-      const result=await shareCurrent(window.location.href,title,navigator);
+      const result=await shareCurrent(window.location.pathname==="/nearby"?new URL(path,window.location.origin).href:window.location.href,title,navigator);
       if(result==="copied")setStatus("Drop link copied.");
       if(result==="unavailable")setStatus("Sharing is unavailable on this device.");
     }}><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V3m-4 4 4-4 4 4M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg>Share</button>
@@ -60,7 +61,7 @@ function Details({slide,entry,now,settings,customer}:{slide:RestaurantSlide;entr
     <section data-testid="p1b-includes"><h3>What you get</h3><ul>{entry.run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul></section>
     <section data-testid="p1b-allergens"><h3>Contains</h3><ul>{entry.run.allergens.map(s=><li key={s}>{s}</li>)}</ul><p className="p1b-muted">Ask the restaurant about other allergies</p></section>
     <dl className="p1b-rows" data-testid="p1b-facts">{sheetFacts(slide,entry,now).map(row=><div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
-    <Share title={entry.run.name}/>
+    <Share title={entry.run.name} path={dropPath(slide,entry)}/>
     {face.plainStatus?<p className="p1b-status" data-testid="p1b-action">{face.action}</p>:<button type="button" className="p1b-action" data-testid="p1b-action" disabled>{face.action}</button>}
   </div>;
 }

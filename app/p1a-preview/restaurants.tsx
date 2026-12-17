@@ -1,3 +1,4 @@
+import {distanceTo,type Place} from "../../lib/feed/locations";
 import type { CuisineGroup } from "../../lib/feed/cuisines";
 import { presentFace, quietWhen, type FaceSettings, type FaceCustomer } from "../../lib/feed/face";
 import type { RestaurantSlide } from "../../lib/feed/model";
@@ -6,6 +7,7 @@ import { SheetFrame } from "./sheets";
 import "./restaurants.css";
 
 type Choices = {
+  place?:Place;
   group: CuisineGroup;
   current: string;
   selection: Record<string,string>;
@@ -28,7 +30,7 @@ export function RestaurantPicker({group,current,selection,now,onOpen}: Choices &
   </div>;
 }
 
-export function RestaurantSheet({group,current,selection,now,settings,customer,onClose,onPick}:Choices & {
+export function RestaurantSheet({group,place,current,selection,now,settings,customer,onClose,onPick}:Choices & {
   settings:FaceSettings; customer:FaceCustomer; onClose:()=>void; onPick:(s:RestaurantSlide)=>void;
 }) {
   return <SheetFrame kind="restaurants" onClose={onClose}>
@@ -48,7 +50,7 @@ export function RestaurantSheet({group,current,selection,now,settings,customer,o
           <span className="restaurant-info">
             <strong>{s.restaurant.name}{selected&&<span aria-hidden="true"> ✓</span>}</strong>
             <span>{run.name}</span>
-            <small>{s.area.name} · {quietWhen(run,now,s.area.time_zone)}</small>
+            <small>{s.area.name}{place&&Number.isFinite(distanceTo(s,place))?" · ~"+distanceTo(s,place).toFixed(1)+" mi":""} · {quietWhen(run,now,s.area.time_zone)}</small>
           </span>
           <span className="restaurant-offer">
             <strong>{face.price}</strong>
