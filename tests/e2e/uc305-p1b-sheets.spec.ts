@@ -94,8 +94,16 @@ test("[#305 RD-03] overlay, focus containment and return, isolated scroll, close
   await page.keyboard.press("Escape");await expect(control).toBeFocused();await expect(sheet).toHaveCount(0);
   await control.click();await page.getByTestId("p1b-backdrop").click({position:{x:15,y:8}});await expect(sheet).toHaveCount(0);
   await control.click();
+  // Focus no longer scrolls the viewport to the entering sheet. Wait for
+  // the actual slide-up to finish before deriving real pointer coordinates.
+  await expect(sheet).toBeInViewport({ratio:0.99});
+  await expect.poll(()=>sheet.evaluate(e=>e.getAnimations().every(a=>a.playState!=="running"))).toBe(true);
+  await expect.poll(()=>scroll.evaluate(e=>e.scrollTop)).toBe(0);
   const box=await sheet.boundingBox();expect(box).not.toBeNull();
-  await drag(page,box!.x+150,box!.y+60,4,80);await expect(sheet).toHaveCount(0);
+  const x=box!.x+150,y=box!.y+60;
+  // Prove the swipe starts on visible sheet content, not below the screen.
+  expect(await sheet.evaluate((e,p)=>e.contains(document.elementFromPoint(p.x,p.y)),{x,y})).toBe(true);
+  await drag(page,x,y,4,80);await expect(sheet).toHaveCount(0);
   await page.getByTestId("p1b-mark").click();await about(page).getByTestId("p1b-handle").click();await expect(page.getByTestId("p1b-mark")).toBeFocused();
 });
 test("[#305 RD-04] exact current address in native share and clipboard fallback, no raw link",async({page})=>{
