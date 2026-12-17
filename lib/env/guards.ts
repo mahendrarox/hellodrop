@@ -2,9 +2,8 @@
  * Day-one safety guards. Fail-closed by construction.
  *
  * Every guard here refuses unless the safe condition is AFFIRMATIVELY
- * proven. Absence of configuration is refusal, never a default to
- * permissive. None of these may be relaxed without the spec case that
- * owns it changing first.
+ * proven. Missing configuration never enables a payment. Under O-13,
+ * staging may omit Stripe only while checkout is off.
  *
  * Traceability:
  *   staging/production separation  — spec §4, hard rule 12
@@ -283,7 +282,12 @@ export function assertStartupSafety(env: EnvLike = process.env): {
   smsLive: boolean;
 } {
   const environment = resolveEnv(env);
-  assertStripeKeyMode(env);
+  // O-13 / T-70: only an omitted secret is optional. Always validate a
+  // supplied key, and don't let a misspelled launch mode waive validation.
+  const stagingWithoutStripe = environment === "staging"
+    && env.STRIPE_SECRET_KEY === undefined
+    && (env.LIVE_PAYMENTS ?? "off") === "off";
+  if (!stagingWithoutStripe) assertStripeKeyMode(env);
   const supabaseRef = assertSupabaseSeparation(env);
   return { environment, supabaseRef, smsLive: smsIsLive(env) };
 }
