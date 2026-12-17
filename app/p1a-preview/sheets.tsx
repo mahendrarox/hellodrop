@@ -1,0 +1,83 @@
+"use client";
+
+import {useEffect,useRef,useState,type KeyboardEvent,type ReactNode,type TouchEvent} from "react";
+import {LogoLockup} from "../logo-lockup";
+import {presentFace,type FaceCustomer,type FaceSettings} from "../../lib/feed/face";
+import {HOW_DROPS_WORK,shareCurrent,sheetFacts,sheetSwipe} from "../../lib/feed/sheets";
+import {fixtureTables} from "../../lib/feed/fixtures";
+import type {RestaurantSlide,SlideDrop} from "../../lib/feed/model";
+
+export type SheetKind="details"|"about"|"area";
+type Point={x:number;y:number;atTop:boolean};
+function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:ReactNode;onClose:()=>void}){
+  const panel=useRef<HTMLDivElement>(null);
+  const scroll=useRef<HTMLDivElement>(null);
+  const start=useRef<Point|null>(null);
+  useEffect(()=>{panel.current?.querySelector<HTMLElement>("[data-testid=p1b-handle]")?.focus();},[kind]);
+  function keys(event:KeyboardEvent<HTMLDivElement>){
+    if(event.key==="Escape"){event.preventDefault();event.stopPropagation();onClose();return;}
+    if(event.key!=="Tab")return;
+    const items=Array.from(panel.current?.querySelectorAll<HTMLElement>("button:not(:disabled),a[href],[tabindex='0']")??[]);
+    const first=items[0],last=items[items.length-1];
+    if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
+    else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
+  }
+  const point=(x:number,y:number)=>{start.current={x,y,atTop:(scroll.current?.scrollTop??0)<=0};};
+  const end=(x:number,y:number)=>{const p=start.current;start.current=null;if(p?.atTop&&sheetSwipe(x-p.x,y-p.y,"down"))onClose();};
+  function touchStart(event:TouchEvent){if(event.touches.length===1)point(event.touches[0].clientX,event.touches[0].clientY);else start.current=null;}
+  function touchEnd(event:TouchEvent){if(event.changedTouches.length===1)end(event.changedTouches[0].clientX,event.changedTouches[0].clientY);}
+  return <div className="p1b-layer" data-testid="p1b-layer">
+    <div className="p1b-backdrop" data-testid="p1b-backdrop" aria-hidden="true" onClick={onClose}/>
+    <div className="p1b-sheet" ref={panel} role="dialog" aria-modal="true" aria-label={kind==="details"?"Drop details":kind==="about"?"About HelloDrop":"Change area"} data-testid={"p1b-"+kind+"-sheet"} onKeyDown={keys}
+      onTouchStart={touchStart} onTouchEnd={touchEnd} onTouchCancel={()=>{start.current=null;}}
+      onPointerDown={e=>{if(e.pointerType==="mouse")point(e.clientX,e.clientY);}}
+      onPointerUp={e=>{if(e.pointerType==="mouse")end(e.clientX,e.clientY);}}
+      onPointerCancel={()=>{start.current=null;}}>
+      <button type="button" className="p1b-handle" aria-label="Close sheet" data-testid="p1b-handle" onClick={onClose}><span/></button>
+      <div ref={scroll} className="p1b-scroll" data-testid="p1b-scroll">{children}</div>
+    </div>
+  </div>;
+}
+function Share({title}:{title:string}){
+  const [status,setStatus]=useState("");
+  return <div className="p1b-share">
+    <button className="p1b-outline" type="button" aria-label="Share" onClick={async()=>{
+      setStatus("");
+      const result=await shareCurrent(window.location.href,title,navigator);
+      if(result==="copied")setStatus("Drop link copied.");
+      if(result==="unavailable")setStatus("Sharing is unavailable on this device.");
+    }}><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V3m-4 4 4-4 4 4M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg>Share</button>
+    {status&&<p role="status" className="p1b-feedback">{status}</p>}
+  </div>;
+}
+function Details({slide,entry,now,settings,customer}:{slide:RestaurantSlide;entry:SlideDrop;now:number;settings:FaceSettings;customer:FaceCustomer}){
+  const face=presentFace(entry.run,now,slide.area.time_zone,settings,customer);
+  return <div className="p1b-details" data-testid="p1b-details-content">
+    <h2 className="p1b-title" data-testid="p1b-name">{entry.run.name}</h2>
+    <p className="p1b-muted" data-testid="p1b-description">{entry.run.description}</p>
+    <section data-testid="p1b-includes"><h3>What you get</h3><ul>{entry.run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul></section>
+    <section data-testid="p1b-allergens"><h3>Contains</h3><ul>{entry.run.allergens.map(s=><li key={s}>{s}</li>)}</ul><p className="p1b-muted">Ask the restaurant about other allergies</p></section>
+    <dl className="p1b-rows" data-testid="p1b-facts">{sheetFacts(slide,entry,now).map(row=><div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
+    <Share title={entry.run.name}/>
+    {face.plainStatus?<p className="p1b-status" data-testid="p1b-action">{face.action}</p>:<button type="button" className="p1b-action" data-testid="p1b-action" disabled>{face.action}</button>}
+  </div>;
+}
+function About({area,onChange}:{area:string;onChange:()=>void}){
+  return <div className="p1b-about" data-testid="p1b-about-content">
+    <div className="p1b-logo" aria-label="HelloDrop"><LogoLockup/></div>
+    <h2 className="p1b-title">How drops work</h2>
+    <ol className="p1b-steps">{HOW_DROPS_WORK.map(s=><li key={s}>{s}</li>)}</ol>
+    <div className="p1b-area-row"><div><span className="p1b-muted">Your area</span><strong data-testid="p1b-current-area">{area}</strong></div><button className="p1b-small" type="button" onClick={onChange}>Change</button></div>
+    <nav className="p1b-links" aria-label="HelloDrop information"><a href="/for-restaurants">For restaurants</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a></nav>
+  </div>;
+}
+function AreaChooser({current}:{current:string}){
+  return <div className="p1b-area-choices"><h2 className="p1b-title">Change area</h2>
+    <form method="post" action="/p1a-preview/area" className="p1b-area-form">
+      {fixtureTables.areas.map(a=><button key={a.id} type="submit" name="area" value={a.slug} className="p1b-area-option" aria-current={current===a.slug?"true":undefined}>{a.name}{current===a.slug&&<span aria-hidden="true">✓</span>}</button>)}
+    </form>
+  </div>;
+}
+export function FeedSheet({kind,onClose,onChange,slide,entry,now,settings,customer}:{kind:SheetKind;onClose:()=>void;onChange:()=>void;slide:RestaurantSlide;entry:SlideDrop;now:number;settings:FaceSettings;customer:FaceCustomer}){
+  return <SheetFrame kind={kind} onClose={onClose}>{kind==="details"?<Details slide={slide} entry={entry} now={now} settings={settings} customer={customer}/>:kind==="about"?<About area={slide.area.name} onChange={onChange}/>:<AreaChooser current={slide.area.slug}/>}</SheetFrame>;
+}

@@ -43,3 +43,13 @@ existing root; the public homepage remains static until replacement acceptance.
 Mockup comparison images are cropped from the founder-supplied screenshots
 (device chrome excluded); the illustrations are synthetic fixture media, not
 approved restaurant photography. This table records mappings, not verified passes.
+
+## P1b — issue #305 (preview sheets, verification pending)
+| v9 IDs | Evidence mapping |
+|---|---|
+| D-5, D-15, D-30/D-31 (sheet subset), D-38 | `app/p1a-preview/sheets.tsx`, `face.tsx`, `lib/feed/sheets.ts`, [#305 RD-01], [#305 RD-03]; T-8 vertical only, T-69/T-70 payment-off presentation only |
+| D-39 | [#305 RD-04] share current address and clipboard fallback; L-11 dynamic feed addresses deferred |
+| D-40, D-41 | [#305 RD-02], [#305 RD-05] fixture area selection and remembered-area preview; L-8 public last-area routing deferred |
+| D-1, D-3 | [#305 RD-06] details/about 390px/430px screenshot comparisons; no claim of verified visual match before independent review |
+
+Exact P1a face hierarchy preserved; existing quiet-line control now opens details, so #302's control-count assertion enumerates both the original payment-position button and newly required opener. No legacy tests removed.

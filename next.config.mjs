@@ -18,7 +18,7 @@ export default {
     const legacy = process.env.DEALSPRO_ENV;
     const staging = (canonical ?? legacy) === "staging" && (canonical === undefined || legacy === undefined || canonical === legacy);
     return {
-      beforeFiles: staging ? [{ source: "/", has: [{ type: "query", key: "p1a", value: "(?<fixture>taco|thali|biryani|scheduled|sold-out|closed|held|paused|single)" }], destination: "/p1a-preview?fixture=:fixture" }] : [],
+      beforeFiles: staging ? [{ source: "/", has: [{ type: "query", key: "p1a", value: "(?<fixture>taco|thali|biryani|scheduled|sold-out|closed|held|paused|single|area-frisco|area-prosper|area-last)" }], destination: "/p1a-preview?fixture=:fixture" }] : [],
       afterFiles: [{ source: "/d/:id", destination: "/d" }],
       fallback: [],
     };
