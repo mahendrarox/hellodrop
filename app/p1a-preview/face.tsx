@@ -130,11 +130,24 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
   const [nudge,setNudge]=useState(false);
   const viewport=useRef<HTMLDivElement>(null);
   const menu=useRef<HTMLDivElement>(null);
+  const surface=useRef<HTMLDivElement>(null);
   const start=useRef<Gesture|null>(null);
   const trigger=useRef<HTMLElement|null>(null);
   const suppressClick=useRef(false);
   const highlighted=snapIndex(index,Math.sign(-drag)*Math.floor(Math.abs(drag)/width+.5),snapshot.slides.length);
 
+  // A browser fling can consume the next tap even with touch-action:none.
+  // Claim moves only on the custom swipe surface. The menu and sheets scroll normally.
+  const hasSlide=!!slide;
+  useEffect(()=>{
+    const el=surface.current;
+    if(!el)return;
+    function claimSwipe(event:TouchEvent){
+      if(event.touches.length===1&&event.cancelable)event.preventDefault();
+    }
+    el.addEventListener("touchmove",claimSwipe,{passive:false});
+    return ()=>el.removeEventListener("touchmove",claimSwipe);
+  },[hasSlide]);
   useEffect(()=>{
     if(!viewport.current)return;
     const resize=()=>setWidth(viewport.current?.clientWidth||390);
@@ -289,7 +302,7 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
       </header>
       {/* Keep gesture capture on the stationary surface, not the translating
           track: the outgoing inert slide may cover the next pointerdown. */}
-      {slide?<div className="p1c-gesture-surface" data-testid="p1c-gesture-surface"
+      {slide?<div ref={surface} className="p1c-gesture-surface" data-testid="p1c-gesture-surface"
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={e=>{if(start.current?.id===e.pointerId)cancel();}}
         onLostPointerCapture={e=>{if(e.target===e.currentTarget&&start.current?.id===e.pointerId&&!e.currentTarget.hasPointerCapture(e.pointerId))cancel();}}
         onDragStart={e=>e.preventDefault()}

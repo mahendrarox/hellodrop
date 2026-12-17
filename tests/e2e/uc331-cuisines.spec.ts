@@ -5,7 +5,7 @@ const button=(p:Page,name:string)=>p.getByRole("button",{name,exact:true});
 const picker=(p:Page)=>button(p,"4 Indian restaurants");
 const sheet=(p:Page)=>p.getByRole("dialog",{name:"Choose a restaurant"});
 
-test("[#331 RD-01] F-1 F-4 F-5 F-6 T-95 Indian scopes swipes and preserves the current restaurant",async({page})=>{
+test("[#331 RD-01] F-1 F-4 F-5 F-6 T-95 Indian scopes swipes and preserves the current restaurant",async({page,isMobile})=>{
   await page.setViewportSize({width:390,height:740});
   await page.goto("/?p1a=motion");
   const indian=button(page,"Indian");
@@ -15,8 +15,21 @@ test("[#331 RD-01] F-1 F-4 F-5 F-6 T-95 Indian scopes swipes and preserves the c
   await expect(indian.locator(".cuisine-count")).toHaveText("4");
   await expect(page.getByTestId("p1a-slide")).toHaveCount(4);
   await expect(page.locator(".cuisine-tip")).toBeVisible();
-  await page.mouse.move(315,280);await page.mouse.down();
-  await page.mouse.move(90,280,{steps:8});await page.mouse.up();
+  if(isMobile){
+    // A mouse drag misses Chromium's suppression of a tap just after a fling.
+    const touch=await page.context().newCDPSession(page);
+    try{
+      for(let x=310;x>=70;x-=20)
+        await touch.send("Input.dispatchTouchEvent",{type:x===310?"touchStart":"touchMove",touchPoints:[{x,y:280}]});
+      await touch.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+      await picker(page).tap();
+      await expect(sheet(page)).toBeVisible();
+      await page.keyboard.press("Escape");
+    }finally{await touch.detach();}
+  }else{
+    await page.mouse.move(315,280);await page.mouse.down();
+    await page.mouse.move(90,280,{steps:8});await page.mouse.up();
+  }
   await expect(page.locator(".restaurant-position")).toHaveText("2 / 4");
   await expect(page).toHaveURL(/\/prosper\/the-dum-house\/goat-biryani$/);
   await button(page,"All").click();
