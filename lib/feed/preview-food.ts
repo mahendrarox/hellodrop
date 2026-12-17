@@ -13,6 +13,30 @@ const food: Record<string, { summary: string; details?: Pick<DropRun, "descripti
       allergens: ["milk"],
     },
   },
+  "goat-biryani": {
+    summary: "Goat dum biryani + salan · Serves 3",
+    details: {
+      description: "Slow-cooked goat and basmati rice with mint, fried onions and mirchi ka salan.",
+      includes: ["Goat dum biryani", "Mirchi ka salan", "Raita"],
+      allergens: ["milk","peanut","sesame"],
+    },
+  },
+  "paneer-pulav": {
+    summary: "Paneer, peas + raita · Serves 2",
+    details: {
+      description: "Golden paneer cubes and peas folded into fragrant basmati rice.",
+      includes: ["Paneer pulav", "Mint raita"],
+      allergens: ["milk"],
+    },
+  },
+  "egg-biryani": {
+    summary: "Spiced eggs + basmati rice · Serves 2",
+    details: {
+      description: "Spiced eggs with saffron rice, caramelized onions and fresh herbs.",
+      includes: ["Egg biryani", "Onion raita"],
+      allergens: ["egg","milk"],
+    },
+  },
   pizza: {
     summary: "2 pepperoni pizzas + garlic knots · Serves 4",
     details: {
