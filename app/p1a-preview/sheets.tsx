@@ -7,9 +7,9 @@ import {HOW_DROPS_WORK,shareCurrent,sheetFacts,sheetSwipe} from "../../lib/feed/
 import {fixtureTables} from "../../lib/feed/fixtures";
 import type {Area,RestaurantSlide,SlideDrop} from "../../lib/feed/model";
 
-export type SheetKind="details"|"about"|"area";
+export type SheetKind="details"|"about"|"area"|"restaurants";
 type Point={x:number;y:number;atTop:boolean};
-function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:ReactNode;onClose:()=>void}){
+export function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:ReactNode;onClose:()=>void}){
   const panel=useRef<HTMLDivElement>(null);
   const scroll=useRef<HTMLDivElement>(null);
   const start=useRef<Point|null>(null);
@@ -30,7 +30,7 @@ function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:ReactNode;o
   function touchEnd(event:TouchEvent){if(event.changedTouches.length===1)end(event.changedTouches[0].clientX,event.changedTouches[0].clientY);}
   return <div className="p1b-layer" data-testid="p1b-layer">
     <div className="p1b-backdrop" data-testid="p1b-backdrop" aria-hidden="true" onClick={onClose}/>
-    <div className="p1b-sheet" ref={panel} role="dialog" aria-modal="true" aria-label={kind==="details"?"Drop details":kind==="about"?"About HelloDrop":"Change area"} data-testid={"p1b-"+kind+"-sheet"} onKeyDown={keys}
+    <div className="p1b-sheet" ref={panel} role="dialog" aria-modal="true" aria-label={kind==="restaurants"?"Choose a restaurant":kind==="details"?"Drop details":kind==="about"?"About HelloDrop":"Change area"} data-testid={"p1b-"+kind+"-sheet"} onKeyDown={keys}
       onTouchStart={touchStart} onTouchEnd={touchEnd} onTouchCancel={()=>{start.current=null;}}
       onPointerDown={e=>{if(e.pointerType==="mouse")point(e.clientX,e.clientY);}}
       onPointerUp={e=>{if(e.pointerType==="mouse")end(e.clientX,e.clientY);}}
