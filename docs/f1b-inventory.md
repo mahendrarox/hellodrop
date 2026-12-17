@@ -20,7 +20,7 @@ The private schema grants no API access, including to service_role. Browser and 
 
 ## Rehearsal
 
-Run `npm ci` and `npm test`. For a focused check run `node --import tsx --test tests/unit/inventory-postgres.test.ts`. The pinned test-only PGlite dependency runs PostgreSQL 17 in memory, creates disposable mock roles and never reads a database URL. The recovery case snapshots a synthetic pre-change sentinel, rolls back the DDL, applies it, restores the snapshot into a second isolated instance, verifies the prior state, then reapplies the schema. This exercises local recovery only. Hosted roles, managed extensions, API exposure, multi-session locking and the T-20 checkout race require separate evidence.
+Run `npm ci` and `npm test`. For a focused check run `node --import tsx --test tests/unit/inventory-postgres.test.ts`. The pinned test-only PGlite dependency runs PostgreSQL 17 in memory, creates disposable mock roles and never reads a database URL. The recovery case snapshots a synthetic pre-change sentinel, rolls back the DDL, applies it, restores the snapshot into a second isolated instance, verifies the prior state, then reapplies the schema. This exercises local recovery only. The Linux Actions runner also starts a private native PostgreSQL cluster and races 50 separate connections for pilot activation, run approval and the five remaining units. With a local PostgreSQL toolchain installed, set INVENTORY_NATIVE_TEST=1 to run the same checks. Hosted roles, managed extensions, API exposure and the full T-20 payment race require separate evidence.
 
 ## Staging release checklist for #296
 
