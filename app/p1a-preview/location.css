@@ -55,7 +55,16 @@
 }
 .nearby-empty form { width:100%; }
 .nearby-empty > button { color:white; background:none; }
-.pickup-distance { font-weight:500; white-space:nowrap; }
+.pickup-distance {
+  display:inline-flex; align-items:center; gap:5px; position:relative;
+  padding:0; border:0; background:none; color:inherit; font:inherit; font-weight:500;
+  text-shadow:inherit; white-space:nowrap; cursor:pointer;
+}
+.pickup-distance::after { content:""; position:absolute; inset:-18px 0 -5px; }
+.pickup-distance:focus-visible { outline:2px solid white; outline-offset:3px; border-radius:4px; }
+.pickup-distance span { text-decoration:underline; text-underline-offset:3px; text-decoration-color:#ffffff80; }
+.distance-status { flex-basis:100%; font-size:12px; font-weight:500; }
+.p1b-sheet .distance-key { font-size:13px; color:#665e59; margin:0 0 8px; }
 [data-food=true] .p1a-restaurant:has(.pickup-distance) { flex-wrap:wrap; row-gap:0; }
 .location-footer { position:sticky; bottom:-1px; background:white; padding-top:6px; box-shadow:0 -6px 10px #ffffffeb; }
 .p1b-scroll:has(.location-form) { padding-bottom:12px; scroll-padding-bottom:74px; }

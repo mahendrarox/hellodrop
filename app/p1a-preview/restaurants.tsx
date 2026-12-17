@@ -40,6 +40,8 @@ export function RestaurantSheet({group,viewer,current,selection,now,settings,cus
         <svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m5 5 10 10M5 15 15 5"/></svg>
       </button>
     </div>
+    {viewer&&<p className="distance-key">Straight-line miles from {viewer.point?
+      (viewer.source==="device"?"your location":"your estimated area"):"central "+viewer.city.name}</p>}
     <div className="restaurant-list">
       {group.restaurants.map(s=>{
         const {run}=selectedEntry(s,selection,now);

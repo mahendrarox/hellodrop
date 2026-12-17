@@ -1,4 +1,4 @@
-import { useState,useRef,type FormEvent } from "react";
+import { useEffect,useState,useRef,type FormEvent } from "react";
 import { browseSlides } from "../../lib/feed/fixtures";
 import { cities,devicePlace,metroOf,metros,miles,nearby,ranges,states,type City,type Place,type Range } from "../../lib/feed/locations";
 import { SheetFrame } from "./sheets";
@@ -19,6 +19,50 @@ export function LocationButton({city,place,onOpen}:{city:City;place?:Place;onOpe
   </button>;
 }
 
+// Only invoked by a deliberate tap. Never persist or send the device fix.
+function requestLocation(radius:Range,success:(place:Place)=>void,fail:()=>void){
+  try{
+    if(!navigator.geolocation){fail();return;}
+    navigator.geolocation.getCurrentPosition(({coords})=>{
+      const result=devicePlace(coords,radius);
+      if(result)success(result);
+      else fail();
+    },fail,{enableHighAccuracy:true,maximumAge:30000,timeout:7000});
+  }catch{fail();}
+}
+
+export function PickupDistance({label,viewer,onPrecise}:{label:string;viewer:Place;onPrecise:(place:Place)=>void}){
+  const [status,setStatus]=useState<"idle"|"finding"|"failed">("idle");
+  const pending=status==="finding";
+  useEffect(()=>{
+    if(status!=="failed")return;
+    const timer=setTimeout(()=>setStatus("idle"),4000);
+    return ()=>clearTimeout(timer);
+  },[status]);
+  function refine(){
+    if(pending)return;
+    setStatus("finding");
+    requestLocation(viewer.range,place=>{
+      setStatus("idle");
+      onPrecise(place);
+    },()=>setStatus("failed"));
+  }
+  return <>
+    <button type="button" className="pickup-distance" onClick={refine}
+      aria-label={label+". "+(viewer.source==="device"?"Refresh":"Use")+" precise location"}
+      aria-busy={pending} aria-disabled={pending}>
+      <span>{label}</span>
+      <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/>
+        <path d="M12 1v3m0 16v3M1 12h3m16 0h3"/>
+      </svg>
+    </button>
+    {status!=="idle"&&<span className="distance-status" role="status">
+      {pending?"Finding your location…":"Precise location unavailable. Showing estimate."}
+    </span>}
+  </>;
+}
+
 export function LocationSheet({initial,place,now,onClose,onOrigin,viewer,onPrecise}:{viewer?:Place;onPrecise:(viewer:Place)=>void;onOrigin:(place:Place)=>void;initial:City;place?:Place;now:number;onClose:()=>void}){
   const [city,setSelected]=useState(initial);
   const [originPlace,setOriginPlace]=useState(place?.source==="saved"||place?.source==="default"?undefined:place);
@@ -29,21 +73,18 @@ export function LocationSheet({initial,place,now,onClose,onOrigin,viewer,onPreci
     attempt.current++;setSelected(c);setOriginPlace(undefined);setMessage("");setBusy(false);
   }
   function locate(){
-    if(!navigator.geolocation){setMessage("Precise location unavailable. You can keep browsing.");return;}
     const id=++attempt.current;
     setBusy(true);setMessage("Finding your location…");
     function fail(){
       if(attempt.current!==id)return;
       setMessage("Couldn't confirm your precise location. You can keep browsing.");setBusy(false);
     }
-    navigator.geolocation.getCurrentPosition(({coords})=>{
+    requestLocation(radius,result=>{
       if(attempt.current!==id)return;
-      const result=devicePlace(coords,radius);
-      if(!result){fail();return;}
       onPrecise(result);
       if(originPlace){setSelected(result.city);setOriginPlace(result);}
       setMessage("");setBusy(false);
-    },fail,{enableHighAccuracy:true,maximumAge:30000,timeout:7000});
+    },fail);
   }
   const [radius,setRadius]=useState<Range>(place?.range??"10");
   const metro=metroOf(city);

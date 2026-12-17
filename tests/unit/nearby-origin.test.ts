@@ -47,7 +47,7 @@ test("[#336 RD-02] D-15 T-3 a north Frisco estimate includes Prosper without cla
   assert.equal(distanceLabel(saffron,area),"~2 mi from your area");
   const city=startingPlace("frisco","5",network());
   assert.equal(nearby(inventory,city).includes(saffron),false);
-  assert.equal(distanceLabel(saffron,city),"");
+  assert.match(distanceLabel(saffron,city),/mi from central Frisco$/);
 });
 
 test("[#336 RD-03] D-41 T-88 only accurate and supported device fixes receive personal wording",()=>{
