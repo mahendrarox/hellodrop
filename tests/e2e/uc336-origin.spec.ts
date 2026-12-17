@@ -123,10 +123,10 @@ test("[#336 RD-03] D-41 T-88 saved browsing and shared links keep the device as 
   await expect(page).toHaveURL(/\/prosper\/saffron-table\/thali$/);
 });
 
-test("[#336 RD-03] D-15 T-88 city alone cannot create mileage and precise opt-in preserves the browsed city",async({page,context})=>{
+test("[#336 RD-03] D-15 T-88 city-center mileage is labeled and precise opt-in preserves the browsed city",async({page,context})=>{
   await page.setExtraHTTPHeaders({"x-vercel-ip-country":"US","x-vercel-ip-country-region":"TX","x-vercel-ip-city":"Prosper"});
   await page.goto("/nearby");
-  await expect(active(page).getByTestId("p1a-restaurant")).toHaveText("Saffron Table · Prosper");
+  await expect(active(page).getByTestId("p1a-restaurant")).toContainText("~0.5 mi from central Prosper");
   await browse(page,"Frisco");
   await where(page).click();
   await expect(button(page,"Auto-detect")).toHaveCount(0);

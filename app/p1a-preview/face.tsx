@@ -12,8 +12,8 @@ import {previewSummary} from "../../lib/feed/preview-food";
 import "./face.css";
 import "./food.css";
 import {cuisineGroups,mainRestaurants,type CuisineGroup} from "../../lib/feed/cuisines";
-import { LocationButton,LocationSheet } from "./location";
-import { devicePlace,distanceLabel,findCity,metroOf,type Place } from "../../lib/feed/locations";
+import { LocationButton,LocationSheet,PickupDistance } from "./location";
+import { devicePlace,distanceLabel,distanceOrigin,findCity,metroOf,type Place } from "../../lib/feed/locations";
 import {RestaurantPicker,RestaurantSheet} from "./restaurants";
 
 function SlideMedia({entry,active,next,dimmed,crossfade}:{entry:SlideDrop;active:boolean;next:boolean;dimmed:boolean;crossfade:boolean}) {
@@ -54,7 +54,7 @@ function SlideMedia({entry,active,next,dimmed,crossfade}:{entry:SlideDrop;active
     {active&&mounted&&ready&&<button type="button" className="p1c-video-toggle" aria-label={audible?"Mute video":"Unmute video"} onClick={toggleSound}/>}
   </div>;
 }
-function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDetails,onSelect,viewer,browsing}:{browsing?:string;viewer?:Place;slide:RestaurantSlide;entry:SlideDrop;active:boolean;next:boolean;covered:boolean;now:number;settings:FaceSettings;customer:FaceCustomer;onDetails:()=>void;onSelect:(id:string)=>void}) {
+function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDetails,onSelect,viewer,browsing,onPrecise}:{onPrecise:(place:Place)=>void;browsing?:string;viewer?:Place;slide:RestaurantSlide;entry:SlideDrop;active:boolean;next:boolean;covered:boolean;now:number;settings:FaceSettings;customer:FaceCustomer;onDetails:()=>void;onSelect:(id:string)=>void}) {
   const face=presentFace(entry.run,now,slide.area.time_zone,settings,customer);
   const summary=previewSummary(entry.run);
   const when=quietWhen(entry.run,now,slide.area.time_zone);
@@ -77,7 +77,10 @@ function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDeta
       <p className="p1a-restaurant" data-testid="p1a-restaurant">
         {summary&&<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>}
         {slide.restaurant.name}{summary&&(!distance||browsing!==slide.area.slug)&&" · "+slide.area.name}
-        {distance&&<span className="pickup-distance"> · {distance}</span>}
+        {distance&&viewer&&<>
+          <span aria-hidden="true" className="distance-dot">·</span>
+          <PickupDistance label={distance} viewer={viewer} onPrecise={onPrecise}/>
+        </>}
       </p>
       {slide.drops.length===2&&<div className="p1a-pills" data-testid="p1a-pills" aria-label="Drop choices">
         {slide.drops.map(d=><button key={d.drop.id} type="button" className="p1c-pill-target" aria-pressed={entry.drop.id===d.drop.id} data-selected={entry.drop.id===d.drop.id} onClick={()=>onSelect(d.drop.id)}>
@@ -282,6 +285,7 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
   function cancel(){start.current=null;setDrag(0);setDragging(false);}
   const area=slide?.area??initial.area;
   const city=place?.city??((canonical||showFood)?findCity(area.slug):undefined);
+  const mileageOrigin=distanceOrigin(viewer,city);
   const neighbour=fixtureTables.areas.find(a=>a.id!==area.id);
   return <main className="p1a-shell" data-testid="p1a-shell">
     <div className="p1a-viewport" data-testid="p1a-viewport" ref={viewport}>
@@ -315,7 +319,7 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
         onClickCapture={e=>{if(suppressClick.current&&e.detail!==0){e.preventDefault();e.stopPropagation();suppressClick.current=false;}}}>
         <div className="p1a-track" data-testid="p1c-track" data-dragging={dragging} data-jump={jump} data-nudge={nudge} style={{"--p1c-position":`calc(-${index*100}% + ${drag}px)`,"--p1c-nudge":index===snapshot.slides.length-1?"64px":"-64px"} as CSSProperties}
           onAnimationEnd={e=>{if(e.animationName==="p1c-nudge")setNudge(false);}}>
-          {snapshot.slides.map((s,i)=><FaceSlide key={s.restaurant.id} browsing={place?.range==="metro"?undefined:city?.slug} viewer={viewer} slide={s} entry={selectedEntry(s,selection,snapshot.now)} active={i===index} next={i===index+1} covered={!!sheet} now={snapshot.now} settings={settings} customer={customer} onDetails={()=>open("details")} onSelect={choose}/>)}
+          {snapshot.slides.map((s,i)=><FaceSlide key={s.restaurant.id} browsing={place?.range==="metro"?undefined:city?.slug} viewer={mileageOrigin} onPrecise={onPrecise} slide={s} entry={selectedEntry(s,selection,snapshot.now)} active={i===index} next={i===index+1} covered={!!sheet} now={snapshot.now} settings={settings} customer={customer} onDetails={()=>open("details")} onSelect={choose}/>)}
         </div>
       </div>:city?<div className="p1c-empty nearby-empty">
         <h1>{place?"No Drops within "+place.range+" miles of "+city.name:"No Drops in "+city.name+" right now"}</h1>
@@ -326,7 +330,7 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
         <button type="button" onClick={()=>open("location")}>Change city</button>
       </div>:<div className="p1c-empty" data-testid="p1c-empty"><h1>No Drops near {area.name} right now</h1>{neighbour&&<a href={"/"+neighbour.slug}>See Drops in {neighbour.name}</a>}</div>}
       </div>
-      {sheet==="restaurants"&&group&&<RestaurantSheet viewer={viewer} group={group} current={slide.restaurant.id}
+      {sheet==="restaurants"&&group&&<RestaurantSheet viewer={mileageOrigin} group={group} current={slide.restaurant.id}
         selection={selection} now={snapshot.now} settings={settings} customer={customer} onClose={close}
         onPick={picked=>{changeCuisine(group,picked);close();}}/>}
       {sheet==="location"&&city&&<LocationSheet viewer={viewer} onPrecise={onPrecise} onOrigin={onOrigin} initial={city} place={place} now={snapshot.now} onClose={close}/>}

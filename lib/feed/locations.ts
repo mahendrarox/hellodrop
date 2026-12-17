@@ -62,13 +62,19 @@ export function devicePlace(coords:Pick<GeolocationCoordinates,"latitude"|"longi
   if(city)return {city,range,source:"device",point:{lat,lng}};
 }
 
-// A selected market, default city or city-only hint is never a visitor pin.
+// No network signal: use the browsing city only as a named reference.
+// A detected area or device position always wins over a browsing choice.
+export function distanceOrigin(viewer:Place|undefined,browsing?:City):Place|undefined {
+  return viewer?.source==="default"&&browsing?{...viewer,city:browsing}:viewer;
+}
+
 export function distanceLabel(slide:RestaurantSlide,viewer:Place,compact=false) {
-  if(!viewer.point||(viewer.source!=="estimate"&&viewer.source!=="device"))return "";
   const n=distanceTo(slide,viewer);
   if(!Number.isFinite(n))return "";
-  const area=viewer.source==="estimate";
+  const area=viewer.source==="estimate"&&viewer.point;
   const distance=area?(n<1?"<1 mi":"~"+Math.round(n)+" mi"):(n<0.1?"<0.1 mi":"~"+n.toFixed(1)+" mi");
   if(compact)return distance;
-  return distance+(area?" from your area":" from you");
+  if(area)return distance+" from your area";
+  if(viewer.source==="device"&&viewer.point)return distance+" from you";
+  return distance+" from central "+viewer.city.name;
 }
