@@ -1,0 +1,67 @@
+import type { RestaurantSlide } from "./model";
+
+// Browsing markets, with approximate civic centers for city-based discovery.
+// One source for the selector, distance calculations and valid preferences.
+export const states = [{id:"TX", name:"Texas"}] as const;
+export const metros = [
+  {id:"dfw",state:"TX",name:"Dallas–Fort Worth",hub:"dallas"},
+  {id:"austin",state:"TX",name:"Austin",hub:"austin"},
+  {id:"houston",state:"TX",name:"Houston",hub:"houston"},
+  {id:"san-antonio",state:"TX",name:"San Antonio",hub:"san-antonio"},
+] as const;
+export type Point = {lat:number; lng:number};
+type Metro = typeof metros[number];
+export type City = Point & {slug:string; name:string; metro:Metro["id"]};
+function city(metro:City["metro"],name:string,lat:number,lng:number):City {
+  return {metro,name,lat,lng,slug:name.toLowerCase().replaceAll(" ","-")};
+}
+export const cities = [
+  city("dfw","Frisco",33.1507,-96.8236),city("dfw","Prosper",33.2362,-96.8011),
+  city("dfw","McKinney",33.1972,-96.6398),city("dfw","Plano",33.0198,-96.6989),
+  city("dfw","Celina",33.3246,-96.7844),city("dfw","Little Elm",33.163,-96.938),
+  city("dfw","Allen",33.1032,-96.67),city("dfw","Dallas",32.7767,-96.797),
+  city("dfw","Fort Worth",32.7555,-97.3308),city("dfw","Arlington",32.7357,-97.1081),
+  city("austin","Austin",30.2672,-97.7431),city("austin","Round Rock",30.5083,-97.6789),
+  city("austin","Cedar Park",30.5052,-97.8203),
+  city("houston","Houston",29.7604,-95.3698),city("houston","Katy",29.7858,-95.8245),
+  city("houston","Sugar Land",29.6197,-95.6349),
+  city("san-antonio","San Antonio",29.4241,-98.4936),city("san-antonio","New Braunfels",29.703,-98.125),
+];
+export const findCity=(slug:unknown)=>cities.find(c=>c.slug===slug);
+export const metroOf=(c:City)=>metros.find(m=>m.id===c.metro)!;
+export const RANGE_COOKIE="p1a_range";
+export const ranges=["5","10","metro"] as const;
+export type Range=typeof ranges[number];
+export type Place={city:City;range:Range;source:"saved"|"estimate"|"default"|"device";point?:Point};
+export function miles(a:Point,b:Point){
+  const rad=Math.PI/180;
+  const h=Math.sin((b.lat-a.lat)*rad/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin((b.lng-a.lng)*rad/2)**2;
+  return 3958.76*2*Math.asin(Math.sqrt(Math.min(h,1)));
+}
+export function closest(point:Point) {
+  const nearest=cities.reduce((a,b)=>miles(point,a)<miles(point,b)?a:b);
+  return miles(point,nearest)<=25?nearest:undefined;
+}
+export function startingPlace(saved:unknown,range:unknown,headers:Pick<Headers,"get">):Place{
+  const chosen=findCity(saved);
+  if(chosen)return {city:chosen,range:ranges.find(r=>r===range)??"10",source:"saved"};
+  if(headers.get("x-vercel-ip-country")==="US"&&headers.get("x-vercel-ip-country-region")==="TX"){
+    const name=headers.get("x-vercel-ip-city")??"";
+    const match=cities.find(c=>encodeURIComponent(c.name).toLowerCase()===name.replace(/\+| /g,"%20").toLowerCase());
+    if(match)return {city:match,range:"10",source:"estimate"};
+    const lat=Number(headers.get("x-vercel-ip-latitude")),lng=Number(headers.get("x-vercel-ip-longitude"));
+    const near=lat>=25&&lat<=37&&lng>=-107&&lng<=-93?closest({lat,lng}):undefined;
+    if(near)return {city:near,range:"10",source:"estimate"};
+  }
+  return {city:findCity("frisco")!,range:"10",source:"default"};
+}
+
+export function distanceTo(slide:RestaurantSlide,place:Place){
+  const {lat,lng}=slide.restaurant;
+  return lat===null||lng===null?Infinity:miles(place.point??place.city,{lat,lng});
+}
+export function nearby(slides:readonly RestaurantSlide[],place:Place) {
+  return slides.filter(s=>findCity(s.area.slug)?.metro===place.city.metro&&
+    (place.range==="metro"||distanceTo(s,place)<=Number(place.range)))
+    .sort((a,b)=>distanceTo(a,place)-distanceTo(b,place));
+}

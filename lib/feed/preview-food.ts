@@ -67,5 +67,5 @@ export function foodPreviewRun(run: DropRun): DropRun {
 }
 
 export function previewSummary(run: DropRun) {
-  return run.poster_url.startsWith("/feed-preview/") ? food[run.drop_id]?.summary : undefined;
+  return run.poster_url.startsWith("/feed-preview/") ? food[run.poster_url.slice("/feed-preview/".length,-".webp".length)]?.summary : undefined;
 }
