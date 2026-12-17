@@ -1,5 +1,6 @@
+import {startingPlace} from "../../lib/feed/starting-place";
 import type { Metadata } from "next";
-import { findCity,startingPlace,RANGE_COOKIE } from "../../lib/feed/locations";
+import { findCity,RANGE_COOKIE } from "../../lib/feed/locations";
 import { cookies,headers } from "next/headers";
 import { AREA_COOKIE } from "../../lib/feed/sheets";
 import { notFound,redirect } from "next/navigation";
@@ -46,5 +47,10 @@ export async function generateMetadata(props:Props):Promise<Metadata> {
 }
 export default async function Preview(props:Props) {
   const {request,view}=await getView(props);
-  return <FixtureFeed key={JSON.stringify(request)} request={request} initial={view} settings={previewSettings(process.env)}/>;
+  // The browsing market can come from a saved choice or a shared link.
+  // Neither tells us where the visitor is standing.
+  const viewer=request.kind==="fixture"?undefined:
+    request.kind==="nearby"&&request.place.source!=="saved"?request.place:
+    startingPlace(null,null,await headers());
+  return <FixtureFeed viewer={viewer} key={JSON.stringify(request)} request={request} initial={view} settings={previewSettings(process.env)}/>;
 }

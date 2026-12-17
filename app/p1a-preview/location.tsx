@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState,useRef,type FormEvent } from "react";
 import { browseSlides } from "../../lib/feed/fixtures";
-import { cities,metroOf,metros,miles,nearby,ranges,states,type City,type Place,type Range } from "../../lib/feed/locations";
+import { cities,devicePlace,metroOf,metros,miles,nearby,ranges,states,type City,type Place,type Range } from "../../lib/feed/locations";
 import { SheetFrame } from "./sheets";
 import "./location.css";
 
@@ -19,29 +19,70 @@ export function LocationButton({city,place,onOpen}:{city:City;place?:Place;onOpe
   </button>;
 }
 
-export function LocationSheet({initial,place,now,onClose}:{initial:City;place?:Place;now:number;onClose:()=>void}){
-  const [city,setCity]=useState(initial);
+export function LocationSheet({initial,place,now,onClose,onOrigin,viewer,onPrecise}:{viewer?:Place;onPrecise:(viewer:Place)=>void;onOrigin:(place:Place)=>void;initial:City;place?:Place;now:number;onClose:()=>void}){
+  const [city,setSelected]=useState(initial);
+  const [originPlace,setOriginPlace]=useState(place?.source==="saved"||place?.source==="default"?undefined:place);
+  const [message,setMessage]=useState("");
+  const [busy,setBusy]=useState(false);
+  const attempt=useRef(0);
+  function setCity(c:City){
+    attempt.current++;setSelected(c);setOriginPlace(undefined);setMessage("");setBusy(false);
+  }
+  function locate(){
+    if(!navigator.geolocation){setMessage("Precise location unavailable. You can keep browsing.");return;}
+    const id=++attempt.current;
+    setBusy(true);setMessage("Finding your location…");
+    function fail(){
+      if(attempt.current!==id)return;
+      setMessage("Couldn't confirm your precise location. You can keep browsing.");setBusy(false);
+    }
+    navigator.geolocation.getCurrentPosition(({coords})=>{
+      if(attempt.current!==id)return;
+      const result=devicePlace(coords,radius);
+      if(!result){fail();return;}
+      onPrecise(result);
+      if(originPlace){setSelected(result.city);setOriginPlace(result);}
+      setMessage("");setBusy(false);
+    },fail,{enableHighAccuracy:true,maximumAge:30000,timeout:7000});
+  }
   const [radius,setRadius]=useState<Range>(place?.range??"10");
   const metro=metroOf(city);
   const state=states.find(s=>s.id===metro.state)!;
   const inventory=browseSlides(now);
-  const choice:Place={city,range:radius,source:"saved"};
+  const choice:Place=originPlace?{...originPlace,range:radius}:{city,range:radius,source:"saved"};
   const count=nearby(inventory,choice).reduce((n,s)=>n+s.drops.length,0);
   const origin=metro.id===initial.metro?initial:cities.find(c=>c.slug===metro.hub)!;
   const options=cities.filter(c=>c.metro===metro.id).sort((a,b)=>miles(origin,a)-miles(origin,b));
-  const hint=place?.source==="estimate"?"Estimated city":place?.source==="default"?"Default city":place?.source==="device"?"Device location":place?"Saved location":"Browsing";
+  const hint=viewer?.source==="device"?"Device location":viewer?.source==="estimate"?
+    (viewer.point?"Estimated area":"Estimated city"):"Location unknown";
   const wider=radius==="5"&&nearby(inventory,{...choice,range:"10"}).length?"10":"metro";
+  async function apply(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    const range=count?radius:wider;
+    const id=++attempt.current;
+    setBusy(true);
+    try{
+      const body=new URLSearchParams({mode:originPlace?"follow":"browse",range});
+      if(!originPlace)body.set("area",city.slug);
+      const response=await fetch("/p1a-preview/area",{method:"POST",body});
+      if(response.status!==204)throw Error();
+      if(id===attempt.current)onOrigin({...choice,range});
+    }catch{
+      if(id===attempt.current){setBusy(false);setMessage("Couldn't save this range. Try again.");}
+    }
+  }
   return <SheetFrame kind="location" onClose={onClose}>
     <div className="location-title">
       <h2 className="p1b-title">Where to pick up?</h2>
       <button type="button" aria-label="Close location" onClick={onClose}>×</button>
     </div>
-    <form method="post" action="/p1a-preview/area" className="location-auto">
-      <div><Pin/><span>{hint} · {initial.name}</span></div>
-      <button type="submit" name="mode" value="auto">Auto-detect</button>
-    </form>
-    <form method="post" action="/p1a-preview/area" className="location-form">
-      <input type="hidden" name="area" value={city.slug}/>
+    <div className="location-auto">
+      <div><Pin/><span>{hint}{viewer&&viewer.source!=="default"&&" · "+viewer.city.name}</span></div>
+      <button type="button" onClick={locate} disabled={busy}>{viewer?.source==="device"?"Refresh":"Use precise location"}</button>
+    </div>
+    {message&&<p className="location-note" role="status">{message}</p>}
+    <form method="post" action="/p1a-preview/area" className="location-form" onSubmit={apply}>
+      <input type="hidden" name="area" value={originPlace?"":city.slug}/>
       <input type="hidden" name="range" value={count?radius:wider}/>
       <label htmlFor="metro">Metro in {state.name}</label>
       <div className="metro-select">
@@ -55,9 +96,11 @@ export function LocationSheet({initial,place,now,onClose}:{initial:City;place?:P
       </div>
       <h3>City</h3>
       <div className="city-grid" role="group" aria-label="Cities">
-        {options.map(c=><button key={c.slug} type="button" aria-pressed={city.slug===c.slug}
+        {viewer&&viewer.source!=="default"&&<button type="button" aria-pressed={!!originPlace}
+          onClick={()=>{setCity(viewer.city);setOriginPlace(viewer);if(radius==="metro")setRadius("10");}}>Near me</button>}
+        {options.map(c=><button key={c.slug} type="button" aria-pressed={!originPlace&&city.slug===c.slug}
           onClick={()=>{setCity(c);if(radius==="metro")setRadius("10");}}>
-          {city.slug===c.slug&&<span aria-hidden="true">✓ </span>}{c.name}
+          {!originPlace&&city.slug===c.slug&&<span aria-hidden="true">✓ </span>}{c.name}
         </button>)}
       </div>
       <h3>Pickup distance</h3>
@@ -67,12 +110,15 @@ export function LocationSheet({initial,place,now,onClose}:{initial:City;place?:P
         </button>)}
       </div>
       <p className="location-note" aria-live="polite">{!count?"No Drops within "+radius+" miles. ":null}
-        {radius==="metro"?"All pickup cities in "+metro.name+".":"Straight-line distance from central "+city.name+"."}</p>
+        {radius==="metro"?"All pickup cities in "+metro.name+".":originPlace?.source==="device"?"Straight-line distance from your location.":originPlace?.point?"Straight-line distance from your estimated area.":"Search within "+radius+" miles of central "+city.name+"."}</p>
       <div className="location-footer">
-        <button type="submit" className="location-apply">
+        <button type="submit" className="location-apply" disabled={busy}>
           {count?"Show "+count+(count===1?" Drop":" Drops"):wider==="10"?"Expand to 10 miles":"Browse "+metro.name}
         </button>
       </div>
     </form>
+    {(!place||place.source==="saved")&&(!viewer||viewer.source==="default")&&<form className="location-reset" method="post" action="/p1a-preview/area">
+      <button type="submit" name="mode" value="auto">Reset to nearby Drops</button>
+    </form>}
   </SheetFrame>;
 }

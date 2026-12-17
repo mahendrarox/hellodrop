@@ -1,6 +1,7 @@
+import {startingPlace} from "../../lib/feed/starting-place";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cities,findCity,metroOf,metros,states,miles,startingPlace,closest,nearby,type Place } from "../../lib/feed/locations";
+import { cities,findCity,metroOf,metros,states,miles,closest,nearby,type Place } from "../../lib/feed/locations";
 import { browseSlides,FIXTURE_NOW,readPreview } from "../../lib/feed/fixtures";
 import { dropPath } from "../../lib/feed/navigation";
 
