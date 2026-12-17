@@ -26,13 +26,15 @@ S-2. Every public link that works today keeps working, including /r/{slug} resta
 
 S-3. Working behaviour is never removed until its replacement passes its tests on staging.
 
+**December 17, 2026 · Creator-first pilot (founder-directed, #342).** HelloDrop is a demand-driven marketplace. The first public launch must prove the restaurant → creator → customer → paid claim → redeemed pass → reconciled earnings loop. The 72-hour target is staging-only and conditional on F1b recovery, Stripe test setup, CI and independent review. It is not public launch or permission to move real money.
+
 Launch settings. Every value is a named setting, never a literal in code.
 
 | Setting | Launch value | Notes |
 |---|---|---|
 | LIVE_PAYMENTS | off | off, owner_only or on. Section 13 |
 | DROPLIST_ENABLED | off | Turned on in phase 3 |
-| CREATOR_PROGRAM_ENABLED | off | Turned on in phase 4 |
+| CREATOR_PROGRAM_ENABLED | off | Minimum creator pilot in phase 2e; owner-authorized activation after section 13 gates |
 | DINE_IN_ENABLED | off | Pickup only at launch |
 | CHECKOUT_MODE | hosted | Embedded is a later phase |
 | PAYMENT_METHODS | cards and wallets | Only methods that complete at once |
@@ -42,11 +44,11 @@ Launch settings. Every value is a named setting, never a literal in code.
 | OFFLINE_ENTRY_HOURS | 24 | Time to enter offline pickups |
 | HELLODROP_COMMISSION_PCT | 15 | Applied to eligible sales |
 | PROCESSING_PAID_BY | hellodrop | Out of commission |
-| CREATOR_FEE_CENTS | 150 | Pilot rate, per claim, paid when used |
+| CREATOR_FEE_NEW_CENTS | 150 | Pilot rate; eligible new customer, payable on use |
+| CREATOR_FEE_RETURNING_CENTS | 75 | Pilot rate; eligible fresh referral of a returning customer, payable on use |
 | CREATOR_FEE_SOURCE | commission |  |
-| CREATOR_PAYS_RETURNING | on | Reported separately |
-| ATTRIBUTION_DAYS | 7 |  |
-| ATTRIBUTION_PROTECT_HOURS | 24 |  |
+| CREATOR_PAYS_RETURNING | on | Fresh qualifying referral only; report separately |
+| ATTRIBUTION_HOURS | 24 | Most recent qualifying creator click; ends on first accepted paid purchase |
 | CREATORS_PER_10_UNITS | 1 | Minimum 1 per drop |
 | TRUSTED_TIER_ENABLED | off | Every video approved by hand |
 | PASS_TRANSFER_ENABLED | off |  |
@@ -61,14 +63,15 @@ Launch settings. Every value is a named setting, never a literal in code.
 | PRICE_JUMP_CONFIRM_PCT | 20 |  |
 | CLAIMS_PAUSED | off | Emergency stop, section 13 |
 
-Build order. Each phase ships alone.
+Build order. Each slice is separately reviewed and ships incrementally with feature flags off until its gate. Foundation F1b/F2 precedes database-backed Studio and commerce; creator attribution is designed into P2a holds, not bolted on later.
 
 | Phase | Delivers | Sections |
 |---|---|---|
 | 1 | Drop experience: video, swipe, food menu, two-drop switch, details, permanent links | 3, 4, 5, 12 |
-| 2 | Commerce: holds, hosted checkout, pass, redemption, reconciliation, settlement | 6, 7, 12, 13 |
+| 2 | Commerce: holds including attribution fields, hosted checkout, pass, redemption, reconciliation, settlement | 6, 7, 10, 12, 13 |
+| 2e | Launch-critical creators: approved onboarding, tagging, links, video review, attribution, basic reporting and manual payouts | 9, 10, 11 |
 | 3 | DropList: verified consent, restaurant follows, notifications, feedback | 8 |
-| 4 | Creators: links, attribution, reporting, manual payouts | 9, 10, 11 |
+| 4 | Advanced creator directory/analytics, sell-out sharing cards, automated creator workflows | 9, 11 |
 | Later | Section 15 | 15 |
 
 What customers can see in each phase. No control is ever shown that does nothing.
@@ -81,7 +84,7 @@ What customers can see in each phase. No control is ever shown that does nothing
 | My passes, "Text us" | LIVE_PAYMENTS is not off | Hidden |
 | "Shared by", creator routes, the creator link in the about sheet | CREATOR_PROGRAM_ENABLED is on | Hidden. Creator routes redirect to the plain link and start no credit |
 
-S-4. Phase 1 alone is not announced to the public. Public launch needs phase 2 and every gate in section 13.
+S-4. Phase 1 alone is not announced to the public. Public launch needs phase 2 and minimum creator phase 2e (the creator program must be separately accepted and enabled), and every gate in section 13. DropList and automated creator payouts may follow, with honest disabled states. The staging pilot can exercise real test checkout and simulated pass delivery; production SMS, verified sign-in, real payments, publishing and payouts retain their existing gates.
 
 S-5. Messages that depend on a later phase are not sent: no feedback, reminder or marketing text goes out while its feature is off.
 
@@ -120,7 +123,7 @@ Every route renders the same feed. The route decides which restaurants are in it
 | L-3 | /{area}/{restaurant}/{drop} | That area | That drop | No |
 | L-4 | /@{handle}/{drop} | The drop's area | That drop, creator's video | Yes |
 | L-5 | /@{handle} | The creator's tagged drops | By order rule | Yes |
-| L-6 | /{area}/creators | Directory | n/a | No |
+| L-6 | /{area}/creators | Advanced phase 4 directory; unavailable until accepted | n/a | No |
 | L-7 | /creator | Creator dashboard | n/a | n/a |
 
 L-8. With no area in the address: the customer's last area, else the default area. No location prompt on first load. The about sheet has "Change area" (section 5).
@@ -132,6 +135,8 @@ L-10. A drop link has no date or run id and always shows the drop's current run 
 L-11. Swiping updates the address without adding history. After arriving on a creator link, a drop that creator tagged shows /@{handle}/{drop} and any other drop shows its plain address. Credit continues either way.
 
 L-12. L-4 for a drop the creator has not tagged, or for a creator who is not active, redirects to L-3 and starts no credit.
+
+For L-11, continuing credit means only the existing eligible referral under section 10: navigation, filter, cuisine or city changes do not start or refresh it. Credit is limited to approved metro scope.
 
 L-13. A retired drop redirects to the restaurant's current drop, else to the area. An unknown handle redirects to /. No old link ever shows an error.
 
@@ -147,7 +152,7 @@ Names are logical. Map them to existing tables first (S-1). Every table has id, 
 
 | Table | Fields | Rules |
 |---|---|---|
-| areas | slug, name, time_zone, is_default |  |
+| areas | slug, name, time_zone, is_default, metro_id | Cities/subareas belong to a stable metro; city selection is not an attribution boundary |
 | cuisines | slug, label (12 characters at most) | Fixed list managed by admin. No free text |
 | restaurants | area_id, cuisine_id, slug, name, address, lat, lng, status (draft, active, paused), contact_phone, payout_account_ref, terms_accepted_at | Slug unique in area |
 | drops | restaurant_id, slug, dish_key, status (draft, active, retired), redirect_drop_id | Permanent. Slug unique everywhere |
@@ -160,9 +165,11 @@ Names are logical. Map them to existing tables first (S-1). Every table has id, 
 | feedback | claim_id (unique), score (1, 2, 3), note |  |
 | incidents | claim_id, restaurant_id, kind, owner, status (open, resolved), resolution |  |
 | creators | handle, display_name, phone, area_id, social handles, avatar_url, status (pending, active, suspended), tier, payout_account_ref |  |
+| creator_metros | creator_id, metro_id, approved_by, approved_at, status | Unique creator/metro; founder-approved eligibility; no automatic cross-market permission |
 | creator_drops | creator_id, drop_id, video_url, poster_url, video_status (none, pending, approved, rejected), confirm_needed, status (active, removed) | Unique pair. This is the tag |
-| visits | visitor_id, creator_id, landed_drop_id, customer_id, browser_type | Written by the server only |
-| creator_earnings | claim_id (unique), creator_id, restaurant_id, amount_cents, is_new_customer, status, payout_id, void_reason |  |
+| visits | visitor_id, creator_id, landed_drop_id, customer_id, browser_type, qualified_at, expires_at, source, qualification_id, approved_metro_scope_snapshot | Written by the server only; raw opens distinguishable from qualified referrals; no duplicate qualification on refresh |
+| referral_reservations | visit_id, claim_id, state (reserved, consumed, released), consumed_at | One live reservation/consumption per qualified visit; transactionally serialized with the relevant visitor or verified customer and claim |
+| creator_earnings | claim_id (unique), creator_id, restaurant_id, customer_id, run_id, amount_cents, is_new_customer, status, payout_id, void_reason, rate_policy_id | One potentially payable earning per customer/run across creators; duplicate attempts are audited, not a second payable earning |
 | earning_adjustments | creator_id, amount_cents, note, payout_id | Corrections and clawbacks |
 | creator_payouts | creator_id, period, amount_cents, status (created, sending, sent, failed), transfer_ref | Unique per creator and period |
 | settlements | run_id (unique), gross, refunds, chargebacks, commission, processing, creator_fees, net, status (pending, sending, completed, failed), transfer_ref |  |
@@ -194,7 +201,7 @@ Fields added for safety
 
 drop_runs also has approved_at and approved_by. A run without approved_at is a draft: it is never shown and never opens, whatever the clock says (R-20).
 
-claims also has browser_id, the browser that took the hold, and provider_completed_at.
+claims also has browser_id, the browser that took the hold, provider_completed_at, and immutable creator rate-policy snapshot (both fee rates and approved metro) when applicable. Database uniqueness/locking must prevent duplicate payable earnings per customer/run and duplicate new-customer premium across runs. A normalized but unverified number may be used for deduplication/review, never to grant identity, merge browsing histories or reveal purchases.
 
 browser_sessions: browser_id, customer_id, signed_in_at, expires_at. A row exists only after a text code was entered in that browser (X-25).
 
@@ -365,7 +372,7 @@ Limits
 
 C-7. A phone number may hold or own at most the run's max_units_per_phone units in that run, counting paid claims and active holds on every device. This is checked in the same transaction that takes the hold, with the run row locked.
 
-C-8. Taking a hold is one transaction: lock the run, check it is live and not paused, check C-7, check units are free, add to held_units, create the claim as held with hold_expires_at and its attribution (section 10).
+C-8. Taking a hold is one transaction: lock the run, check it is live and not paused, check C-7, check units are free, add to held_units, create the claim as held with hold_expires_at and its attribution (section 10). Atomically reserve an eligible referral and snapshot applicable fee policy only once; a competing checkout cannot reserve the same referral. This must not block a legitimate unattributed checkout.
 
 C-9. A phone number with an active hold on a run cannot start a second one. A second tap in the same browser resumes that browser's own session. A different browser is never shown or given that session. It sees "A checkout is already open for this number. Finish it there, or try again in {m} minutes."
 
@@ -395,7 +402,7 @@ C-11. When a hold's time ends, HelloDrop does not release the units. It asks the
 
 C-12. Because of C-11, two customers can never both be sold the last unit. A customer whose payment completed is always honoured, and the next customer sees "All being claimed" until the first one is resolved.
 
-C-13. Fulfilment never depends on the customer's browser. The pass, the texts, the counters and the earning are all produced from the provider's payment notice, and from a direct status check every minute for any held claim older than 2 minutes. The return page only displays what the server already knows.
+C-13. Fulfilment never depends on the customer's browser. The pass, the texts, the counters and the earning are all produced from the provider's payment notice, and from a direct status check every minute for any held claim older than 2 minutes. The first accepted paid transition consumes the claim's reserved referral and commits the earning decision atomically and idempotently under sections 10–11. The return page only displays what the server already knows.
 
 C-14. Payment notices are verified by signature and handled idempotently by session id. Whether a payment was in time is judged by the provider's completion time, never by arrival time.
 
@@ -581,7 +588,7 @@ M-24. Wording never promises early access. Sold-out copy reads "Be the first to 
 
 ## 9. Creators and sharing
 
-The whole creator program sits behind CREATOR_PROGRAM_ENABLED. Its public name is a setting, CREATOR_PROGRAM_NAME.
+The whole creator program sits behind CREATOR_PROGRAM_ENABLED. Its public name is a setting, CREATOR_PROGRAM_NAME. Phase 2e launches with the founder personally onboarding two or three approved local creators. The minimum interface supports verified accounts, eligibility and tagging, share links, content approval, scoped basic counts/earnings, and manual payout reconciliation. The advanced public directory, sell-out cards and automated workflows can follow; no inert controls are shown. Gravity owns creator demand acquisition and content learning; Hunter owns restaurant and dish curation.
 
 Example used in the tests. Three creators, four drops.
 
@@ -594,15 +601,15 @@ Example used in the tests. Three creators, four drops.
 
 Account
 
-K-1. Sign-up: mobile number verified by text code, handle, display name, a social handle, area, and a declaration that they do not own or work at a HelloDrop restaurant.
+K-1. Sign-up: mobile number verified by text code, handle, display name, a social handle, area, and a declaration that they do not own or work at a HelloDrop restaurant. An admin records approved metro coverage and creator terms before activation; no SMS bypass in production.
 
 K-2. A creator is pending until an admin approves. Pending and suspended creators have no working links and earn nothing. A suspended creator's links redirect to the plain drop link.
 
 Tagging ("Get my link")
 
-K-3. The dashboard lists every active drop in the creator's area. "Get my link" creates the tag. No one maps creators to drops by hand.
+K-3. The dashboard lists active drops in the creator's approved metro(s) and shows their published new/returning reward schedule before tagging. "Get my link" creates the tag. No one maps creators to drops by hand. Studio can approve creator access and the invitation/slot policy for a run without forging the creator's referral or tag.
 
-K-4. A drop accepts at most ceil(quantity / 10) * CREATORS_PER_10_UNITS active tags, minimum 1, based on its current or next run. When full: "Full for this run".
+K-4. A drop accepts at most ceil(quantity / 10) * CREATORS_PER_10_UNITS active tags, minimum 1, based on its current or next run. When full: "Full for this run". For small pilot runs, prefer one primary creator; add another within the cap when capacity or observed demand warrants it. Rotate opportunities, provide restaurant-approved tastings and early access, communicate realistic earning potential; no guaranteed sell-out or flat content fees without a separately approved budget.
 
 K-5. Tags carry over to every run. If a smaller batch lowers the cap, existing tags stay and no new ones are taken.
 
@@ -610,11 +617,11 @@ K-6. A creator can remove a tag. The link then redirects to the plain drop link.
 
 Video
 
-K-7. One video per tagged drop: vertical, 6 to 10 seconds, 30 MB at most. The server makes a version of about 1 MB and a poster.
+K-7. One website video per tagged drop: vertical, 6 to 10 seconds, 30 MB at most. The server makes a version of about 1 MB and a poster. Separately, Gravity supports a 10 to 20 second vertical social acquisition Reel, adapted to the creator's personality and local audience, with authentic product/portion, location and a clear tracked-link call to action; use the sharing kit and approved media reference, not a new website face layout.
 
-K-8. Guidelines shown at upload: one dish, filmed at the restaurant, no text or logos in the video, no spoken or written price.
+K-8. Guidelines for the website loop: one dish, filmed at the restaurant, no text or logos in the video, no spoken or written price. Social content is distinct: authentic tasting/food footage and truthful description, real availability only, creator voice allowed, paid/comped relationships clearly disclosed in the video and near the link as confirmed under section 13. No fake reviews or misleading claims.
 
-K-9. Every video is approved by an admin before it shows. A rejection carries a one-line reason.
+K-9. Every submitted website video and social acquisition asset is approved by an admin before authorized sharing/display, with the exact asset version and terms logged. A rejection carries a one-line reason. No mandatory positive review as a condition of food tasting or compensation.
 
 K-10. When a new run changes the price by more than PRICE_JUMP_CONFIRM_PCT, or changes the format, contents, portion or packaging, each creator video for that drop returns to pending and the tag is marked for the creator to confirm. Until then the restaurant's video plays and the link keeps earning. Each tagged creator is texted what changed when a new run is scheduled.
 
@@ -624,7 +631,7 @@ K-11. A creator page (L-5) is the standard feed limited to that creator's tagged
 
 K-12. The details sheet lists "Shared by" (D-38). Creator names never appear on the face of a drop.
 
-K-13. The area directory (L-6) lists active creators with avatar, handle, social link and number of tagged drops.
+K-13. Advanced phase 4: the area directory (L-6) lists active creators with avatar, handle, social link and number of tagged drops; until actually built and accepted, the directory and controls leading to it stay unavailable.
 
 Sharing kit, per tagged drop
 
@@ -644,11 +651,11 @@ K-19. Record the browser type on each visit so claim rates can be compared.
 
 Dashboard
 
-K-20. Per drop and in total: link opens, claims, passes used, new customers, earnings by state. Figures are counts and sums, refreshed within 5 minutes.
+K-20. Phase 2e basic creator report, per drop and total: qualified link opens, claims, redeemed passes, first-time and returning customers, earnings by state and weekly reconciled payout history. Figures are scoped counts/sums refreshed within 5 minutes. Gravity records post/asset and channel identifiers where supplied, click-to-hold timing, purchase and redemption counts for improvement; no private customer identities are exposed.
 
-K-21. After a run sells out, a shareable card: "{Drop} sold out in {duration}. {n} claims from your link."
+K-21. Advanced phase 4: after a run sells out, a shareable card: "{Drop} sold out in {duration}. {n} claims from your link." Do not promise the card before it is built.
 
-K-22. Help text states the one known gap: a follower who changes browser before giving a phone number cannot be credited.
+K-22. Help text states the known gap: switching to another browser or device before verified sign-in may lose credit. Entering a number or paying with a wallet never links browsers; genuine direct returns before a purchase can retain an eligible same-browser referral.
 
 ## 10. Attribution
 
@@ -656,15 +663,15 @@ One question is answered once, when a hold is taken: which creator, if any, brou
 
 The rule
 
-A-1. A creator is credited for any claim, on any drop in any area, made by a customer they brought, within ATTRIBUTION_DAYS of the visit.
+A-1. A creator may be credited for a qualified claim on any drop in a creator-approved metro, independent of the originally promoted city, restaurant or cuisine, during the half-open window [qualified_at, qualified_at + ATTRIBUTION_HOURS). At exactly 24 hours the referral is expired. A different metro is eligible only if approved for the creator at click and hold; no unapproved cross-market commission or automatic authority.
 
-A-2. The first creator to bring a customer is protected for ATTRIBUTION_PROTECT_HOURS. After that, the most recent creator visit wins.
+A-2. At hold time the most recent qualified creator referral on the trusted visitor/verified-customer timeline is the only candidate. A genuine later click on another eligible creator replaces the older credit; no first-click protection, stacking, or older-visit fallback after the latest referral is consumed, reserved, expired or geographically ineligible. Break timestamp ties by deterministic server-issued ordering.
 
-A-3. Reopening the same creator's link does not extend their protection.
+A-3. Only a new deliberate external creator-link arrival may qualify for a fresh session. In-app swipes, filter/city changes, canonical URL updates, referrer rewrites, page reloads, prefetch/link preview bots, opening a pass, repeated delivery and direct returns never create or extend a qualifying referral. Repeated or ambiguous arrivals cannot rearm a consumed referral unless a distinct genuine navigation is established; otherwise fail closed for commission, not shopping.
 
 Recording visits
 
-A-4. Opening L-4 or L-5 for an active creator writes a visits row on the server and sets two first-party, HTTP-only, Secure, SameSite=Lax cookies from the server response: a long-lived visitor id, and a reference to the visit.
+A-4. A server-validated deliberate arrival through L-4 or L-5 for an active approved creator writes a qualified visit and sets two first-party, HTTP-only, Secure, SameSite=Lax cookies from the server response: long-lived visitor id and reference to the visit. A server-issued, short-lived navigation qualification is idempotent and records approved metro scope at qualification; raw opens and bots can be counted separately, never credited. The public link itself remains permanent.
 
 A-5. The visit reference is also kept in page state and sent with the hold request, as a backup when cookies are blocked. It counts only if a matching server-written visit exists for that visitor.
 
@@ -672,9 +679,9 @@ A-6. A browser's visits are linked to a customer only when that browser is signe
 
 Deciding
 
-A-7. At hold time the server gathers every visit within the window for this visitor id, plus every visit linked to this customer under A-6, on any device, when the current browser is itself signed in. It orders them by time and applies A-2 to that single timeline.
+A-7. At hold time the server selects the latest qualified visit for this visitor id plus visits linked under A-6 only when this browser is signed in. Validate active creator, tag on the original link, approved metro, expiry, unused state and trusted visitor/verified customer; reserve the chosen visit with the hold in a locked transaction. If no eligible unreserved referral, still permit checkout without credit. No hold may borrow a different visit or relink identity.
 
-A-8. The result is written to the claim as attributed_creator_id, visit_id and attribution_source in the hold transaction, and copied to the payment session's metadata. These fields are write-once.
+A-8. The result is written to the claim as attributed_creator_id, visit_id and attribution_source in the hold transaction, and copied to the payment session's metadata. These fields and the fee-policy snapshot are write-once. A provider-confirmed accepted paid claim consumes its reservation once (even if refunded later); a retry resumes the same claim. A hold released only after provider-confirmed terminal nonpayment releases the reservation if still latest and unexpired, without extending it. Late/ambiguous events reconcile under C-11–C-14; never double consume or reopen a paid referral.
 
 A-9. Typing a phone number never links devices, whether or not that number is confirmed. A creator who enters other people's numbers in their own browser gains nothing.
 
@@ -686,9 +693,9 @@ A-11. A claim by the creator's own phone number is recorded, and its earning is 
 
 A-12. A pending or suspended creator is never credited.
 
-A-13. Each earning records whether the customer was new (their first paid claim on HelloDrop).
+A-13. Each earning records the customer's first accepted paid claim on HelloDrop versus returning status, determined once on the locked accepted-payment ledger across runs, never per restaurant or city. Reserve the one new-customer premium entitlement atomically. Unverified/ambiguous identity or competing first payments must be held for review; assert identity only with X-25 verification or documented reliable evidence approved by the founder, never solely a typed number. No duplicate acquisition bonus; if the first accepted payment is refunded, the premium is not automatically recreated.
 
-A-14. An earning is held for review when: the claim came within 10 minutes of a different creator's visit; over 30% of that creator's claims in 30 days were refunded or unused; or several claims share one payment card.
+A-14. An earning is held for review when: the claim came within 10 minutes of a different creator's visit; over 30% of that creator's claims in 30 days were refunded or unused; several claims share one payment card; identity/new-customer classification is ambiguous; or suspicious referral/repeated customer-run activity occurs. Clear or void with recorded evidence and authorized actor; no payout until both redemption and review clearance. Neither a pending hold nor review changes the purchase/pass state.
 
 ## 11. Creator earnings and payouts
 
@@ -701,11 +708,11 @@ A-14. An earning is held for review when: the claim came within 10 minutes of a 
 | Payout confirmed sent | paid |
 | Refund, cancellation, self-claim, unused pass, chargeback, or creator suspended before payout | void |
 
-E-1. One earning per claim, whatever the quantity. The amount is CREATOR_FEE_CENTS at the time of the claim and does not change later.
+E-1. At most one potentially payable earning per customer and run across all creators, whatever the claim quantity or split claims. First valid paid eligible claim wins under a uniqueness constraint and lock; if duplicate, audit and pay no additional commission; when a first earning is void it is not recreated. Both rate amounts are snapshotted at hold, and exactly one amount (CREATOR_FEE_NEW_CENTS for a verified first accepted paid claim, CREATOR_FEE_RETURNING_CENTS for a fresh referred repeat buyer) is selected at accepted payment. The amount never changes later; ambiguous acquisition premium is held until verified or voided; any later adjustment is a separate ledger entry. No commission for organic returns without a new eligible referral.
 
-E-2. The fee comes out of HelloDrop's commission. The customer's price and the restaurant's payout are unaffected.
+E-2. The fee comes out of HelloDrop's commission. The customer's price and the restaurant's payout are unaffected. Preannounce rates and eligibility for each promotion before tagging; a changed rate must not retroactively reduce an existing commitment or earning. Apply the R-2 contribution check to both rates, including worst-case acquisition mix and processing; if negative, require recorded founder override/budget rather than silently lowering earned fees.
 
-E-3. An earning is unique by claim. A void earning is never reopened. A correction or clawback is a row in earning_adjustments.
+E-3. An earning is unique by claim and the customer/run dedup constraint in E-1; a void earning is never reopened. A correction or clawback is a row in earning_adjustments.
 
 E-4. A pending earning whose pass is unused 24 hours after the use window ends becomes void.
 
@@ -717,9 +724,9 @@ E-7. A payout in sending is reconciled against the provider before any retry. If
 
 E-8. A refund or chargeback after an earning was paid creates a negative adjustment, taken from the creator's next payout.
 
-E-9. At launch payouts are manual: an admin screen lists payable totals per creator, with "Mark paid" recording a transfer reference. E-5 to E-8 apply to the manual path as well.
+E-9. At launch payouts are manual on a documented weekly reconciliation cadence: an admin screen lists payable totals per creator and period, with "Mark paid" recording a verified transfer reference and authorized actor. A pending, held, used-but-unreconciled, duplicate, void or already-paid amount is never sent again. E-5 to E-8 apply to the manual path; the system cannot initiate a transfer without distinct owner authorization.
 
-E-10. The fee is described to creators as a pilot rate. Review it after 10 runs using new customers per dollar paid and their 30-day repeat rate.
+E-10. The fee is disclosed as a pilot rate. Review after 10 to 20 runs using new customers per dollar paid, creator-driven redemptions, contribution per claim, 30-day repeat rate, sell-through and creator earning potential. Keep lawful, server-recorded click-to-hold/payment timing and report counterfactual 1h, 6h, 12h, 24h, 72h and 7d windows without adjusting historic earnings. Record matched campaign comparisons where practical; click attribution alone does not establish incremental sales. Do not promise measured results before the pilot.
 
 ## 12. Restaurants: template, runs, repeats and settlement
 
@@ -742,7 +749,7 @@ The template. Every drop uses the same fields. A restaurant cannot change layout
 
 R-1. A run is approved by an admin before it can open. Approval covers the video, the copy, taste, portion, value for the price, the kitchen's capacity for the batch, and the restaurant's record. It records who and when.
 
-R-2. The approval screen shows projected contribution per claim: commission, minus processing, minus the creator fee. A negative figure needs an override with a note.
+R-2. The approval screen shows projected contribution per claim: commission, minus processing, minus both published creator fee alternatives (new and returning), with the worst case visible. A negative figure needs a recorded founder override with a note and budget; restaurant and customer economics remain unchanged.
 
 R-3. Validation messages name the field and the rule.
 
@@ -842,7 +849,7 @@ Launch gates. Live payments stay off until every gate is checked by the owner.
 
 ☐ Payment and SMS notices are verified by signature in both environments
 
-☐ All tests in section 16 for phases 1 and 2 pass on staging
+☐ All tests in section 16 for phases 1 and 2 (including minimum creator phase 2e) pass on staging; exact deployment evidence for attribution, metro switches, consent/identity, pass redemption and manual reconciliation. Advanced phase 4 features remain gated.
 
 ☐ The oversell test (T-20) and the cancellation test (T-27) pass with 50 concurrent customers
 
@@ -867,6 +874,8 @@ Launch gates. Live payments stay off until every gate is checked by the owner.
 ☐ A support number is staffed for every pickup window
 
 ☐ Before the creator program is turned on: creator disclosure wording is confirmed, and tax handling of creator payments is decided
+
+☐ Launch creator pilot: 2–3 approved local creators, approved footage and creator agreements, published margin-checked pilot rates, real-phone link-to-redemption evidence and a reconciled manual payout rehearsal; independent review and founder activation. No live activation follows simply from staging success.
 
 ## 14. Non-functional requirements
 
@@ -950,7 +959,7 @@ F-19. Not planned at all: a native app, an interface for AI agents, an activity 
 
 ## 16. Acceptance tests
 
-These replace all earlier tests. Seed data: the creator example in section 9, a 7-day window, 24-hour protection, a fee of 150 cents, and max_units_per_phone of 4 unless stated.
+These replace all earlier tests. Seed data: the creator example in section 9, a 24-hour window with last qualified click and first paid purchase consumption, fee rates of 150 cents new / 75 cents returning, approved DFW coverage unless stated, and max_units_per_phone of 4 unless stated.
 
 Phase 1: drop experience
 
@@ -1100,19 +1109,19 @@ T-87. Given a browser that is not signed in, when the heart is tapped to remove 
 
 T-88. Given DropList is on and a customer changes area, then existing entries are unchanged and the optional tick for the new area is offered.
 
-Phase 4: creators
+Phase 2e: launch creators (advanced phase 4 items are separately gated)
 
-T-52. Given /@marco/taco-family-box opens, then the taco drop is first, marco's approved video plays and a visit is recorded.
+T-52. Given a deliberate user arrival through /@marco/taco-family-box, the taco drop is first, marco's approved video plays and one qualified visit is recorded; a prefetch or reload does not qualify or extend it.
 
-T-53. Given that visit, when the follower swipes to Two Pies + Knots, then the address is the plain one, and a claim there is credited to marco.
+T-53. Given that visit, when the follower swipes to Two Pies + Knots in the same approved metro, the address is the plain one and an otherwise eligible claim there is credited to marco.
 
 T-54. Given dev has not tagged Thali for Two, then /@dev/thali-for-two redirects to the plain link and starts no credit.
 
-T-55. Given marco's link opened 2 hours ago and then dev's, then a claim is credited to marco. Given 30 hours ago, then to dev.
+T-55. Given marco's qualifying click 2 hours ago followed by dev's qualifying click, the latest dev visit is credited, not marco. Given dev's visit is reserved, consumed or expired, no older visit is used as fallback.
 
-T-56. Given marco's link opened 4 days ago and a direct visit today, then marco is credited. Given 8 days ago, then no one is.
+T-56. Given marco's qualified visit 23h 59m ago and a direct return before any paid order, it is credited; at exactly 24h and after 4 days it is not. Refresh/navigation does not extend the window.
 
-T-57. Given marco's link on a phone on Monday, priya's on a laptop on Wednesday, and a claim on the phone on Thursday: when both browsers are signed in with a text code, then priya is credited. When the laptop was never signed in, then marco is.
+T-57. Given marco's qualifying click on a phone 3 hours ago, priya's on a laptop 1 hour ago, and a claim on the phone now: when both browsers are signed in with a text code, priya is credited. When the laptop was never signed in, marco is credited from the phone's own visit.
 
 T-58. Given marco claims through his own link with his own number, then the earning is void as self_claim.
 
@@ -1124,7 +1133,7 @@ T-61. Given a run of 15 units, then the drop accepts 2 tags and a third creator 
 
 T-62. Given a creator uploads a video, then it is not shown until approved. Given a new run priced 25% higher, then the video returns to pending, the link still credits the creator, and the restaurant's video plays.
 
-T-63. Given an attributed paid claim, then a pending earning of 150 cents exists; when the pass is used, payable; when added to a payout, in_payout; when confirmed, paid. Given the pass is never used, then void.
+T-63. Given an eligible first accepted paid claim by a verified new buyer, a pending earning of 150 cents exists; given a fresh referral of a verified returning buyer on another run, 75 cents exists. On use and reconciliation and no unresolved holds, payable; when added to payout, in_payout; when confirmed, paid. If the pass is never used, then void. Unverified new classification is held, not paid automatically.
 
 T-64. Given an earning in a payout that is sending, when the payout job runs again, then it is in no second payout. Given a transfer succeeded before a crash, then the creator is paid once.
 
@@ -1143,6 +1152,20 @@ T-90. Given two live drops in one area, then their sharing keywords differ.
 T-91. Given a payout that failed with no money moved, then its earnings return to payable only after reconciliation, and the next payout pays them once.
 
 T-92. Given a new run is scheduled for a tagged drop, then each tagged creator receives one text saying what changed.
+
+T-106. Given a Frisco creator qualified visit, switching to Prosper, McKinney, a different cuisine and an untagged drop within approved DFW preserves credit without resetting the clock. Switching to Austin does not permit commission unless Austin was approved at click and hold; purchasing remains available. No older fallback.
+
+T-107. Given a qualified visit, a terminal nonpaid hold permits reuse only while latest and unexpired. A retry reuses its claim. Two concurrent holds cannot reserve the same visit, and payment notice retries consume it once; after first accepted paid purchase the direct second purchase has no commission, even if the first is refunded. A separately qualified fresh referral on a different run may earn.
+
+T-108. Given multiple simultaneous/split claims by a customer on one run via different creators, including multiple quantities, the immutable first eligible payment earns once. Across runs a new customer acquisition premium can be selected only once; uncertain identity, self-referrals and duplicate activity are held/voided under A-11–A-14 and never gain another buyer's history.
+
+T-109. Given a low-price run with negative projected contribution under the new-customer rate, launch approval requires the founder's recorded override. Published fee policy is visible before creator tagging; changes do not alter a reserved/paid claim or prior earning. Customer total and restaurant payout unchanged.
+
+T-110. Given two or three approved creators on the pilot, a 10 to 20 second social clip with approved truthful food/portion and disclosure can be shared with the tracked link; its separate website loop remains 6 to 10 seconds and is approved. Pending creators earn nothing; pending assets are not shown and an existing approved link can use restaurant fallback media under K-10. Advanced controls remain hidden and both publication approvals and live-payment gates hold.
+
+T-111. Given redeemed, pending, unused, refunded, held, already-paid and void earnings, the weekly manual payout statement contains only eligible reconciled payable amounts once, records authorized transfer evidence, and cannot resend on retry; subsequent clawbacks are negative adjustments, not overwritten history.
+
+T-112. Given recorded eligible and expired visits, Gravity reports click-to-hold timing and shadow windows from 1h to 7d separately, first-time vs repeat, redeemed and 30-day repeat outcomes; only the 24h paid policy determines the actual ledger. No retroactive payouts, private customer data or claims of incrementality from clicks alone.
 
 Later phases. These apply when the feature in section 15 is built.
 
@@ -1171,8 +1194,8 @@ None of these blocks phase 1. Each has a working value in section 1, so the buil
 | Units per phone | Up to 4, with 1 available per run | Phase 2 |
 | Who pays card processing | HelloDrop, from commission | First restaurant agreement |
 | Chargebacks | Absorbed by HelloDrop in the pilot | First restaurant agreement |
-| Creator fee | $1.50 per used claim | Phase 4 |
-| Pay creators for returning customers | Yes, reported separately | Phase 4 |
+| Creator fee | $1.50 new / $0.75 returning per eligible redeemed customer/run; margin-checked pilot | Phase 2e |
+| Pay creators for returning customers | Yes, fresh qualifying click only; organic repeat excluded | Phase 2e |
 | Dine-in passes | Off | After the pickup pilot |
 | One restaurant per cuisine | On until filter mode ships | When an area nears 7 restaurants |
 | Legal: tax, prepaid pass expiry, refund wording, SMS consent, creator disclosure | Open | Live payments (section 13 gates) |

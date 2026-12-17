@@ -19,6 +19,8 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 - LIVE_PAYMENTS=off until v9 §13 gates. Do not set the legacy payment
   URL in production until F1a merges.
 
+- **Creator-first amendment #342** — founder directed 24-hour last qualifying referral, one paid purchase per referral, approved metro coverage, $1.50 new / $0.75 returning conditional on redemption and margin review, and minimal creator flow before public launch. Codex builds the spec publication slice; Claude independent review; no merge without owner approval. #314 remains separate and must be preserved. Creator minimum phase 2e follows F1b/F2 (#296), commerce #319–#322, and precedes public activation. #324 must be scoped to minimum creator delivery after #342 review; advanced features and #323 DropList remain separately gated. No database, real payment, SMS or deployment authorization in this issue.
+
 ## What's done
 
 - F1a #303 and the Phase 1 fixture face, sheets and navigation (#304, #307, #308) reached main a369b0d. Independent follow-ups #314, #316 and #318 were open at this inventory check.
