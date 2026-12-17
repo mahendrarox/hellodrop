@@ -155,14 +155,16 @@ export function DishFeed({rows,initial,settings,now}:{rows:Choice[];initial:Sele
               onClick={()=>choose({id:r.entry.drop.id})}>
               <img alt="" draggable={false} src={r.entry.run.poster_url}/>{label}</button>)}
           </div>}
-          <div className="dish-info" aria-live="polite" aria-atomic="true">
+          {/* Extend the View details target to the copy without adding a second tab stop.
+              The stage suppresses clicks from completed drags before they reach here. */}
+          <div className="dish-info" aria-live="polite" aria-atomic="true" onClick={()=>open("details")}>
             <div>⌖ {slide.restaurant.name} · {slide.area.name}</div>
             <h1>{run.name}</h1>
             <div>{active.contents} · Serves {active.servings}</div>
             <div className="dish-window"><span>Pickup {quietWhen(run,now,slide.area.time_zone)}</span><span>{face.fact}</span></div>
           </div>
           <button disabled className="dish-action">{face.action} · {face.price}</button>
-          <button className="dish-details" ref={details} onClick={e=>open("details",e.currentTarget)}>View details <span aria-hidden="true">⌃</span></button>
+          <button className="dish-details" ref={details} aria-haspopup="dialog" onClick={e=>open("details",e.currentTarget)}>View details <span aria-hidden="true">⌃</span></button>
         </div>
       </div>
       {(panel==="details"||panel==="about")&&<FeedSheet kind={panel} onClose={close} onChange={()=>setPanel("area")}

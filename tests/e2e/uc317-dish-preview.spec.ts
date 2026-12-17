@@ -95,3 +95,32 @@ test("[#317 RD-02] T-102 rapid choices settle on the right poster if both video 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button",{name:"Play video"})).toBeVisible();
 });
+
+test("[#317 RD-03] D-30 D-53 T-104 taps on offer text open details but horizontal and short drags do not",async({page},testInfo)=>{
+  await open(page);
+  const info=page.locator(".dish-info");
+  const dialog=page.getByRole("dialog",{name:"Drop details"});
+  const button=page.getByRole("button",{name:"View details"});
+  for(const target of [info.getByRole("heading"),info.getByText(/Family tray/),info.getByText(/Pickup/)]) {
+    if(testInfo.project.use.hasTouch) await target.tap();
+    else await target.click();
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText("Chicken Biryani");
+    await expect.poll(()=>page.locator("video").evaluate((v:HTMLVideoElement)=>v.paused)).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(button).toBeFocused();
+    await expect(page.getByRole("button",{name:"Pause video"})).toBeVisible();
+  }
+  const b=(await info.boundingBox())!;
+  const x=b.x+b.width/2,y=b.y+b.height/2;
+  for(const [dx,dy,title] of [[0,-30,"Chicken Biryani"],[-80,0,"Goat Dum Biryani"]] as const){
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(x+dx,y+dy,{steps:8});
+    await page.mouse.up();
+    await expect(page.locator("h1")).toHaveText(title);
+    await expect(dialog).toHaveCount(0);
+  }
+  await info.getByRole("heading").click();
+  await expect(dialog).toContainText("Goat Dum Biryani");
+});
