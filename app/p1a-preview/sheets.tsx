@@ -4,6 +4,7 @@ import {useEffect,useRef,useState,type KeyboardEvent,type ReactNode,type TouchEv
 import {LogoLockup} from "../logo-lockup";
 import {presentFace,type FaceCustomer,type FaceSettings} from "../../lib/feed/face";
 import {HOW_DROPS_WORK,shareCurrent,sheetFacts,sheetSwipe} from "../../lib/feed/sheets";
+import {previewSummary} from "../../lib/feed/preview-food";
 import {dropPath} from "../../lib/feed/navigation";
 import {fixtureTables} from "../../lib/feed/fixtures";
 import type {Area,RestaurantSlide,SlideDrop} from "../../lib/feed/model";
@@ -61,6 +62,13 @@ function Details({slide,entry,now,settings,customer}:{slide:RestaurantSlide;entr
     <section data-testid="p1b-includes"><h3>What you get</h3><ul>{entry.run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul></section>
     <section data-testid="p1b-allergens"><h3>Contains</h3><ul>{entry.run.allergens.map(s=><li key={s}>{s}</li>)}</ul><p className="p1b-muted">Ask the restaurant about other allergies</p></section>
     <dl className="p1b-rows" data-testid="p1b-facts">{sheetFacts(slide,entry,now).map(row=><div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
+    {previewSummary(entry.run)&&slide.restaurant.lat!==null&&slide.restaurant.lng!==null&&
+      <div className="drive-preview">
+        <a target="_blank" rel="noopener noreferrer" href={"https://www.google.com/maps/dir/?api=1&travelmode=driving&destination="+slide.restaurant.lat+"%2C"+slide.restaurant.lng}>
+          Preview drive in Google Maps ↗
+        </a>
+        <small>Sample pickup point for testing only</small>
+      </div>}
     <Share title={entry.run.name} path={dropPath(slide,entry)}/>
     {face.plainStatus?<p className="p1b-status" data-testid="p1b-action">{face.action}</p>:<button type="button" className="p1b-action" data-testid="p1b-action" disabled>{face.action}</button>}
   </div>;

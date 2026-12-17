@@ -11,6 +11,15 @@ export async function POST(request:Request){
   const reset=form?.get("mode")==="auto";
   const city=findCity(slug);
   const radius=ranges.find(r=>r===range);
+  // Keep auto-detection active across range changes. No origin coordinates
+  // or inferred ZIP codes are posted to this endpoint.
+  if(form?.get("mode")==="follow"&&radius){
+    const response=new NextResponse(null,{status:204,headers:{"Cache-Control":"no-store"}});
+    const options={httpOnly:true,secure:true,sameSite:"lax",path:"/"} as const;
+    response.cookies.set(AREA_COOKIE,"",{...options,maxAge:0});
+    response.cookies.set(RANGE_COOKIE,radius,{...options,maxAge:31536000});
+    return response;
+  }
   if(!reset&&(!city||(range!==null?!radius:!areaKey(slug))))return new Response(null,{status:400});
   const destination=reset||radius?"/nearby":"/"+city!.slug;
   const response=new NextResponse(null,{status:303,headers:{Location:destination,"Cache-Control":"no-store"}});

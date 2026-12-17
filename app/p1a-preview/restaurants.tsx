@@ -1,4 +1,4 @@
-import {distanceTo,type Place} from "../../lib/feed/locations";
+import {distanceLabel,type Place} from "../../lib/feed/locations";
 import type { CuisineGroup } from "../../lib/feed/cuisines";
 import { presentFace, quietWhen, type FaceSettings, type FaceCustomer } from "../../lib/feed/face";
 import type { RestaurantSlide } from "../../lib/feed/model";
@@ -45,12 +45,13 @@ export function RestaurantSheet({group,place,current,selection,now,settings,cust
         const {run}=selectedEntry(s,selection,now);
         const face=presentFace(run,now,s.area.time_zone,settings,customer);
         const selected=s.restaurant.id===current;
+        const distance=place?distanceLabel(s,place,true):"";
         return <button key={s.restaurant.id} type="button" aria-current={selected} onClick={()=>onPick(s)}>
           <img alt="" src={run.poster_url} loading="lazy"/>
           <span className="restaurant-info">
             <strong>{s.restaurant.name}{selected&&<span aria-hidden="true"> ✓</span>}</strong>
             <span>{run.name}</span>
-            <small>{s.area.name}{place&&Number.isFinite(distanceTo(s,place))?" · ~"+distanceTo(s,place).toFixed(1)+" mi":""} · {quietWhen(run,now,s.area.time_zone)}</small>
+            <small>{s.area.name}{distance?" · "+distance:""} · {quietWhen(run,now,s.area.time_zone)}</small>
           </span>
           <span className="restaurant-offer">
             <strong>{face.price}</strong>

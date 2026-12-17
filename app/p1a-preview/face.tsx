@@ -13,7 +13,7 @@ import "./face.css";
 import "./food.css";
 import {cuisineGroups,mainRestaurants,type CuisineGroup} from "../../lib/feed/cuisines";
 import { LocationButton,LocationSheet } from "./location";
-import { closest,distanceTo,findCity,metroOf,type Place } from "../../lib/feed/locations";
+import { devicePlace,distanceLabel,findCity,metroOf,type Place } from "../../lib/feed/locations";
 import {RestaurantPicker,RestaurantSheet} from "./restaurants";
 
 function SlideMedia({entry,active,next,dimmed,crossfade}:{entry:SlideDrop;active:boolean;next:boolean;dimmed:boolean;crossfade:boolean}) {
@@ -67,7 +67,7 @@ function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDeta
     setOldPoster(old);const timer=window.setTimeout(()=>setOldPoster(null),150);
     return ()=>window.clearTimeout(timer);
   },[entry.run.poster_url]);
-  const distance=place?distanceTo(slide,place):Infinity;
+  const distance=place?distanceLabel(slide,place):"";
   return <section className="p1a-slide" aria-label={slide.restaurant.name} aria-hidden={!active} inert={!active} data-testid="p1a-slide" data-active={active} data-state={face.state} data-food={!!summary}>
     {oldPoster&&<img className="p1c-old-poster" src={oldPoster} alt="" aria-hidden="true" draggable={false}/>}
     <SlideMedia key={entry.drop.id+":"+entry.run.id+":"+entry.run.video_url} entry={entry} active={active&&!covered} next={next&&!covered} dimmed={face.dimmed} crossfade={!!oldPoster}/>
@@ -77,7 +77,7 @@ function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDeta
       <p className="p1a-restaurant" data-testid="p1a-restaurant">
         {summary&&<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>}
         {slide.restaurant.name}{summary&&(!place||place.source==="device"||place.city.slug!==slide.area.slug)&&" · "+slide.area.name}
-        {place&&Number.isFinite(distance)&&<span className="pickup-distance"> · ~{distance.toFixed(1)} mi{place.source==="device"?"":" from "+place.city.name}</span>}
+        {distance&&<span className="pickup-distance"> · {distance}</span>}
       </p>
       {slide.drops.length===2&&<div className="p1a-pills" data-testid="p1a-pills" aria-label="Drop choices">
         {slide.drops.map(d=><button key={d.drop.id} type="button" className="p1c-pill-target" aria-pressed={entry.drop.id===d.drop.id} data-selected={entry.drop.id===d.drop.id} onClick={()=>onSelect(d.drop.id)}>
@@ -107,7 +107,7 @@ function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDeta
 
 type Gesture={x:number;y:number;id:number;width:number;axis:"horizontal"|"vertical"|null};
 const SEEN="hellodrop_p1c_fixture_seen";
-function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonymous,onDelay,place}:{place?:Place;snapshot:FeedSnapshot;initial:View;settings:FaceSettings;canonical:boolean;customer?:FaceCustomer;onDelay:(ms:number)=>void}) {
+function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonymous,onDelay,place,onOrigin}:{onOrigin:(place:Place)=>void;place?:Place;snapshot:FeedSnapshot;initial:View;settings:FaceSettings;canonical:boolean;customer?:FaceCustomer;onDelay:(ms:number)=>void}) {
   const [activeId,setActiveId]=useState(initial.snapshot.slides[initial.index]?.restaurant.id??"");
   const [selection,setSelection]=useState<Record<string,string>>(()=>initial.index>=0?{[initial.snapshot.slides[initial.index].restaurant.id]:initial.selectedDrop}:{});
   const [filter,setFilter]=useState<string|null>(null);
@@ -329,7 +329,7 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
       {sheet==="restaurants"&&group&&<RestaurantSheet place={place} group={group} current={slide.restaurant.id}
         selection={selection} now={snapshot.now} settings={settings} customer={customer} onClose={close}
         onPick={picked=>{changeCuisine(group,picked);close();}}/>}
-      {sheet==="location"&&city&&<LocationSheet initial={city} place={place} now={snapshot.now} onClose={close}/>}
+      {sheet==="location"&&city&&<LocationSheet onOrigin={onOrigin} initial={city} place={place} now={snapshot.now} onClose={close}/>}
       {sheet&&sheet!=="location"&&sheet!=="restaurants"&&<FeedSheet kind={sheet} onClose={close} onChange={()=>setSheet(place||(city&&!fixtureTables.areas.some(a=>a.slug===city.slug))?"location":"area")} slide={slide} entry={entry} area={place?initial.area:area} now={snapshot.now} settings={settings} customer={customer}/>}
     </div>
   </main>;
@@ -338,9 +338,17 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
 type FeedProps={request:PreviewRequest;initial:View;settings:FaceSettings};
 export function FixtureFeed(props:FeedProps){
   const [refined,setRefined]=useState<FeedProps>();
+  function applyOrigin(place:Place){
+    const request:PreviewRequest={kind:"nearby",place};
+    const result=readPreview(request);
+    if(result.kind==="view"){
+      window.history.replaceState(window.history.state,"","/nearby");
+      setRefined({...props,request,initial:result.view});
+    }
+  }
   useEffect(()=>{
     const {request}=props;
-    if(request.kind!=="nearby"||request.place.source==="saved"||!navigator.permissions)return;
+    if(request.kind!=="nearby"||request.place.source==="saved"||!navigator.permissions||refined)return;
     // Only refine before interaction, with a pre-existing permission. Never
     // request a grant on entry, send device coordinates or save them.
     let cancelled=false;
@@ -351,21 +359,20 @@ export function FixtureFeed(props:FeedProps){
     void navigator.permissions.query({name:"geolocation"}).then(permission=>{
       if(cancelled||permission.state!=="granted")return;
       navigator.geolocation?.getCurrentPosition(({coords})=>{
-        if(cancelled||coords.accuracy>3200)return;
-        const point={lat:coords.latitude,lng:coords.longitude};
-        const city=closest(point);
-        if(!city)return;
-        const next:PreviewRequest={kind:"nearby",place:{city,point,range:"10",source:"device"}};
-        const result=readPreview(next);
-        if(result.kind==="view")setRefined({...props,request:next,initial:result.view});
-      },()=>{}, {timeout:1500,maximumAge:120000,enableHighAccuracy:false});
+        if(cancelled||permission.state!=="granted"||document.hidden)return;
+        const place=devicePlace(coords,request.place.range);
+        if(place)applyOrigin(place);
+      },()=>{}, {timeout:1500,maximumAge:60000,enableHighAccuracy:false});
     }).catch(()=>{ /* Keep the server estimate when Permissions is unavailable. */ });
     return ()=>{stop();clearTimeout(limit);window.removeEventListener("pointerdown",stop);window.removeEventListener("keydown",stop);};
-  },[props]);
-  return <Visit key={refined?"device":"initial"} {...(refined??props)}/>;
+  },[props,refined]);
+  // A fresh visit clears any open sheet, cuisine filter and stale slide.
+  const [revision,setRevision]=useState(0);
+  return <Visit key={revision+(refined?"-refined":"")} {...(refined??props)}
+    onOrigin={place=>{applyOrigin(place);setRevision(n=>n+1);}}/>;
 }
 
-function Visit({request,initial,settings}:FeedProps){
+function Visit({request,initial,settings,onOrigin}:FeedProps & {onOrigin:(place:Place)=>void}){
   const [snapshot,setSnapshot]=useState(initial.snapshot);
   const [delay,setDelay]=useState(30000);
   const origin=useRef<number|null>(null);
@@ -381,5 +388,5 @@ function Visit({request,initial,settings}:FeedProps){
     const timer=window.setInterval(sync,delay);window.addEventListener("pageshow",sync);document.addEventListener("visibilitychange",sync);
     return ()=>{clearInterval(timer);window.removeEventListener("pageshow",sync);document.removeEventListener("visibilitychange",sync);};
   },[request,delay,initial.snapshot.now]);
-  return <FeedFace place={request.kind==="nearby"?request.place:undefined} snapshot={snapshot} initial={initial} settings={liveSettings} canonical={request.kind==="route"} onDelay={setDelay}/>;
+  return <FeedFace onOrigin={onOrigin} place={request.kind==="nearby"?request.place:undefined} snapshot={snapshot} initial={initial} settings={liveSettings} canonical={request.kind==="route"} onDelay={setDelay}/>;
 }

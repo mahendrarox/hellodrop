@@ -1,5 +1,6 @@
+import {startingPlace} from "../../lib/feed/starting-place";
 import type { Metadata } from "next";
-import { findCity,startingPlace,RANGE_COOKIE } from "../../lib/feed/locations";
+import { findCity,RANGE_COOKIE } from "../../lib/feed/locations";
 import { cookies,headers } from "next/headers";
 import { AREA_COOKIE } from "../../lib/feed/sheets";
 import { notFound,redirect } from "next/navigation";

@@ -42,20 +42,6 @@ export function closest(point:Point) {
   const nearest=cities.reduce((a,b)=>miles(point,a)<miles(point,b)?a:b);
   return miles(point,nearest)<=25?nearest:undefined;
 }
-export function startingPlace(saved:unknown,range:unknown,headers:Pick<Headers,"get">):Place{
-  const chosen=findCity(saved);
-  if(chosen)return {city:chosen,range:ranges.find(r=>r===range)??"10",source:"saved"};
-  if(headers.get("x-vercel-ip-country")==="US"&&headers.get("x-vercel-ip-country-region")==="TX"){
-    const name=headers.get("x-vercel-ip-city")??"";
-    const match=cities.find(c=>encodeURIComponent(c.name).toLowerCase()===name.replace(/\+| /g,"%20").toLowerCase());
-    if(match)return {city:match,range:"10",source:"estimate"};
-    const lat=Number(headers.get("x-vercel-ip-latitude")),lng=Number(headers.get("x-vercel-ip-longitude"));
-    const near=lat>=25&&lat<=37&&lng>=-107&&lng<=-93?closest({lat,lng}):undefined;
-    if(near)return {city:near,range:"10",source:"estimate"};
-  }
-  return {city:findCity("frisco")!,range:"10",source:"default"};
-}
-
 export function distanceTo(slide:RestaurantSlide,place:Place){
   const {lat,lng}=slide.restaurant;
   return lat===null||lng===null?Infinity:miles(place.point??place.city,{lat,lng});
@@ -64,4 +50,24 @@ export function nearby(slides:readonly RestaurantSlide[],place:Place) {
   return slides.filter(s=>findCity(s.area.slug)?.metro===place.city.metro&&
     (place.range==="metro"||distanceTo(s,place)<=Number(place.range)))
     .sort((a,b)=>distanceTo(a,place)-distanceTo(b,place));
+}
+
+// Only sufficiently precise fixes qualify as personal distances. Browser
+// accuracy is in meters. Keep the fix in the current client visit only.
+export function devicePlace(coords:Pick<GeolocationCoordinates,"latitude"|"longitude"|"accuracy">,range:Range):Place|undefined{
+  const {latitude:lat,longitude:lng,accuracy}=coords;
+  if(![lat,lng,accuracy].every(Number.isFinite)||Math.abs(lat)>90||Math.abs(lng)>180||
+    accuracy<0||accuracy>150)return;
+  const city=closest({lat,lng});
+  if(city)return {city,range,source:"device",point:{lat,lng}};
+}
+
+export function distanceLabel(slide:RestaurantSlide,place:Place,compact=false) {
+  const n=distanceTo(slide,place);
+  if(!Number.isFinite(n))return "";
+  const area=place.source==="estimate"&&place.point;
+  const distance=area?(n<1?"<1 mi":"~"+Math.round(n)+" mi"):(n<0.1?"<0.1 mi":"~"+n.toFixed(1)+" mi");
+  if(compact)return distance;
+  if(area)return distance+" from your area";
+  return distance+(place.source==="device"?" from you":" from "+place.city.name);
 }

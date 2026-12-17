@@ -67,3 +67,7 @@
   .p1b-sheet .location-note { margin:6px 0 2px; }
   .city-grid { gap:4px; }
 }
+.location-auto button:disabled,.location-form .location-apply:disabled { opacity:.6; cursor:wait; }
+.drive-preview { display:grid; gap:2px; padding:12px 0; }
+.drive-preview a { display:flex; align-items:center; min-height:44px; color:#ae3117; font-weight:700; }
+.drive-preview small { color:#665e59; font-size:13px; }
