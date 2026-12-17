@@ -53,3 +53,17 @@ approved restaurant photography. This table records mappings, not verified passe
 | D-1, D-3 | [#305 RD-06] details/about 390px/430px screenshot comparisons; no claim of verified visual match before independent review |
 
 Exact P1a face hierarchy preserved; existing quiet-line control now opens details, so #302's control-count assertion enumerates both the original payment-position button and newly required opener. No legacy tests removed.
+
+## P1c — issue #306 (staging fixtures, verification pending)
+| v9 IDs | Evidence mapping |
+|---|---|
+| D-6–D-9, D-30–D-33 | `app/p1a-preview/face.tsx`, `face.css`, `lib/feed/navigation.ts`, [#306 RD-01], [#306 RD-03]; swipe, menu, keyboard, nudge and sheet isolation |
+| D-22–D-25, D-47 | [#306 RD-02] pill selection, retained choice, detail/address and media updates |
+| D-34–D-37 | [#306 RD-04] fixture motion only; creator media attribution deferred to Phase 4; videos synthetic, no real restaurant footage |
+| D-26–D-29, L-1–L-3, L-8–L-16 | `lib/feed/model.ts`, `navigation.ts`, [#306 RD-05] ranked stable fixture feeds, per-area cap, extra linked restaurant, staging clean URLs, retired/cancelled redirect and OG; legacy root and redirects retained until release |
+| D-1–D-3, D-35, L-15 | [#306 RD-06] existing #302/#305 screenshot matrix and repaired art-only thali/biryani posters and OG assets; independent visual acceptance pending |
+
+No production routes, payment, consent, messaging, or real customer data enabled.
+The last-area root remains the explicit staging preview query until the legacy
+homepage replacement is authorized; the empty fixture does not collect phone
+numbers while DropList is disabled.

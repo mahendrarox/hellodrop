@@ -94,8 +94,16 @@ test("[#305 RD-03] overlay, focus containment and return, isolated scroll, close
   await page.keyboard.press("Escape");await expect(control).toBeFocused();await expect(sheet).toHaveCount(0);
   await control.click();await page.getByTestId("p1b-backdrop").click({position:{x:15,y:8}});await expect(sheet).toHaveCount(0);
   await control.click();
+  // Focus no longer scrolls the viewport to the entering sheet. Wait for
+  // the actual slide-up to finish before deriving real pointer coordinates.
+  await expect(sheet).toBeInViewport({ratio:0.99});
+  await expect.poll(()=>sheet.evaluate(e=>e.getAnimations().every(a=>a.playState!=="running"))).toBe(true);
+  await expect.poll(()=>scroll.evaluate(e=>e.scrollTop)).toBe(0);
   const box=await sheet.boundingBox();expect(box).not.toBeNull();
-  await drag(page,box!.x+150,box!.y+60,4,80);await expect(sheet).toHaveCount(0);
+  const x=box!.x+150,y=box!.y+60;
+  // Prove the swipe starts on visible sheet content, not below the screen.
+  expect(await sheet.evaluate((e,p)=>e.contains(document.elementFromPoint(p.x,p.y)),{x,y})).toBe(true);
+  await drag(page,x,y,4,80);await expect(sheet).toHaveCount(0);
   await page.getByTestId("p1b-mark").click();await about(page).getByTestId("p1b-handle").click();await expect(page.getByTestId("p1b-mark")).toBeFocused();
 });
 test("[#305 RD-04] exact current address in native share and clipboard fallback, no raw link",async({page})=>{
@@ -119,16 +127,16 @@ test("[#305 RD-05] change area filters fixture feed and remembers area without g
   const chooser=page.getByRole("dialog",{name:"Change area"});
   await expect(chooser.locator(".p1b-area-option")).toHaveText(["Frisco✓","Prosper"]);
   await expect(chooser.getByRole("button",{name:"Frisco"})).toHaveAttribute("aria-current","true");
-  await chooser.getByRole("button",{name:"Prosper"}).click();await expect(page).toHaveURL(/p1a=area-prosper$/);
-  await expect(face(page).getByTestId("p1a-name")).toHaveText("Thali for Two");await expect(page.getByTestId("p1a-menu").locator("span")).toHaveText(["Indian","Pizza"]);
+  await chooser.getByRole("button",{name:"Prosper"}).click();await expect(page).toHaveURL(/\/prosper\/saffron-table\/biryani$/);
+  await expect(face(page).getByTestId("p1a-name")).toHaveText("Biryani Family Tray");await expect(page.getByTestId("p1a-menu").locator("button")).toHaveText(["Indian","Pizza"]);
   await page.getByTestId("p1b-mark").click();await expect(about(page).getByTestId("p1b-current-area")).toHaveText("Prosper");
   const saved=(await page.context().cookies()).find(c=>c.name==="p1a_last_area");
   expect(saved).toMatchObject({value:"prosper",httpOnly:true,secure:true,sameSite:"Lax"});
-  await open(page,"area-last");await expect(page).toHaveURL(/p1a=area-prosper$/);await expect(face(page).getByTestId("p1a-name")).toHaveText("Thali for Two");
+  await open(page,"area-last");await expect(page).toHaveURL(/\/prosper\/saffron-table\/biryani$/);await expect(face(page).getByTestId("p1a-name")).toHaveText("Biryani Family Tray");
   await page.getByTestId("p1b-mark").click();await about(page).getByRole("button",{name:"Change",exact:true}).click();
   await page.getByRole("dialog",{name:"Change area"}).getByRole("button",{name:"Frisco"}).click();
   await expect(face(page).getByTestId("p1a-name")).toHaveText("Taco Family Box");
-  await expect(page.getByTestId("p1a-menu").locator("span")).toHaveText(["Tacos","Dim sum"]);
+  await expect(page.getByTestId("p1a-menu").locator("button")).toHaveText(["Tacos","Dim sum"]);
 });
 test("[#305 RD-06] both sheets at 390px mobile and 430px wide column, side-by-side screenshots",async({page},info)=>{
   for(const [width,height,column] of [[390,762,390],[1440,840,430]]){

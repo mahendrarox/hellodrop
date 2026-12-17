@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { AREA_COOKIE,areaKey } from "../../lib/feed/sheets";
 import { notFound,redirect } from "next/navigation";
-import { fixtureKey,fixtureView } from "../../lib/feed/fixtures";
+import { fixtureKey,readPreview,type PreviewRequest } from "../../lib/feed/fixtures";
 import { wholeDollars } from "../../lib/feed/face";
 import { previewSettings,stagingPreviewAllowed } from "../../lib/feed/preview";
 import { FixtureFeed } from "./face";
@@ -10,26 +10,36 @@ import { FixtureFeed } from "./face";
 // Internal, staging-only target of the root preview rewrite. Never cached or
 // indexed as a real offer, and never publishes a payment destination.
 export const dynamic="force-dynamic";
-type Props={searchParams:Promise<{p1a?:string|string[];fixture?:string|string[]}>};
-async function getFixture({searchParams}:Props) {
+type Props={searchParams:Promise<Record<string,string|string[]|undefined>>};
+async function getView({searchParams}:Props) {
   if(!stagingPreviewAllowed(process.env))notFound();
   const q=await searchParams;
-  const selected=q.fixture??q.p1a;
-  if(selected==="area-last")redirect("/?p1a="+(areaKey((await cookies()).get(AREA_COOKIE)?.value)??"area-frisco"));
-  const key=fixtureKey(selected);
-  if(!key)notFound();
-  return key;
+  let request:PreviewRequest;
+  if(typeof q.area==="string"){
+    request={kind:"route",area:q.area,restaurant:typeof q.restaurant==="string"?q.restaurant:undefined,drop:typeof q.drop==="string"?q.drop:undefined};
+  }else{
+    const selected=q.fixture??q.p1a;
+    if(selected==="area-last"){
+      const saved=areaKey((await cookies()).get(AREA_COOKIE)?.value)??"area-frisco";
+      redirect("/"+saved.slice(5));
+    }
+    const key=fixtureKey(selected);if(!key)notFound();
+    request={kind:"fixture",key};
+  }
+  const resolved=readPreview(request);
+  if(resolved.kind==="redirect")redirect(resolved.path);
+  return {request,view:resolved.view};
 }
 export async function generateMetadata(props:Props):Promise<Metadata> {
-  const key=await getFixture(props);
-  const view=fixtureView(key);
+  const {view}=await getView(props);
   const slide=view.snapshot.slides[view.index];
+  if(!slide)return {title:"HelloDrop · "+view.area.name,description:"No Drops near "+view.area.name+" right now",robots:{index:false,follow:false}};
   const {run}=slide.drops.find(d=>d.drop.id===view.selectedDrop)!;
   const title=run.name+" at "+slide.restaurant.name;
   const description=wholeDollars(run.price_cents)+". Limited batch.";
   return {title,description,robots:{index:false,follow:false},openGraph:{title,description,images:[{url:run.poster_url.replace(/\.webp$/,"-og.jpg"),width:1200,height:630,alt:run.name}]}};
 }
 export default async function Preview(props:Props) {
-  const fixture=await getFixture(props);
-  return <FixtureFeed key={fixture} fixture={fixture} settings={previewSettings(process.env)}/>;
+  const {request,view}=await getView(props);
+  return <FixtureFeed key={JSON.stringify(request)} request={request} initial={view} settings={previewSettings(process.env)}/>;
 }

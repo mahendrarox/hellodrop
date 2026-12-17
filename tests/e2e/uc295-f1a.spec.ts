@@ -10,12 +10,15 @@ const sticky = (p: Page) => p.getByTestId("mobile-claim");
 const claim = (p: Page) => p.locator("a.hd-action[href]");
 
 async function open(page: Page, path = "/") {
+  // Each route must observe its own hydrated decision, not an in-flight
+  // response from the previous document. Capture JSON before leaving it.
+  await page.goto("about:blank");
   await page.setViewportSize({ width: 390, height: 900 });
   await page.clock.setFixedTime(BEFORE);
-  const response = page.waitForResponse(r => r.url().endsWith("/api/legacy-claim"));
-  await page.goto(path);
-  const decision = await response;
-  expect(decision.ok()).toBe(true);
+  const response = page.waitForResponse(r => r.url().endsWith("/api/legacy-claim"))
+    .then(async r => ({ ok: r.ok(), headers: r.headers(), body: await r.json() }));
+  const [decision] = await Promise.all([response, page.goto(path)]);
+  expect(decision.ok).toBe(true);
   return decision;
 }
 
@@ -46,8 +49,8 @@ async function blocked(page: Page) {
 test("[#295 RD-01] [#301 RD-01] [#301 RD-02] [#301 RD-03] configured URL, real server off: card and sticky disabled on all routes", async ({ page }, testInfo) => {
   for (const path of paths) {
     const response = await open(page, path);
-    expect(response.headers()["cache-control"]).toContain("no-store");
-    expect(await response.json()).toEqual({ href: null });
+    expect(response.headers["cache-control"]).toContain("no-store");
+    expect(response.body).toEqual({ href: null });
     await expect(card(page).getByRole("button", { name: "Back soon", exact: true })).toBeDisabled();
     await expect(claim(page)).toHaveCount(0);
     if (path === "/d/fuzzys-taco-shop-drop-1") {

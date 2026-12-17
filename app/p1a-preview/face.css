@@ -1,8 +1,9 @@
 /* Scope every rule to the staged face, preserving the legacy site. */
 body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .p1a-shell,.p1a-shell * { box-sizing:border-box; }
-.p1a-shell { width:100%; height:100vh; height:100dvh; display:flex; justify-content:center; overflow:hidden; background:#000; color:#fff; font-family:"DM Sans",system-ui,sans-serif; }
-.p1a-viewport { width:100%; max-width:430px; height:100%; position:relative; overflow:hidden; isolation:isolate; }
+/* Clip without creating scroll containers: focus on an entering sheet must not pan the feed. */
+.p1a-shell { width:100%; height:100vh; height:100dvh; display:flex; justify-content:center; overflow:clip; background:#000; color:#fff; font-family:"DM Sans",system-ui,sans-serif; }
+.p1a-viewport { width:100%; max-width:430px; height:100%; position:relative; overflow:clip; isolation:isolate; }
 .p1a-track { width:100%; height:100%; display:flex; }
 .p1a-slide { position:relative; flex:0 0 100%; height:100%; overflow:hidden; background:#140805; }
 .p1a-media,.p1a-poster,.p1a-media video,.p1a-top-fade,.p1a-bottom-fade { position:absolute; inset:0; width:100%; height:100%; }
@@ -43,7 +44,7 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .p1a-mark { padding:0; }
 .p1a-quiet { width:100%; min-height:44px; padding-inline:0; padding-bottom:0; }
 .p1a-mark:focus-visible,.p1a-quiet:focus-visible { outline:2px solid white; outline-offset:2px; border-radius:5px; }
-.p1a-track { touch-action:none; user-select:none; -webkit-user-select:none; }
+.p1c-gesture-surface { position:relative; width:100%; height:100%; overflow:clip; touch-action:none; user-select:none; -webkit-user-select:none; }
 .p1a-poster { -webkit-user-drag:none; }
 .p1b-layer { position:absolute; inset:0; z-index:5; color:#17171a; }
 .p1b-backdrop { position:absolute; inset:0; background:rgba(0,0,0,.61); }
@@ -85,3 +86,23 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 
 .p1b-area-form { display:flex; flex-direction:column; gap:10px; }
 .p1b-sheet button:focus-visible,.p1b-sheet a:focus-visible { outline:2px solid #17171a; outline-offset:2px; }
+
+/* P1c physical track: one slide, follow the finger, no automatic advance. */
+.p1a-track { transform:translateX(var(--p1c-position,0%)); transition:transform 200ms ease-out; }
+.p1a-track[data-dragging=true] { transition:none; }
+.p1a-track[data-nudge=true] { animation:p1c-nudge 650ms ease-in-out 180ms both; }
+@keyframes p1c-nudge { 0%,100% {transform:translateX(var(--p1c-position))} 50% {transform:translateX(calc(var(--p1c-position) + var(--p1c-nudge)))} }
+.p1a-menu-word { border:0; background:transparent; padding:0; min-width:44px; justify-content:center; font-family:inherit; cursor:pointer; }
+.p1a-menu-word:focus-visible,.p1c-pill-target:focus-visible { outline:2px solid white; outline-offset:-2px; border-radius:6px; }
+.p1c-pill-target { border:0; background:transparent; min-height:44px; min-width:44px; display:flex; align-items:center; padding:0; font-family:inherit; cursor:pointer; }
+.p1a-media video { opacity:0; transition:opacity 150ms ease; pointer-events:none; }
+.p1a-media video[data-ready=true] { opacity:1; }
+.p1c-video-toggle { position:absolute; inset:0; width:100%; height:100%; border:0; padding:0; background:transparent; cursor:pointer; }
+.p1c-video-toggle:focus-visible { outline:2px solid white; outline-offset:-4px; }
+.p1c-old-poster { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; pointer-events:none; }
+.p1c-enter-media { animation:p1c-fade 150ms ease both; }
+@keyframes p1c-fade { from {opacity:0} to {opacity:1} }
+.p1c-empty { display:flex; align-items:center; justify-content:center; flex-direction:column; gap:18px; padding:24px; text-align:center; height:100%; background:#111; }
+.p1c-empty h1 { font-size:28px; line-height:1.15; }
+.p1c-empty a { color:white; min-height:44px; display:flex; align-items:center; }
+@media(prefers-reduced-motion:reduce){.p1a-track,.p1a-media video{transition:none}.p1a-track[data-nudge=true],.p1c-enter-media{animation:none}}

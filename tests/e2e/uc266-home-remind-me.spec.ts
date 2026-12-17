@@ -1,5 +1,6 @@
 /** Issue #266 - Remind me on the homepage Drop card (reuses #260 sheet and API). */
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
+import { reminderPhone } from "./reminder-phone";
 
 const PATH = "/";
 // Shared reminder counter: keep refusal (count unchanged) before the write in this file, and run serially.
@@ -8,7 +9,6 @@ const count = async (r: APIRequestContext) => (await (await r.get("/api/reminder
 const PHONE_REFUSAL = "Enter a valid 10-digit US mobile number.";
 const CONSENT_REFUSAL = "Please check the box to agree to receive Drop alert texts.";
 const SCOPE = "drop:fuzzys-taco-shop-drop-1";
-const uniq = () => `(214) 555-${String(Math.floor(1000 + Math.random() * 8999))}`;
 
 async function open(page: Page) {
   await page.setViewportSize({ width: 390, height: 800 });
@@ -29,28 +29,28 @@ test("[#266 RD-01] Remind me renders at 390 with no overflow and opens sheet wit
   await expect(sheet.getByText(/not live yet/).first()).toBeVisible();
 });
 
-test("[#266 RD-02] invalid phone or unchecked consent refused with exact notice and nothing persisted", async ({ page, request }) => {
+test("[#266 RD-02] invalid phone or unchecked consent refused with exact notice and nothing persisted", async ({ page, request }, info) => {
   const before = await count(request);
   const sheet = await open(page);
   await sheet.locator("input[name=phone]").fill("12345");
   await sheet.locator("input[name=consent]").check();
   await sheet.getByRole("button", { name: "Save my reminder" }).click();
   await expect(page.getByTestId("remind-error")).toHaveText(PHONE_REFUSAL);
-  await sheet.locator("input[name=phone]").fill(uniq());
+  await sheet.locator("input[name=phone]").fill(reminderPhone(info, 5));
   await sheet.locator("input[name=consent]").uncheck();
   await sheet.getByRole("button", { name: "Save my reminder" }).click();
   await expect(page.getByTestId("remind-error")).toHaveText(CONSENT_REFUSAL);
   await expect(page.getByTestId("remind-confirmed")).toHaveCount(0);
   expect(await count(request)).toBe(before);
-  const r = await request.post("/api/reminders", { data: { scope: SCOPE, phone: uniq(), consent: false } });
+  const r = await request.post("/api/reminders", { data: { scope: SCOPE, phone: reminderPhone(info, 6), consent: false } });
   expect(r.status()).toBe(400);
   expect(await count(request)).toBe(before);
 });
 
-test("[#266 RD-02] valid reminder persists via API and shows confirmed state", async ({ page, request }) => {
+test("[#266 RD-02] valid reminder persists via API and shows confirmed state", async ({ page, request }, info) => {
   const before = await count(request);
   const sheet = await open(page);
-  await sheet.locator("input[name=phone]").fill(uniq());
+  await sheet.locator("input[name=phone]").fill(reminderPhone(info, 4));
   await sheet.locator("input[name=consent]").check();
   await sheet.getByRole("button", { name: "Save my reminder" }).click();
   await expect(page.getByTestId("remind-confirmed")).toBeVisible();

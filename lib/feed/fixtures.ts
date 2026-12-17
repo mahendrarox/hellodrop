@@ -1,5 +1,6 @@
 import { anonymous, type FaceCustomer } from "./face";
-import { readFeed, type Area, type Cuisine, type Restaurant, type Drop, type DropRun, type FeedTables, type FeedReadSource } from "./model";
+import {previewRoute,type RouteResult,type View} from "./navigation";
+import { bestDrop,readFeed, type Area, type Cuisine, type Restaurant, type Drop, type DropRun, type FeedTables, type FeedReadSource } from "./model";
 
 /** Synthetic approved fixture rows, not real offers. No phone, account, order,
  * customer identifier, or database mutation. Fixed clock for visual comparison. */
@@ -31,19 +32,28 @@ const drop_runs:DropRun[]=[
 ];
 export const fixtureTables:FeedTables={areas,cuisines,restaurants,drops,drop_runs};
 export const fixtureSource:FeedReadSource={read:now=>readFeed(fixtureTables,now)};
-export const fixtureKeys=["taco","thali","biryani","scheduled","sold-out","closed","held","paused","single","area-frisco","area-prosper"] as const;
+export const fixtureKeys=["taco","thali","biryani","scheduled","sold-out","closed","held","paused","single","area-frisco","area-prosper","motion","motion-fail","motion-paused","motion-sold","motion-closed","empty","menu-long"] as const;
 export type FixtureKey=typeof fixtureKeys[number];
 export function fixtureKey(value:unknown):FixtureKey|undefined {return fixtureKeys.find(k=>k===value);}
-export function fixtureView(key:FixtureKey, now=FIXTURE_NOW) {
-  const selectedDrop=key==="area-frisco"?"taco":key==="area-prosper"?"thali":key==="scheduled"?"pizza":key==="sold-out"?"dim-sum":key==="closed"||key==="held"||key==="paused"||key==="single"?"taco":key;
+export function fixtureView(key:FixtureKey, now=FIXTURE_NOW,visitIds?:readonly string[]):View {
+  const selectedDrop=key==="motion-sold"?"dim-sum":key.startsWith("motion")||key==="menu-long"?"taco":key==="empty"?"":key==="area-frisco"?"taco":key==="area-prosper"?"thali":key==="scheduled"?"pizza":key==="sold-out"?"dim-sum":key==="closed"||key==="held"||key==="paused"||key==="single"?"taco":key;
   let tables=fixtureTables;
+  if(key==="empty")tables={...tables,restaurants:[]};
   if(key==="single")tables={...tables,restaurants:[restaurants[0]]};
   if(key==="area-frisco"||key==="area-prosper")tables={...tables,restaurants:restaurants.filter(r=>r.area_id===key)};
-  if(key==="closed"||key==="held")tables={...tables,drop_runs:tables.drop_runs.map(r=>r.drop_id!=="taco"?r:key==="closed"?{...r,closes_at:"2026-12-16T15:00:00Z"}:{...r,held_units:18})};
-  const source:FeedReadSource=tables===fixtureTables?fixtureSource:{read:at=>readFeed(tables,at)};
-  const snapshot=source.read(now);
+  if(key==="closed"||key==="held"||key==="motion-closed")tables={...tables,drop_runs:tables.drop_runs.map(r=>r.drop_id!=="taco"?r:key==="closed"||key==="motion-closed"?{...r,closes_at:"2026-12-16T15:00:00Z"}:{...r,held_units:18})};
+  if(key.startsWith("motion"))tables={...tables,drop_runs:tables.drop_runs.map(r=>({...r,video_url:key==="motion-fail"&&r.drop_id==="taco"?"/p1a-fixtures/missing-motion.webm":"/p1a-fixtures/"+(["taco","thali","biryani"].includes(r.drop_id)?r.drop_id:"taco")+"-motion.webm"}))};
+  if(key==="menu-long"){
+    const extra=["Mediterranean","Seafood","Korean","Barbecue","Sandwiches"].map((label,i)=>{
+      const id="extra-"+i;
+      return {cuisine:{...base(id),slug:id,label},restaurant:restaurant(id,"Fixture "+label,"frisco",id),
+        drop:{...drops[0],id,slug:id,restaurant_id:id},run:run(id,"Sample Meal",null,2500,25,0,{poster_url:"/p1a-fixtures/taco.webp"})};
+    });
+    tables={...tables,cuisines:[...tables.cuisines,...extra.map(x=>x.cuisine)],restaurants:[...tables.restaurants,...extra.map(x=>x.restaurant)],drops:[...tables.drops,...extra.map(x=>x.drop)],drop_runs:[...tables.drop_runs,...extra.map(x=>x.run)]};
+  }
+  const snapshot=readFeed(tables,now,{visitIds});
   const index=snapshot.slides.findIndex(s=>s.drops.some(d=>d.drop.id===selectedDrop));
-  return {snapshot,index,selectedDrop,paused:key==="paused"};
+  return {snapshot,index,selectedDrop,paused:key==="paused"||key==="motion-paused",area:snapshot.slides[index]?.area??areas[0]};
 }
 /** Every state-table row reachable as pure fixtures. None is a live customer
  * or settings override accepted by the HTTP route. */
@@ -56,4 +66,16 @@ export function scenario(row:number):{key:FixtureKey; customer:FaceCustomer} {
   if(row===10)customer.follow="confirmed";
   if(row===11)customer.follow="pending";
   return {key:row===4||row===5?"held":row>=6&&row<=8?"scheduled":row>=9?"sold-out":"taco",customer};
+}
+
+/** Extra synthetic links exercise retired/no-approved-run fallback without
+ * altering the visible fixture feed. No real restaurant data. */
+const routeTables:FeedTables={...fixtureTables,drops:[...drops,
+  {...drops[0],id:"retired-taco",slug:"retired-taco",status:"retired",redirect_drop_id:"taco"},
+  {...drops[0],id:"cancelled-taco",slug:"cancelled-taco",status:"active"},
+  {...drops[0],id:"no-run-taco",slug:"no-run-taco",status:"active"},
+],drop_runs:[...drop_runs,{...drop_runs[0],id:"cancelled-run",drop_id:"cancelled-taco",cancelled_at:stamped}]};
+export type PreviewRequest={kind:"fixture";key:FixtureKey}|{kind:"route";area:string;restaurant?:string;drop?:string};
+export function readPreview(request:PreviewRequest,now=FIXTURE_NOW,visitIds?:readonly string[]):RouteResult{
+  return request.kind==="fixture"?{kind:"view",view:fixtureView(request.key,now,visitIds)}:previewRoute(routeTables,now,request.area,request.restaurant,request.drop,visitIds);
 }

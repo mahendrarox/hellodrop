@@ -5,7 +5,7 @@ import {LogoLockup} from "../logo-lockup";
 import {presentFace,type FaceCustomer,type FaceSettings} from "../../lib/feed/face";
 import {HOW_DROPS_WORK,shareCurrent,sheetFacts,sheetSwipe} from "../../lib/feed/sheets";
 import {fixtureTables} from "../../lib/feed/fixtures";
-import type {RestaurantSlide,SlideDrop} from "../../lib/feed/model";
+import type {Area,RestaurantSlide,SlideDrop} from "../../lib/feed/model";
 
 export type SheetKind="details"|"about"|"area";
 type Point={x:number;y:number;atTop:boolean};
@@ -13,7 +13,9 @@ function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:ReactNode;o
   const panel=useRef<HTMLDivElement>(null);
   const scroll=useRef<HTMLDivElement>(null);
   const start=useRef<Point|null>(null);
-  useEffect(()=>{panel.current?.querySelector<HTMLElement>("[data-testid=p1b-handle]")?.focus();},[kind]);
+  // The handle starts offscreen during the entry animation. Move focus,
+  // but never let the browser reveal it by scrolling the underlying feed.
+  useEffect(()=>{panel.current?.querySelector<HTMLElement>("[data-testid=p1b-handle]")?.focus({preventScroll:true});},[kind]);
   function keys(event:KeyboardEvent<HTMLDivElement>){
     if(event.key==="Escape"){event.preventDefault();event.stopPropagation();onClose();return;}
     if(event.key!=="Tab")return;
@@ -78,6 +80,6 @@ function AreaChooser({current}:{current:string}){
     </form>
   </div>;
 }
-export function FeedSheet({kind,onClose,onChange,slide,entry,now,settings,customer}:{kind:SheetKind;onClose:()=>void;onChange:()=>void;slide:RestaurantSlide;entry:SlideDrop;now:number;settings:FaceSettings;customer:FaceCustomer}){
-  return <SheetFrame kind={kind} onClose={onClose}>{kind==="details"?<Details slide={slide} entry={entry} now={now} settings={settings} customer={customer}/>:kind==="about"?<About area={slide.area.name} onChange={onChange}/>:<AreaChooser current={slide.area.slug}/>}</SheetFrame>;
+export function FeedSheet({kind,onClose,onChange,slide,entry,area,now,settings,customer}:{kind:SheetKind;onClose:()=>void;onChange:()=>void;slide?:RestaurantSlide;entry?:SlideDrop;area:Area;now:number;settings:FaceSettings;customer:FaceCustomer}){
+  return <SheetFrame kind={kind} onClose={onClose}>{kind==="details"&&slide&&entry?<Details slide={slide} entry={entry} now={now} settings={settings} customer={customer}/>:kind==="about"?<About area={area.name} onChange={onChange}/>:<AreaChooser current={area.slug}/>}</SheetFrame>;
 }

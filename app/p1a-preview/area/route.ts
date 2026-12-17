@@ -10,7 +10,7 @@ export async function POST(request:Request){
   const slug=form?.get("area");
   const key=areaKey(slug);
   if(!key||typeof slug!=="string")return new Response(null,{status:400});
-  const response=new NextResponse(null,{status:303,headers:{Location:"/?p1a="+key,"Cache-Control":"no-store"}});
+  const response=new NextResponse(null,{status:303,headers:{Location:"/"+slug,"Cache-Control":"no-store"}});
   response.cookies.set(AREA_COOKIE,slug,{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:31536000});
   return response;
 }

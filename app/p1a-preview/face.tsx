@@ -1,41 +1,71 @@
 "use client";
 
-import { useEffect,useRef,useState,type PointerEvent } from "react";
+import { useEffect,useRef,useState,type CSSProperties,type PointerEvent } from "react";
 import { LogoIcon } from "../logo-icon";
 import { anonymous,presentFace,quietWhen,refreshDelay,type FaceCustomer,type FaceSettings } from "../../lib/feed/face";
-import { fixtureView,type FixtureKey } from "../../lib/feed/fixtures";
-import type { FeedSnapshot,RestaurantSlide,SlideDrop } from "../../lib/feed/model";
+import { readPreview,fixtureTables,type PreviewRequest } from "../../lib/feed/fixtures";
+import { keepVisitOrder,type FeedSnapshot,type RestaurantSlide,type SlideDrop } from "../../lib/feed/model";
+import { dropPath,selectedEntry,slideDelta,snapIndex,swipeAxis,type View } from "../../lib/feed/navigation";
 import {FeedSheet,type SheetKind} from "./sheets";
 import {sheetSwipe} from "../../lib/feed/sheets";
 import "./face.css";
 
-function SlideMedia({entry,active,dimmed}:{entry:SlideDrop;active:boolean;dimmed:boolean}) {
+function SlideMedia({entry,active,next,dimmed,crossfade}:{entry:SlideDrop;active:boolean;next:boolean;dimmed:boolean;crossfade:boolean}) {
   const video=useRef<HTMLVideoElement>(null);
   const [failed,setFailed]=useState(false);
-  const [play,setPlay]=useState(false);
+  const [allowed,setAllowed]=useState(false);
+  const [ready,setReady]=useState(false);
+  const [audible,setAudible]=useState(false);
   useEffect(()=>{
-    if (!active||dimmed||!entry.run.video_url) {setPlay(false);return;}
     const motion=matchMedia("(prefers-reduced-motion: reduce)");
-    const sync=()=>setPlay(!motion.matches&&!document.hidden);
+    const sync=()=>setAllowed(!motion.matches&&!document.hidden);
     sync();motion.addEventListener("change",sync);document.addEventListener("visibilitychange",sync);
     return ()=>{motion.removeEventListener("change",sync);document.removeEventListener("visibilitychange",sync);};
-  },[active,dimmed,entry.run.video_url]);
-  useEffect(()=>{const el=video.current;if(el&&play&&!failed)void el.play().catch(()=>setFailed(true));else el?.pause();},[play,failed]);
-  return <div className={"p1a-media"+(dimmed?" p1a-dimmed":"")} data-testid="p1a-media" aria-hidden="true">
-    <img className="p1a-poster" src={entry.run.poster_url} alt="" draggable={false} />
-    {active&&!dimmed&&play&&!failed&&entry.run.video_url&&<video ref={video} src={entry.run.video_url} poster={entry.run.poster_url} muted loop playsInline preload="metadata" onError={()=>setFailed(true)} />}
+  },[]);
+  const mounted=(active||next)&&allowed&&!dimmed&&!failed&&!!entry.run.video_url;
+  useEffect(()=>{
+    const el=video.current;
+    if(!active||!mounted){el?.pause();if(el)el.muted=true;setAudible(false);setReady(false);return;}
+    if(el){
+      el.muted=true;setAudible(false);
+      let cancelled=false;
+      void el.play().catch(()=>{if(!cancelled&&video.current===el)setFailed(true);});
+      return ()=>{cancelled=true;el.pause();el.muted=true;};
+    }
+  },[active,mounted]);
+  function toggleSound(){
+    const el=video.current;if(!el||!active||!ready)return;
+    el.muted=!el.muted;setAudible(!el.muted);
+  }
+  return <div className={"p1a-media"+(dimmed?" p1a-dimmed":"")+(crossfade?" p1c-enter-media":"")} data-testid="p1a-media">
+    <img className="p1a-poster" src={entry.run.poster_url} alt="" draggable={false} aria-hidden="true"/>
+    {mounted&&<video ref={video} src={entry.run.video_url!} poster={entry.run.poster_url} muted={!audible} loop playsInline preload="metadata" aria-hidden="true"
+      data-ready={active&&ready} onPlaying={()=>setReady(true)} onError={()=>{setFailed(true);setReady(false);}}/>}
+    {active&&mounted&&ready&&<button type="button" className="p1c-video-toggle" aria-label={audible?"Mute video":"Unmute video"} onClick={toggleSound}/>}
   </div>;
 }
-function FaceSlide({slide,entry,active,now,settings,customer,onDetails}:{slide:RestaurantSlide;entry:SlideDrop;active:boolean;now:number;settings:FaceSettings;customer:FaceCustomer;onDetails:()=>void}) {
+function FaceSlide({slide,entry,active,next,now,settings,customer,onDetails,onSelect}:{slide:RestaurantSlide;entry:SlideDrop;active:boolean;next:boolean;now:number;settings:FaceSettings;customer:FaceCustomer;onDetails:()=>void;onSelect:(id:string)=>void}) {
   const face=presentFace(entry.run,now,slide.area.time_zone,settings,customer);
+  const previous=useRef(entry.run.poster_url);
+  const [oldPoster,setOldPoster]=useState<string|null>(null);
+  useEffect(()=>{
+    if(previous.current===entry.run.poster_url)return;
+    const old=previous.current;previous.current=entry.run.poster_url;
+    if(matchMedia("(prefers-reduced-motion: reduce)").matches){setOldPoster(null);return;}
+    setOldPoster(old);const timer=window.setTimeout(()=>setOldPoster(null),150);
+    return ()=>window.clearTimeout(timer);
+  },[entry.run.poster_url]);
   return <section className="p1a-slide" aria-label={slide.restaurant.name} aria-hidden={!active} inert={!active} data-testid="p1a-slide" data-active={active} data-state={face.state}>
-    <SlideMedia entry={entry} active={active} dimmed={face.dimmed} />
+    {oldPoster&&<img className="p1c-old-poster" src={oldPoster} alt="" aria-hidden="true" draggable={false}/>}
+    <SlideMedia key={entry.drop.id+":"+entry.run.id+":"+entry.run.video_url} entry={entry} active={active} next={next} dimmed={face.dimmed} crossfade={!!oldPoster}/>
     <div className="p1a-top-fade" aria-hidden="true" />
     <div className="p1a-bottom-fade" aria-hidden="true" />
     <div className="p1a-content" data-testid="p1a-content">
       <p className="p1a-restaurant" data-testid="p1a-restaurant">{slide.restaurant.name}</p>
-      {slide.drops.length===2&&<div className="p1a-pills" data-testid="p1a-pills" aria-label="Drop choices (preview only)">
-        {slide.drops.map(d=><span key={d.drop.id} className={"p1a-pill"+(entry.drop.id===d.drop.id?" p1a-pill-current":"")} data-selected={entry.drop.id===d.drop.id}>{d.run.short_name}</span>)}
+      {slide.drops.length===2&&<div className="p1a-pills" data-testid="p1a-pills" aria-label="Drop choices">
+        {slide.drops.map(d=><button key={d.drop.id} type="button" className="p1c-pill-target" aria-pressed={entry.drop.id===d.drop.id} data-selected={entry.drop.id===d.drop.id} onClick={()=>onSelect(d.drop.id)}>
+          <span className={"p1a-pill"+(entry.drop.id===d.drop.id?" p1a-pill-current":"")}>{d.run.short_name??d.run.name}</span>
+        </button>)}
       </div>}
       <h1 className="p1a-name" data-testid="p1a-name">{entry.run.name}</h1>
       <p className="p1a-facts" data-testid="p1a-facts"><strong data-testid="p1a-price">{face.price}</strong><span key={face.fact} data-testid="p1a-fact">{face.fact}</span></p>
@@ -44,79 +74,166 @@ function FaceSlide({slide,entry,active,now,settings,customer,onDetails}:{slide:R
     </div>
   </section>;
 }
-/** P1a static face surface. All future-action controls are represented as
- * noninteractive preview elements, never dead links; P1c/F2 own behaviors. */
-export function FeedFace({snapshot,index,selectedDrop,settings,customer=anonymous}:{snapshot:FeedSnapshot;index:number;selectedDrop:string;settings:FaceSettings;customer?:FaceCustomer}) {
-  const [sheet,setSheet]=useState<SheetKind|null>(null);
-  const trigger=useRef<HTMLElement|null>(null);
-  const viewport=useRef<HTMLDivElement>(null);
-  const start=useRef<{x:number;y:number;id:number}|null>(null);
+
+type Gesture={x:number;y:number;id:number;width:number;axis:"horizontal"|"vertical"|null};
+const SEEN="hellodrop_p1c_fixture_seen";
+function FeedFace({snapshot,initial,settings,canonical,customer=anonymous,onDelay}:{snapshot:FeedSnapshot;initial:View;settings:FaceSettings;canonical:boolean;customer?:FaceCustomer;onDelay:(ms:number)=>void}) {
+  const [activeId,setActiveId]=useState(initial.snapshot.slides[initial.index]?.restaurant.id??"");
+  const [selection,setSelection]=useState<Record<string,string>>(()=>initial.index>=0?{[initial.snapshot.slides[initial.index].restaurant.id]:initial.selectedDrop}:{});
+  const index=Math.max(0,snapshot.slides.findIndex(s=>s.restaurant.id===activeId));
   const slide=snapshot.slides[index];
-  const entry=slide.drops.find(d=>d.drop.id===selectedDrop)??slide.drops[0];
-  const open=(kind:SheetKind)=>{
-    if(sheet)return;
-    const fallback=viewport.current?.querySelector<HTMLElement>(kind==="about"?"[data-testid=p1b-mark]":"[data-active=true] [data-testid=p1a-quiet]");
-    trigger.current=document.activeElement instanceof HTMLElement && viewport.current?.contains(document.activeElement)?document.activeElement:fallback??null;
-    setSheet(kind);
-  };
-  const close=()=>{setSheet(null);requestAnimationFrame(()=>trigger.current?.focus());};
+  const entry=slide?selectedEntry(slide,selection,snapshot.now):undefined;
+  const [sheet,setSheet]=useState<SheetKind|null>(null);
+  const [drag,setDrag]=useState(0);
+  const [dragging,setDragging]=useState(false);
+  const [width,setWidth]=useState(390);
+  const [nudge,setNudge]=useState(false);
+  const viewport=useRef<HTMLDivElement>(null);
+  const menu=useRef<HTMLDivElement>(null);
+  const start=useRef<Gesture|null>(null);
+  const trigger=useRef<HTMLElement|null>(null);
+  const suppressClick=useRef(false);
+  const highlighted=snapIndex(index,Math.sign(-drag)*Math.floor(Math.abs(drag)/width+.5),snapshot.slides.length);
+
   useEffect(()=>{
-    const keys=(e:globalThis.KeyboardEvent)=>{if(!sheet&&e.key==="ArrowUp"){e.preventDefault();open("details");}};
-    document.addEventListener("keydown",keys);return()=>document.removeEventListener("keydown",keys);
-  },[sheet]);
-  const down=(e:PointerEvent<HTMLDivElement>)=>{
+    if(!viewport.current)return;
+    const resize=()=>setWidth(viewport.current?.clientWidth||390);
+    const observer=new ResizeObserver(resize);observer.observe(viewport.current);resize();return ()=>observer.disconnect();
+  },[]);
+  useEffect(()=>{
+    // A deterministic diagnostic screenshot isn't a customer visit.
+    if(!canonical||snapshot.slides.length<2)return;
+    try{
+      if(localStorage.getItem(SEEN))return;
+      localStorage.setItem(SEEN,"1");
+      if(!matchMedia("(prefers-reduced-motion: reduce)").matches)setNudge(true);
+    }catch{/* private/browser storage failure must never break the feed */}
+  },[canonical]);
+  useEffect(()=>{
+    const current=menu.current?.querySelector<HTMLElement>('[data-current="true"]');
+    const parent=menu.current;
+    if(!parent||!current)return;
+    const a=parent.getBoundingClientRect(),b=current.getBoundingClientRect();
+    if(b.left<a.left)parent.scrollLeft-=a.left-b.left;
+    if(b.right>a.right)parent.scrollLeft+=b.right-a.right;
+  },[highlighted]);
+  useEffect(()=>{
+    if(slide&&entry)onDelay(refreshDelay(presentFace(entry.run,snapshot.now,slide.area.time_zone,settings,customer)));
+  },[slide,entry,snapshot.now,settings.claimsPaused,settings.livePayments,settings.dropListEnabled,customer,onDelay]);
+  // Canonical area entry becomes a shareable current-drop address without
+  // adding history. The root query fixtures retain their diagnostic URLs.
+  useEffect(()=>{
+    if(canonical&&slide&&entry&&location.pathname.split("/").filter(Boolean).length===1)
+      window.history.replaceState(window.history.state,"",dropPath(slide,entry));
+  },[canonical,slide,entry]);
+
+  function address(s:RestaurantSlide,d:SlideDrop){
+    const path=dropPath(s,d);
+    if(location.pathname!==path||location.search)window.history.replaceState(window.history.state,"",path);
+  }
+  function go(nextIndex:number,keyboard=false){
+    setNudge(false);setDrag(0);setDragging(false);
+    const next=snapshot.slides[snapIndex(index,nextIndex-index,snapshot.slides.length)];
+    if(!next||next.restaurant.id===slide?.restaurant.id)return;
+    const chosen=selectedEntry(next,selection,snapshot.now);
+    setSelection(prev=>({...prev,[next.restaurant.id]:chosen.drop.id}));
+    setActiveId(next.restaurant.id);address(next,chosen);
+    if(keyboard)requestAnimationFrame(()=>menu.current?.querySelector<HTMLElement>('[data-current="true"]')?.focus());
+  }
+  function choose(id:string){
+    if(!slide)return;
+    const chosen=slide.drops.find(d=>d.drop.id===id);if(!chosen||id===entry?.drop.id)return;
+    setNudge(false);setSelection(prev=>({...prev,[slide.restaurant.id]:id}));address(slide,chosen);
+  }
+  function open(kind:SheetKind){
+    if(sheet||kind==="details"&&!entry)return;
+    setNudge(false);
+    const fallback=viewport.current?.querySelector<HTMLElement>(kind==="about"?"[data-testid=p1b-mark]":"[data-active=true] [data-testid=p1a-quiet]");
+    trigger.current=document.activeElement instanceof HTMLElement&&viewport.current?.contains(document.activeElement)?document.activeElement:fallback??null;
+    setSheet(kind);
+  }
+  function close(){setSheet(null);requestAnimationFrame(()=>trigger.current?.focus({preventScroll:true}));}
+  useEffect(()=>{
+    const keys=(e:globalThis.KeyboardEvent)=>{
+      if(sheet||e.altKey||e.metaKey||e.ctrlKey)return;
+      if(e.key==="ArrowUp"){e.preventDefault();open("details");}
+      if(e.key==="ArrowRight"||e.key==="ArrowLeft"){e.preventDefault();go(index+(e.key==="ArrowRight"?1:-1),true);}
+    };
+    document.addEventListener("keydown",keys);return ()=>document.removeEventListener("keydown",keys);
+  });
+  function down(e:PointerEvent<HTMLDivElement>){
     if(sheet||!e.isPrimary||e.button!==0)return;
-    start.current={x:e.clientX,y:e.clientY,id:e.pointerId};
-    // Keep the swipe even when a mouse leaves the slide. Do not capture
-    // button pointers: their existing taps must retain native click semantics.
+    setNudge(false);suppressClick.current=false;
+    start.current={x:e.clientX,y:e.clientY,id:e.pointerId,width:e.currentTarget.clientWidth,axis:null};
     if(e.target instanceof Element&&!e.target.closest("button,a,input"))e.currentTarget.setPointerCapture(e.pointerId);
-  };
-  const up=(e:PointerEvent<HTMLDivElement>)=>{
+  }
+  function move(e:PointerEvent<HTMLDivElement>){
     const p=start.current;if(!p||p.id!==e.pointerId)return;
-    start.current=null;
-    if(!sheet&&sheetSwipe(e.clientX-p.x,e.clientY-p.y,"up"))open("details");
-  };
+    const dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(!p.axis)p.axis=swipeAxis(dx,dy);
+    if(p.axis){
+      if(!e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.setPointerCapture(e.pointerId);
+      suppressClick.current=true;
+    }
+    if(p.axis==="horizontal"){
+      setDragging(true);
+      setDrag(Math.min(index>0?p.width:0,Math.max(index<snapshot.slides.length-1?-p.width:0,dx)));
+    }
+  }
+  function up(e:PointerEvent<HTMLDivElement>){
+    const p=start.current;if(!p||p.id!==e.pointerId)return;
+    start.current=null;setDragging(false);setDrag(0);
+    const dx=e.clientX-p.x,dy=e.clientY-p.y;
+    if(sheet)return;
+    if(p.axis!=="horizontal"&&sheetSwipe(dx,dy,"up")){suppressClick.current=true;open("details");return;}
+    const delta=p.axis!=="vertical"?slideDelta(dx,dy):0;
+    if(delta){suppressClick.current=true;go(index+delta);}
+  }
+  function cancel(){start.current=null;setDrag(0);setDragging(false);}
+  const area=slide?.area??initial.area;
+  const neighbour=fixtureTables.areas.find(a=>a.id!==area.id);
   return <main className="p1a-shell" data-testid="p1a-shell">
     <div className="p1a-viewport" data-testid="p1a-viewport" ref={viewport}>
       <div inert={!!sheet} aria-hidden={!!sheet} style={{height:"100%"}}>
       <header className="p1a-header" data-testid="p1a-header">
         <button type="button" className="p1a-mark" data-testid="p1b-mark" aria-label="About HelloDrop" onClick={()=>open("about")}><LogoIcon size={34}/></button>
-        {snapshot.slides.length>1&&<div className="p1a-menu" data-testid="p1a-menu" aria-label="Restaurant cuisines">
-          {snapshot.slides.map((s,i)=><span key={s.restaurant.id} data-current={i===index} className="p1a-menu-word">{s.cuisine.label}</span>)}
+        {snapshot.slides.length>1&&<div className="p1a-menu" data-testid="p1a-menu" ref={menu} aria-label="Restaurant cuisines">
+          {snapshot.slides.map((s,i)=><button type="button" key={s.restaurant.id} data-current={i===highlighted} aria-current={i===highlighted?"true":undefined} className="p1a-menu-word" onClick={()=>go(i)}>{s.cuisine.label}</button>)}
         </div>}
       </header>
-      <div className="p1a-track" style={{transform:"translateX(-"+index*100+"%)"}} onPointerDown={down} onPointerUp={up} onPointerCancel={()=>{start.current=null;}} onLostPointerCapture={()=>{start.current=null;}} onDragStart={e=>e.preventDefault()}>
-        {snapshot.slides.map((slide,i)=>{
-          const active=i===index;
-          const entry=(active&&slide.drops.find(d=>d.drop.id===selectedDrop))||slide.drops[0];
-          return <FaceSlide key={slide.restaurant.id} slide={slide} entry={entry} active={active} now={snapshot.now} settings={settings} customer={customer} onDetails={()=>open("details")}/>;
-        })}
+      {/* Keep gesture capture on the stationary surface, not the translating
+          track: the outgoing inert slide may cover the next pointerdown. */}
+      {slide?<div className="p1c-gesture-surface" data-testid="p1c-gesture-surface"
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={e=>{if(start.current?.id===e.pointerId)cancel();}}
+        onLostPointerCapture={e=>{if(e.target===e.currentTarget&&start.current?.id===e.pointerId&&!e.currentTarget.hasPointerCapture(e.pointerId))cancel();}}
+        onDragStart={e=>e.preventDefault()}
+        onClickCapture={e=>{if(suppressClick.current&&e.detail!==0){e.preventDefault();e.stopPropagation();suppressClick.current=false;}}}>
+        <div className="p1a-track" data-testid="p1c-track" data-dragging={dragging} data-nudge={nudge} style={{"--p1c-position":`calc(-${index*100}% + ${drag}px)`,"--p1c-nudge":index===snapshot.slides.length-1?"64px":"-64px"} as CSSProperties}
+          onAnimationEnd={e=>{if(e.animationName==="p1c-nudge")setNudge(false);}}>
+          {snapshot.slides.map((s,i)=><FaceSlide key={s.restaurant.id} slide={s} entry={selectedEntry(s,selection,snapshot.now)} active={i===index} next={i===index+1} now={snapshot.now} settings={settings} customer={customer} onDetails={()=>open("details")} onSelect={choose}/>)}
+        </div>
+      </div>:<div className="p1c-empty" data-testid="p1c-empty"><h1>No Drops near {area.name} right now</h1>{neighbour&&<a href={"/"+neighbour.slug}>See Drops in {neighbour.name}</a>}</div>}
       </div>
-      </div>
-      {sheet&&<FeedSheet kind={sheet} onClose={close} onChange={()=>setSheet("area")} slide={slide} entry={entry} now={snapshot.now} settings={settings} customer={customer}/>}
+      {sheet&&<FeedSheet kind={sheet} onClose={close} onChange={()=>setSheet("area")} slide={slide} entry={entry} area={area} now={snapshot.now} settings={settings} customer={customer}/>}
     </div>
   </main>;
 }
-/** Stable fixture selection; re-read at v9 cadence and on resume.
- * The data source is fixed in P1a; later API adapter replaces it. */
-export function FixtureFeed({fixture,settings}:{fixture:FixtureKey;settings:FaceSettings}) {
-  const initial=fixtureView(fixture);
+
+export function FixtureFeed({request,initial,settings}:{request:PreviewRequest;initial:View;settings:FaceSettings}){
   const [snapshot,setSnapshot]=useState(initial.snapshot);
-  const liveSettings={...settings,claimsPaused:settings.claimsPaused||initial.paused};
-  const active=snapshot.slides[initial.index];
-  const entry=active.drops.find(d=>d.drop.id===initial.selectedDrop)!;
-  const presentation=presentFace(entry.run,snapshot.now,active.area.time_zone,liveSettings);
-  const delay=refreshDelay(presentation);
+  const [delay,setDelay]=useState(30000);
   const origin=useRef<number|null>(null);
+  const liveSettings={...settings,claimsPaused:settings.claimsPaused||initial.paused};
   useEffect(()=>{
     origin.current??=Date.now();
     const sync=()=>{
       if(document.hidden)return;
       const now=initial.snapshot.now+Math.max(0,Date.now()-origin.current!);
-      setSnapshot(fixtureView(fixture,now).snapshot);
+      const next=readPreview(request,now,initial.snapshot.slides.map(s=>s.restaurant.id));
+      if(next.kind==="view")setSnapshot(old=>keepVisitOrder(old,next.view.snapshot));
     };
     const timer=window.setInterval(sync,delay);window.addEventListener("pageshow",sync);document.addEventListener("visibilitychange",sync);
     return ()=>{clearInterval(timer);window.removeEventListener("pageshow",sync);document.removeEventListener("visibilitychange",sync);};
-  },[fixture,delay,initial.snapshot.now]);
-  return <FeedFace snapshot={snapshot} index={initial.index} selectedDrop={initial.selectedDrop} settings={liveSettings}/>;
+  },[request,delay,initial.snapshot.now]);
+  return <FeedFace snapshot={snapshot} initial={initial} settings={liveSettings} canonical={request.kind==="route"} onDelay={setDelay}/>;
 }
