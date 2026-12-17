@@ -137,11 +137,11 @@ test("[#306 RD-04] poster, active-only muted looping media, tap sound, reset, re
   await page.keyboard.press("ArrowRight");await expect(title(page)).toHaveText("Biryani Family Tray");
   await expect.poll(()=>video().evaluate((e:HTMLVideoElement)=>!e.paused&&e.muted)).toBe(true);
   await expect.poll(()=>video().evaluate((e:HTMLVideoElement)=>e.currentTime)).toBeGreaterThan(1.5);
-  await expect.poll(()=>video().evaluate((e:HTMLVideoElement)=>e.currentTime)).toBeLessThan(0.8);
+  await expect.poll(()=>video().evaluate((e:HTMLVideoElement)=>e.currentTime),{timeout:10000,intervals:[200]}).toBeLessThan(0.8);
   await expect(title(page)).toHaveText("Biryani Family Tray");
   await active(page).getByRole("button",{name:"Thali",exact:true}).click();
   await expect.poll(()=>video().evaluate((e:HTMLVideoElement)=>!e.paused&&e.muted)).toBe(true);
-  await expect(video()).toHaveAttribute("src","/p1a-fixtures/thali-motion.webm");
+  await expect.poll(()=>video().evaluate((e:HTMLVideoElement)=>new URL(e.currentSrc).pathname)).toMatch(/^\/feed-preview\/thali\.(mp4|webm)$/);
   for(const key of ["motion-fail","motion-paused","motion-sold","motion-closed"]){
     if(key==="motion-fail"){const fail=page.waitForResponse(r=>r.url().endsWith("/missing-motion.webm"));await open(page,key);expect((await fail).status()).toBe(404);}else await open(page,key);
     await expect(video()).toHaveCount(0);

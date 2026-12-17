@@ -1,3 +1,4 @@
+import { foodPreviewRun } from "./preview-food";
 import { anonymous, type FaceCustomer } from "./face";
 import {previewRoute,type RouteResult,type View} from "./navigation";
 import { bestDrop,readFeed, type Area, type Cuisine, type Restaurant, type Drop, type DropRun, type FeedTables, type FeedReadSource } from "./model";
@@ -42,7 +43,8 @@ export function fixtureView(key:FixtureKey, now=FIXTURE_NOW,visitIds?:readonly s
   if(key==="single")tables={...tables,restaurants:[restaurants[0]]};
   if(key==="area-frisco"||key==="area-prosper")tables={...tables,restaurants:restaurants.filter(r=>r.area_id===key)};
   if(key==="closed"||key==="held"||key==="motion-closed")tables={...tables,drop_runs:tables.drop_runs.map(r=>r.drop_id!=="taco"?r:key==="closed"||key==="motion-closed"?{...r,closes_at:"2026-12-16T15:00:00Z"}:{...r,held_units:18})};
-  if(key.startsWith("motion"))tables={...tables,drop_runs:tables.drop_runs.map(r=>({...r,video_url:key==="motion-fail"&&r.drop_id==="taco"?"/p1a-fixtures/missing-motion.webm":"/p1a-fixtures/"+(["taco","thali","biryani"].includes(r.drop_id)?r.drop_id:"taco")+"-motion.webm"}))};
+  if(key==="motion")tables={...tables,drop_runs:tables.drop_runs.map(foodPreviewRun)};
+  else if(key.startsWith("motion"))tables={...tables,drop_runs:tables.drop_runs.map(r=>({...r,video_url:key==="motion-fail"&&r.drop_id==="taco"?"/p1a-fixtures/missing-motion.webm":"/p1a-fixtures/"+(["taco","thali","biryani"].includes(r.drop_id)?r.drop_id:"taco")+"-motion.webm"}))};
   if(key==="menu-long"){
     const extra=["Mediterranean","Seafood","Korean","Barbecue","Sandwiches"].map((label,i)=>{
       const id="extra-"+i;
@@ -74,7 +76,7 @@ const routeTables:FeedTables={...fixtureTables,drops:[...drops,
   {...drops[0],id:"retired-taco",slug:"retired-taco",status:"retired",redirect_drop_id:"taco"},
   {...drops[0],id:"cancelled-taco",slug:"cancelled-taco",status:"active"},
   {...drops[0],id:"no-run-taco",slug:"no-run-taco",status:"active"},
-],drop_runs:[...drop_runs,{...drop_runs[0],id:"cancelled-run",drop_id:"cancelled-taco",cancelled_at:stamped}]};
+],drop_runs:[...drop_runs.map(foodPreviewRun),{...drop_runs[0],id:"cancelled-run",drop_id:"cancelled-taco",cancelled_at:stamped}]};
 export type PreviewRequest={kind:"fixture";key:FixtureKey}|{kind:"route";area:string;restaurant?:string;drop?:string};
 export function readPreview(request:PreviewRequest,now=FIXTURE_NOW,visitIds?:readonly string[]):RouteResult{
   return request.kind==="fixture"?{kind:"view",view:fixtureView(request.key,now,visitIds)}:previewRoute(routeTables,now,request.area,request.restaurant,request.drop,visitIds);

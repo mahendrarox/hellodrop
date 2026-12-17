@@ -8,7 +8,9 @@ import { keepVisitOrder,type FeedSnapshot,type RestaurantSlide,type SlideDrop } 
 import { dropPath,selectedEntry,slideDelta,snapIndex,swipeAxis,type View } from "../../lib/feed/navigation";
 import {FeedSheet,type SheetKind} from "./sheets";
 import {sheetSwipe} from "../../lib/feed/sheets";
+import {previewSummary} from "../../lib/feed/preview-food";
 import "./face.css";
+import "./food.css";
 
 function SlideMedia({entry,active,next,dimmed,crossfade}:{entry:SlideDrop;active:boolean;next:boolean;dimmed:boolean;crossfade:boolean}) {
   const video=useRef<HTMLVideoElement>(null);
@@ -22,6 +24,8 @@ function SlideMedia({entry,active,next,dimmed,crossfade}:{entry:SlideDrop;active
     sync();motion.addEventListener("change",sync);document.addEventListener("visibilitychange",sync);
     return ()=>{motion.removeEventListener("change",sync);document.removeEventListener("visibilitychange",sync);};
   },[]);
+  const clip=entry.run.video_url;
+  const dual=clip?.startsWith("/feed-preview/") && clip.endsWith(".mp4");
   const mounted=(active||next)&&allowed&&!dimmed&&!failed&&!!entry.run.video_url;
   useEffect(()=>{
     const el=video.current;
@@ -39,13 +43,17 @@ function SlideMedia({entry,active,next,dimmed,crossfade}:{entry:SlideDrop;active
   }
   return <div className={"p1a-media"+(dimmed?" p1a-dimmed":"")+(crossfade?" p1c-enter-media":"")} data-testid="p1a-media">
     <img className="p1a-poster" src={entry.run.poster_url} alt="" draggable={false} aria-hidden="true"/>
-    {mounted&&<video ref={video} src={entry.run.video_url!} poster={entry.run.poster_url} muted={!audible} loop playsInline preload="metadata" aria-hidden="true"
-      data-ready={active&&ready} onPlaying={()=>setReady(true)} onError={()=>{setFailed(true);setReady(false);}}/>}
+    {mounted&&<video ref={video} src={dual?undefined:clip!} poster={entry.run.poster_url} muted={!audible} loop playsInline preload="metadata" aria-hidden="true"
+      data-ready={active&&ready} onPlaying={()=>setReady(true)} onError={()=>{setFailed(true);setReady(false);}}>
+      {dual&&clip&&<><source src={clip} type="video/mp4"/><source src={clip.replace(/\.mp4$/, ".webm")} type="video/webm"/></>}
+    </video>}
     {active&&mounted&&ready&&<button type="button" className="p1c-video-toggle" aria-label={audible?"Mute video":"Unmute video"} onClick={toggleSound}/>}
   </div>;
 }
 function FaceSlide({slide,entry,active,next,now,settings,customer,onDetails,onSelect}:{slide:RestaurantSlide;entry:SlideDrop;active:boolean;next:boolean;now:number;settings:FaceSettings;customer:FaceCustomer;onDetails:()=>void;onSelect:(id:string)=>void}) {
   const face=presentFace(entry.run,now,slide.area.time_zone,settings,customer);
+  const summary=previewSummary(entry.run);
+  const when=quietWhen(entry.run,now,slide.area.time_zone);
   const previous=useRef(entry.run.poster_url);
   const [oldPoster,setOldPoster]=useState<string|null>(null);
   useEffect(()=>{
@@ -55,22 +63,38 @@ function FaceSlide({slide,entry,active,next,now,settings,customer,onDetails,onSe
     setOldPoster(old);const timer=window.setTimeout(()=>setOldPoster(null),150);
     return ()=>window.clearTimeout(timer);
   },[entry.run.poster_url]);
-  return <section className="p1a-slide" aria-label={slide.restaurant.name} aria-hidden={!active} inert={!active} data-testid="p1a-slide" data-active={active} data-state={face.state}>
+  return <section className="p1a-slide" aria-label={slide.restaurant.name} aria-hidden={!active} inert={!active} data-testid="p1a-slide" data-active={active} data-state={face.state} data-food={!!summary}>
     {oldPoster&&<img className="p1c-old-poster" src={oldPoster} alt="" aria-hidden="true" draggable={false}/>}
     <SlideMedia key={entry.drop.id+":"+entry.run.id+":"+entry.run.video_url} entry={entry} active={active} next={next} dimmed={face.dimmed} crossfade={!!oldPoster}/>
     <div className="p1a-top-fade" aria-hidden="true" />
     <div className="p1a-bottom-fade" aria-hidden="true" />
     <div className="p1a-content" data-testid="p1a-content">
-      <p className="p1a-restaurant" data-testid="p1a-restaurant">{slide.restaurant.name}</p>
+      <p className="p1a-restaurant" data-testid="p1a-restaurant">
+        {summary&&<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>}
+        {slide.restaurant.name}{summary&&" · "+slide.area.name}
+      </p>
       {slide.drops.length===2&&<div className="p1a-pills" data-testid="p1a-pills" aria-label="Drop choices">
         {slide.drops.map(d=><button key={d.drop.id} type="button" className="p1c-pill-target" aria-pressed={entry.drop.id===d.drop.id} data-selected={entry.drop.id===d.drop.id} onClick={()=>onSelect(d.drop.id)}>
           <span className={"p1a-pill"+(entry.drop.id===d.drop.id?" p1a-pill-current":"")}>{d.run.short_name??d.run.name}</span>
         </button>)}
       </div>}
+      {summary?<div className="food-copy">
+        <h1 className="p1a-name" data-testid="p1a-name">
+          <button type="button" onClick={onDetails}>{entry.run.name}</button>
+        </h1>
+        <strong className="food-price" data-testid="p1a-price">{face.price}</strong>
+        <p className="food-summary">{summary}</p>
+        <button type="button" onClick={onDetails} className="food-pickup" data-testid="p1a-facts">
+          <span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4M16.5 3v4M3 10h18"/></svg>
+            Pickup {when}</span>
+          <span className="food-availability" data-testid="p1a-fact">{face.fact}</span>
+        </button>
+      </div>:<>
       <h1 className="p1a-name" data-testid="p1a-name">{entry.run.name}</h1>
       <p className="p1a-facts" data-testid="p1a-facts"><strong data-testid="p1a-price">{face.price}</strong><span key={face.fact} data-testid="p1a-fact">{face.fact}</span></p>
+      </>}
       {face.plainStatus?<span className="p1a-plain-status" data-testid="p1a-action">{face.action}</span>:<button type="button" className="p1a-button" data-testid="p1a-action" disabled>{face.action}</button>}
-      <button type="button" className="p1a-quiet" data-testid="p1a-quiet" aria-label={"View details: "+quietWhen(entry.run,now,slide.area.time_zone)+" · "+slide.area.name} onClick={onDetails}><span className="p1a-up" aria-hidden="true" /><span>{quietWhen(entry.run,now,slide.area.time_zone)} · {slide.area.name}</span></button>
+      <button type="button" className="p1a-quiet" data-testid="p1a-quiet" aria-label={"View details: "+quietWhen(entry.run,now,slide.area.time_zone)+" · "+slide.area.name} onClick={onDetails}>{summary?<span>View details</span>:null}<span className="p1a-up" aria-hidden="true" />{!summary&&<span>{when} · {slide.area.name}</span>}</button>
     </div>
   </section>;
 }
@@ -83,6 +107,7 @@ function FeedFace({snapshot,initial,settings,canonical,customer=anonymous,onDela
   const index=Math.max(0,snapshot.slides.findIndex(s=>s.restaurant.id===activeId));
   const slide=snapshot.slides[index];
   const entry=slide?selectedEntry(slide,selection,snapshot.now):undefined;
+  const showFood=!!entry&&!!previewSummary(entry.run);
   const [sheet,setSheet]=useState<SheetKind|null>(null);
   const [drag,setDrag]=useState(0);
   const [dragging,setDragging]=useState(false);
@@ -127,6 +152,9 @@ function FeedFace({snapshot,initial,settings,canonical,customer=anonymous,onDela
       window.history.replaceState(window.history.state,"",dropPath(slide,entry));
   },[canonical,slide,entry]);
 
+  useEffect(()=>{
+    if(slide&&entry)document.title=entry.run.name+" at "+slide.restaurant.name;
+  },[slide,entry]);
   function address(s:RestaurantSlide,d:SlideDrop){
     const path=dropPath(s,d);
     if(location.pathname!==path||location.search)window.history.replaceState(window.history.state,"",path);
@@ -195,7 +223,7 @@ function FeedFace({snapshot,initial,settings,canonical,customer=anonymous,onDela
   return <main className="p1a-shell" data-testid="p1a-shell">
     <div className="p1a-viewport" data-testid="p1a-viewport" ref={viewport}>
       <div inert={!!sheet} aria-hidden={!!sheet} style={{height:"100%"}}>
-      <header className="p1a-header" data-testid="p1a-header">
+      <header className="p1a-header" data-food={showFood} data-testid="p1a-header">
         <button type="button" className="p1a-mark" data-testid="p1b-mark" aria-label="About HelloDrop" onClick={()=>open("about")}><LogoIcon size={34}/></button>
         {snapshot.slides.length>1&&<div className="p1a-menu" data-testid="p1a-menu" ref={menu} aria-label="Restaurant cuisines">
           {snapshot.slides.map((s,i)=><button type="button" key={s.restaurant.id} data-current={i===highlighted} aria-current={i===highlighted?"true":undefined} className="p1a-menu-word" onClick={()=>go(i)}>{s.cuisine.label}</button>)}
