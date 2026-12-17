@@ -26,6 +26,7 @@
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.3.14",
     "@playwright/test": "^1.51.1",
     "@types/node": "22.10.2",
     "@types/react": "19.0.2",

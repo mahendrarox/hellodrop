@@ -12,14 +12,16 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 - Roles: Muse (M2) specification updates; ChatGPT/Codex F1a
   implementation; Claude independent review. Mahendra: requirements +
   gates/founder decisions only.
-- Status: F0 done. Next F1a (LIVE_PAYMENTS/CLAIMS_PAUSED + legacy Claim
-  gating + messaging guard split; no DB). F1b DB foundation only after
-  founder approval + Supabase verification (reuse the two existing
-  HelloDrop projects; do not create another pair; no destructive resets).
+- #325 under #296 covers the private inventory schema and disposable PostgreSQL tests.
+  See [F1b inventory review](docs/f1b-inventory.md). Codex builds and Claude reviews.
+  Hosted changes await backup and restore evidence plus express owner approval.
+  No hosted write or activation has been requested here. Stripe setup is deferred.
 - LIVE_PAYMENTS=off until v9 §13 gates. Do not set the legacy payment
   URL in production until F1a merges.
 
 ## What's done
+
+- F1a #303 and the Phase 1 fixture face, sheets and navigation (#304, #307, #308) reached main a369b0d. Independent follow-ups #314, #316 and #318 were open at this inventory check.
 
 - Build Spec **v9 FINAL (Dec 15, 2026)** is in the repo at `docs/build-spec-v9.md` and is the single home for requirements; every change references v9 requirement IDs. V2.60/917 cases (`docs/use-cases-v2-revised.md`) is archived History/reference only — where it differs from v9, v9 wins.
 - UI/UX companion at `docs/studio-ui-ux.md` — the screen reference for any UI work.
