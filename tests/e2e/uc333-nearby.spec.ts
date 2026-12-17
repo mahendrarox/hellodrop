@@ -86,7 +86,9 @@ test("[#333 RD-03] D-15 D-22 T-3 T-70 top selector, remembered choice, reset and
   await page.goto("/nearby");
   await expect(locationButton(page)).toHaveAccessibleName("Change location, Prosper, 5 miles");
   await locationButton(page).click();
-  await button(page,"Auto-detect").click();
+  await button(page,"Near me").click();
+  await button(page,"10 miles").click();
+  await show(page).click();
   await expect(locationButton(page)).toHaveAccessibleName("Change location, Houston, 10 miles");
   const invalid=await page.request.post("/p1a-preview/area",{form:{area:"invalid",range:"50"},maxRedirects:0});
   expect(invalid.status()).toBe(400);

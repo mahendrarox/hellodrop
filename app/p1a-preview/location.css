@@ -71,3 +71,10 @@
 .drive-preview { display:grid; gap:2px; padding:12px 0; }
 .drive-preview a { display:flex; align-items:center; min-height:44px; color:#ae3117; font-weight:700; }
 .drive-preview small { color:#665e59; font-size:13px; }
+
+.location-reset { text-align:center; }
+.location-reset button { font:inherit; font-size:14px; background:none; color:#a32b0b; cursor:pointer; border:0; min-height:44px; }
+@container (max-width: 365px) {
+  [data-food=true] .p1a-restaurant .pickup-distance { font-size:13px; }
+  [data-food=true] .p1a-restaurant:has(.pickup-distance) { font-size:13px; gap:3px; }
+}

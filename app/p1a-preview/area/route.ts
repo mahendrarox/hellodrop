@@ -21,8 +21,9 @@ export async function POST(request:Request){
     return response;
   }
   if(!reset&&(!city||(range!==null?!radius:!areaKey(slug))))return new Response(null,{status:400});
+  const browse=form?.get("mode")==="browse"&&!!radius&&!reset;
   const destination=reset||radius?"/nearby":"/"+city!.slug;
-  const response=new NextResponse(null,{status:303,headers:{Location:destination,"Cache-Control":"no-store"}});
+  const response=browse?new NextResponse(null,{status:204,headers:{"Cache-Control":"no-store"}}):new NextResponse(null,{status:303,headers:{Location:destination,"Cache-Control":"no-store"}});
   const options={httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:31536000} as const;
   response.cookies.set(AREA_COOKIE,reset?"":city!.slug,{...options,maxAge:reset?0:options.maxAge});
   response.cookies.set(RANGE_COOKIE,reset?"":radius??"10",{...options,maxAge:reset?0:options.maxAge});

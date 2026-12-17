@@ -62,12 +62,13 @@ export function devicePlace(coords:Pick<GeolocationCoordinates,"latitude"|"longi
   if(city)return {city,range,source:"device",point:{lat,lng}};
 }
 
-export function distanceLabel(slide:RestaurantSlide,place:Place,compact=false) {
-  const n=distanceTo(slide,place);
+// A selected market, default city or city-only hint is never a visitor pin.
+export function distanceLabel(slide:RestaurantSlide,viewer:Place,compact=false) {
+  if(!viewer.point||(viewer.source!=="estimate"&&viewer.source!=="device"))return "";
+  const n=distanceTo(slide,viewer);
   if(!Number.isFinite(n))return "";
-  const area=place.source==="estimate"&&place.point;
+  const area=viewer.source==="estimate";
   const distance=area?(n<1?"<1 mi":"~"+Math.round(n)+" mi"):(n<0.1?"<0.1 mi":"~"+n.toFixed(1)+" mi");
   if(compact)return distance;
-  if(area)return distance+" from your area";
-  return distance+(place.source==="device"?" from you":" from "+place.city.name);
+  return distance+(area?" from your area":" from you");
 }
