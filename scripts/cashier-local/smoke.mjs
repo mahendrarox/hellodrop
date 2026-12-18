@@ -19,6 +19,7 @@ try{
   await page.fill("#password",key);await page.click("#login button");
   await page.locator(".item").first().waitFor();
   assert.equal(await page.locator(".item").count(),4);
+  await page.getByText("Final count: 7 trays · 7 remaining").waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await page.screenshot({path:"test-reports/cashier-mobile.png",fullPage:true});
   const png=await (await page.request.get("http://127.0.0.1:43210/sample.png")).body();

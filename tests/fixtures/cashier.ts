@@ -28,16 +28,17 @@ export function fixture(q:Query,exec:(s:string)=>Promise<unknown>){
         [person,restaurant?"cashier":"admin",restaurant]);
     }
   }
-  async function run(quantity=10,owner=seller){
+  async function run(quantity=10,owner=seller,price=3200,review?:(id:string,v:string)=>Promise<unknown>){
     const id=randomUUID();
     const {version}=(await q<{version:string}>(`with d as (insert into hd_inventory.drops(restaurant_id,slug,dish_key,status)
         values($1,$2,'biryani','active') returning id)
       insert into hd_inventory.drop_runs(id,drop_id,run_number,name,description,includes,allergens,price_cents,
         quantity,opens_at,closes_at,use_starts_at,use_ends_at,use_window_text,prep_lead_minutes,video_url,poster_url)
-      select $3,id,1,'Biryani Family Tray','Rice',array['tray'],array['milk'],3200,$4,
+      select $3,id,1,'Biryani Family Tray','Rice',array['tray'],array['milk'],$5,$4,
         now()+interval '5 minutes',now()+interval '1 hour',now()+interval '2 hours',now()+interval '3 hours','Pickup',15,'clip','poster'
-        from d returning offer_version as version`,[owner,"demo-"+id,id,quantity])).rows[0];
+        from d returning offer_version as version`,[owner,"demo-"+id,id,quantity,price])).rows[0];
     for(const [gate,session] of [["restaurant",owner===seller?staff:wrong],["founder",admin]]){
+      if(gate==="founder" && review)await review(id,version);
       const {token}=(await q<{token:string}>("select hd_inventory.issue_gate_ticket($1,$2,$3,$4) token",[session,id,version,gate])).rows[0];
       await q("select hd_inventory.decide_offer($1,$2,$3,$4)",[token,id,version,gate]);
     }

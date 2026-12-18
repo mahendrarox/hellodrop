@@ -4,6 +4,10 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Current task
 
+- **#322 restaurant settlement, local review only.** [Money flow, safeguards and launch checks](docs/p2d-offline-settlement.md). Builds on the local #324 checkpoint and the #321 refund ledger. No remote work, migration, live funds or messages. Keep payment and messaging switches off. Independent review, private integration and the section 13 checks remain outstanding.
+
+### Previous checkpoint
+
 - **#324 creator pilot, local review only.** [Decisions, tests and demo](docs/p2e-offline-creators.md). Applies the proposed #342 / #343 pilot in a disabled private candidate above #321. No remote changes. Review the 24-hour and differentiated fee policy before integration. #322 reconciliation/settlement, real identity and phone checks, #323 integration and independent review remain open.
 
 ### Earlier local checkpoints

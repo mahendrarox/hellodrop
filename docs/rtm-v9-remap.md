@@ -129,3 +129,13 @@ See `docs/p2c-offline-cashier.md` for synthetic execution boundaries, remaining 
 | K-20, A-11–A-14, E-1–E-9, T-58–T-59, T-63–T-65, T-67, T-108, T-111 | [#324 RD-02] Immutable commission, self-claim, risk review, one premium and one earning per customer/run, reconciled manual payout, privacy, suspension, no-show and next-period refund adjustment. |
 
 See `docs/p2e-offline-creators.md` for verification commands, proposal status and outstanding runtime work.
+
+## #322 · Restaurant settlement and reconciliation, local candidate
+
+| v9 scenarios | Executed evidence |
+|---|---|
+| C-18–C-20, C-24, O-6–O-8, O-12, T-41 | [#322 RD-01] Final count and correction, orphan refund and independent recheck, mock email and SMS retries, job failure, overdue job and pass delivery alerts. Local phone preview covers the cashier count, statement, state filter and retry. |
+| C-25, C-30–C-31, R-13–R-19, R-21–R-24, T-38, T-79–T-82, T-85 | [#322 RD-02] Deadline, mismatches, fee allocation, restaurant protection, creator reversal, exact debit, simulated invoice, in-flight refund, lost receipt and concurrent retry. #321 still owns T-83 offline scans. |
+| R-1–R-2, R-20, O-9–O-11, N-3–N-4, N-10, T-40 | [#322 RD-03] Exact-version approval, margin exception, synthetic environment separation, scope checks, paused feed action and hold, existing pass and redemption. Owner-only presentation only for T-84. |
+
+The local results do not satisfy the hosted release gates. See [remaining work and reproduction](p2d-offline-settlement.md). Prior v9 coverage for inventory, restaurant terms, checkout, QR, refunds and creator earnings is retained above.

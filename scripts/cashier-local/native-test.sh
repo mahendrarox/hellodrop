@@ -12,6 +12,6 @@ initdb -D "$tmp/data" --no-locale -E UTF8 -U hd321 --auth=scram-sha-256 --pwfile
 pg_ctl -D "$tmp/data" -o "-k '' -p 54921 -c listen_addresses=127.0.0.1 -c max_connections=110" -l "$tmp/log" start
 trap 'pg_ctl -D "$tmp/data" -m fast stop; rm -rf "$tmp"' EXIT
 case "${1:-cashier}" in
-  cashier|creator) HD321_NATIVE_TEST=1 node --import tsx --test "tests/unit/${1:-cashier}.test.ts" ;;
-  *) echo "Choose cashier or creator" >&2; exit 1 ;;
+  cashier|creator|settlement) HD321_NATIVE_TEST=1 node --import tsx --test "tests/unit/${1:-cashier}.test.ts" ;;
+  *) echo "Choose cashier, creator or settlement" >&2; exit 1 ;;
 esac

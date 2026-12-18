@@ -12,11 +12,11 @@ function status(message,ok=false){
   byId("status").className=ok?"ok":"";
 }
 async function refresh(){
-  const {rows,use_starts_at:start,use_ends_at:end}=await post("/list");
+  const {rows,final_count,use_starts_at:start,use_ends_at:end}=await post("/list");
   byId("window").textContent="Pickup "+time(start)+" – "+time(end)+" CT";
   byId("list").replaceChildren();
   const remaining=rows.filter(row=>row.state==="paid").reduce((n,row)=>n+row.units,0);
-  byId("totals").textContent=remaining+" trays remaining · "+rows.length+" passes";
+  byId("totals").textContent="Final count: "+final_count+" trays · "+remaining+" remaining";
   for(const row of rows){
     const div=document.createElement("div"),left=document.createElement("div"),code=document.createElement("b"),count=document.createElement("small");
     div.className="row item";code.textContent=row.pass_code;

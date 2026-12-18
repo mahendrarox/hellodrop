@@ -3,17 +3,20 @@ import {createServer} from "node:http";
 import {randomBytes} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {PGlite} from "@electric-sql/pglite";
-import {fixture,origin} from "../../tests/fixtures/cashier";
+import {creatorFixture} from "../../tests/fixtures/creator";
+import {origin} from "../../tests/fixtures/cashier";
 import {processRefund,type Action} from "../../lib/commerce/cashier";
 import {passQr} from "../../lib/commerce/private-pass";
 async function main(){
   const db=new PGlite();
   const q=<T=Record<string,unknown>>(sql:string,p:unknown[]=[])=>db.query<T>(sql,p);
-  const f=fixture(q,s=>db.exec(s));
+  const f=creatorFixture(q,s=>db.exec(s));
   await f.init();
-  const run=await f.run(),keys=[];
-  for(const n of [2,1,1,3])keys.push(await f.pay(await f.hold(run,n)));
+  await db.exec("begin;"+readFileSync("db/candidates/006_settlement.sql","utf8")+"commit;");
+  const run=await f.run(10,f.seller,3200,(id,v)=>q("select hd_inventory.review_margin($1,$2,$3,123,0)",[f.admin,id,v])),keys=[];
+  for(const n of [2,1,1,3])keys.push(await f.pay(await f.hold(f.rawBuyer(),run,n)));
   await f.window(run.id);
+  await q("select hd_inventory.finalize_count($1)",[run.id]);
   const sample=Buffer.from((await passQr(origin,keys[0].token)).split(",")[1],"base64");
   const secret=randomBytes(18).toString("hex");
   let cookie="desk="+randomBytes(32).toString("hex");
@@ -49,7 +52,7 @@ async function main(){
         res.setHeader("Set-Cookie","desk=; HttpOnly; SameSite=Strict; Max-Age=0; Path=/");return json({ok:true});
       }
       if(req.url==="/list"){
-        const times=(await q("select use_starts_at,use_ends_at from hd_inventory.drop_runs where id=$1",[run.id])).rows[0];
+        const times=(await q("select use_starts_at,use_ends_at,c.units final_count from hd_inventory.drop_runs r join hd_inventory.final_counts c on c.run_id=r.id where r.id=$1",[run.id])).rows[0];
         return json({rows:await f.desk.list(run.id),...times});
       }
       if(req.url!=="/action"||typeof input.credential!=="string")return send(400,"Invalid request");

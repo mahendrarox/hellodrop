@@ -130,7 +130,8 @@ begin
     insert into hd_inventory.refund_adjustments(claim_id,recipient,amount_cents,payout_record)
       select new.id,d.recipient,-d.amount_cents,d.payout_record
       from hd_inventory.disbursed_claim_amounts d where d.claim_id=new.id
-      and (d.recipient='creator' or new.refund_reason in ('restaurant_failure','run_cancelled'));
+      and (d.recipient='creator' or new.refund_reason in ('restaurant_failure','run_cancelled'))
+      on conflict(claim_id,recipient) do nothing; -- #322 dispute may already have reversed this payout
     insert into hd_inventory.claim_effects values(new.id,'refund_confirmation',default) on conflict do nothing;
     if new.refund_reason in ('restaurant_failure','run_cancelled') then
       insert into hd_inventory.claim_effects values(new.id,'restaurant_settlement_review',default) on conflict do nothing;
@@ -172,7 +173,7 @@ begin
     capacity_committed=c.capacity_committed and (c.status<>'paid' or clock_timestamp()>=r.closes_at)
   from hd_inventory.drop_runs r where c.id=p_claim and c.run_id=r.id and c.payment_ref is not null
     and (c.status='paid' or (c.status='used' and p_reason='restaurant_failure')
-      or (c.status='expired' and p_reason='goodwill'));
+      or (c.status='expired' and p_reason in ('goodwill','restaurant_failure')));
   if not found then raise exception 'Not refundable'; end if;
 end $$;
 
