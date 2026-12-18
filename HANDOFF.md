@@ -4,6 +4,10 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Current task
 
+- **#321 restaurant pickup and refunds, local review only.** See [cashier walkthrough and test evidence](docs/p2c-offline-cashier.md). Run `npm run preview:cashier` for the synthetic loopback demo. Native PostgreSQL, mobile QR image and unit checks passed. Hosted auth, device camera, real provider and messaging integration, creator and settlement workers, and independent review remain open. No remote changes or activation.
+
+### Earlier local checkpoints
+
 - **Offline-only private pass/QR preparation (#320), founder authorized Dec 17.** See [local pass review](docs/p2b-offline-private-pass.md). Built above the local #319 candidate: immutable one-purchase snapshot, real QR PNG, browser-separated My passes, simulated OTP/outbox and durable late-payment review. No public route or hosted activity. Independent review, deployed integration and real sandbox/transport evidence remain pending. Next local slice: #321 cashier redemption and refund/cancellation, then creator attribution before launch.
 
 - **Offline-only checkout preparation (#319 / #296 RD-02), founder authorized Dec 17.** Prepared after the local #344 candidate. See [local checkout review](docs/p2a-offline-checkout.md). Neither repository has been modified remotely; no hosted schema/runtime, Stripe or SMS activation. The local candidate introduces a locked claim ledger and test-only hosted Stripe adapter, with mock HTTP tests. Review, actual sandbox validation, trusted browser/DB role boundary, recovery, staging integration and native race remain pending. Next after these gates: #320 private pass/QR and payment reconciliation, #321 redemption/cancellation/refund, and day-one creator attribution before activation.

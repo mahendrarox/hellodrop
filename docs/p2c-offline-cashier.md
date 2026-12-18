@@ -1,0 +1,34 @@
+# P2c · Private restaurant pickup and refund review · #321
+
+This local checkpoint follows #320 at `b5a151c`. The user authorized local preparation. The separate discovery worktree is unchanged. No public route, remote branch, hosted migration, transaction, message or deployment was created.
+
+## Local walkthrough
+
+Run `npm ci` and `npm run preview:cashier`. Open the loopback address printed by the command and use the generated demo key. The server provisions a synthetic restaurant, staff session and four paid passes in disposable PGlite. Stop the process to discard them.
+
+1. Save the sample QR and choose **Read QR image**. A valid scan consumes the full pass. Present the image again to see the first collection time.
+2. Type another 12-character pass code to collect it. Try **Can’t fulfil** on a remaining pass and confirm a reason. The server uses a simulated full refund. The closure reason cancels all current runs for the restaurant.
+3. Use **Print or save** after the final count. During connectivity loss, check off each code and note the actual pickup time. Once connected, use **Enter offline pickups** and enter each time in the device’s local zone. Review conflicting entries in support. The local demo shows one synthetic run. Its sample QR and codes are disposable.
+
+## DealsPro reuse
+
+The read-only scan page at `app/scan/page.tsx` (blob `4100e9a65cdebf8e181ad5e9e2fcb8d867605d8e`) provided the Html5Qrcode camera setup, rear camera dimensions, 10 fps, inline muted video, stop-before-submit and duplicate callback handling. The extractor now validates the canonical ticket origin and credential length. The cashier has no phone search or public order lookup.
+
+DealsPro’s `app/api/redeem/route.ts` (blob `543d23abdbdd6fd88578c278bc168b8841da168a`) provided the atomic redemption and already-redeemed response pattern. The local SQL locks the run and claim for the decision. The API omits legacy credential logging and full order responses. The full PaymentIntent refund from `app/api/webhook/stripe/route.ts` (blob `6bf441446c9283c604cfb407003ca2215a5bfca9`) is adapted behind a simulated provider interface with exact cents, an immutable claim key, evidence validation and separate confirmation.
+
+## Implementation decisions for review
+
+- Apply `004_cashier.sql` after 001–003 in a new disposable database before accepting claims. The demo and tests alone advance fixture times. Existing databases require a reviewed migration and backfill. All new commands and tables remain inaccessible to anonymous, authenticated, service and public roles. A trusted identity bridge must supply the verified session and staff role separately. The demo key is for loopback only.
+- C-29 and X-7–X-10 use the run lock followed by the claim lock for every accepted scan and refund. Cashier guesses are serialized per session. Five invalid codes in a rolling minute block that session’s scans until the oldest attempt ages out. The pickup list excludes phone numbers, payment IDs and bearer tokens.
+- X-19–X-23 require a final count, an actual pickup within the original window and no future time for offline entry. After pickup ends, the pass immediately displays expired and ordinary scans fail. To preserve the v9 offline exception, the durable no-show transition and earning void are deferred until the 24-hour entry period closes. Staff may record conflicting entries as incidents without consuming another pass. A cashier request to refund a used pass goes to support. A used-order refund requires an admin and a qualifying open incident.
+- C-16 cancellation takes a run lock and queues paid claims for full refunds. Remaining holds become due for #319 provider expiry and authoritative readback. In-flight confirmed payments follow the cancellation refund path. Existing pickups retain their history. Unexpected closure targets current approved runs at the affected restaurant. A second distinct failed order within 60 days blocks new holds on future runs pending admin review. Existing passes remain usable on unaffected runs. The current candidate enforces the pause at admission. Feed and Studio suppression still need integration.
+- C-21–C-23, C-30–C-31, R-21–R-22 invalidate the pass at refund initiation and reopen inventory before cutoff only. Refund work has a stable claim key and two-minute lease. Failure and uncertain outcomes queue an alert and a check one hour later. Pending evidence is checked after 15 minutes. Recovery checks existing refunds before creating one. A persistent failed provider record requires reconciliation before another transfer. No scheduler, Stripe account, real settlement, creator payout, or transport is connected.
+- The separate disbursement input records exact prior amounts. On confirmed refunds, previously paid creator amounts generate a negative adjustment. Restaurant-fault refunds also reverse any recorded net restaurant payout. A goodwill refund creates no restaurant adjustment. The upstream payout and earning ledgers must populate actual amounts and consume the pending effects. Future workers must check current claim state before applying earnings or feedback. Customer notices and admin alerts are represented by durable work records only.
+- O-3/O-4 supply private support lookup, claim history, incident list, ownership, reason, refund and resolution commands. The opening actor is the default incident owner. Admin assignment, incoming support texts, the support UI, notification delivery, settlement integration and the verified hosted login remain open.
+
+## Executed evidence
+
+- `npm test` passed typecheck, 455 tests with zero failures or skips, and the legacy RTM check. See the explicit v9 mapping in `docs/rtm-v9-remap.md`. The legacy RTM does not verify v9 acceptance.
+- `bash scripts/cashier-local/native-test.sh` passed all seven tagged scenarios on a temporary PostgreSQL 19 loopback server with separate connections. It needs initdb and pg_ctl on PATH, the pg driver on NODE_PATH or installed locally, and a free port 54921. The test launcher creates a temporary cluster with a random password and disposes of it after testing. The 50-checkout cancellation fixture yielded 30 fully refunded claims, 20 confirmed unpaid expiries and zero remaining held or committed units. The simulated provider never charged an account.
+- `node scripts/cashier-local/smoke.mjs` passed in 390px mobile Chromium with an actual generated PNG decoded by html5-qrcode. Set CASHIER_CHROMIUM to a local executable if Playwright has none installed. It exercises loopback sign-in, duplicate pickup, manual entry, refund and sign-out. Physical camera capture, device permissions and iOS Safari are unverified.
+- `npm run build` passed with local synthetic staging values, payments and SMS off. The demo runs separately from the Next.js application. No hosted acceptance or independent review has been claimed.

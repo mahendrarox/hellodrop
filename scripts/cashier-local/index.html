@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HelloDrop · Restaurant pickup</title>
+<style>
+*{box-sizing:border-box}body{background:#121212;color:#fbfaf8;font:16px/1.4 system-ui,sans-serif;margin:0}main{max-width:520px;margin:auto;padding:22px 18px 48px}
+header,.row,.tools,.entry{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding-bottom:16px;border-bottom:1px solid #353535}header b{font-size:21px;letter-spacing:-.8px}header b span{color:#ff5a42}
+h1{font-size:27px;letter-spacing:-.8px;margin:24px 0 4px}h2{font-size:19px;letter-spacing:-.35px;margin:14px 0}
+p{margin:5px 0}small,.muted{font-size:14px;color:#c0beba}.muted{margin-bottom:18px}
+button,input,select,.button{font:inherit;border:1px solid #484848;background:#242424;color:white;border-radius:12px;padding:12px;min-height:46px;min-width:0}
+button,.button{font-weight:650;cursor:pointer;text-align:center}input,select{width:100%}input::placeholder{color:#afadab}button:disabled{opacity:.55}
+.primary{background:#ff5a42;color:#190a06;border-color:transparent}.scan{display:flex;gap:10px;align-items:center;justify-content:center;width:100%;padding:17px;font-size:18px}
+.tools{margin:10px 0}.tools>*{flex:1;font-size:14px}a{color:inherit;text-decoration:none}
+.link{font-size:14px;padding:6px 0;color:#ffc0ac;border:none;background:none}#reader{border-radius:14px;overflow:hidden}#reader video{display:block}
+.entry{margin:12px 0}.entry button{flex-shrink:0}#code{font:16px ui-monospace,monospace;letter-spacing:1px}
+#status:not(:empty){background:#402b22;color:#ffcfba;border-radius:12px;padding:14px;margin:12px 0}
+#status.ok{background:#103e2c;color:#b4f7d2}.item{padding:13px 0;border-top:1px solid #333;flex-wrap:wrap}.item b{font:600 15px ui-monospace,monospace}
+.item small{display:block;margin-top:4px}.item button{font-size:14px;padding:8px 12px}
+details{padding:12px 0;border-block:1px solid #363636;margin:14px 0}summary{cursor:pointer;font-weight:600}
+dialog{background:#202020;color:#fff;border:1px solid #494949;border-radius:20px;width:min(92vw,420px);padding:20px}dialog::backdrop{background:#000a}dialog select{margin:14px 0}
+[hidden]{display:none!important}@media(max-width:360px){main{padding:16px 12px}.entry{flex-wrap:wrap}.entry button{width:100%}header b{font-size:17px}}button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #ffa28f}
+@media print{body,small,.muted{background:white;color:black}button,.tools,#scanner,details,#status,dialog{display:none!important}.item:after{content:"Time __________    □"}main{max-width:none}.item{break-inside:avoid}}
+</style></head>
+<body><main><header><b>hello<span>DROP</span></b><small>Local demo</small><button hidden class="link" id="exit">Sign out</button></header>
+<form id="login"><h1>Restaurant sign-in</h1><p class="muted">Enter the local key printed by the demo server.</p>
+<div class="entry"><input aria-label="Sign-in key" type="password" id="password" required autocomplete="off"><button>Sign in</button></div></form>
+<section id="desk" hidden>
+<h1>Saffron Table</h1><p>Biryani Family Tray</p><p class="muted" id="window"></p>
+<section id="scanner">
+<div id="reader"></div>
+<button class="primary scan" id="scan">Scan pickup QR</button>
+<div class="tools"><label class="button">Read QR image<input type="file" id="file" accept="image/*" hidden></label><a class="button" href="/sample.png" download="demo-qr.png">Get sample QR</a></div>
+<form id="manual" class="entry"><input id="code" aria-label="Pass code" placeholder="12-character code" autocapitalize="characters" autocomplete="off" required maxlength="12"><button>Redeem</button></form></section>
+<output id="status" style="display:block" role="status" aria-live="polite"></output>
+<details><summary>Enter offline pickups</summary>
+<form id="offline"><p class="muted">Enter the time recorded on paper in this device’s time zone.</p>
+<input aria-label="Offline pass code" id="paper" placeholder="Pass code" required maxlength="12"><div class="entry"><input type="datetime-local" id="time" aria-label="Pickup time" required><button>Record</button></div></form></details>
+<div class="row"><h2>Pickup list</h2><button id="print" class="link">Print or save</button></div>
+<p id="totals" class="muted"></p><div id="list"></div>
+</section><p role="alert" id="error"></p>
+<dialog id="refund"><h2>Can’t fulfil this order?</h2><p id="which"></p>
+<p class="muted">The entire pass will be invalidated. This demo simulates the refund.</p>
+<label>Reason<select id="reason"><option value="ran_out">Ran out</option><option value="wrong_item">Wrong item</option><option value="refused">Unable to serve</option><option value="closed">Restaurant closed</option></select></label>
+<p id="warning" hidden>Closing cancels every current drop at this restaurant and queues all outstanding refunds.</p>
+<div class="tools"><button id="cancel">Go back</button><button class="primary" id="confirm">Refund in full</button></div></dialog>
+</main><script src="/reader.js"></script><script src="/desk.js"></script></body></html>

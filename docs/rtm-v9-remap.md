@@ -110,3 +110,13 @@ See `docs/p2a-offline-checkout.md`. Candidate SQL is outside migration discovery
 | C-19, C-24, C-28, T-29, T-41, T-75 | [#320 RD-03] late-count evidence and refund obligation; no actual money/notification or provider-wide sweep. |
 
 See `docs/p2b-offline-private-pass.md` for explicit gaps and release gates. #320 remains open.
+
+## P2c offline candidate — #321
+
+| Active v9 requirements and scenarios | Executed local evidence in tests/unit/cashier.test.ts |
+|---|---|
+| C-29, X-7–X-10, X-19–X-23, T-33, T-78, T-79, T-83 | [#321 RD-01] Session scope, duplicate timestamp, wrong restaurant, invalid code rate, window, two-session scan/refund races, delayed offline entries, disputes and no-shows. |
+| C-16, C-21, T-27 | [#321 RD-02] Fifty bound sessions, paid and unpaid outcomes during cancellation, idempotent refund work, immediate pass invalidation and inventory reconciliation. |
+| C-21–C-23, C-30–C-31, X-14–X-18, O-3–O-4, T-30–T-32, T-36–T-37, T-77 | [#321 RD-03] Full refund evidence, recovery, reopening, repeated restaurant failure and pause, support resolution, closure, compensation records. T-32 checkout totals also depend on #319. |
+
+See `docs/p2c-offline-cashier.md` for synthetic execution boundaries, remaining integrations and local demo.
