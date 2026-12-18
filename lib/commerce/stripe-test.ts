@@ -113,6 +113,13 @@ export function createTestStripe(env:EnvLike,transport:typeof fetch=fetch):TestS
         success_url:origin.origin+"/checkout/result",
         cancel_url:origin.origin+"/checkout/cancel"
       });
+      if(c.attributed_creator_id&&c.visit_id&&c.attribution_source){
+        fields.set("metadata[hellodrop_creator_id]",id(c.attributed_creator_id));
+        fields.set("metadata[hellodrop_visit_id]",id(c.visit_id));
+        fields.set("metadata[hellodrop_attribution_source]",c.attribution_source);
+      }
+      // Never import attribution from provider callbacks. The locked local
+      // claim is authoritative, including after a missing create response.
       // Hold duration is 5 minutes, whereas Stripe expires_at is >=30 min.
       // The reconciliation worker explicitly expires the session; a local
       // timer is NEVER evidence of release. Keep every retry parameter stable.

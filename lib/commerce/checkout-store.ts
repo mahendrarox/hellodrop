@@ -5,6 +5,7 @@ export type CheckoutClaim = {
   unit_amount_cents:number; amount_cents:number; status:"held"|"paid"|"expired"|"refund_pending"|"refunded"|"used";
   created_at:Date|string; hold_expires_at:Date|string; session_ref:string|null;
   payment_ref:string|null; cancelled:boolean;
+  attributed_creator_id?:string|null; visit_id?:string|null; attribution_source?:"browser"|"verified"|null;
 };
 export type HoldRequest={runId:string;offerVersion:string;phone:string;browserId:string;units:number};
 export type Binding={claimId:string;runId:string;offerVersion:string;sessionId:string;amount:number};

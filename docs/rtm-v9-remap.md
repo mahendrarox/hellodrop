@@ -120,3 +120,12 @@ See `docs/p2b-offline-private-pass.md` for explicit gaps and release gates. #320
 | C-21–C-23, C-30–C-31, X-14–X-18, O-3–O-4, T-30–T-32, T-36–T-37, T-77 | [#321 RD-03] Full refund evidence, recovery, reopening, repeated restaurant failure and pause, support resolution, closure, compensation records. T-32 checkout totals also depend on #319. |
 
 See `docs/p2c-offline-cashier.md` for synthetic execution boundaries, remaining integrations and local demo.
+
+## #324 · Local creator pilot with the proposed #342 / #343 amendments
+
+| v9 / proposed scenarios | Executed partial evidence |
+|---|---|
+| K-1–K-10, A-1–A-12, T-52–T-59, T-61, T-106–T-110 | [#324 RD-01] Approved tags, media references, intentional visit proofs, cutoff, cross-city and signed-in device selection, reservation races, Stripe metadata and budget check. |
+| K-20, A-11–A-14, E-1–E-9, T-58–T-59, T-63–T-65, T-67, T-108, T-111 | [#324 RD-02] Immutable commission, self-claim, risk review, one premium and one earning per customer/run, reconciled manual payout, privacy, suspension, no-show and next-period refund adjustment. |
+
+See `docs/p2e-offline-creators.md` for verification commands, proposal status and outstanding runtime work.

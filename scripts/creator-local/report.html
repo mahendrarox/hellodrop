@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>HelloDrop · Creator earnings</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#111110;color:#fffaf3;font:16px/1.45 system-ui,sans-serif}
+main{max-width:540px;margin:auto;padding:22px 18px 38px}header,.between,.summary,.metrics,nav,.order{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding-bottom:18px;border-bottom:1px solid #393733}header strong{font-size:20px;letter-spacing:-.8px}header span{color:#ff6043}small,.sub{color:#c4beb8;font-size:13px}h1{margin:20px 0 14px;letter-spacing:-1px;font-size:28px}h2{font-size:19px;letter-spacing:-.4px;margin:0 0 6px}
+nav{gap:4px;margin:8px 0 18px}button{color:#e3ddd4;border:1px solid #3b3937;background:transparent;border-radius:10px;min-height:44px;font:600 13px system-ui;cursor:pointer;flex:1;padding:6px 3px}
+button[aria-pressed=true]{background:#ff654a;color:#160d09;border-color:#ff654a}button:focus-visible{outline:3px solid #ffbd79;outline-offset:2px}
+.summary{background:#252522;border-radius:20px;padding:18px;margin-bottom:14px;align-items:start}.summary div{flex:1}.summary b{font-size:clamp(19px,6vw,26px);line-height:1.2;display:block;letter-spacing:-.8px;font-variant-numeric:tabular-nums}.summary div:nth-child(2) b{color:#ffa56b}
+.metrics{margin:18px 2px 20px;gap:4px}.metrics span{font-size:13px;color:#c4beb8}.metrics b{font-size:18px;color:#fff;margin-right:4px}
+article{padding:18px 0;border-block:1px solid #383631}p{margin:0;font-size:15px;color:#d5d0ca}.order{padding:16px 0;border-bottom:1px solid #373531}.order img{width:56px;height:56px;border-radius:12px;object-fit:cover}.order section{flex:1;min-width:0}.order b{font-size:15px}.order span,.order small{display:block}.order div{text-align:right}.order div b{color:#ffbc85}.adjustment{color:#ff988b;padding-top:14px;font-weight:650}footer{margin-top:22px;font-size:13px;color:#b9b5ad}footer p{font-size:13px;margin-bottom:4px}
+@media(max-width:360px){main{padding-inline:12px}button{font-size:12px}.summary{padding:12px;gap:4px}.metrics span{font-size:12px}.order img{width:44px;height:44px}}
+</style></head><body>
+<main><header><strong>hello<span>DROP</span></strong><small>Local demo · @priya</small></header>
+<h1>Creator earnings</h1><nav aria-label="Simulated order stages"></nav>
+<div id="view" aria-live="polite">
+<div class="summary"><div><small>Pending</small><b id="pending"></b></div><div><small>Payable</small><b id="payable"></b></div><div><small>Paid</small><b id="paid"></b></div></div>
+<div class="metrics"><span><b id="opens"></b> Opens</span><span><b id="claims"></b> Orders</span><span><b id="pickups"></b> Pickups</span></div>
+<article><h2 id="heading"></h2><p id="note"></p></article>
+<div id="orders"></div><div class="adjustment between" id="offset"></div></div>
+<footer><p>Pilot rates · $1.50 new customer · $0.75 returning</p>One commission per customer per run. A qualifying click lasts up to 24 hours and covers one paid order. Switching browsers before sign-in can lose credit.</footer>
+</main>
+<script>
+const steps=REPORT_DATA;
+const el=id=>document.getElementById(id);
+const usd=cents=>(cents<0?"−":"")+"$"+(Math.abs(cents)/100).toFixed(2);
+function show(i){
+ const {heading,note,report:r}=steps[i];
+ document.querySelectorAll("nav button").forEach((b,k)=>b.setAttribute("aria-pressed",String(k===i)));
+ for(const state of ["pending","payable","paid"])el(state).textContent=usd(r.earnings.filter(x=>x.state===state).reduce((n,e)=>n+e.cents,0));
+ el("opens").textContent=r.opens;
+ for(const k of ["claims","pickups"])el(k).textContent=r.earnings.reduce((n,e)=>n+e[k],0);
+ el("heading").textContent=heading;el("note").textContent=note;
+ el("orders").replaceChildren();
+ for(const e of r.earnings.slice().sort((a,b)=>b.first_orders-a.first_orders)){
+  const row=document.createElement("div");row.className="order";
+  row.innerHTML='<img alt="" src="data:image/webp;base64,PHOTO_DATA"><section><b></b><small></small></section><div><b></b><small></small></div>';
+  row.querySelector("section b").textContent=e.name;row.querySelector("section small").textContent=e.area+" · "+(e.first_orders?"New":"Returning");
+  row.querySelector(":scope > div b").textContent=usd(e.cents);row.querySelector(":scope > div small").textContent=e.state[0].toUpperCase()+e.state.slice(1);
+  el("orders").append(row);
+ }
+ el("offset").replaceChildren();
+ if(r.adjustments_cents){el("offset").append("Refund adjustment",Object.assign(document.createElement("span"),{textContent:usd(r.adjustments_cents)}))}
+}
+steps.forEach((step,i)=>{const b=document.createElement("button");b.textContent=step.label;b.onclick=()=>show(i);document.querySelector("nav").append(b)});
+show(0);
+</script></body></html>

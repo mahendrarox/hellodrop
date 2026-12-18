@@ -4,9 +4,11 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Current task
 
-- **#321 restaurant pickup and refunds, local review only.** See [cashier walkthrough and test evidence](docs/p2c-offline-cashier.md). Run `npm run preview:cashier` for the synthetic loopback demo. Native PostgreSQL, mobile QR image and unit checks passed. Hosted auth, device camera, real provider and messaging integration, creator and settlement workers, and independent review remain open. No remote changes or activation.
+- **#324 creator pilot, local review only.** [Decisions, tests and demo](docs/p2e-offline-creators.md). Applies the proposed #342 / #343 pilot in a disabled private candidate above #321. No remote changes. Review the 24-hour and differentiated fee policy before integration. #322 reconciliation/settlement, real identity and phone checks, #323 integration and independent review remain open.
 
 ### Earlier local checkpoints
+
+- **#321 restaurant pickup and refunds, local review only.** See [cashier walkthrough and test evidence](docs/p2c-offline-cashier.md). Run `npm run preview:cashier` for the synthetic loopback demo. Native PostgreSQL, mobile QR image and unit checks passed. Hosted auth, device camera, real provider and messaging integration, creator and settlement workers, and independent review remain open. No remote changes or activation.
 
 - **Offline-only private pass/QR preparation (#320), founder authorized Dec 17.** See [local pass review](docs/p2b-offline-private-pass.md). Built above the local #319 candidate: immutable one-purchase snapshot, real QR PNG, browser-separated My passes, simulated OTP/outbox and durable late-payment review. No public route or hosted activity. Independent review, deployed integration and real sandbox/transport evidence remain pending. Next local slice: #321 cashier redemption and refund/cancellation, then creator attribution before launch.
 

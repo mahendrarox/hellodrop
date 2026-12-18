@@ -1,0 +1,26 @@
+# #324 Creator attribution and commissions | Local review
+
+This checkpoint follows #321 at 05cca45. The founder asked for the creator workflow next. GitHub issue #342 and open proposal #343 describe a 24-hour pilot that differs from the seven-day rule in this checkout of v9. This code tests that proposal in isolation. The published specification, all deployed flags and both remote repositories remain unchanged. The pilot defaults to disabled.
+
+## Example to review
+
+A buyer follows Priya’s Frisco link, switches to Prosper, and orders two trays. Both places belong to her approved DFW coverage. For a verified first customer, one $1.50 commission accrues for that run. Pickup and reconciliation make it payable. A direct return earns nothing. A fresh referral on another run can earn $0.75. A refund before payout voids the earning. A refund after payout records the negative amount separately and offsets a later weekly payment once.
+
+Run `node --import tsx scripts/creator-local/preview.ts` to create `test-reports/HelloDrop-324-creator.html`. This self-contained replay displays synthetic snapshots from the private SQL report. It cannot change live data. The five tabs show purchase, pickup, reconciliation, a repeat customer and a refund.
+
+## Decisions and boundaries
+
+- Apply candidate 005 in a disposable transaction after 001–004. It uses the verified browser sessions from #320, the original #319 hold and payment transitions, and #321 pickup, admin, refund and adjustment records. It grants no public, authenticated or service role access. The checkout projection now includes the three referral identifiers for the server’s Stripe metadata. Callback metadata cannot overwrite them. The code sends no requests to Stripe in tests.
+- Private creator enrollment requires a verified session, terms, declaration, admin approval and metro coverage. The catalog shows offer rates before tagging. The tag cap uses current quantity. A rejected asset needs a reason. Asset records reference a version digest and run, with separate duration and disclosure checks for social clips and website loops. Real video inspection, upload, delivery and transcode are outside the candidate.
+- The local navigation adapter expects a trusted server to establish deliberate external clicks. It binds a short-lived signed navigation proof to a browser and an idempotent visit. It returns first-party cookie instructions. Production traffic classification, cookie installation and the in-app browser handoff remain disconnected. A typed phone alone cannot import another browser’s referral.
+- Only the latest server visit is considered. A competing creator within ten minutes triggers review. The visit must be less than 24 hours old at reservation. Approved coverage must include the destination metro at click and hold. The destination needs a published, version-matched pilot rate. The original tagged link must remain active. A change in city or cuisine requires no new click. Global configuration is off by default. Launch planning must provision all participating runs and complete the prepublication margin review.
+- Checkout retries keep attribution and rates. Only confirmed terminal nonpayment releases a reservation. A later paid refund never rearms it. Accepted sales including organic ones populate the first-purchase ledger. One earning is allowed per buyer and run. Unverified identity, concurrent activity, frequent reversals and reported card reuse can hold payment. The mock verification flow uses seeded customers. Production creation, risk signal ingestion and chargeback reconciliation remain open.
+- Each eligible earning needs confirmed pickup, clearance and an authorized reconciliation record. Weekly recording requires a matching positive net total, an admin and a distinct transfer reference. Period retries are idempotent. This local path records evidence of an already completed manual transfer in one transaction. It cannot initiate transfers. A zero or negative balance carries forward. Real payment verification, in-flight provider recovery and full settlement controls await #322 and integration.
+- The weekly totals and report are scoped to the verified creator. No buyer identities or pass codes appear. Real creator pages, admin controls, campaign analytics, shadow windows, the phone and Instagram walkthrough, #323 integration, hosted prerequisites and independent review remain open. Keep #324 open.
+
+## Local evidence
+
+- `npm test` passed 465 tests, typecheck and the repository RTM check. The generated legacy RTM indexes archived use cases. The active v9 mapping is in `docs/rtm-v9-remap.md`.
+- `bash scripts/cashier-local/native-test.sh creator` passed ten scenarios on disposable PostgreSQL, including separate concurrent connections. It needs initdb, pg_ctl and the pg driver as documented for #321.
+- `node scripts/creator-local/smoke.mjs` tested the replay in mobile Chromium at 390 pixels. Set CREATOR_CHROMIUM if a separate executable is needed. The check includes the destination city, new/returning labels and adjustment amount.
+- The application build passed with synthetic staging values, real payments and messaging off. The preview runs separately from the Next.js app.
