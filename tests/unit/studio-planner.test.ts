@@ -8,15 +8,19 @@ import {randomUUID} from "node:crypto";
 import {PGlite} from "@electric-sql/pglite";
 import {creatorFixture} from "../fixtures/creator";
 import {planner,draft,nextPickup,central,type Run} from "../../lib/studio/planner";
-const db=new PGlite();
-const q=<T>(s:string,p:unknown[]=[])=>db.query<T>(s,p);
-const f=creatorFixture(q,s=>db.exec(s));
+const native=process.env.HD321_NATIVE_TEST==="1";
+const pool=native?new (require("pg").Pool)({host:"127.0.0.1",port:54921,user:"hd321",password:process.env.HD321_DB_PASSWORD,database:"postgres",max:50}):null;
+const db=native?null:new PGlite();
+const q=<T=Record<string,unknown>>(s:string,p:unknown[]=[])=>(
+  native?pool.query(s,p):db!.query<T>(s,p)) as Promise<{rows:T[]}>;
+const exec=(s:string)=>native?pool.query(s):db!.exec(s);
+const f=creatorFixture(q,exec);
 const admin=planner(q,f.admin,f.seller),chef=planner(q,f.staff,f.seller);
 before(async()=>{
   await f.init();
-  for(const file of ["006_settlement","007_studio"])await db.exec("begin;"+readFileSync("db/candidates/"+file+".sql","utf8")+"commit;");
+  for(const file of ["006_settlement","007_studio"])await exec("begin;"+readFileSync("db/candidates/"+file+".sql","utf8")+"commit;");
 });
-after(()=>db.close());
+after(async()=>native?pool.end():db!.close());
 const input=()=>({request:randomUUID(),name:"Biryani Family Tray",description:"Chicken and rice · Serves 4",
   includes:"Biryani, Raita",allergens:["milk"],price:"25",processing:"1.03",quantity:25,prep:90,media:"biryani",
   ...nextPickup(new Date().toISOString())});
@@ -72,6 +76,26 @@ test("[#296 RD-03] R-2 R-3 C-20 reject losses without founder note, bad time win
   await admin.decide({...v,expected:-178,note:"Synthetic test only"});
   assert.equal((await lookup(id)).approved,true);
   assert.equal((await q<{allowed:boolean}>("select has_function_privilege('service_role','hd_inventory.studio_board(uuid,uuid)','execute') allowed")).rows[0].allowed,false);
+});
+test("[#296 RD-03] N-3 O-2 duplicate confirmations and competing approval vs edit have one winner",async()=>{
+  function oneWinner(results:PromiseSettledResult<unknown>[]){
+    for(const result of results)if(result.status==="rejected")assert.match(result.reason.message,/Refresh/);
+    assert.equal(results.filter(r=>r.status==="fulfilled").length,1);
+  }
+  const form=input();
+  const ids=await Promise.all(Array.from({length:50},()=>admin.save(form)));
+  assert.equal(new Set(ids).size,1);
+  const current=ref(await lookup(ids[0]));
+  oneWinner(await Promise.allSettled(Array.from({length:20},()=>chef.decide({...current,expected:null}))));
+  const confirmed=await lookup(ids[0]);
+  assert.ok(confirmed.confirmed&&!confirmed.approved);
+  oneWinner(await Promise.allSettled([
+    admin.save({...form,...ref(confirmed),request:randomUUID(),price:"29"}),
+    admin.decide({...ref(confirmed),expected:122})
+  ]));
+  const last=await lookup(ids[0]);
+  assert.ok((last.price===2500&&last.confirmed&&last.approved)||
+    (last.price===2900&&!last.approved&&!last.confirmed));
 });
 test("[#296 RD-03] R-12 N-3 pause, revoked session, spoofed input and simultaneous save requests",async()=>{
   const form=input();

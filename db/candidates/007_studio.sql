@@ -10,12 +10,14 @@ create function hd_inventory.studio_role(p_session uuid,p_restaurant uuid) retur
 language plpgsql set search_path='' as $$
 declare principal uuid;
 begin
+  -- Acquire the ticket issuer's lock strength up front. Two decisions must
+  -- never share a session or authority while each waits to upgrade its lock.
   select principal_id into principal from hd_inventory.verified_gate_sessions
-    where id=p_session and revoked_at is null and expires_at>clock_timestamp() for share;
+    where id=p_session and revoked_at is null and expires_at>clock_timestamp() for update;
   if principal is null then raise exception 'Sign in again'; end if;
   perform 1 from hd_inventory.approval_authorities where principal_id=principal and gate='restaurant'
     and restaurant_id=p_restaurant and revoked_at is null and valid_from<=clock_timestamp()
-    and expires_at>clock_timestamp() for share;
+    and expires_at>clock_timestamp() for update;
   if found then return 'restaurant'; end if;
   perform hd_inventory.require_staff(p_session,'admin',null);
   return 'admin';
