@@ -79,3 +79,14 @@ All five criteria run in `tests/unit/inventory-postgres.test.ts` against the can
 | §12, C-20, R-9, T-20 | [#325 RD-03] timing, input constraints, bounded counters. Multi-buyer payment test pending |
 | R-1, R-7, R-10, R-20, O-9, T-18, T-73 | [#325 RD-04] gate decisions, audit, approved selection, cancellation and invalidation |
 | §13, N-13 | [#325 RD-05] synthetic rollback and restore. Hosted backup and release approval pending |
+
+## DN — Dec 17 founder-approved discovery micro-refinement (local only)
+
+| Requirements | Evidence |
+|---|---|
+| DN-1, T-DN-01, L-8 D-41 | Existing saved area/radius route, precedence checks; regression exercises response cookie scope and local browser spec (browser execution pending). |
+| DN-2/DN-2a, T-DN-02, D-6–D-9 F-1–F-10 | Distinct eligible all-restaurant scope, active cuisine count, pin outside seven, existing rank/filter tests; direct navigation browser spec pending. |
+| DN-3, T-DN-03, D-13 D-17 D-45 N-5 N-6 O-10 O-13 | Actual derived status/CTA unit matrix; amber price and finite recording dot pulse CSS; 320/390/430px screenshot assertions authored, not executed locally. |
+| DN-4, T-DN-04, A-1 A-4–A-8 L-11 T-98 | Market preference response does not touch referral cookies; plain navigation link test and synthetic sentinel browser spec. Real #342 server attribution/earning integration remains blocked; no claim of commission verification. |
+
+Local review candidate based on the #341 staging branch, not main, with #344/319 commerce candidates preserved in their separate local worktree. No GitHub issue or branch created; no hosted deployment, schema or payment changes. Pending #314 and #343 specification branches must be reconciled at private-review time; DN is deliberately appended with distinct IDs, no historic spec edited.

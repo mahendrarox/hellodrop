@@ -79,3 +79,18 @@ export function presentFace(run:DropRun, now:number, zone:string, settings:FaceS
   return row(12,"Tell me next time");
 }
 export function refreshDelay(face:FacePresentation) {return face.fact==="All being claimed"?10000:30000;}
+
+/** v9 discovery amendment: a status cue is based on the resolved run and
+ * claim gate, not a video playing or a manually set "live" badge.
+ * A fixture clearly identifies its simulated live state as a preview. */
+export type AvailabilityCue = {kind:"live"|"preview"|"upcoming"|"paused";label:string;pulse:boolean};
+export function availabilityCue(face:FacePresentation,settings:FaceSettings,fixture=false):AvailabilityCue|null {
+  if(face.state==="scheduled")return {kind:"upcoming",label:"Coming soon",pulse:false};
+  if(face.state!=="live")return null; // Existing sold-out/closed fact is sufficient.
+  if(settings.claimsPaused)return {kind:"paused",label:"Paused",pulse:false};
+  if(face.row===1){
+    if(fixture&&settings.livePayments==="off")return {kind:"preview",label:"Live preview",pulse:face.fact!=="All being claimed"};
+    return null; // Never advertise claimability when owner-only/off blocks it.
+  }
+  return {kind:"live",label:"Live",pulse:face.row===2};
+}

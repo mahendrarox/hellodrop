@@ -36,3 +36,15 @@ export function mainRestaurants(slides: readonly RestaurantSlide[], keep?: strin
   }
   return slides.filter(s=>chosen.has(s));
 }
+
+/** The chooser keeps the familiar active-cuisine scope, with an explicit
+ * switch to every eligible restaurant in the current market/radius.
+ * When that cuisine has just one restaurant, use the full market instead. */
+export type RestaurantScope = {label:string;restaurants:readonly RestaurantSlide[];kind:"cuisine"|"all"};
+export function restaurantScopes(slides:readonly RestaurantSlide[],active?:CuisineGroup):RestaurantScope[] {
+  if(slides.length<2)return [];
+  const all:RestaurantScope={label:"All restaurants",restaurants:slides,kind:"all"};
+  if(!active||active.restaurants.length<2)return [all];
+  const cuisine:RestaurantScope={label:active.cuisine.label+" restaurants",restaurants:active.restaurants,kind:"cuisine"};
+  return active.restaurants.length===slides.length?[cuisine]:[cuisine,all];
+}

@@ -55,3 +55,11 @@
   .restaurant-info small,.restaurant-offer small { font-size:11px; }
   .restaurant-bar { left:14px; right:14px; }
 }
+
+.restaurant-scope { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
+.restaurant-scope button {
+  min-height:44px; flex:1; padding:7px 9px; background:#f6f4f2;
+  border:1px solid #e4dfda; border-radius:999px; color:#403a36;
+  font:650 13px/1.25 "DM Sans",system-ui,sans-serif; cursor:pointer;
+}
+.restaurant-scope button[aria-pressed=true] { color:#fff; background:#211b17; border-color:#211b17; }

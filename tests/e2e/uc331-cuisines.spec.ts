@@ -94,5 +94,6 @@ test("[#331 RD-03] F-7 F-18 D-30 T-70 shared links, reduced motion, focus and ar
   await button(page,"Change").click();
   await button(page,"Frisco").click();
   await expect(page.getByTestId("p1a-menu").getByRole("button")).toHaveText(["Tacos","Dim sum"]);
-  await expect(page.locator(".restaurant-picker")).toHaveCount(0);
+  // DN-02: the unfiltered market chooser now reaches both cuisines directly.
+  await expect(button(page,"2 restaurants")).toBeVisible();
 });

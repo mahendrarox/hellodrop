@@ -2,7 +2,7 @@
 
 import { useMemo,useEffect,useRef,useState,type CSSProperties,type PointerEvent } from "react";
 import { LogoIcon } from "../logo-icon";
-import { anonymous,presentFace,quietWhen,refreshDelay,type FaceCustomer,type FaceSettings } from "../../lib/feed/face";
+import { anonymous,availabilityCue,presentFace,quietWhen,refreshDelay,type FaceCustomer,type FaceSettings } from "../../lib/feed/face";
 import { readPreview,fixtureTables,type PreviewRequest } from "../../lib/feed/fixtures";
 import { MAX_RESTAURANTS_PER_AREA,keepVisitOrder,type FeedSnapshot,type RestaurantSlide,type SlideDrop } from "../../lib/feed/model";
 import { dropPath,selectedEntry,slideDelta,snapIndex,swipeAxis,type View } from "../../lib/feed/navigation";
@@ -11,7 +11,7 @@ import {sheetSwipe} from "../../lib/feed/sheets";
 import {previewSummary} from "../../lib/feed/preview-food";
 import "./face.css";
 import "./food.css";
-import {cuisineGroups,mainRestaurants,type CuisineGroup} from "../../lib/feed/cuisines";
+import {cuisineGroups,mainRestaurants,restaurantScopes,type CuisineGroup} from "../../lib/feed/cuisines";
 import { LocationButton,LocationSheet,PickupDistance } from "./location";
 import { devicePlace,distanceLabel,distanceOrigin,findCity,metroOf,type Place } from "../../lib/feed/locations";
 import {RestaurantPicker,RestaurantSheet} from "./restaurants";
@@ -57,6 +57,7 @@ function SlideMedia({entry,active,next,dimmed,crossfade}:{entry:SlideDrop;active
 function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDetails,onSelect,viewer,browsing,onPrecise}:{onPrecise:(place:Place)=>void;browsing?:string;viewer?:Place;slide:RestaurantSlide;entry:SlideDrop;active:boolean;next:boolean;covered:boolean;now:number;settings:FaceSettings;customer:FaceCustomer;onDetails:()=>void;onSelect:(id:string)=>void}) {
   const face=presentFace(entry.run,now,slide.area.time_zone,settings,customer);
   const summary=previewSummary(entry.run);
+  const cue=availabilityCue(face,settings,true);
   const when=quietWhen(entry.run,now,slide.area.time_zone);
   const previous=useRef(entry.run.poster_url);
   const [oldPoster,setOldPoster]=useState<string|null>(null);
@@ -96,7 +97,12 @@ function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDeta
         <button type="button" onClick={onDetails} className="food-pickup" data-testid="p1a-facts">
           <span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4M16.5 3v4M3 10h18"/></svg>
             Pickup {when}</span>
-          <span className="food-availability" data-testid="p1a-fact">{face.fact}</span>
+          <span className="food-availability">
+            {cue&&<span className="food-state-cue" data-testid="drop-state-cue" data-kind={cue.kind} data-pulse={cue.pulse}>
+              <span className="food-state-dot" aria-hidden="true"/>{cue.label}
+            </span>}
+            <span data-testid="p1a-fact">{face.fact}</span>
+          </span>
         </button>
       </div>:<>
       <h1 className="p1a-name" data-testid="p1a-name">{entry.run.name}</h1>
@@ -130,6 +136,8 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
   const group=groups.find(g=>g.cuisine.id===slide?.cuisine.id);
   const entry=slide?selectedEntry(slide,selection,snapshot.now):undefined;
   const showFood=!!entry&&!!previewSummary(entry.run);
+  const scopes=useMemo(()=>restaurantScopes(inventory.slides,group),[inventory.slides,group]);
+  const showPicker=!!slide&&((group?.restaurants.length??0)>1||(!filtered&&showFood&&scopes.length>0));
   const [sheet,setSheet]=useState<SheetKind|null>(null);
   const [drag,setDrag]=useState(0);
   const [dragging,setDragging]=useState(false);
@@ -184,8 +192,8 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
   },[hint]);
   useEffect(()=>{
     if(filter&&!filtered)setFilter(null);
-    if(sheet==="restaurants"&&(!group||group.restaurants.length<2))setSheet(null);
-  },[filter,filtered,group,sheet]);
+    if(sheet==="restaurants"&&!showPicker)setSheet(null);
+  },[filter,filtered,showPicker,sheet]);
   useEffect(()=>{
     if(slide&&entry)onDelay(refreshDelay(presentFace(entry.run,snapshot.now,slide.area.time_zone,settings,customer)));
   },[slide,entry,snapshot.now,settings.claimsPaused,settings.livePayments,settings.dropListEnabled,customer,onDelay]);
@@ -306,7 +314,7 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
             </button>;
           })}
         </div>}
-        {group&&group.restaurants.length>1&&<RestaurantPicker group={group} current={slide.restaurant.id}
+        {showPicker&&<RestaurantPicker scope={scopes[0]} current={slide.restaurant.id}
           selection={selection} now={snapshot.now} onOpen={()=>open("restaurants")}/>}
         {hint&&filtered&&<span className="cuisine-tip" role="status">Swipe for more · Tap All to reset</span>}
       </header>
@@ -330,9 +338,9 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
         <button type="button" onClick={()=>open("location")}>Change city</button>
       </div>:<div className="p1c-empty" data-testid="p1c-empty"><h1>No Drops near {area.name} right now</h1>{neighbour&&<a href={"/"+neighbour.slug}>See Drops in {neighbour.name}</a>}</div>}
       </div>
-      {sheet==="restaurants"&&group&&<RestaurantSheet viewer={mileageOrigin} group={group} current={slide.restaurant.id}
+      {sheet==="restaurants"&&showPicker&&<RestaurantSheet viewer={mileageOrigin} scopes={scopes} current={slide.restaurant.id}
         selection={selection} now={snapshot.now} settings={settings} customer={customer} onClose={close}
-        onPick={picked=>{changeCuisine(group,picked);close();}}/>}
+        onPick={(picked,scope)=>{changeCuisine(scope==="cuisine"?group:undefined,picked);close();}}/>}
       {sheet==="location"&&city&&<LocationSheet viewer={viewer} onPrecise={onPrecise} onOrigin={onOrigin} initial={city} place={place} now={snapshot.now} onClose={close}/>}
       {sheet&&sheet!=="location"&&sheet!=="restaurants"&&<FeedSheet kind={sheet} onClose={close} onChange={()=>setSheet(place||(city&&!fixtureTables.areas.some(a=>a.slug===city.slug))?"location":"area")} slide={slide} entry={entry} area={place?initial.area:area} now={snapshot.now} settings={settings} customer={customer}/>}
     </div>

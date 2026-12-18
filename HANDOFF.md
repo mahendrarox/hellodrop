@@ -4,6 +4,8 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Current task
 
+- **DN discovery refinement — founder approved Dec 17; local review only.** Preserve the #341 staged screen; existing location preference, all-restaurant choice from the comparison sheet, eligibility-aware status cue, amber price and navigation/creator isolation are documented in v9 DN-1–DN-4. No remote write, deployment, or activation. Local regression and SSR checks passed; browser/visual verification and private review pending. Separate #344/#319 commerce candidate remains preserved. See `docs/discovery-refinement-receipt.md`.
+
 - **HelloDrop Rebaseline — Build Spec v9 FINAL (Dec 15, 2026).** v9
   (`docs/build-spec-v9.md`) is the build source of truth, superseding
   V2.60/917 cases (History/reference only). Controlled rebuild in this
