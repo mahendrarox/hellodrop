@@ -155,3 +155,4 @@ See [Studio rehearsal](studio-rehearsal.md) for the local browser flow and outst
 | --- | --- |
 | N-3, N-5, N-10, O-2, O-9, O-13 | [#296 RD-03] Protected preview scope, origin checks, touch and rotation in two engines, stale samples and replay. |
 | R-2, R-20, T-73 | [#344 RD-02] Synthetic confirmation and contribution checks. No live authority. |
+| O-13, T-70 | [#327 RD-01] [#327 RD-02] [#327 RD-03] Reuse staging startup with payments off, strict consumer checks and environment separation. |

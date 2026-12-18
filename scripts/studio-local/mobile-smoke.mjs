@@ -12,7 +12,7 @@ const server=spawn(process.execPath,["node_modules/next/dist/bin/next","start","
     PATH:process.env.PATH,HOME:process.env.HOME,NEXT_TELEMETRY_DISABLED:"1",
     HELLODROP_ENV:"staging",LIVE_PAYMENTS:"off",CLAIMS_PAUSED:"on",HELLODROP_ALLOW_SMS:"false",
     NEXT_PUBLIC_SUPABASE_URL:"https://stagingprojectref.supabase.co",HELLODROP_PRODUCTION_SUPABASE_REF:"productionprojref",
-    STRIPE_SECRET_KEY:"sk_test_e2e_placeholder",VERCEL_ENV:"preview",VERCEL_GIT_COMMIT_REF:"review/v9-commerce-through-322",
+    VERCEL_ENV:"preview",VERCEL_GIT_COMMIT_REF:"review/v9-commerce-through-322",
     HELLODROP_MOBILE_REVIEW:"rehearsal-v1",VERCEL_URL:host}});
 async function local(route){
   const r=route.request(),u=new URL(r.url());
