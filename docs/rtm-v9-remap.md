@@ -99,3 +99,14 @@ No hosted write or activation. See [#344 candidate boundary](f1b-approval-gates.
 | C-6, C-11–C-14, C-27–C-28, T-22–T-25 | [#319 RD-03] mocked Stripe HTTP recovery, signature and raw body, paid/expired/unknown behavior, late/cancelled payment exception, narrow grants. No actual Stripe session or payment, public UI, QR delivery, refunds, redemption, reconciliation/alerts, creator attribution or hosted acceptance. |
 
 See `docs/p2a-offline-checkout.md`. Candidate SQL is outside migration discovery. #296 and #319 stay open.
+
+## P2b offline candidate — #320
+
+| v9 requirements / cases | Local partial evidence |
+|---|---|
+| C-13–C-14, C-17, C-27–C-28, T-19, T-22, T-24–T-25, T-74 | [#320 RD-01] / [#319 RD-03] actual candidate SQL, mock payment confirmation, stable credential and outbox, replay. |
+| X-1–X-6, X-11–X-13, X-24–X-27, C-26, T-34–T-35, T-40 | [#320 RD-02] exact private projection, local QR, browser-bound OTP/session with no transport, no role grants, purchase snapshots. |
+| C-15, T-39 | [#320 RD-02] synthetic delivery attempts/leases, email fallback and alert state. |
+| C-19, C-24, C-28, T-29, T-41, T-75 | [#320 RD-03] late-count evidence and refund obligation; no actual money/notification or provider-wide sweep. |
+
+See `docs/p2b-offline-private-pass.md` for explicit gaps and release gates. #320 remains open.

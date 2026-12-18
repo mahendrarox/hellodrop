@@ -8,6 +8,7 @@ import { PGlite } from "@electric-sql/pglite";
 const db = new PGlite();
 const first=readFileSync("db/candidates/001_inventory.sql","utf8");
 const second=readFileSync("db/candidates/002_claim_ledger.sql","utf8");
+const third=readFileSync("db/candidates/003_private_pass.sql","utf8");
 const q=<T=Record<string,unknown>>(s:string,p:unknown[]=[])=>db.query<T>(s,p);
 const chef=randomUUID(), founder=randomUUID(), chefSession=randomUUID(), founderSession=randomUUID();
 type Run={id:string;offer_version:string;area_id:string};
@@ -18,8 +19,14 @@ const hold=async(r:Run,p:string,b:string,n=1)=> (await q<Claim>("select * from h
 const session=(c:Claim)=>"cs_test_"+c.id.replaceAll("-","");
 const payment=(c:Claim)=>"pi_"+c.id.replaceAll("-","");
 const bind=async(c:Claim)=> (await q<Claim>("select * from hd_inventory.bind_checkout_session($1,$2,$3,$4,$5)",[c.id,c.run_id,c.offer_version,session(c),c.amount_cents])).rows[0];
+const providerTimes=new Map<string,Date>();
+function completionTime(c:Claim,time?:Date){
+  const completed=time??providerTimes.get(c.id)??new Date();
+  if(!providerTimes.has(c.id))providerTimes.set(c.id,completed);
+  return completed;
+}
 const resolve=async(c:Claim,state:"paid"|"expired",time?:Date)=> (await q<Claim>("select * from hd_inventory.resolve_checkout($1,$2,$3,$4,$5,$6,$7,$8)",[
-  c.id,c.run_id,c.offer_version,session(c),c.amount_cents,state,state==="paid"?payment(c):null,state==="paid"?(time??new Date()):null])).rows[0];
+  c.id,c.run_id,c.offer_version,session(c),c.amount_cents,state,state==="paid"?payment(c):null,state==="paid"?completionTime(c,time):null])).rows[0];
 const count=async(r:Run)=> (await q<{held_units:number;paid_units:number;first_sold_out_at:Date|null}>("select held_units,paid_units,first_sold_out_at from hd_inventory.drop_runs where id=$1",[r.id])).rows[0];
 async function fresh(quantity=5,cap=4):Promise<Run>{
   const n=++next;
@@ -39,7 +46,7 @@ async function fresh(quantity=5,cap=4):Promise<Run>{
   return r;
 }
 before(async()=>{
-  await db.exec("create role anon;create role authenticated;create role service_role bypassrls;begin;"+first+second+"commit;");
+  await db.exec("create role anon;create role authenticated;create role service_role bypassrls;begin;"+first+second+third+"commit;");
   await db.exec(`insert into hd_inventory.areas(slug,name,time_zone) values('north','North','America/Chicago');
     insert into hd_inventory.cuisines(slug,label) values('indian','Indian');
     insert into hd_inventory.restaurants(area_id,cuisine_id,slug,name,address,status,terms_accepted_at)
@@ -306,4 +313,148 @@ test("[#296 RD-02] [#319 RD-03] synthetic narrow grants keep buyer and provider 
     await bind(c!);assert.equal((await resolve(c!,"paid")).status,"paid");
     await assert.rejects(q("select * from hd_inventory.customers"),/permission denied/);
   }finally{await q("reset role")}
+});
+
+import {createMockPassAuth,createPassStore,createPrivatePassHandler,passQr,passUrl,simulatePassDelivery} from "../../lib/commerce/private-pass";
+import {randomBytes} from "node:crypto";
+const origin="https://staging.example.invalid";
+const passes=createPassStore(q);
+async function credential(c:Claim){
+  return (await q<{pass_token:string|null;pass_code:string|null}>("select pass_token,pass_code from hd_inventory.claims where id=$1",[c.id])).rows[0];
+}
+
+test("[#320 RD-01] [#320 RD-02] one private pass and outbox on paid webhook replay; immutable purchase terms",async()=>{
+  const r=await fresh(),browser=randomUUID(),c=await hold(r,phone(800),browser,2);
+  assert.equal((await credential(c)).pass_token,null);
+  assert.equal((await passes.list(browser)).length,0);
+  await resolve(c,"paid");
+  const key=(await credential(c)).pass_token!;
+  assert.match(key,/^[0-9a-f]{64}$/);
+  await resolve(c,"paid");
+  await resolve(c,"expired"); // stale terminal notice cannot undo confirmed money
+  assert.equal((await credential(c)).pass_token,key);
+  assert.equal((await q("select count(*)::int n from hd_inventory.pass_delivery where claim_id=$1",[c.id])).rows[0].n,1);
+  await q("update hd_inventory.restaurants set name='New Name',address='New Address'");
+  const pass=await passes.read(key);
+  assert.equal(pass?.restaurant_name,"Seller");
+  assert.equal(pass?.address,"Synthetic");
+  assert.equal(pass?.drop_name,"Family Biryani");
+  assert.equal(pass?.units,2);assert.equal(pass?.amount_cents,4800);
+  assert.equal(pass?.state,"paid");
+  assert.deepEqual(Object.keys(pass!).sort(),["address","amount_cents","drop_name","drop_slug","pass_code","pickup_end","pickup_start","restaurant_name","state","time_zone","units"].sort());
+  await assert.rejects(q("update hd_inventory.pass_terms set address='tampered' where claim_id=$1",[c.id]),/Immutable pass terms/);
+  const handler=createPrivatePassHandler(passes,origin);
+  const response=await handler(key),html=await response.text();
+  assert.equal(response.status,200);
+  assert.match(html,/Already paid. Show this pass at the counter/);
+  assert.match(html,/data:image\/png;base64,/);
+  assert.match(html,/Restaurant pickup/);
+  assert.match(html,/data-testid="logo-lockup"/);
+  assert.doesNotMatch(html,new RegExp(phone(800).replace("+","\\+")));
+  assert.ok(!html.includes(c.id)&&!html.includes(session(c))&&!html.includes(key));
+  assert.equal(response.headers.get("referrer-policy"),"no-referrer");
+  assert.match(response.headers.get("cache-control")!,/no-store/);
+  assert.equal((await handler(randomBytes(32).toString("hex"))).status,404);
+  assert.equal((await handler("invalid")).status,404);
+  assert.equal((await passes.list(browser)).length,1);
+  await q("update hd_inventory.checkout_settings set claims_paused=true");
+  assert.equal((await handler(key)).status,200);
+  await q("update hd_inventory.checkout_settings set claims_paused=false");
+  assert.equal((await passes.list(randomUUID(),key)).length,0);
+  await q("update hd_inventory.restaurants set name='Seller',address='Synthetic'");
+  await q("update hd_inventory.drop_runs set cancelled_at=clock_timestamp() where id=$1",[r.id]);
+  const cancelled=await passes.read(key);
+  assert.equal(cancelled?.state,"cancelled");assert.equal(cancelled?.pass_code,null);
+  assert.doesNotMatch(await (await handler(key)).text(),/data:image\/png/);
+});
+test("[#320 RD-02] QR uses existing DealsPro ticket URL shape and generates actual PNG, not third-party API",async()=>{
+  const key=randomBytes(32).toString("hex");
+  assert.equal(passUrl(origin,key),origin+"/ticket/"+key);
+  assert.throws(()=>passUrl("http://example.invalid",key),/canonical/);
+  assert.throws(()=>passUrl(origin,"other"),/token/);
+  const data=Buffer.from((await passQr(origin,key)).split(",")[1],"base64");
+  assert.equal(data.subarray(0,8).toString("hex"),"89504e470d0a1a0a");
+  assert.equal(data.readUInt32BE(16),240);assert.equal(data.readUInt32BE(20),240);
+});
+test("[#320 RD-02] typed phone and forwarded pass are not sign in; OTP browser-bound, replay-safe and sign-out",async()=>{
+  const r=await fresh(),b1=randomUUID(),b2=randomUUID(),b3=randomUUID(),p=phone(801);
+  const c=await hold(r,p,b1);await resolve(c,"paid");const key=(await credential(c)).pass_token!;
+  assert.equal((await passes.list(b2,key)).length,0);
+  const outbox=new Map<string,{phone:string;code:string}>(),auth=createMockPassAuth(passes,randomBytes(32),outbox);
+  const id=await auth.begin(b2,p),code=outbox.get(id)!.code;
+  assert.equal((await passes.list(b2)).length,0);
+  assert.equal(await auth.verify(id,b3,code),null);
+  assert.equal(await auth.verify(id,b2,code==="000000"?"000001":"000000"),null);
+  const session=await auth.verify(id,b2,code);
+  assert.ok(session);
+  assert.equal(await auth.verify(id,b2,code),null);
+  assert.equal((await passes.list(b2,session!))[0].token,key);
+  assert.equal((await passes.list(b3,session!)).length,0);
+  assert.equal((await passes.list(b2,key)).length,0);
+  await passes.signOut(b2,session!);
+  assert.equal((await passes.list(b2,session!)).length,0);
+  const id2=await auth.begin(b2,p),right=outbox.get(id2)!.code,wrong=right==="000000"?"000001":"000000";
+  for(let i=0;i<5;i++)assert.equal(await auth.verify(id2,b2,wrong),null);
+  assert.equal(await auth.verify(id2,b2,right),null);
+  const id3=await auth.begin(b2,p);await q("update hd_inventory.pass_otp_challenges set expires_at=now()-interval '1 second' where id=$1",[id3]);
+  assert.equal(await auth.verify(id3,b2,outbox.get(id3)!.code),null);
+  await assert.rejects(auth.begin(b3,p),/OTP rate limit/);
+  assert.equal((await passes.list(b1)).length,1);
+});
+test("[#320 RD-02] durable simulated delivery attempts, lease replay, three SMS tries, email fallback and alert",async()=>{
+  // Retire unrelated test fixtures, not customer-facing operations.
+  await q("update hd_inventory.pass_delivery set state='sent' where state='pending'");
+  const r=await fresh(),c=await hold(r,phone(802),randomUUID());await resolve(c,"paid");
+  const first=await passes.leaseDelivery();assert.ok(first);assert.equal(first.channel,"sms");
+  assert.equal(await passes.leaseDelivery(),null);
+  await q("update hd_inventory.pass_delivery_attempts set lease_until=now()-interval '1 second' where id=$1",[first.attempt_id]);
+  const retry=await passes.leaseDelivery();assert.equal(retry?.attempt_id,first.attempt_id);
+  await passes.finishDelivery(first.attempt_id,"simulated_failed");
+  await passes.finishDelivery(first.attempt_id,"simulated_sent"); // completion replay cannot rewrite history
+  for(const expected of ["sms","sms","email"]){
+    await q("update hd_inventory.pass_delivery set next_at=now() where claim_id=$1",[c.id]);
+    const attempt=await simulatePassDelivery(passes,origin,"unavailable");
+    assert.equal(attempt?.channel,expected);
+    assert.equal(attempt?.url,passUrl(origin,(await credential(c)).pass_token!));
+  }
+  assert.equal((await q("select state from hd_inventory.pass_delivery where claim_id=$1",[c.id])).rows[0].state,"alert");
+  assert.equal((await q("select count(*)::int n from hd_inventory.pass_delivery_attempts where claim_id=$1",[c.id])).rows[0].n,4);
+  assert.equal(await passes.leaseDelivery(),null);
+});
+test("[#320 RD-03] final-count late payment recorded exactly once; cannot issue pass until acceptance or refund",async()=>{
+  const r=await fresh(),c=await hold(r,phone(803),randomUUID(),2),d=await hold(r,phone(804),randomUUID());
+  await q("update hd_inventory.drop_runs set final_count_sent_at=clock_timestamp() where id=$1",[r.id]);
+  const at=new Date();await resolve(c,"paid",at);await resolve(c,"paid",at);await resolve(c,"expired");
+  assert.equal((await credential(c)).pass_token,null);
+  assert.equal((await q("select count(*)::int n from hd_inventory.late_paid_review where claim_id=$1",[c.id])).rows[0].n,1);
+  assert.equal((await count(r)).held_units,3);
+  await assert.rejects(q("select * from hd_inventory.resolve_late_paid($1,true,'')",[c.id]),/Review proof required/);
+  await q("select * from hd_inventory.resolve_late_paid($1,true,'synthetic restaurant phone confirmation')",[c.id]);
+  const key=(await credential(c)).pass_token!;assert.ok(key);
+  await q("select * from hd_inventory.resolve_late_paid($1,false,'duplicate review')",[c.id]);
+  assert.equal((await credential(c)).pass_token,key);
+  await resolve(d,"paid");
+  await q("select * from hd_inventory.resolve_late_paid($1,false,'restaurant cannot fulfil')",[d.id]);
+  assert.equal((await credential(d)).pass_token,null);
+  assert.equal((await count(r)).held_units,0);assert.equal((await count(r)).paid_units,2);
+  assert.equal((await q("select status from hd_inventory.claims where id=$1",[d.id])).rows[0].status,"refund_pending");
+});
+test("[#320 RD-03] conflicting paid evidence after terminal expiry becomes a refund obligation, not lost stock",async()=>{
+  const r=await fresh(),c=await hold(r,phone(805),randomUUID());
+  await resolve(c,"expired");assert.equal((await count(r)).held_units,0);
+  assert.equal((await resolve(c,"paid")).status,"refund_pending");
+  assert.equal((await credential(c)).pass_token,null);
+  assert.equal((await count(r)).paid_units,0);
+  assert.equal((await q("select refund_reason from hd_inventory.claims where id=$1",[c.id])).rows[0].refund_reason,"paid_after_confirmed_expiry");
+});
+test("[#320 RD-02] pass, OTP, and delivery tables and commands deny all public runtime roles",async()=>{
+  for(const role of ["anon","authenticated","service_role"]){
+    await q("set role "+role);
+    try{
+      for(const table of ["pass_terms","pass_browser_sessions","pass_otp_challenges","pass_delivery","pass_delivery_attempts","late_paid_review"])
+        await assert.rejects(q("select * from hd_inventory."+table),/permission denied/);
+      await assert.rejects(q("select * from hd_inventory.read_private_pass($1)",[randomBytes(32).toString("hex")]),/permission denied/);
+      await assert.rejects(q("select * from hd_inventory.list_private_passes($1)",[randomUUID()]),/permission denied/);
+    }finally{await q("reset role")}
+  }
 });
