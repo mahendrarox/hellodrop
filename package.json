@@ -19,6 +19,7 @@
     "test": "npm run typecheck && npm run test:unit && npm run rtm:check",
     "validate:prepr": "npm run test && npm run build && npm run test:e2e",
     "validate:rd": "node scripts/claude-validate-rd.mjs",
+    "preview:studio": "node --import tsx scripts/studio-local/server.ts",
     "preview:settlements": "node --import tsx scripts/settlement-local.ts",
     "preview:cashier": "node --import tsx scripts/cashier-local/server.ts"
   },

@@ -4,6 +4,10 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Current task
 
+- **Studio scheduling rehearsal on the commerce review branch.** [Preview and verification](docs/studio-rehearsal.md). Partial #296 RD-03 and #344 RD-02. Run `npm run preview:studio` for synthetic data only. No default Studio cutover, migrations, merging, payments, messaging or production activation. The published review branches supersede the local-only delivery notes in earlier checkpoints.
+
+### Earlier finance checkpoint
+
 - **#322 restaurant settlement, local review only.** [Money flow, safeguards and launch checks](docs/p2d-offline-settlement.md). Builds on the local #324 checkpoint and the #321 refund ledger. No remote work, migration, live funds or messages. Keep payment and messaging switches off. Independent review, private integration and the section 13 checks remain outstanding.
 
 ### Previous checkpoint

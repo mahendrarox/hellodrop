@@ -1,5 +1,7 @@
 /** @type {import('next').NextConfig} */
 export default {
+  // Keep the local dev badge off the mobile approval controls.
+  ...(process.env.NODE_ENV === "development" && process.env.HELLODROP_STUDIO_REHEARSAL === "local" ? { devIndicators: false } : {}),
   // Legacy Studio deep links keep working under /studio (query strings are preserved).
   async redirects() {
     return [

@@ -139,3 +139,12 @@ See `docs/p2e-offline-creators.md` for verification commands, proposal status an
 | R-1–R-2, R-20, O-9–O-11, N-3–N-4, N-10, T-40 | [#322 RD-03] Exact-version approval, margin exception, synthetic environment separation, scope checks, paused feed action and hold, existing pass and redemption. Owner-only presentation only for T-84. |
 
 The local results do not satisfy the hosted release gates. See [remaining work and reproduction](p2d-offline-settlement.md). Prior v9 coverage for inventory, restaurant terms, checkout, QR, refunds and creator earnings is retained above.
+
+## #296 · Isolated Studio integration
+
+| v9 scenarios | Partial evidence |
+|---|---|
+| R-1–R-3, R-12, O-2, O-9, C-20, N-3, N-10 | [#296 RD-03] Narrow draft writes, seller-scoped review, real database persistence across restart, stale edits, margin review, rejected fields, role isolation and timing validation. |
+| R-20, T-73 | [#344 RD-02] Real ticket path for synthetic principals, approval reset on price edit, quantity decrease preserves approval. |
+
+See [Studio rehearsal](studio-rehearsal.md) for the local browser flow and outstanding hosted gates.
