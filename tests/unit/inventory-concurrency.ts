@@ -11,7 +11,7 @@ import { promisify } from "node:util";
 const exec = promisify(execFile);
 
 if (process.env.GITHUB_ACTIONS === "true" || process.env.INVENTORY_NATIVE_TEST === "1") {
-  test("[#325 RD-02] [#325 RD-03] [#325 RD-04] [#344 RD-02] R-5 R-10 T-17 T-20 T-73 race 50 independent SQL sessions", async()=>{
+  test("[#325 RD-02] [#325 RD-03] [#319 RD-02] [#296 RD-02] [#325 RD-04] [#344 RD-02] R-5 R-10 T-17 T-20 T-73 race 50 independent SQL sessions", async()=>{
     const bin = execFileSync("pg_config",["--bindir"],{encoding:"utf8"}).trim();
     const root = mkdtempSync("/tmp/hd-pilot-");
     const data = join(root,"db");
@@ -115,6 +115,19 @@ if (process.env.GITHUB_ACTIONS === "true" || process.env.INVENTORY_NATIVE_TEST =
       await race(()=>"update hd_inventory.drop_runs set held_units=held_units+1 where approved_at is not null returning 1",
         5,/violates check constraint "inventory_capacity"/);
       assert.equal(await sql("select held_units,paid_units from hd_inventory.drop_runs where approved_at is not null"),"5|0");
+      // #319: #325's synthetic counter-only capacity exercise is disposable,
+      // not imported. Clear it BEFORE applying the candidate ledger.
+      await sql("update hd_inventory.drop_runs set held_units=0 where approved_at is not null");
+      await sql("begin;"+readFileSync("db/candidates/002_claim_ledger.sql","utf8")+"commit;");
+      await sql("update hd_inventory.checkout_settings set test_checkout_enabled=true");
+      await race(i=>`select id from hd_inventory.take_hold('${approvedId}','${approvedVersion}',
+        '+1214555${String(i).padStart(4,"0")}',gen_random_uuid(),1)`,
+        5,/Insufficient inventory/);
+      assert.equal(await sql("select held_units,paid_units from hd_inventory.drop_runs where approved_at is not null"),"5|0");
+      assert.equal(await sql("select count(*) from hd_inventory.claims where status='held'"),"5");
+      await sql(`select hd_inventory.resolve_checkout(id,run_id,offer_version,'cs_test_'||replace(id::text,'-',''),
+        amount_cents,'paid','pi_'||replace(id::text,'-',''),clock_timestamp()) from hd_inventory.claims`);
+      assert.equal(await sql("select held_units,paid_units from hd_inventory.drop_runs where approved_at is not null"),"0|5");
     } finally {
       if(started)ctl(["-m","fast","stop"]);
       rmSync(root,{recursive:true,force:true});

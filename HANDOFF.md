@@ -4,6 +4,8 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Current task
 
+- **Offline-only checkout preparation (#319 / #296 RD-02), founder authorized Dec 17.** Prepared after the local #344 candidate. See [local checkout review](docs/p2a-offline-checkout.md). Neither repository has been modified remotely; no hosted schema/runtime, Stripe or SMS activation. The local candidate introduces a locked claim ledger and test-only hosted Stripe adapter, with mock HTTP tests. Review, actual sandbox validation, trusted browser/DB role boundary, recovery, staging integration and native race remain pending. Next after these gates: #320 private pass/QR and payment reconciliation, #321 redemption/cancellation/refund, and day-one creator attribution before activation.
+
 - **HelloDrop Rebaseline — Build Spec v9 FINAL (Dec 15, 2026).** v9
   (`docs/build-spec-v9.md`) is the build source of truth, superseding
   V2.60/917 cases (History/reference only). Controlled rebuild in this

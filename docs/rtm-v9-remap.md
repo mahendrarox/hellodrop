@@ -89,3 +89,13 @@ All five criteria run in `tests/unit/inventory-postgres.test.ts` against the can
 | O-9, N-10, §13 | [#344 RD-03] least privilege role denials and isolated synthetic grant positive cases. Production auth provider verification, scoped DB role provisioning, protected RPCs, claim ledger and hosted recovery are not delivered. |
 
 No hosted write or activation. See [#344 candidate boundary](f1b-approval-gates.md) for trust assumptions, local evidence and remaining #296 work. Historical #325 tests remain, adapted to the stricter decision pathway.
+
+## P2a offline candidate — #319 / #296 RD-02
+
+| Requirements | Candidate test evidence |
+|---|---|
+| §4, C-6–C-10, C-26, O-10, N-10, T-26, T-32 | [#319 RD-01] Private claim and customer ledger, server totals, cap and rate tests, scopes, disabled-by-default and test-only Stripe transport. UI/cookie/integration pending. |
+| C-7–C-12, T-20–T-22, T-25, T-26 | [#319 RD-02] / [#296 RD-02] disposable PostgreSQL ledger and 50 attempted reservations, derived counter checks, scoped retries and idempotent dispositions. Added native independent-session race to existing CI path; not executed locally. |
+| C-6, C-11–C-14, C-27–C-28, T-22–T-25 | [#319 RD-03] mocked Stripe HTTP recovery, signature and raw body, paid/expired/unknown behavior, late/cancelled payment exception, narrow grants. No actual Stripe session or payment, public UI, QR delivery, refunds, redemption, reconciliation/alerts, creator attribution or hosted acceptance. |
+
+See `docs/p2a-offline-checkout.md`. Candidate SQL is outside migration discovery. #296 and #319 stay open.
