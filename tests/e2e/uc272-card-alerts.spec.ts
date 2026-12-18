@@ -1,10 +1,12 @@
 /** Issue #272 - homepage Drop card + alerts panel at 390 (mobile mockup). */
+import { upcomingDemo } from "./upcoming-demo";
 import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
 const overflow = (page: import("@playwright/test").Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test("[#272 RD-01] 390px card shows calendar icon, Thu Dec 17 5-8 PM, $25, outline Remind me about this Drop, One-time reminder only., no overflow", async ({ page }) => {
+  await upcomingDemo(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const card = page.getByTestId("featured");

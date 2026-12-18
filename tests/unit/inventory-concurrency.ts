@@ -18,10 +18,10 @@ if (process.env.GITHUB_ACTIONS === "true" || process.env.INVENTORY_NATIVE_TEST =
     // Whitelist the environment so libpq cannot pick up a remote cluster.
     const env:NodeJS.ProcessEnv = {NODE_ENV:"test",PATH:process.env.PATH, HOME:root, LC_ALL:"C", PGCONNECT_TIMEOUT:"5"};
     const ctl = (args:string[]) => execFileSync(join(bin,"pg_ctl"),["-D",data,"-w",...args],{env});
-    const sql = async (query:string) => {
+    const sql = async (query:string, timeout=30000) => {
       const {stdout} = await exec(join(bin,"psql"),
         ["-X","-v","ON_ERROR_STOP=1","-h",root,"-p","5432","-U","postgres","-d","postgres","-qAt","-c",query],
-        {env,timeout:30000});
+        {env,timeout});
       return stdout.trim();
     };
     async function race(make:(i:number)=>string, accepted:number, reason:RegExp) {
@@ -111,7 +111,8 @@ if (process.env.GITHUB_ACTIONS === "true" || process.env.INVENTORY_NATIVE_TEST =
       await race(()=>`select 1 from hd_inventory.decide_offer('${approvedToken}','${approvedId}','${approvedVersion}','founder')`,
         0,/consumed approval ticket|Run is not reviewable/);
       assert.equal(await sql("select count(*) from hd_inventory.audit a join hd_inventory.drop_runs r on a.target=r.id and a.decision_version=r.offer_version where a.action='founder_approved'"),"1");
-      await sql("select pg_sleep(greatest(0,extract(epoch from opens_at-clock_timestamp()))) from hd_inventory.drop_runs where approved_at is not null");
+      // The fixture opens 40s after setup. Only this clock barrier may exceed 30s.
+      await sql("select pg_sleep(greatest(0,extract(epoch from opens_at-clock_timestamp()))) from hd_inventory.drop_runs where approved_at is not null", 60000);
       await race(()=>"update hd_inventory.drop_runs set held_units=held_units+1 where approved_at is not null returning 1",
         5,/violates check constraint "inventory_capacity"/);
       assert.equal(await sql("select held_units,paid_units from hd_inventory.drop_runs where approved_at is not null"),"5|0");
@@ -120,7 +121,7 @@ if (process.env.GITHUB_ACTIONS === "true" || process.env.INVENTORY_NATIVE_TEST =
       await sql("update hd_inventory.drop_runs set held_units=0 where approved_at is not null");
       await sql("begin;"+readFileSync("db/candidates/002_claim_ledger.sql","utf8")+"commit;");
       await sql("update hd_inventory.checkout_settings set test_checkout_enabled=true");
-      await race(i=>`select id from hd_inventory.take_hold('${approvedId}','${approvedVersion}',
+      await race(i=>`select 1 from hd_inventory.take_hold('${approvedId}','${approvedVersion}',
         '+1214555${String(i).padStart(4,"0")}',gen_random_uuid(),1)`,
         5,/Insufficient inventory/);
       assert.equal(await sql("select held_units,paid_units from hd_inventory.drop_runs where approved_at is not null"),"5|0");

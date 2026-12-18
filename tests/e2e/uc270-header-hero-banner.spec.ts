@@ -1,4 +1,5 @@
 /** Issue #270 - header outline pill, hero, DropList banner copy at 390. */
+import { upcomingDemo } from "./upcoming-demo";
 import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
@@ -25,6 +26,7 @@ test("[#270 RD-01] 390px header outline pill with bell+hamburger, hero lines and
 });
 
 test("[#270 RD-02] banner shows truthful future-Drop copy with Join DropList at 390 and still opens the sheet", async ({ page }) => {
+  await upcomingDemo(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   const banner = page.getByTestId("droplist-join");

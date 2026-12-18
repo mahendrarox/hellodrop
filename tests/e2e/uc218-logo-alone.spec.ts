@@ -1,4 +1,5 @@
 /** Issue #218 - hello DROP lockup alone in the top bar. Tests carry [#218 RD-NN]. */
+import { upcomingDemo } from "./upcoming-demo";
 import { test, expect, type Page } from "@playwright/test";
 const header = (p: Page) => p.getByRole("banner");
 const D = { width: 1440, height: 900 };
@@ -66,6 +67,7 @@ test("[#218 RD-04] scrolled: white .92 blur border, lockup 50px, no tabs/wordmar
 });
 
 test("[#218 RD-05] Drop card $25 Opening soon unchanged", async ({ page }) => {
+  await upcomingDemo(page);
   await page.setViewportSize(M); await page.goto("/");
   await expect(page.getByText("Regular Taco Family Meal").first()).toBeVisible();
   await expect(page.getByTestId("meal-price")).toHaveText("$25");
