@@ -79,3 +79,13 @@ All five criteria run in `tests/unit/inventory-postgres.test.ts` against the can
 | §12, C-20, R-9, T-20 | [#325 RD-03] timing, input constraints, bounded counters. Multi-buyer payment test pending |
 | R-1, R-7, R-10, R-20, O-9, T-18, T-73 | [#325 RD-04] gate decisions, audit, approved selection, cancellation and invalidation |
 | §13, N-13 | [#325 RD-05] synthetic rollback and restore. Hosted backup and release approval pending |
+
+## F1b verified approval boundary — #344 candidate
+
+| Requirements | Evidence mapping (candidate only) |
+|---|---|
+| R-1, R-20, O-9, N-10, T-73 | [#344 RD-01] tested against disposable PGlite: scoped authority and verified session registry, one-use version-bound decision ticket, independent canonical subjects, server-derived actor/channel, wrong restaurant, missing/expired/revoked sessions and authority, no phone-only gate. |
+| R-1, R-10, R-20, T-18, T-73 | [#344 RD-02] PGlite replay, cross-run/action/version, material edit and permitted reductions, feed read gate. The native PostgreSQL 50-session race in `tests/unit/inventory-concurrency.ts` is added to the existing #325 concurrency path; native execution pending CI. PGlite single-connection duplicate-request exercise is not multi-session proof. |
+| O-9, N-10, §13 | [#344 RD-03] least privilege role denials and isolated synthetic grant positive cases. Production auth provider verification, scoped DB role provisioning, protected RPCs, claim ledger and hosted recovery are not delivered. |
+
+No hosted write or activation. See [#344 candidate boundary](f1b-approval-gates.md) for trust assumptions, local evidence and remaining #296 work. Historical #325 tests remain, adapted to the stricter decision pathway.
