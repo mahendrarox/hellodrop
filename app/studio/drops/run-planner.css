@@ -55,3 +55,33 @@
 @media(min-width:821px){.plan-grid aside{position:sticky;top:15px}}
 @media(max-width:820px){.plan-grid,.plan-review{grid-template-columns:1fr}.plan-grid aside{grid-row:1}.plan-grid aside video{aspect-ratio:2.5}.plan-panel{padding:18px}.run-plan main,.run-plan header>div{padding-left:14px;padding-right:14px}.plan-heading{margin:18px 0}.plan-review{gap:16px}}
 @media(max-width:540px){.plan-pair:has(input[type=datetime-local]){grid-template-columns:1fr;gap:0}.run-plan header strong{font-size:18px}.plan-review video{aspect-ratio:16/9}.run-plan button{padding:9px 14px}.plan-strip{font-size:12px}}
+.run-plan .plan-mode{margin-left:auto;color:#caf0cf;font-size:13px;font-weight:650}
+.plan-device{padding:0 8px}
+.plan-media{margin-top:14px;border-block:1px solid #eee}
+.plan-media summary{font-size:15px;font-weight:650;min-height:46px;line-height:1.4;padding-block:13px;cursor:pointer}
+.plan-media img,.plan-media video{display:block;max-height:280px;object-fit:contain;width:100%;margin:12px 0}
+.plan-media input[type=file]{font-size:16px;overflow:hidden}
+.plan-grid .plan-actions,.plan-review .plan-actions{position:sticky;bottom:0;z-index:1;background:white;padding-block:10px max(10px,env(safe-area-inset-bottom));border-top:1px solid #eee}
+.plan-grid input,.plan-review input{scroll-margin-block:80px 145px}
+.run-plan .plan-actions button{max-width:100%;line-height:1.3;overflow-wrap:anywhere}
+.plan-actions.plan-save button:first-child{flex:1}
+.plan-review .plan-actions button:first-child:not(.quiet){width:100%}
+.run-plan label:has(input[type=checkbox]){padding-inline:4px;min-width:44px}
+.run-plan .plan-title h2{overflow-wrap:anywhere}
+@media(max-width:820px){
+  .plan-grid aside{grid-row:auto}
+  .plan-review>div:first-child{grid-row:2}
+  .plan-review>div:nth-child(2){grid-row:1}
+  .plan-grid,.plan-review{grid-template-columns:minmax(0,1fr)}
+  .plan-heading .plan-actions{gap:8px}
+  .run-plan header>div{min-height:60px}
+  .plan-panel{padding:16px}
+  .plan-strip{margin:12px 0}
+  .plan-review .plan-actions button.quiet{flex:1}
+}
+@media(max-width:370px){.run-plan header strong{font-size:16px}.run-plan .plan-mode{font-size:11px}}
+.plan-review .plan-decide{position:static}
+.plan-review .plan-net{font-size:15px;color:#252521}
+@media(max-width:820px){
+  .plan-review .plan-decide button:first-child:not(.quiet){position:sticky;bottom:max(8px,env(safe-area-inset-bottom));z-index:2}
+}

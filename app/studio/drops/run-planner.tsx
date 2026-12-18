@@ -1,5 +1,6 @@
 "use client";
-import {useEffect,useState,type FormEvent} from "react";
+import {useEffect,useRef,useState,type FormEvent} from "react";
+import {mobileTransport} from "../mobile/transport";
 import {LogoIcon} from "../../logo-icon";
 import {allergens,central,estimate,nextPickup,type Board,type Run} from "../../../lib/studio/planner";
 import {parseMoneyToCents} from "../../../lib/drops/drop";
@@ -34,9 +35,11 @@ function Costs({price,fee,board}:{price:number;fee:number;board:Board}){
 function Editor({form:d,setForm,board,onSave,cancel,busy}:{form:Draft;setForm:(draft:Draft)=>void;board:Board;
   onSave:()=>void;cancel:()=>void;busy:boolean}){
   const field=(key:keyof Draft,title:string,type="text",locked=false)=><label>{title}
-    <input type={type} required readOnly={locked} value={String(d[key]??"")}
+    <input type={type} required inputMode={key==="price"||key==="processing"?"decimal":key==="quantity"||key==="prep"?"numeric":undefined} readOnly={locked} value={String(d[key]??"")}
       onChange={e=>setForm({...d,[key]:e.target.value})}/></label>;
   const price=parseMoneyToCents(d.price)??0,fee=parseMoneyToCents(d.processing)??0;
+  const [preview,setPreview]=useState<{url:string;video:boolean}|null>(null);
+  useEffect(()=>()=>{if(preview)URL.revokeObjectURL(preview.url)},[preview]);
   return <form className="plan-grid" onSubmit={e=>{e.preventDefault();onSave()}}>
     <div className="plan-panel">
       <h2>Offer</h2>
@@ -46,6 +49,14 @@ function Editor({form:d,setForm,board,onSave,cancel,busy}:{form:Draft;setForm:(d
       <div className="plan-pair">{field("price","Price ($)")}{field("quantity","Units","number")}</div>
       <label>Sample video<select disabled={!!d.id} value={d.media} onChange={e=>setForm({...d,media:e.target.value})}>
         <option value="biryani">Biryani tray</option><option value="taco">Taco meal</option></select></label>
+      <details className="plan-media"><summary>Preview a photo or video</summary>
+        <p>Only on this device. Saving uses the sample video.</p>
+        <label>Photo library or camera<input type="file" accept="image/*,video/*" onChange={e=>{
+          const file=e.target.files?.[0];
+          if(file)setPreview({url:URL.createObjectURL(file),video:file.type.startsWith("video/")});
+        }}/></label>
+        {preview&&(preview.video?<video controls playsInline src={preview.url}/>:<img alt="Dish preview" src={preview.url}/>)}
+      </details>
       <fieldset><legend>Allergens</legend>
         {allergens.map(a=><label key={a}><input type="checkbox" checked={d.allergens.includes(a)}
           onChange={e=>setForm({...d,allergens:e.target.checked?
@@ -56,7 +67,7 @@ function Editor({form:d,setForm,board,onSave,cancel,busy}:{form:Draft;setForm:(d
         {field("start","Pickup starts","datetime-local")}{field("end","Pickup ends","datetime-local")}
         {field("prep","Prep minutes","number")}{field("processing","Processing per claim ($)","text",!!d.id)}</div>
       <p>{d.id?"Material changes require both approvals again. Start a new Drop for a different dish.":"Review the sample values with the restaurant. A draft stays private."}</p>
-      <div className="plan-actions"><button disabled={busy}>{d.id?"Save changes":"Save draft"}</button>
+      <div className="plan-actions plan-save"><button disabled={busy}>{d.id?"Save changes":"Save draft"}</button>
         <button disabled={busy} className="quiet" type="button" onClick={cancel}>Cancel</button></div>
     </div>
     <aside className="plan-panel">
@@ -68,7 +79,7 @@ function Editor({form:d,setForm,board,onSave,cancel,busy}:{form:Draft;setForm:(d
     </aside>
   </form>;
 }
-function RunReview({board:b,run:r,onEdit,onDecide,busy}:{board:Board;run:Run;onEdit:()=>void;
+function RunReview({board:b,run:r,onEdit,onDecide,busy,practice}:{practice?:(op:string)=>void;board:Board;run:Run;onEdit:()=>void;
   onDecide:(payload:object)=>void;busy:boolean}){
   const admin=b.role==="admin";
   const [note,setNote]=useState("");
@@ -90,44 +101,70 @@ function RunReview({board:b,run:r,onEdit,onDecide,busy}:{board:Board;run:Run;onE
       <p>Central time · Version {r.version.slice(0,8)}</p>
       <div className="plan-checks"><span>{r.confirmed?"✓":"○"} Restaurant</span><span>{r.approved?"✓":"○"} Founder</span></div>
       {canDecide&&<p>{admin?"Check the video, offer, portion, value, capacity and restaurant history before scheduling.":"Confirm the dish, price, batch size, allergens and pickup window for this version."}</p>}
-      {canDecide&&net!==null&&net<0&&<label>Founder budget note<input value={note} onChange={e=>setNote(e.target.value)} maxLength={300}/></label>}
-      <div className="plan-actions">
-        {canDecide&&<button disabled={busy} onClick={()=>onDecide({...revision(r),expected:net,note})}>{admin?"Approve schedule":"Confirm offer"}</button>}
+      {practice&&canDecide&&net!==null&&net<0&&<p role="alert">Raise the price to cover costs before scheduling.</p>}
+      {!practice&&canDecide&&net!==null&&net<0&&<label>Founder budget note<input value={note} onChange={e=>setNote(e.target.value)} maxLength={300}/></label>}
+      {net!==null&&<p className="plan-net">Estimated contribution · <b>{usd(net)} per order</b></p>}
+      <div className="plan-actions plan-decide">
+        {practice&&editable&&future&&!r.confirmed&&<button disabled={busy} onClick={()=>practice("simulate")}>Simulate restaurant confirmation</button>}
+        {canDecide&&<button disabled={busy||!!practice&&net!==null&&net<0} onClick={()=>onDecide({...revision(r),expected:net,note})}>{practice?"Approve test schedule":admin?"Approve schedule":"Confirm offer"}</button>}
         {admin&&editable&&<button className="quiet" disabled={busy} onClick={onEdit}>Edit run</button>}
+        {practice&&<button type="button" className="quiet" disabled={busy} onClick={()=>{
+          if(window.confirm("Remove this practice Drop?"))practice("remove");
+        }}>Remove</button>}
       </div>
     </div>
   </article>;
 }
-export function RunPlanner(){
-  const [board,setBoard]=useState<Board|null>(null),[form,setForm]=useState<Draft|null>(null);
+export function RunPlanner({mobile=false}:{mobile?:boolean}){
+  const [send]=useState(()=>mobile?mobileTransport():request);
+  const sequence=useRef(0);
+  const [board,setBoard]=useState<(Board&{device?:boolean})|null>(null),[form,setForm]=useState<Draft|null>(null);
   const [busy,setBusy]=useState(true),[error,setError]=useState(""),[key,setKey]=useState("");
   async function action(op:string,payload:object={}){
-    setBusy(true);setError("");
-    try{setBoard(await request(op,payload));setKey("");setForm(null);window.scrollTo(0,0)}
+    sequence.current++;setBusy(true);setError("");
+    try{setBoard(await send(op,payload));setKey("");setForm(null);window.scrollTo(0,0)}
     catch(e){setError(e instanceof Error?e.message:"Could not save.");window.scrollTo(0,0)}
     finally{setBusy(false)}
   }
   useEffect(()=>{
     let active=true;
-    request("board").then(initial=>{if(active)setBoard(initial)}).catch(()=>{
+    send("board").then(initial=>{if(active)setBoard(initial)}).catch(()=>{
       if(active)setError("The rehearsal server is unavailable.");
     }).finally(()=>{if(active)setBusy(false)});
     return ()=>{active=false};
-  },[]);
+  },[send]);
+  useEffect(()=>{
+    if(!mobile||form||busy||!board)return;
+    let active=true;
+    const refresh=async()=>{
+      if(document.visibilityState!=="visible")return;
+      const id=++sequence.current;
+      try{
+        const update=await send("board");
+        if(active&&sequence.current===id){setBoard(update);setError("")}
+      }catch{if(active&&sequence.current===id)setError("Sync interrupted. Refresh before editing.")}
+    };
+    const timer=setInterval(refresh,30000);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{active=false;clearInterval(timer);document.removeEventListener("visibilitychange",refresh)};
+  },[mobile,form,busy,board,send]);
   const login=(e:FormEvent)=>{e.preventDefault();void action("login",{key})};
   return <div className="run-plan"><header><div><LogoIcon size={34}/><strong>Hello<span>Drop</span> Studio</strong>
-    {board&&<button className="quiet" disabled={busy} onClick={()=>action("logout")}>Sign out</button>}</div></header>
-    <main><div className="plan-strip">Local rehearsal · Payments and messaging off</div>
+    {mobile&&board&&<span className="plan-mode">{board.device?"This device":"Shared drafts"}</span>}
+    {!mobile&&board&&<button className="quiet" disabled={busy} onClick={()=>action("logout")}>Sign out</button>}</div></header>
+    <main><div className="plan-strip">{mobile?"Staging · Test data only · No publishing or payments":"Local rehearsal · Payments and messaging off"}</div>
+      {mobile&&board?.device&&<p className="plan-device">Saved in this browser only. Shared storage is not connected.</p>}
       {error&&<p role="alert">{error}</p>}
-      {!board?<form className="plan-panel plan-login" onSubmit={login}><h1>Drop planner</h1><p>Use the founder or restaurant key from the local server.</p>
+      {!board&&mobile?<section className="plan-panel"><h1>{busy?"Opening Studio…":"Unable to open drafts"}</h1>
+        {!busy&&<button onClick={()=>action("board")}>Retry</button>}</section>:!board?<form className="plan-panel plan-login" onSubmit={login}><h1>Drop planner</h1><p>Use the founder or restaurant key from the local server.</p>
         <label>Sign-in key<input type="password" autoComplete="off" disabled={busy} required value={key} onChange={e=>setKey(e.target.value)}/></label>
         <button disabled={busy}>Sign in</button></form>:<>
         <div className="plan-heading"><div><p>{board.restaurant} · {board.area} · {board.role==="admin"?"Founder":"Restaurant"}</p>
           <h1>{form?form.id?"Edit run":"New Drop":"Drop schedule"}</h1></div>
           {!form&&<div className="plan-actions"><button disabled={busy} className="quiet" onClick={()=>action("board")}>Refresh</button>
-            {board.active&&board.role==="admin"&&<button disabled={busy} onClick={()=>setForm(editForm(board))}>New Drop</button>}</div>}</div>
+            {board.active&&board.role==="admin"&&<button disabled={busy} onClick={()=>{setForm(editForm(board));window.scrollTo(0,0)}}>New Drop</button>}</div>}</div>
         {form?<Editor form={form} setForm={setForm} board={board} busy={busy} onSave={()=>action("save",form)} cancel={()=>{setForm(null);setError("")}}/>:
-          board.runs.length?board.runs.map(r=><RunReview key={r.revision+r.id} run={r} board={board} busy={busy}
+          board.runs.length?board.runs.map(r=><RunReview practice={mobile?op=>action(op,revision(r)):undefined} key={r.revision+r.id} run={r} board={board} busy={busy}
             onEdit={()=>{setForm(editForm(board,r));window.scrollTo(0,0)}} onDecide={data=>action("decide",data)}/>):
             <section className="plan-panel"><h2>No runs yet</h2><p>{board.role==="admin"?"Start a Drop to review pricing and pickup times.":"The founder’s draft will appear here for your approval."}</p></section>}
       </>}

@@ -148,3 +148,10 @@ The local results do not satisfy the hosted release gates. See [remaining work a
 | R-20, T-73 | [#344 RD-02] Real ticket path for synthetic principals, approval reset on price edit, quantity decrease preserves approval. |
 
 See [Studio rehearsal](studio-rehearsal.md) for the local browser flow and outstanding hosted gates.
+
+## Mobile Studio staging rehearsal
+
+| v9 | Evidence |
+| --- | --- |
+| N-3, N-5, N-10, O-2, O-9, O-13 | [#296 RD-03] Protected preview scope, origin checks, touch and rotation in two engines, stale samples and replay. |
+| R-2, R-20, T-73 | [#344 RD-02] Synthetic confirmation and contribution checks. No live authority. |

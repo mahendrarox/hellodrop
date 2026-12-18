@@ -4,6 +4,8 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Current task
 
+- **Mobile Studio review** · #296 RD-03, #344 RD-02. [Test on iPhone or iPad](docs/studio-rehearsal.md#mobile-review-on-the-protected-staging-project). Only the protected staging review serves this separate simulator at `/studio/mobile`. Keep #296 open. No hosted SQL, real approvals, publication or payments.
+
 - **Studio scheduling rehearsal on the commerce review branch.** [Preview and verification](docs/studio-rehearsal.md). Partial #296 RD-03 and #344 RD-02. Run `npm run preview:studio` for synthetic data only. No default Studio cutover, migrations, merging, payments, messaging or production activation. The published review branches supersede the local-only delivery notes in earlier checkpoints.
 
 ### Earlier finance checkpoint

@@ -24,6 +24,7 @@
     "preview:cashier": "node --import tsx scripts/cashier-local/server.ts"
   },
   "dependencies": {
+    "@vercel/blob": "3.0.0",
     "html5-qrcode": "2.3.8",
     "next": "16.4.6",
     "qrcode": "1.5.4",
