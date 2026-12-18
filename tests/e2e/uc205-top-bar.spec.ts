@@ -1,4 +1,5 @@
 /** Issue #205 - top bar exactly like dealspro.ai. Tests carry [#205 RD-NN]. */
+import { upcomingDemo } from "./upcoming-demo";
 import { test, expect, type Page } from "@playwright/test";
 
 const header = (p: Page) => p.getByRole("banner");
@@ -107,6 +108,7 @@ test("[#205 RD-08] hero badge 76-92px from top desktop and mobile; anchors scrol
 });
 
 test("[#205 RD-09] Drop card $25 Opening soon and mobile sticky claim bar unchanged, footer uncovered", async ({ page }) => {
+  await upcomingDemo(page);
   await page.setViewportSize(M); await page.goto("/");
   await expect(page.getByText("Regular Taco Family Meal").first()).toBeVisible();
   await expect(page.getByTestId("meal-price")).toHaveText("$25");

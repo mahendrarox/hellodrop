@@ -1,4 +1,5 @@
 /** Issue #266 - Remind me on the homepage Drop card (reuses #260 sheet and API). */
+import { upcomingDemo } from "./upcoming-demo";
 import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
 import { reminderPhone } from "./reminder-phone";
 
@@ -11,6 +12,7 @@ const CONSENT_REFUSAL = "Please check the box to agree to receive Drop alert tex
 const SCOPE = "drop:fuzzys-taco-shop-drop-1";
 
 async function open(page: Page) {
+  await upcomingDemo(page);
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(PATH);
   await page.getByRole("button", { name: "Remind me" }).click();
@@ -18,6 +20,7 @@ async function open(page: Page) {
 }
 
 test("[#266 RD-01] Remind me renders at 390 with no overflow and opens sheet with unchecked consent", async ({ page }) => {
+  await upcomingDemo(page);
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(PATH);
   await expect(page.getByRole("button", { name: "Remind me" })).toBeVisible();
