@@ -6,6 +6,8 @@ import { DropMedia } from "./drop-media";
 import { DropShare } from "./drop-share";
 import type { DropMediaSource } from "../lib/drops/drop-media";
 import { paymentLink } from "../lib/release/legacy-claim";
+import { DROP1_END, endedAt } from "../lib/release/drop1";
+import { useDrop1 } from "../lib/release/use-drop1";
 import { ClaimAction } from "./claim-action";
 
 
@@ -20,15 +22,16 @@ const first = {
   serves: "Serves 4–6", cap: "Only 25 available", price: "$25",
   priceCents: 2500, maxServings: 6, pickupMonth: "DEC", pickupDay: "17", pickupWeekday: "THU",
   canonical: "https://www.hellodrop.ai/d/fuzzys-taco-shop-drop-1",
-  end: Date.parse("2026-12-17T20:00:00-06:00"),
+  end: DROP1_END,
 };
 
-export function Release({ offer = first, claimHref, now, mobile, barShown = true, droplist = false, remind = false, media, share = false }: {
+export function Release({ offer = first, claimHref, now, mobile, barShown = true, droplist = false, remind = false, pendingReminder = false, media, share = false }: {
   share?: boolean;
   media?: DropMediaSource;
   droplist?: boolean;
   /** Issue #266: show Remind me on the card while there is no payment link (homepage only). */
   remind?: boolean;
+  pendingReminder?: boolean;
   offer?: typeof first | null; claimHref?: string | null; now: number; mobile: boolean;
   /** The sticky bar appears only once the card's own claim row has scrolled past (never duplicates it at rest). */
   barShown?: boolean;
@@ -68,6 +71,11 @@ export function Release({ offer = first, claimHref, now, mobile, barShown = true
         <div className="hd-row hd-row-cta">
           {ended ? <b>This Drop has ended</b> : <>
             {action}
+            {/* Reserve the same space without exposing an actionable stale reminder. */}
+            {pendingReminder && <div className="hd-remind" aria-hidden="true" style={{visibility:"hidden"}}>
+              <div className="hd-remind-btn" />
+              <p className="hd-remind-note">&nbsp;</p>
+            </div>}
             {remind && !href && <RemindMe home />}
           </>}
         </div>
@@ -84,10 +92,10 @@ export function Release({ offer = first, claimHref, now, mobile, barShown = true
 }
 
 // Start with a non-purchasable server render; after the cutoff the server render is already the ended state. Recheck on resume and at the exact pickup cutoff.
-export function Calendar({ serverNow = 0, droplist = false, remind = false, media }: { serverNow?: number; droplist?: boolean; remind?: boolean; media?: DropMediaSource }) {
-  const [clock, setClock] = useState<{now:number; mobile:boolean} | null>(null);
+export function Calendar({ standaloneReminder = false, serverNow = 0, droplist = false, remind = false, media }: { standaloneReminder?: boolean; serverNow?: number; droplist?: boolean; remind?: boolean; media?: DropMediaSource }) {
+  const clock = useDrop1(serverNow);
+  const [mobile, setMobile] = useState(false);
   const [past, setPast] = useState(false);
-  const [claimHref, setClaimHref] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const cta = box.current?.querySelector(".hd-row-cta");
@@ -112,57 +120,18 @@ export function Calendar({ serverNow = 0, droplist = false, remind = false, medi
     };
   }, []);
   useEffect(() => {
-    // Static HTML is always blocked. Only the uncached server response may
-    // enable the link. On resuming a page, discard the old decision first.
-    let stopped = false;
-    let pending: AbortController | undefined;
-    async function refresh(clear = false) {
-      pending?.abort();
-      const controller = new AbortController();
-      pending = controller;
-      if (clear) setClaimHref(null);
-      const timeout = window.setTimeout(() => controller.abort(), 5000);
-      try {
-        const response = await fetch("/api/legacy-claim", { cache: "no-store", signal: controller.signal });
-        const data = response.ok ? await response.json() : null;
-        if (!stopped && pending === controller) setClaimHref(paymentLink(data?.href));
-      } catch {
-        if (!stopped && pending === controller) setClaimHref(null);
-      } finally { clearTimeout(timeout); }
-    }
-    const resume = () => { void refresh(true); };
-    resume();
-    const interval = window.setInterval(() => { void refresh(); }, 10000);
-    window.addEventListener("pageshow", resume);
-    document.addEventListener("visibilitychange", resume);
-    return () => {
-      stopped = true;
-      pending?.abort();
-      clearInterval(interval);
-      window.removeEventListener("pageshow", resume);
-      document.removeEventListener("visibilitychange", resume);
-    };
-  }, []);
-  useEffect(() => {
     const screen = matchMedia("(max-width: 760px)");
-    let timer: number;
-    function sync() {
-      clearTimeout(timer);
-      const now = Date.now();
-      setClock({ now, mobile: screen.matches });
-      if (now < first.end) timer = window.setTimeout(sync, Math.min(first.end - now, 60000));
-    }
-    sync();
-    screen.addEventListener("change", sync);
-    window.addEventListener("pageshow", sync);
-    document.addEventListener("visibilitychange", sync);
-    return () => {
-      clearTimeout(timer);
-      screen.removeEventListener("change", sync);
-      window.removeEventListener("pageshow", sync);
-      document.removeEventListener("visibilitychange", sync);
-    };
+    const resize = () => setMobile(screen.matches);
+    resize();
+    screen.addEventListener("change", resize);
+    return () => screen.removeEventListener("change", resize);
   }, []);
-  return <div ref={box}><Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false} barShown={past} droplist={droplist} remind={remind} media={media} share
-    claimHref={clock ? claimHref : null} /></div>;
+  return <>
+    {standaloneReminder && clock && !endedAt(clock.now) && <RemindMe />}
+    <div ref={box} data-clock-ready={!!clock}>
+      <Release now={clock?.now ?? serverNow} mobile={mobile} barShown={past}
+        droplist={droplist} remind={remind && !!clock} pendingReminder={remind && !clock} media={media} share
+        claimHref={clock?.href ?? null} />
+    </div>
+  </>;
 }

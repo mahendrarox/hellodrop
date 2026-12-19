@@ -1,3 +1,4 @@
+import { END, UPCOMING, origin, port } from "./fixtures/instants";
 import { defineConfig, devices } from "@playwright/test";
 import { resolve, join } from "node:path";
 import { mkdtempSync } from "node:fs";
@@ -23,11 +24,9 @@ const RESULTS_DIR = resolve(ROOT_DIR, "playwright-results");
  * and is explicitly the secondary surface — ordering here mirrors the
  * product rule that everything is a phone first (§22, §50).
  */
-const PORT = Number(process.env.PORT || 3000);
-const BASE_URL = process.env.E2E_BASE_URL || `http://127.0.0.1:${PORT}`;
-// Each managed server gets its own test-only files, never an existing server\'s state.
-const STORE_DIR = mkdtempSync(join(tmpdir(), "hellodrop-e2e-"));
-
+if (process.env.E2E_BASE_URL !== undefined)
+  throw new Error("The managed clock suite requires isolated loopback servers");
+const BASE_URL = origin(0);
 export default defineConfig({
   testDir: ".",
   testMatch: /uc\d{3}.*\.spec\.ts$/,
@@ -60,25 +59,39 @@ export default defineConfig({
     // SECONDARY — desktop.
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
   ],
-  webServer: {
-    command: "npm run build && npm run start",
-    url: BASE_URL,
+  webServer: [...[1, 2, 3, 0].map(offset => {
+    const STORE_DIR = mkdtempSync(join(tmpdir(), "hellodrop-e2e-"));
+    return {
+      cwd: ROOT_DIR,
+      command: offset ? "npm run build && node scripts/isolate-clock-build.mjs"
+                      : "npm run build && npm run start -- -H 127.0.0.1",
+      url: origin(offset),
+      reuseExistingServer: false,
+      timeout: 180_000,
+      env: {
+        // The E2E server runs as staging, with a test Stripe key and SMS
+        // off. If any guard refused, the server would not boot and the
+        // suite would fail here rather than silently test an unsafe build.
+        PORT: String(port + offset),
+        HELLODROP_E2E_CLOCK: "managed-loopback",
+        HELLODROP_E2E_NOW: offset ? new Date(END + offset - 2).toISOString() : UPCOMING,
+        ALERTS_FILE: join(STORE_DIR, "alerts.jsonl"),
+        DROPLIST_FILE: join(STORE_DIR, "droplist.json"),
+        REMINDERS_FILE: join(STORE_DIR, "reminders.json"),
+        DEALSPRO_ENV: "staging",
+        LIVE_PAYMENTS: "off",
+        CLAIMS_PAUSED: "off",
+        NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL: "https://pay.example.invalid/f1a",
+        STRIPE_SECRET_KEY: "sk_test_e2e_placeholder",
+        NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
+        DEALSPRO_PRODUCTION_SUPABASE_REF: "productionprojref",
+      },
+    };
+  }), {
+    // Use the same built app, with a real server clock and no Stripe key.
+    cwd: ROOT_DIR,
+    command: "node scripts/start-keyless-preview.mjs " + (port + 4),
+    url: origin(4) + "/api/version",
     reuseExistingServer: false,
-    timeout: 180_000,
-    env: {
-      // The E2E server runs as staging, with a test Stripe key and SMS
-      // off. If any guard refused, the server would not boot and the
-      // suite would fail here rather than silently test an unsafe build.
-      ALERTS_FILE: join(STORE_DIR, "alerts.jsonl"),
-      DROPLIST_FILE: join(STORE_DIR, "droplist.json"),
-      REMINDERS_FILE: join(STORE_DIR, "reminders.json"),
-      DEALSPRO_ENV: "staging",
-      LIVE_PAYMENTS: "off",
-      CLAIMS_PAUSED: "off",
-      NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL: "https://pay.example.invalid/f1a",
-      STRIPE_SECRET_KEY: "sk_test_e2e_placeholder",
-      NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
-      DEALSPRO_PRODUCTION_SUPABASE_REF: "productionprojref",
-    },
-  },
+  }],
 });

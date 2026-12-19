@@ -140,3 +140,28 @@ See `docs/p2d-readiness.md` for all remaining owner checks. Local test evidence 
 | M-5–M-9, M-19, M-23, N-3, N-8, T-43–T-45, T-50, T-86–T-88 | [#323 RD-02] Simulated channel guards, rollback on failed receipt, retries and code expiry. Browser preview demonstrates a failed save. |
 
 See `docs/p3-droplist.md` for scope and provider gates. The legacy signup file is outside this candidate.
+
+### #352 · N-4, N-13, §16 T-70 (payments off)
+Carry the legacy Drop #1 regression suite while the static pages exist.
+RD-01/RD-04 → server-clock unit tests and managed clock contract.
+RD-02/RD-03 → uc374-lifecycle raw HTML, hydration, transition and resume.
+RD-05 → original uc194/198/205/218/238/266/270/272/275 assertions on both
+projects, including both serial dependents. Require the full CI report and
+independent review separately. A targeted pass cannot certify the gate.
+
+### #353 · N-4, N-13, L-16, O-13, §16 T-70
+RD-01 → drop-clock and f1a-guards unit cases for the no-store server decision.
+RD-02/RD-03 → uc374-lifecycle skew, stale markup, timeout and resume.
+Carry #186, #192, #248 and #295 by driving the server decision explicitly.
+
+### #354 · N-4, N-13, L-16
+RD-01/RD-03 → uc260-reminder-cutoff tests the card and standalone sheet with
+real isolated API responses and preserves the independent DropList action.
+RD-02/RD-03 → reminder-cutoff unit tests check byte-for-byte storage, crossing,
+validation and duplicates. Carry existing #260/#266 signup coverage.
+
+### #361 · N-4, N-13, L-16, O-13, T-70, X-7, T-33, T-34, M-5, R-14
+- RD-01 → uc361-staging-integration and startup.test.ts (keyless staging only).
+- RD-02 → uc361-staging-integration, uc374-lifecycle and uc260-reminder-cutoff.
+- RD-03 → uc361-staging-integration and uc320–323 (synthetic screens).
+  See [local rehearsal](staging-rehearsal.md) for the boundary between UI and SQL.
