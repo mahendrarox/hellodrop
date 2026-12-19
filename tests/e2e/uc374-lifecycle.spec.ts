@@ -3,7 +3,8 @@ import { END, origin, paths, UPCOMING } from "./fixtures/instants";
 
 for (const delta of [-1, 0, 1]) {
   test(`[#352 RD-02] server HTML and hydrated cards at cutoff ${delta} ms`, async ({page, request}) => {
-    await page.clock.setFixedTime(END + delta);
+    await page.clock.install({time:END - 60000});
+    await page.clock.pauseAt(END + delta);
     for (const path of paths) {
       const url = origin(delta+2) + path;
       const status = delta < 0 ? "UPCOMING" : "ENDED";
@@ -32,6 +33,9 @@ test("[#352 RD-03] open card expires, stays ended on resume and preserves DropLi
   await page.setViewportSize({width:390,height:560});
   await page.clock.install({time: END - 60000});
   await page.clock.pauseAt(END - 1000);
+  await page.route("**/api/legacy-claim", route => route.fulfill({
+    json:{href:null}, headers:{"x-hellodrop-server-ms":String(END - 1000)}
+  }));
   await page.goto("/");
   await expect(page.getByRole("button",{name:"Remind me about this Drop"})).toBeVisible();
   await page.evaluate(() => scrollTo(0,document.body.scrollHeight));
@@ -45,4 +49,51 @@ test("[#352 RD-03] open card expires, stays ended on resume and preserves DropLi
   await expect(page.locator(".hd-action,.hd-bar")).toHaveCount(0);
   await expect(page.getByRole("button",{name:/Remind me/})).toHaveCount(0);
   await expect(page.getByTestId("droplist-join")).toBeVisible();
+});
+
+for (const delta of [-5,5]) {
+  test(`[#353 RD-02] [#353 RD-03] server wins over ${delta} days of device skew`, async ({page}) => {
+    await page.clock.setFixedTime(END + delta * 86400000);
+    for (const path of paths) {
+      await page.goto(delta > 0 ? path : origin(2)+path);
+      await expect(page.locator("[data-clock-ready=true]")).toHaveCount(1);
+      await expect(page.locator(".hd-pill")).toContainText(delta > 0 ? "UPCOMING" : "ENDED");
+    }
+  });
+}
+
+test("[#353 RD-02] [#353 RD-03] stale HTML, timeout and late allowed response fail closed", async ({page}) => {
+  await page.clock.install({time:END-60000});
+  await page.clock.pauseAt(END-30000);
+  let mode = "enabled";
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  const pay = "https://pay.example.invalid/enabled";
+  await page.route("**/api/legacy-claim", async route => {
+    const current = mode;
+    if (current === "delay") await pending;
+    await route.fulfill({json:{href:pay},headers:{
+      "x-hellodrop-server-ms":String(current === "expired" ? END : END-30000)
+    }});
+  });
+  const resume = async () => {
+    const req = page.waitForRequest("**/api/legacy-claim");
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    await req;
+  };
+  await page.goto("/");
+  await expect(page.locator(".hd-row-cta a.hd-action")).toHaveAttribute("href",pay);
+  mode = "delay";
+  await resume();
+  await page.clock.runFor(5001);
+  await expect(page.locator("a.hd-action,[data-testid=remind-me]")).toHaveCount(0);
+  mode = "expired";
+  await resume();
+  await expect(page.locator(".hd-pill")).toContainText("ENDED");
+  release();
+  await page.clock.runFor(11000);
+  await expect(page.locator(".hd-action,.hd-bar,[data-testid=remind-me]")).toHaveCount(0);
+  await expect(page.getByTestId("droplist-join")).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".hd-pill")).toContainText("ENDED");
 });

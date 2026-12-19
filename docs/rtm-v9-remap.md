@@ -87,3 +87,8 @@ RD-02/RD-03 → uc374-lifecycle raw HTML, hydration, transition and resume.
 RD-05 → original uc194/198/205/218/238/266/270/272/275 assertions on both
 projects, including both serial dependents. Require the full CI report and
 independent review separately. A targeted pass cannot certify the gate.
+
+### #353 · N-4, N-13, L-16, O-13, §16 T-70
+RD-01 → drop-clock and f1a-guards unit cases for the no-store server decision.
+RD-02/RD-03 → uc374-lifecycle skew, stale markup, timeout and resume.
+Carry #186, #192, #248 and #295 by driving the server decision explicitly.
