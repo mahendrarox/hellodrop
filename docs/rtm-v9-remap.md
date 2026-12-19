@@ -89,3 +89,13 @@ All five criteria run in `tests/unit/inventory-postgres.test.ts` against the can
 | O-9, N-10, T-73 | [#344 RD-03] least-privilege function/table denials; synthetic roles only, no browser or service_role grants |
 
 Implementation: `db/candidates/001_inventory.sql`; executable unit evidence: `tests/unit/inventory-postgres.test.ts`. No hosted acceptance or complete F1b approval is implied. #296 RD-02 ledger, RD-03 full RPC boundary, RD-04 recovery/hosted checks, F2, and independent review remain pending. No archived UC test removed.
+
+## P2a #319 — offline reservation and Checkout review candidate
+
+| Requirements | Isolated evidence mapping |
+|---|---|
+| C-3, C-4, C-6–C-10, O-10, O-13, T-19, T-21, T-40, T-70 | [#319 RD-01] run/phone limits, rate limits, paused/disabled/test-mode controls and server price; mobile line verification and owner-only authorization remain staging integration |
+| C-7–C-9, T-20, T-22 | [#319 RD-02] ledger capacity, same-browser retry and different-browser denial; 50 separate sessions in `reservation-concurrency.ts` (CI only) |
+| C-11, C-12, C-27, N-10, T-22, T-74, T-76 | [#319 RD-03] persisted Stripe test reference, provider-confirmed expiry, crash/retry, scoped functions and mocked-provider SQL integration; paid/ambiguous holds await #320 |
+
+Candidate SQL and TypeScript are offline/unrouted. See `docs/p2a-checkout-candidate.md` for unresolved F2, identity, creator, Stripe test service, webhook, recovery and hosted gates. Do not interpret the local unit evidence as end-to-end staging acceptance.
