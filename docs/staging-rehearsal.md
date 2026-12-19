@@ -8,7 +8,7 @@ credentials are required. Stop it with Ctrl+C.
 1. At /api/legacy-claim verify the href is null. Payments stay off.
 2. At /droplist-preview leave consent unchecked and show the sample pass.
    Reset, opt in and try the simulated YES, STOP and START replies.
-3. Open /pass-preview. Copy the resolved pass URL, then open /cashier-preview
+3. Open /pass-preview. Decode the QR or copy the resolved pass URL, then open /cashier-preview
    and paste it into the scan field. Redeem twice. Expect success then duplicate
    refusal. Reload the cashier sample to reset it and try the refund example.
 4. At /settlement-preview reconcile before retrying the simulated transfer.
@@ -27,3 +27,14 @@ fixture, then starts the same build with no Stripe key for the commerce checks.
 The keyless server uses real wall time for dynamic decisions. Its static
 legacy HTML in the suite comes from the upcoming fixture. CI also checks
 unsafe startup configurations with `node scripts/verify-startup-refusal.mjs`.
+
+## One connected order in disposable PostgreSQL
+
+Run `node --import tsx --test --test-name-pattern="one connected test order" tests/unit/commerce-rehearsal.test.ts`.
+This runs both approval decisions, reserves two $25 units with a repeated
+checkout click, processes a repeated signed synthetic payment, decodes
+the generated pass QR, and checks a cashier can redeem once. After advancing
+the isolated pickup window, reconciliation must leave exactly one $42.50
+transfer and one statement. The Stripe adapter uses an injected test double
+and the test's launch settings exist only in memory. This does not change
+the keyless web server or send a network request to Stripe.

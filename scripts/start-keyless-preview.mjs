@@ -11,19 +11,27 @@ for (const file of [".env", ".env.local", ".env.production", ".env.production.lo
   if (existsSync(file)) throw Error("Keyless rehearsal requires a clean checkout without " + file);
 }
 const dir = mkdtempSync(join(tmpdir(), "hellodrop-preview-"));
-const server = spawn(process.execPath, [
-  resolve("node_modules/next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", String(port),
-], {
-  stdio: "inherit",
-  env: {
-    PATH: process.env.PATH, NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1",
-    HELLODROP_ENV: "staging", LIVE_PAYMENTS: "off", HELLODROP_ALLOW_SMS: "false",
-    HELLODROP_PRODUCTION_SUPABASE_REF: "productionprojref",
-    NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
-    NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL: "https://pay.example.invalid/blocked",
-    ALERTS_FILE: join(dir, "alerts.jsonl"), REMINDERS_FILE: join(dir, "reminders.json"),
-    DROPLIST_FILE: join(dir, "droplist.json"),
+const server = spawn(
+  process.execPath,
+  [resolve("node_modules/next/dist/bin/next"), "start", "-H", "127.0.0.1", "-p", String(port)],
+  {
+    stdio: "inherit",
+    env: {
+      PORT: String(port),
+      PATH: process.env.PATH,
+      NODE_ENV: "production",
+      NEXT_TELEMETRY_DISABLED: "1",
+      HELLODROP_ENV: "staging",
+      LIVE_PAYMENTS: "off",
+      HELLODROP_ALLOW_SMS: "false",
+      HELLODROP_PRODUCTION_SUPABASE_REF: "productionprojref",
+      NEXT_PUBLIC_SUPABASE_URL: "https://stagingprojectref.supabase.co",
+      NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL: "https://pay.example.invalid/blocked",
+      ALERTS_FILE: join(dir, "alerts.jsonl"),
+      REMINDERS_FILE: join(dir, "reminders.json"),
+      DROPLIST_FILE: join(dir, "droplist.json"),
+    },
   },
-});
+);
 for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.kill(signal));
-server.on("exit", code => process.exit(code ?? 1));
+server.on("exit", (code) => process.exit(code ?? 1));

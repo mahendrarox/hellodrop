@@ -1,10 +1,20 @@
+import jsQR from "jsqr";
+import { PNG } from "pngjs";
 import { test, expect } from "@playwright/test";
 import { END, origin } from "./fixtures/instants";
 
 const preview = origin(4);
 
-test("[#361 RD-01] O-13 T-70 keyless staging serves dynamic previews without enabling checkout", async ({ request }) => {
-  for (const path of ["/api/version", "/pass-preview", "/cashier-preview", "/settlement-preview", "/droplist-preview"]) {
+test("[#361 RD-01] O-13 T-70 keyless staging serves dynamic previews without enabling checkout", async ({
+  request,
+}) => {
+  for (const path of [
+    "/api/version",
+    "/pass-preview",
+    "/cashier-preview",
+    "/settlement-preview",
+    "/droplist-preview",
+  ]) {
     const response = await request.get(preview + path);
     expect(response.status(), path).toBe(200);
     expect(new URL(response.url()).origin).toBe(preview);
@@ -15,7 +25,9 @@ test("[#361 RD-01] O-13 T-70 keyless staging serves dynamic previews without ena
   expect(await decision.json()).toEqual({ href: null });
 });
 
-test("[#361 RD-02] N-4 L-16 exact cutoff refuses a stale reminder while the sample pass stays available", async ({ request }) => {
+test("[#361 RD-02] N-4 L-16 exact cutoff refuses a stale reminder while the sample pass stays available", async ({
+  request,
+}) => {
   const host = origin(2);
   const decision = await request.get(host + "/api/legacy-claim");
   expect(decision.headers()["x-hellodrop-server-ms"]).toBe(String(END));
@@ -39,8 +51,16 @@ test("[#361 RD-03] X-7 T-33 T-34 M-5 R-14 keyless preview rehearsal on one serve
 
   // Separate synthetic screens. Only the pass and cashier share a fixture.
   await page.goto(preview + "/pass-preview");
-  await expect(page.getByRole("img", { name: "Pickup pass QR code" })).toHaveAttribute("src", /^data:image\/png;base64,/);
-  const link = page.url();
+  await expect(page.getByRole("img", { name: "Pickup pass QR code" })).toHaveAttribute(
+    "src",
+    /^data:image\/png;base64,/,
+  );
+  const image = await page.getByRole("img", { name: "Pickup pass QR code" }).getAttribute("src");
+  const png = PNG.sync.read(Buffer.from(image!.split(",")[1], "base64"));
+  const decoded = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
+  if (!decoded) throw Error("Sample pickup QR did not decode");
+  const link = decoded.data;
+  expect(link).toBe(page.url());
   expect(new URL(link).pathname).toMatch(/^\/pass-preview\/[a-f0-9]{64}$/);
   await page.goto(preview + "/cashier-preview");
   await page.getByLabel("Scan QR link or enter pass code").fill(link);
