@@ -163,5 +163,6 @@ validation and duplicates. Carry existing #260/#266 signup coverage.
 ### #361 · N-4, N-13, L-16, O-13, T-70, X-7, T-33, T-34, M-5, R-14
 - RD-01 → uc361-staging-integration and startup.test.ts (keyless staging only).
 - RD-02 → uc361-staging-integration, uc374-lifecycle and uc260-reminder-cutoff.
+  Retain uc306 RD-04 video loop thresholds with 100 ms playback sampling.
 - RD-03 → uc361-staging-integration and uc320–323 (synthetic screens), sample-pass-origin and commerce-rehearsal (single disposable order).
   See [local rehearsal](staging-rehearsal.md) for the boundary between UI and SQL.
