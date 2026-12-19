@@ -3,7 +3,10 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
-      "main": true
+      "main": true,
+      "delivery/issue-352": false,
+      "delivery/issue-353": false,
+      "delivery/issue-354": false
     }
   }
 }

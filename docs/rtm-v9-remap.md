@@ -79,3 +79,11 @@ All five criteria run in `tests/unit/inventory-postgres.test.ts` against the can
 | §12, C-20, R-9, T-20 | [#325 RD-03] timing, input constraints, bounded counters. Multi-buyer payment test pending |
 | R-1, R-7, R-10, R-20, O-9, T-18, T-73 | [#325 RD-04] gate decisions, audit, approved selection, cancellation and invalidation |
 | §13, N-13 | [#325 RD-05] synthetic rollback and restore. Hosted backup and release approval pending |
+
+### #352 · N-4, N-13, §16 T-70 (payments off)
+Carry the legacy Drop #1 regression suite while the static pages exist.
+RD-01/RD-04 → server-clock unit tests and managed clock contract.
+RD-02/RD-03 → uc374-lifecycle raw HTML, hydration, transition and resume.
+RD-05 → original uc194/198/205/218/238/266/270/272/275 assertions on both
+projects, including both serial dependents. Require the full CI report and
+independent review separately. A targeted pass cannot certify the gate.

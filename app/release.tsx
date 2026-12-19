@@ -163,6 +163,6 @@ export function Calendar({ serverNow = 0, droplist = false, remind = false, medi
       document.removeEventListener("visibilitychange", sync);
     };
   }, []);
-  return <div ref={box}><Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false} barShown={past} droplist={droplist} remind={remind} media={media} share
+  return <div ref={box} data-clock-ready={!!clock}><Release now={clock?.now ?? (serverNow >= first.end ? serverNow : 0)} mobile={clock?.mobile ?? false} barShown={past} droplist={droplist} remind={remind} media={media} share
     claimHref={clock ? claimHref : null} /></div>;
 }

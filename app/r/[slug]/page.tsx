@@ -1,3 +1,4 @@
+import { serverNow } from "../../../lib/time/server-clock";
 import { notFound } from "next/navigation";
 import { SiteShell } from "../../site-shell";
 import { Calendar } from "../../release";
@@ -69,7 +70,7 @@ export default async function RestaurantPage({ params }: { params: Promise<{ slu
       </section>
       <section id="release-calendar" data-testid="release-calendar" aria-labelledby="release-calendar-h" className="hd-restaurant-drop">
         <h2 id="release-calendar-h">Current Drop</h2>
-        <Calendar serverNow={Date.now()} media={getDrop1Media()} />
+        <Calendar serverNow={serverNow()} media={getDrop1Media()} />
       </section>
       <section className="hd-restaurant-how">
         <h2>How pickup works</h2>
