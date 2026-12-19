@@ -186,3 +186,8 @@ See `docs/creator-pilot.md` for unverified integrations. No real payment or deli
 - RD-02 → X-7 E-1 E-5 T-33 T-34 T-63 T-65 T-108. One redemption, provider fixture, reconciled earnings and stored order.
 - RD-03 → M-8 P-6 T-43 T-44 T-59. Cancel, optional YES, wrong code, full refund and fresh buyer.
 - Evidence in staging-journey.test.ts and uc364-staging-journey.spec.ts. See [test steps and limits](staging-rehearsal.md). Real-device Instagram T-68 remains open.
+
+### #368 · Connected mobile food rehearsal
+- RD-01 → D-13 D-22–23 D-45 T-3. uc368-feed-order and feed-order.test cover the selected price, tab, test clock and phone widths. Gold CTA and seconds apply to the requested test treatment.
+- RD-02 → O-10 O-13 T-70. The same suites check server flags, trusted menu lookup, denied entries and the exact cutoff. C-1 uses a separate test checkout page and a return link.
+- RD-03 → X-7 A-8 E-1 T-63. The selected test order goes through QR redemption, duplicate refusal, reconciliation and reload. This is limited evidence for a synthetic single-browser journey. It does not certify hosted authentication, external attribution or payment processing. See [the staging guide](staging-rehearsal.md).

@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import type { PGlite } from "@electric-sql/pglite";
 import QRCode from "qrcode";
 import jsQR from "jsqr";
-import { advance, type Snapshot, type Action } from "../../lib/rehearsal/engine";
+import { testNow, receiptKey, type FoodOffer } from "../../lib/rehearsal/offers";
+import { advance, type Selection, type Snapshot, type Action } from "../../lib/rehearsal/engine";
 import { checkoutLabel, disclosure } from "../../lib/droplist/copy";
 import { LogoLockup } from "../logo-lockup";
 import { connect } from "./local";
@@ -32,7 +33,17 @@ function decode(img: HTMLImageElement) {
   ctx.drawImage(img, 0, 0);
   return jsQR(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height)?.data ?? "";
 }
-export function Journey({ schema }: { schema: string }) {
+export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }) {
+  const name = offer?.run.name ?? "Family Biryani";
+  const seller = offer ? offer.restaurant + " · " + offer.area : "Spice Table · Prosper";
+  const selection = useRef<Selection | undefined>(undefined);
+  const [closed, close] = useState(false);
+  function remember(snapshot: Snapshot) {
+    // A small navigation hint only. SQL, never this cache, authorizes actions.
+    if (offer)
+      localStorage.setItem(receiptKey(offer.id), [snapshot.state ?? "", snapshot.available].join("|"));
+    set(snapshot);
+  }
   const db = useRef<PGlite | null>(null),
     working = useRef(false),
     img = useRef<HTMLImageElement>(null);
@@ -78,25 +89,44 @@ export function Journey({ schema }: { schema: string }) {
         );
       }
     };
+    let clock: number | undefined;
+    if (offer) {
+      try {
+        const deadline = Date.now() + Date.parse(offer.run.closes_at) - testNow();
+        selection.current = { ...offer, deadline };
+        const check = () => close(Date.now() >= deadline);
+        check();
+        clock = window.setInterval(check, 1000);
+      } catch (e) {
+        fail(e);
+        return () => {
+          release();
+          window.removeEventListener("pagehide", release);
+          window.removeEventListener("pageshow", resume);
+        };
+      }
+    }
     connect(
       schema,
       (d) => {
         if (!live) return;
         db.current = d;
-        advance(d, { type: "load" })
+        advance(d, { type: "load" }, undefined, selection.current)
           .then((r) => {
-            if (live) set(r.snapshot);
+            if (live) remember(r.snapshot);
           })
           .catch(fail);
       },
       stop,
+      selection.current,
     ).catch(fail);
     return () => {
+      clearInterval(clock);
       release();
       window.removeEventListener("pagehide", release);
       window.removeEventListener("pageshow", resume);
     };
-  }, [schema]);
+  }, [schema, offer]);
   useEffect(() => {
     let live = true;
     ready(false);
@@ -121,12 +151,12 @@ export function Journey({ schema }: { schema: string }) {
     note("");
     try {
       const connection = db.current;
-      const r = await advance(connection, a, s?.run);
+      const r = await advance(connection, a, s?.run, selection.current);
       // Flush the SQL pages into IndexedDB before showing success. A phone
       // may navigate away immediately, without waiting for pagehide cleanup.
       await connection.exec("CHECKPOINT");
       await connection.syncToFs();
-      set(r.snapshot);
+      remember(r.snapshot);
       if (a.type === "redeem") {
         const outcome: Record<string, string> = {
           used: "Pickup confirmed",
@@ -148,11 +178,13 @@ export function Journey({ schema }: { schema: string }) {
     } catch (e) {
       const msg = e instanceof Error ? e.message : "";
       warn(
-        msg.includes("Hold expired")
-          ? "Release the expired hold, then reserve again."
-          : msg.includes("rate limited")
-            ? "Reservation limit reached. Try a fresh buyer."
-            : "That step didn’t finish. Reload to check the saved order.",
+        msg.includes("Drop closed") || msg.includes("Run not live")
+          ? "This test Drop is closed. Choose another item."
+          : msg.includes("Hold expired")
+            ? "Release the expired hold, then reserve again."
+            : msg.includes("rate limited")
+              ? "Reservation limit reached. Try a fresh buyer."
+              : "That step didn’t finish. Reload to check the saved order.",
       );
     } finally {
       working.current = false;
@@ -198,10 +230,12 @@ export function Journey({ schema }: { schema: string }) {
         )}
         {!s && !error && (
           <section className={css.body}>
-            <b>Family Biryani · Via @marco</b>
-            <p role="status">{slow
-              ? "Still loading. You can wait or retry without clearing your saved order."
-              : "Opening your test order… The first visit downloads about 5 MB."}</p>
+            <b>{name} · Via @marco</b>
+            <p role="status">
+              {slow
+                ? "Still loading. You can wait or retry without clearing your saved order."
+                : "Opening your test order… The first visit downloads about 5 MB."}
+            </p>
             {slow && <button onClick={() => location.reload()}>Retry loading</button>}
           </section>
         )}
@@ -209,28 +243,65 @@ export function Journey({ schema }: { schema: string }) {
           <fieldset disabled={busy}>
             {!state || held ? (
               <section>
-                <div className={css.hero}>
-                  <span>{held ? <Countdown expires={s.expires!} /> : s.available + " of 25 left"}</span>
-                  <h1>Family Biryani</h1>
-                  <div>Spice Table · Prosper</div>
+                <div
+                  className={css.hero}
+                  style={
+                    offer
+                      ? {
+                          backgroundImage:
+                            "linear-gradient(#170a0010 12%,#100600f2),url(" + offer.run.poster_url + ")",
+                        }
+                      : undefined
+                  }
+                >
+                  <span>
+                    {held ? (
+                      <Countdown expires={s.expires!} />
+                    ) : offer ? (
+                      s.available + " left"
+                    ) : (
+                      s.available + " of 25 left"
+                    )}
+                  </span>
+                  <h1>{name}</h1>
+                  <div>{seller}</div>
                 </div>
                 <div className={css.body}>
                   <div className={css.line}>
                     <b>Via @{s.handle}</b>
-                    <small>DFW · 24-hour referral</small>
+                    <small>{offer?.metro ?? "DFW"} · 24-hour referral</small>
                   </div>
-                  <p>One family tray with raita. Restaurant pickup. Contains milk.</p>
+                  {offer ? (
+                    <>
+                      <p>
+                        {offer.run.description} Contains {offer.run.allergens.join(", ")}.
+                      </p>
+                      <b>Pickup · {offer.run.use_window_text}</b>
+                    </>
+                  ) : (
+                    <p>One family tray with raita. Restaurant pickup. Contains milk.</p>
+                  )}
                   <div className={css.line}>
-                    <b>{usd(s.price)} per tray</b>
+                    <b>
+                      {usd(s.price)} {offer ? "each" : "per tray"}
+                    </b>
                     {held ? (
                       <b>Qty {s.units}</b>
                     ) : (
                       <div className={css.stepper}>
-                        <button aria-label="Remove tray" disabled={units <= 1} onClick={() => qty(units - 1)}>
+                        <button
+                          aria-label={offer ? "Remove one" : "Remove tray"}
+                          disabled={units <= 1}
+                          onClick={() => qty(units - 1)}
+                        >
                           −
                         </button>
                         <b>{units}</b>
-                        <button aria-label="Add tray" disabled={units >= 4} onClick={() => qty(units + 1)}>
+                        <button
+                          aria-label={offer ? "Add one" : "Add tray"}
+                          disabled={units >= Math.min(s.available, offer?.run.max_units_per_phone ?? 4)}
+                          onClick={() => qty(units + 1)}
+                        >
                           +
                         </button>
                       </div>
@@ -261,9 +332,10 @@ export function Journey({ schema }: { schema: string }) {
                       {consent && <small>{disclosure}</small>}
                       <button
                         className={css.primary}
+                        disabled={closed}
                         onClick={() => act({ type: "reserve", units, consent })}
                       >
-                        Reserve for {usd(s.price * units)}
+                        {closed ? "Drop closed" : "Reserve for " + usd(s.price * units)}
                       </button>
                       <small>5-minute hold · No service fees</small>
                     </>
@@ -275,8 +347,15 @@ export function Journey({ schema }: { schema: string }) {
                 <div className={css.body}>
                   <div className={css.line}>
                     <b>Order {s.claim?.slice(0, 8)}</b>
-                    <small>{s.units} × Family Biryani</small>
+                    <small>
+                      {s.units} × {name}
+                    </small>
                   </div>
+                  {offer && (
+                    <p>
+                      {seller} · Pickup {offer.run.use_window_text}
+                    </p>
+                  )}
                   {report ? (
                     <>
                       <h1>{refunded ? "Order refunded" : "Creator earnings"}</h1>
@@ -334,7 +413,10 @@ export function Journey({ schema }: { schema: string }) {
                             ? "Pass redeemed"
                             : "Your pickup pass"}
                       </h1>
-                      <p>Spice Table · Prosper · {usd(s.gross)} paid</p>
+                      <p>
+                        {!offer && seller + " · "}
+                        {usd(s.gross)} paid
+                      </p>
                       {qr && (
                         <img
                           className={css.qr}
@@ -409,6 +491,11 @@ export function Journey({ schema }: { schema: string }) {
               </section>
             )}
           </fieldset>
+        )}
+        {offer && (
+          <a className={css.back} href={offer.back}>
+            ← Back to food feed
+          </a>
         )}
         <footer>Saved in this browser only. Use the same tab for buyer, cashier and creator.</footer>
       </div>

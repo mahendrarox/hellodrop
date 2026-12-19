@@ -1,3 +1,39 @@
+# Food feed to creator earnings · #368
+
+Use `/prosper?via=marco` on **this revision** after an approved staging deployment.
+Keep the same Safari tab and hostname. A protected preview may ask for Vercel sign-in.
+For a local build use a clean checkout without .env files, `npm ci`, then
+`HELLODROP_ENV=staging LIVE_PAYMENTS=off NEXT_PUBLIC_SUPABASE_URL=https://stagingprojectref.supabase.co HELLODROP_PRODUCTION_SUPABASE_REF=productionprojref npm run build`
+and `node scripts/start-keyless-preview.mjs`. Open
+`http://127.0.0.1:3010/prosper?via=marco` on the machine running the server.
+
+1. Look for **Test · @marco**. Select Thali ($24), then Biryani ($32).
+   Check the pickup window, availability and ticking time. Tap **Reserve for $32**.
+2. Check Saffron Table and 9 left. Tap plus once. Reserve two for $64.
+   Expect two held and seven remaining. Simulate payment. Keep the QR in this tab.
+3. Switch to cashier, scan the displayed QR, then scan it again. Expect one pickup.
+4. View creator earnings and reconcile the test payment. Check the $54.40 restaurant
+   net and one $1.50 payable reward. Back on the feed, check 7 left, reload and
+   reopen the same test order. The other dishes have separate test records.
+5. Try `/frisco?via=marco` for the $25 Taco Family Box. Dim Sum is sold out.
+   Each normal staging dish also offers **Try test checkout** in its details
+   when available. Direct untagged links keep the disabled public action.
+
+The test feed uses a simulated clock starting at the original release fixture
+when first opened in this browser. It advances with elapsed time, including
+while the page is hidden. Only offers open at the start are enrolled. The
+checkout uses the remaining fixture stock as its own batch and advances pickup
+time after the simulated payment. An individual test database belongs to a
+single dish on this browser. Clearing site data erases these records.
+The browser stores only the clock and a navigation/count hint outside the
+local database. Checkout rechecks the offer, deadline and inventory.
+
+This is an opt-in creator simulation. No real money, Stripe checkout, messages,
+camera, public referral tracking, shared inventory, cross-device scanner,
+production cashier identity or payout. A verified test buyer and a simulated
+creator visit are created in the selected dish's database. Production stays
+unchanged. The original standalone $25 demo below remains separate.
+
 # Staging rehearsal through creator earnings · #364
 
 Open **/rehearsal/@marco** on the staging preview or the keyless server

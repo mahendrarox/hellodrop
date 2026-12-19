@@ -2,6 +2,7 @@
 // A transaction spans each action and its view. An interrupted action cannot
 // advance the screen ahead of the underlying order.
 import type { PGlite, Transaction } from "@electric-sql/pglite";
+import type { FoodOffer } from "./offers";
 import { pilot, queries, hashBrowser, type Store } from "../creators/candidate";
 import { operator } from "../creators/operations";
 import { testDropList } from "../droplist/candidate";
@@ -17,18 +18,39 @@ import { testOperations } from "../commerce/settlement-candidate";
 
 const staff = "36400000-0000-4000-8000-000000000001",
   author = "36400000-0000-4000-8000-000000000002";
-const creatorPath = "/@marco/family-biryani";
+// The legacy single-dish demo retains its own store. Each feed run uses
+// the remaining sample batch, never synthetic "paid" claims for other buyers.
+export type Selection = FoodOffer & { deadline: number };
+async function seedMenu(db: Transaction, o?: Selection) {
+  await db.query("insert into hd_inventory.areas(slug,name,time_zone) values($1,$2,'America/Chicago')", [
+    o?.areaSlug ?? "prosper",
+    o?.area ?? "Prosper",
+  ]);
+  await db.query("insert into hd_inventory.cuisines(slug,label) values($1,$2)", [
+    o?.cuisine ?? "indian",
+    o?.cuisine ?? "Indian",
+  ]);
+  await db.query(
+    `insert into hd_inventory.restaurants(area_id,cuisine_id,slug,name,address,status,terms_accepted_at)
+    select a.id,c.id,$1,$2,$3,'active',now() from hd_inventory.areas a cross join hd_inventory.cuisines c`,
+    [
+      o?.restaurantSlug ?? "spice-table",
+      o?.restaurant ?? "Spice Table",
+      "Sample pickup counter, " + (o?.area ?? "Prosper"),
+    ],
+  );
+  await db.query(
+    "insert into hd_inventory.drops(restaurant_id,slug,dish_key,status) select id,$1,$2,'active' from hd_inventory.restaurants",
+    [o?.slug ?? "family-biryani", o?.id ?? "biryani"],
+  );
+  await db.query("insert into hd_creator.markets select id,$1 from hd_inventory.areas", [o?.metro ?? "DFW"]);
+}
 const fixture = `
  create table rehearsal(run uuid primary key,seq int unique,browser uuid,phone text,claim uuid,request uuid,join_list boolean default false);
- insert into hd_inventory.areas(slug,name,time_zone) values('prosper','Prosper','America/Chicago');
- insert into hd_inventory.cuisines(slug,label) values('indian','Indian');
- insert into hd_inventory.restaurants(area_id,cuisine_id,slug,name,address,status,terms_accepted_at)
- select a.id,c.id,'spice-table','Spice Table','Sample pickup counter, Prosper','active',now() from hd_inventory.areas a cross join hd_inventory.cuisines c;
- insert into hd_inventory.drops(restaurant_id,slug,dish_key,status) select id,'family-biryani','biryani','active' from hd_inventory.restaurants;
  insert into hd_inventory.cashier_principals(login_oid,login_name,principal_id,role,restaurant_id,valid_until)
  select oid,rolname,'${staff}','cashier',(select id from hd_inventory.restaurants),'infinity'::timestamptz from pg_roles where rolname=session_user;
  update hd_inventory.checkout_control set test_enabled=true,paused=false;
- insert into hd_creator.markets select id,'DFW' from hd_inventory.areas;
+
  insert into hd_creator.staff values('${staff}','founder');
  update hd_creator.control set enabled=true;
  insert into hd_list.customers(phone,verified_at) values('+12145550199',now());
@@ -58,7 +80,9 @@ function localServices(db: Transaction, phone: string) {
     admin: operator(store, staff),
   };
 }
-async function start(db: Transaction, returning = false) {
+async function start(db: Transaction, returning = false, offer?: Selection) {
+  const dish = offer?.run;
+  const creatorPath = "/@marco/" + (offer?.slug ?? "family-biryani");
   const q = queries(db);
   const last = await q.one("select * from rehearsal order by seq desc limit 1");
   const seq = Number(last?.seq ?? 0) + 1;
@@ -69,7 +93,7 @@ async function start(db: Transaction, returning = false) {
   if (!last) {
     const a = await q.must("select id from hd_inventory.areas");
     const id = await creator.signup(author, "marco", "Marco", "marco", String(a.id), true);
-    await admin.approve(id, ["DFW"], "Pilot 1");
+    await admin.approve(id, [offer?.metro ?? "DFW"], "Pilot 1");
   } else {
     await fixtureWindow(
       db,
@@ -91,14 +115,26 @@ async function start(db: Transaction, returning = false) {
     `insert into hd_inventory.drop_runs(drop_id,run_number,name,description,includes,allergens,price_cents,
    quantity,opens_at,closes_at,use_starts_at,use_ends_at,use_window_text,prep_lead_minutes,poster_url,
    offer_version,confirmed_version,confirmed_by,confirmed_at,confirmation_channel,approved_version,approved_by,approved_at)
-   select id,$1,'Family Biryani','Chicken biryani with raita',array['1 tray'],array['milk'],2500,25,
-   now()-interval '1 hour',now()+interval '24 hours',now()+interval '25 hours',now()+interval '26 hours',
-   'Sample pickup',30,'/p1a-fixtures/biryani.webp',$2,$2,'sample restaurant',now(),'link',$2,'sample owner',now()
+   select id,$1,$3,$4,$5::text[],$6::text[],$7,$8,
+   now()-interval '1 hour',$9::timestamptz,$9::timestamptz+interval '1 hour',$9::timestamptz+interval '2 hours',
+   $10,30,$11,$2,$2,'sample restaurant',now(),'link',$2,'sample owner',now()
    from hd_inventory.drops`,
-    [seq, crypto.randomUUID()],
+    [
+      seq,
+      crypto.randomUUID(),
+      dish?.name ?? "Family Biryani",
+      dish?.description ?? "Chicken biryani with raita",
+      dish?.includes ?? ["1 tray"],
+      dish?.allergens ?? ["milk"],
+      dish?.price_cents ?? 2500,
+      offer?.stock ?? 25,
+      new Date(offer?.deadline ?? Date.now() + 86400000).toISOString(),
+      dish?.use_window_text ?? "Sample pickup",
+      dish?.poster_url ?? "/p1a-fixtures/biryani.webp",
+    ],
   );
   const run = String((await q.must("select id from hd_inventory.drop_runs where run_number=$1", seq)).id);
-  await admin.publishTerms(run, "BIRYANI", 103, "Sample run " + seq, false);
+  await admin.publishTerms(run, offer ? "PICKUP" : "BIRYANI", 103, "Sample run " + seq, false);
   await creator.tag(author, run);
   const ticket = await creator.qualify(browser, creatorPath, "external");
   const visit = await creator.open(browser, creatorPath, ticket, "staging", "sample");
@@ -111,11 +147,13 @@ async function start(db: Transaction, returning = false) {
     crypto.randomUUID(),
   ]);
 }
-export async function initialize(db: PGlite, schema: string) {
+export async function initialize(db: PGlite, schema: string, offer?: Selection) {
   await db.transaction(async (c) => {
     if ((await queries(c).must("select to_regclass('public.rehearsal') as present")).present) return;
-    await c.exec("create role anon;create role authenticated;create role service_role;" + schema + fixture);
-    await start(c);
+    await c.exec("create role anon;create role authenticated;create role service_role;" + schema);
+    await seedMenu(c, offer);
+    await c.exec(fixture);
+    await start(c, false, offer);
   });
 }
 type Row = {
@@ -163,12 +201,24 @@ export type Action =
   | { type: "load" | "pay" | "yes" | "refund" | "reconcile" | "restart" | "repeat" | "cancel" }
   | { type: "reserve"; units: number; consent: boolean }
   | { type: "redeem"; code: string };
-export async function advance(db: PGlite, action: Action, expectedRun?: string) {
+export async function advance(db: PGlite, action: Action, expectedRun?: string, offer?: Selection) {
   return db.transaction(async (c) => {
     const row = await read(c),
       q = queries(c),
       store = sqlCheckoutCandidate(c, c);
     const { run, claim, phone, request, browser } = row;
+    if (
+      offer &&
+      (row.price !== offer.run.price_cents ||
+        !(await q.one(
+          "select 1 from hd_inventory.drop_runs b join hd_inventory.drops d on d.id=b.drop_id where b.id=$1 and d.dish_key=$2 and b.name=$3 and b.quantity=$4",
+          run,
+          offer.id,
+          offer.run.name,
+          offer.stock,
+        )))
+    )
+      throw new Error("Different saved offer");
     if (expectedRun && expectedRun !== run) throw new Error("Stale rehearsal");
     const { list, admin } = localServices(c, phone);
     let status = "";
@@ -177,6 +227,7 @@ export async function advance(db: PGlite, action: Action, expectedRun?: string) 
         break;
       case "reserve": {
         if (row.state) throw new Error("Already reserved");
+        if (offer && Date.now() >= offer.deadline) throw new Error("Drop closed");
         const h = await store.reserve({
           runId: run,
           phone,
@@ -289,7 +340,7 @@ export async function advance(db: PGlite, action: Action, expectedRun?: string) 
       case "restart":
       case "repeat": {
         if (row.state === "held" || row.state === "paid") throw new Error("Finish the order first");
-        await start(c, action.type === "repeat");
+        await start(c, action.type === "repeat", offer);
         break;
       }
     }

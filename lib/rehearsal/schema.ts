@@ -7,6 +7,9 @@ import type { EnvLike } from "../env/guards";
 export function rehearsalAllowed(env: EnvLike) {
   return stagingPreviewAllowed(env) && (env.LIVE_PAYMENTS === undefined || env.LIVE_PAYMENTS === "off");
 }
+export function feedTestAllowed(env: EnvLike) {
+  return rehearsalAllowed(env) && (env.CLAIMS_PAUSED === undefined || env.CLAIMS_PAUSED === "off");
+}
 export function rehearsalSchema() {
   return [
     "001_inventory",

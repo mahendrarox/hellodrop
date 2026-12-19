@@ -6,7 +6,7 @@ import { useSelectedLayoutSegment } from "next/navigation";
 // loader. Both staging entry points use system fonts and need no third party.
 export function FontLinks() {
   const segment = useSelectedLayoutSegment();
-  if (segment === "rehearsal" || segment === "creator-preview") return null;
+  if (segment === "p1a-preview" || segment === "rehearsal" || segment === "creator-preview") return null;
   return (
     <>
       <link rel="preconnect" href="https://fonts.googleapis.com" />
