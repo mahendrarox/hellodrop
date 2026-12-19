@@ -286,6 +286,30 @@ test("[#344 RD-02] R-1 R-20 T-73 replay and stale material edits cannot reauthor
       {action:"founder_approved",v:revised.offer_version}]);
 });
 
+test("[#344 RD-01] [#344 RD-02] R-1 T-73 founder authority expiring during approval wait cannot publish",async()=>{
+  await resetRuns();
+  await restaurantConfirm();
+  // Delay the parent write after the first authority check, as a lock wait
+  // would. The real-connection race stays in inventory-concurrency.ts.
+  await db.exec(`create function hd_inventory.test_approval_wait() returns trigger language plpgsql as $$
+    begin perform pg_sleep(6); return new; end $$;
+    create trigger test_approval_wait before update on hd_inventory.drops for each row execute function hd_inventory.test_approval_wait();
+    update hd_inventory.approval_principals set valid_until=clock_timestamp()+interval '5 seconds' where login_name='test_founder';`);
+  try {
+    const start=Date.now();
+    await assert.rejects(founderApprove(),/No active approval authority/);
+    // Prove the first authority check passed and the wait actually occurred.
+    assert.ok(Date.now()-start>=6000);
+    assert.equal(await feed(),undefined);
+    assert.equal((await query("select approved_at from drop_runs")).rows[0].approved_at,null);
+    assert.equal((await query("select count(*)::int n from audit where target=(select id from drop_runs) and action='founder_approved'")).rows[0].n,0);
+  }finally{
+    await db.exec("drop trigger test_approval_wait on hd_inventory.drops; drop function hd_inventory.test_approval_wait(); update hd_inventory.approval_principals set valid_until=now()+interval '1 day' where login_name='test_founder';");
+  }
+  await founderApprove();
+  assert.equal((await feed())?.price_cents,2500);
+});
+
 test("[#344 RD-03] N-10 O-9 T-73 approval functions do not grant table or general mutation access",async()=>{
   await resetRuns();
   const current=await offer();

@@ -298,7 +298,13 @@ begin
             and other.cancelled_at is null and other.closes_at > clock_timestamp()) then
         raise exception 'Drop already has a scheduled or open run';
       end if;
+      -- Authority can expire while waiting on the parent/restaurant locks.
+      -- Capture the decision time first, then validate authority at a time
+      -- no earlier than that stamp (the first check locked the authority row).
       new.approved_at := clock_timestamp();
+      if new.approved_by is distinct from hd_inventory.approval_actor(old.drop_id,'founder')::text then
+        raise exception 'Founder decision requires a distinct verified principal';
+      end if;
     end if;
     if new.opens_at <= clock_timestamp() then raise exception 'Reschedule in the future'; end if;
   end if;
