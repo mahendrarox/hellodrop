@@ -131,3 +131,12 @@ integration, camera hardware, hosted database, messaging and settlements remain 
 | O-10–O-16, N-10, N-13, T-40, T-84 | [#322 RD-03] Synthetic identity separation, global/area/run pause, existing-pass access, scoped login denials, rollback and owner-only display model |
 
 See `docs/p2d-readiness.md` for all remaining owner checks. Local test evidence and simulated delivery do not certify production or hosted staging.
+
+## P3 #323 — DropList and consent
+
+| Requirements | Executed scope |
+|---|---|
+| P-6, M-1–M-18, M-20–M-22, M-24, X-25–X-27, T-43–T-51, T-86–T-88 | [#323 RD-01] Synthetic checkout, YES, signed browser, scopes, global STOP and START, time windows, ranking, deduplication, private feedback and sample Playwright |
+| M-5–M-9, M-19, M-23, N-3, N-8, T-43–T-45, T-50, T-86–T-88 | [#323 RD-02] Simulated channel guards, rollback on failed receipt, retries and code expiry. Browser preview demonstrates a failed save. |
+
+See `docs/p3-droplist.md` for scope and provider gates. The legacy signup file is outside this candidate.
