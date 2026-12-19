@@ -15,8 +15,16 @@ async function open(page: Page, path = "/") {
   await page.goto("about:blank");
   await page.setViewportSize({ width: 390, height: 900 });
   await page.clock.setFixedTime(BEFORE);
-  const response = page.waitForResponse(r => r.url().endsWith("/api/legacy-claim"))
-    .then(async r => ({ ok: r.ok(), headers: r.headers(), body: await r.json() }));
+  // The initial pageshow can supersede a fetch after headers arrive.
+  // Only requestfinished guarantees a complete response body. A failed
+  // or missing decision still fails the test, as does any non-OK status.
+  const response = page.waitForEvent("requestfinished", req =>
+    req.url().endsWith("/api/legacy-claim") && req.frame() === page.mainFrame()
+  ).then(async req => {
+    const r = await req.response();
+    if (!r) throw new Error("Missing completed claim response");
+    return { ok: r.ok(), headers: r.headers(), body: await r.json() };
+  });
   const [decision] = await Promise.all([response, page.goto(path)]);
   expect(decision.ok).toBe(true);
   return decision;
