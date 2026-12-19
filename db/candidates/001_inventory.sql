@@ -1,4 +1,4 @@
--- #325 | v9 §§4,12. Review candidate only. The caller owns the transaction.
+-- #325 / #344 | v9 §§4,12. Review candidate only. The caller owns the transaction.
 -- Keep outside auto-discovered migrations until the #296 staging gate.
 -- Fail on an existing schema rather than adopting unknown objects.
 create schema hd_inventory;
@@ -143,7 +143,8 @@ create table hd_inventory.drop_runs (
   check ((approved_by is null) = (approved_at is null)
     and (approved_version is null) = (approved_at is null)
     and approved_version is not distinct from (case when approved_at is not null then offer_version end)
-    and (approved_at is null or (confirmed_at is not null and approved_at >= confirmed_at)))
+    and (approved_at is null or (confirmed_at is not null and approved_at >= confirmed_at
+      and approved_by <> confirmed_by)))
 );
 create index run_schedule on hd_inventory.drop_runs (drop_id,closes_at)
   where approved_at is not null and cancelled_at is null;
@@ -166,8 +167,48 @@ begin
   return new;
 end $$;
 
--- R-1/R-20. A trusted, authenticated server must supply the verified actor
--- and version on each separate decision. No browser grants or publish RPC.
+-- #344 R-1/R-20/N-10. Isolated login-bound identity candidate. A distinct
+-- authenticated database login binds to a stable application principal and
+-- one decision scope. No role provisioning or API grants in this candidate.
+-- The future trusted auth adapter must establish the corresponding identity;
+-- client-set GUCs, SET ROLE, request actor strings and phone logs are not proof.
+create table hd_inventory.approval_principals (
+  login_oid oid primary key,
+  login_name name not null unique,
+  principal_id uuid not null,
+  decision_role text not null check (decision_role in ('restaurant','founder')),
+  restaurant_id uuid references hd_inventory.restaurants,
+  valid_from timestamptz not null default clock_timestamp(),
+  valid_until timestamptz not null check (isfinite(valid_until)),
+  revoked_at timestamptz,
+  check (valid_until > valid_from),
+  check ((decision_role = 'restaurant') = (restaurant_id is not null))
+);
+alter table hd_inventory.approval_principals enable row level security;
+
+create function hd_inventory.approval_actor(target_drop uuid, required_role text) returns uuid
+language plpgsql volatile set search_path = '' as $$
+declare actor uuid;
+begin
+  -- SECURITY DEFINER callers change current_user, but never session_user.
+  -- Check both OID and name, so dropping/recreating a role does not inherit
+  -- authority. Lock authority against concurrent revocation until commit.
+  select p.principal_id into actor
+  from hd_inventory.approval_principals p
+  join pg_catalog.pg_roles l on l.oid = p.login_oid and l.rolname = p.login_name
+  join hd_inventory.drops d on d.id = target_drop
+  where l.rolname = session_user and l.rolcanlogin
+    and p.decision_role = required_role
+    and (required_role = 'founder' or p.restaurant_id = d.restaurant_id)
+    and p.valid_from <= clock_timestamp() and clock_timestamp() < p.valid_until
+    and p.revoked_at is null
+  for share of p;
+  if not found then raise exception 'No active approval authority for this offer'; end if;
+  return actor;
+end $$;
+
+-- R-1/R-20. Decisions are separate, current-version and bound to the
+-- independently authenticated session principal, including direct writes.
 create function hd_inventory.guard_offer() returns trigger
 language plpgsql set search_path = '' as $$
 declare
@@ -230,11 +271,19 @@ begin
         or new.confirmed_version is distinct from old.offer_version then
         raise exception 'Restaurant must confirm the current version separately';
       end if;
+      if new.confirmed_by is distinct from hd_inventory.approval_actor(old.drop_id,'restaurant')::text
+        or new.confirmation_channel is distinct from 'link' or new.confirmation_caller is not null then
+        raise exception 'Restaurant decision must use the verified principal and channel';
+      end if;
       new.confirmed_at := clock_timestamp();
     else
       if old.confirmed_at is null or nullif(btrim(new.approved_by),'') is null
         or new.approved_version is distinct from old.offer_version then
         raise exception 'Founder needs a confirmed current version';
+      end if;
+      if new.approved_by is distinct from hd_inventory.approval_actor(old.drop_id,'founder')::text
+        or new.approved_by = old.confirmed_by then
+        raise exception 'Founder decision requires a distinct verified principal';
       end if;
       -- Serialize approvals at the parent. This write also detects conflicting
       -- approvals on repeatable-read snapshots. Re-check after waiting.
@@ -264,6 +313,45 @@ end $$;
 create trigger guard_offer before insert or update on hd_inventory.drop_runs
   for each row execute function hd_inventory.guard_offer();
 
+-- Only these two narrow decision operations may be exposed to isolated
+-- role fixtures. The version must come from the submitted interaction, never
+-- from an implicit refresh. No actor, timestamp, channel or counter input.
+create function hd_inventory.decide_offer(target_run uuid, submitted_version uuid, decision_role text) returns boolean
+language plpgsql set search_path = '' as $$
+declare offer hd_inventory.drop_runs%rowtype;
+        actor uuid;
+begin
+  select * into offer from hd_inventory.drop_runs where id = target_run for update;
+  if not found then raise exception 'Offer is not reviewable'; end if;
+  actor := hd_inventory.approval_actor(offer.drop_id,decision_role);
+  if submitted_version is distinct from offer.offer_version then
+    raise exception 'Submitted offer version is stale';
+  end if;
+  if offer.cancelled_at is not null or offer.approved_at is not null then
+    raise exception 'Run is not reviewable';
+  end if;
+  if decision_role = 'restaurant' then
+    if offer.confirmed_at is not null then raise exception 'Offer already confirmed'; end if;
+    update hd_inventory.drop_runs set confirmed_by=actor::text,
+      confirmed_version=submitted_version,confirmation_channel='link' where id=target_run;
+  elsif decision_role = 'founder' then
+    if offer.confirmed_at is null then raise exception 'Founder needs a confirmed current version'; end if;
+    if offer.confirmed_by=actor::text then raise exception 'Founder decision requires a distinct verified principal'; end if;
+    update hd_inventory.drop_runs set approved_by=actor::text,approved_version=submitted_version where id=target_run;
+  else
+    raise exception 'Invalid decision role';
+  end if;
+  return true;
+end $$;
+create function hd_inventory.confirm_offer(target_run uuid, submitted_version uuid) returns boolean
+language sql security definer set search_path = '' as $$
+  select hd_inventory.decide_offer(target_run,submitted_version,'restaurant')
+$$;
+create function hd_inventory.authorize_offer(target_run uuid, submitted_version uuid) returns boolean
+language sql security definer set search_path = '' as $$
+  select hd_inventory.decide_offer(target_run,submitted_version,'founder')
+$$;
+
 -- O-9: retain both decisions across edits. Capture only offer data, no
 -- restaurant contact details or payout references. No client writes here.
 create table hd_inventory.audit (
@@ -271,6 +359,10 @@ create table hd_inventory.audit (
   created_at timestamptz not null default clock_timestamp(),
   updated_at timestamptz not null default clock_timestamp(),
   actor text not null,
+  actor_login name not null,
+  actor_role text not null,
+  restaurant_id uuid not null,
+  offer_version uuid not null,
   action text not null,
   target uuid not null,
   before_data jsonb not null,
@@ -289,12 +381,15 @@ begin
     who := new.approved_by;
     decision := 'founder_approved';
   elsif old.confirmed_at is not null and new.confirmed_at is null then
-    who := current_user;
+    who := session_user;
     decision := 'offer_invalidated';
   else return null;
   end if;
-  insert into hd_inventory.audit(actor,action,target,before_data,after_data)
-    values(who,decision,new.id,to_jsonb(old),to_jsonb(new));
+  insert into hd_inventory.audit(actor,actor_login,actor_role,restaurant_id,offer_version,action,target,before_data,after_data)
+    select who,session_user,
+      case decision when 'restaurant_confirmed' then 'restaurant' when 'founder_approved' then 'founder' else 'editor' end,
+      d.restaurant_id,case when decision='offer_invalidated' then old.offer_version else new.offer_version end,
+      decision,new.id,to_jsonb(old),to_jsonb(new) from hd_inventory.drops d where d.id=new.drop_id;
   return null;
 end $$;
 create trigger audit_gate after update on hd_inventory.drop_runs

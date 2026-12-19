@@ -79,3 +79,13 @@ All five criteria run in `tests/unit/inventory-postgres.test.ts` against the can
 | §12, C-20, R-9, T-20 | [#325 RD-03] timing, input constraints, bounded counters. Multi-buyer payment test pending |
 | R-1, R-7, R-10, R-20, O-9, T-18, T-73 | [#325 RD-04] gate decisions, audit, approved selection, cancellation and invalidation |
 | §13, N-13 | [#325 RD-05] synthetic rollback and restore. Hosted backup and release approval pending |
+
+## F1b verified decision principals • #344 (isolated candidate)
+
+| Requirements | Acceptance evidence |
+|---|---|
+| R-1, O-9, N-10, T-73 | [#344 RD-01] login-bound restaurant and founder decision APIs, role scope, expiry/revocation, stable principal separation, server-generated audit and rejection of forged actor/channel input |
+| R-1, R-20, T-73 | [#344 RD-02] replay, material-edit/version invalidation, quantity/phone-limit reductions, visibility; native concurrent confirmation and edit/approval race in `tests/unit/inventory-concurrency.ts` |
+| O-9, N-10, T-73 | [#344 RD-03] least-privilege function/table denials; synthetic roles only, no browser or service_role grants |
+
+Implementation: `db/candidates/001_inventory.sql`; executable unit evidence: `tests/unit/inventory-postgres.test.ts`. No hosted acceptance or complete F1b approval is implied. #296 RD-02 ledger, RD-03 full RPC boundary, RD-04 recovery/hosted checks, F2, and independent review remain pending. No archived UC test removed.
