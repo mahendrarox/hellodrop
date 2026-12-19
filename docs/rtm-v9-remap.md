@@ -99,3 +99,14 @@ Implementation: `db/candidates/001_inventory.sql`; executable unit evidence: `te
 | C-11, C-12, C-27, N-10, T-22, T-74, T-76 | [#319 RD-03] persisted Stripe test reference, provider-confirmed expiry, crash/retry, scoped functions and mocked-provider SQL integration; paid/ambiguous holds await #320 |
 
 Candidate SQL and TypeScript are offline/unrouted. See `docs/p2a-checkout-candidate.md` for unresolved F2, identity, creator, Stripe test service, webhook, recovery and hosted gates. Do not interpret the local unit evidence as end-to-end staging acceptance.
+
+## P2b #320 — test payment confirmation and private pass candidate
+
+| Requirements | Isolated evidence mapping |
+|---|---|
+| C-13, C-14, C-27, T-22–T-25, T-74 | [#320 RD-01] raw signing, durable enqueue/restart, test-session metadata recovery, duplicate/out-of-order events, isolated history check; native concurrent duplicate race (CI only) |
+| C-15, C-26, X-1, X-2, X-5, X-6, X-11–X-13, X-24–X-27, T-34, T-35, T-39 | [#320 RD-02] opaque single-pass lookup, synthetic browser/verified-phone scope, QR decode, simulated delivery lease/retry/fallback, sample mobile/desktop browser contract |
+| C-16, C-18, C-19, C-24, C-28, T-27–T-29, T-41, T-75 | [#320 RD-03] test refund obligations, held/paid projection, final-count exclusions and idempotent adjustments; actual refunds and timed jobs remain gated |
+
+See `docs/p2b-payment-pass-candidate.md`. No hosted payment/OTP/SMS, real customer
+pass or complete commerce acceptance is implied.
