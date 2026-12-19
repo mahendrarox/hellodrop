@@ -65,6 +65,7 @@ export function useDrop1(initial: number) {
     if (terminal) finish();
     else resume();
     const interval = window.setInterval(() => { void refresh(); }, 10000);
+    window.addEventListener("hd:drop1-ended", finish);
     window.addEventListener("pageshow", resume);
     document.addEventListener("visibilitychange", resume);
     return () => {
@@ -72,6 +73,7 @@ export function useDrop1(initial: number) {
       pending?.abort();
       clearTimeout(expiry);
       clearInterval(interval);
+      window.removeEventListener("hd:drop1-ended", finish);
       window.removeEventListener("pageshow", resume);
       document.removeEventListener("visibilitychange", resume);
     };

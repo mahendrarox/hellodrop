@@ -1,3 +1,5 @@
+import { serverNow } from "../time/server-clock";
+import { endedAt } from "../release/drop1";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -28,13 +30,19 @@ function read(): Entry[] {
 }
 
 /** Idempotent: a second reminder for the same phone changes nothing. */
-export function saveReminder(phone: string): void {
+export function saveReminder(phone: string): "saved" | "expired" {
+  if (endedAt(serverNow())) return "expired";
   const list = read();
-  if (list.some((e) => e.scope === REMINDER_SCOPE && e.phone === phone)) return;
-  list.push({ scope: REMINDER_SCOPE, phone, consentAt: new Date().toISOString() });
+  const now = serverNow();
+  if (endedAt(now)) return "expired";
+  if (list.some((e) => e.scope === REMINDER_SCOPE && e.phone === phone)) return "saved";
+  list.push({ scope: REMINDER_SCOPE, phone, consentAt: new Date(now).toISOString() });
   const f = file();
   if (!existsSync(dirname(f))) mkdirSync(dirname(f), { recursive: true });
-  writeFileSync(f, JSON.stringify(list));
+  const serialized = JSON.stringify(list);
+  if (endedAt(serverNow())) return "expired";
+  writeFileSync(f, serialized);
+  return "saved";
 }
 export function countReminders(): number {
   return read().filter((e) => e.scope === REMINDER_SCOPE).length;

@@ -6,7 +6,7 @@ import { DropMedia } from "./drop-media";
 import { DropShare } from "./drop-share";
 import type { DropMediaSource } from "../lib/drops/drop-media";
 import { paymentLink } from "../lib/release/legacy-claim";
-import { DROP1_END } from "../lib/release/drop1";
+import { DROP1_END, endedAt } from "../lib/release/drop1";
 import { useDrop1 } from "../lib/release/use-drop1";
 import { ClaimAction } from "./claim-action";
 
@@ -86,7 +86,7 @@ export function Release({ offer = first, claimHref, now, mobile, barShown = true
 }
 
 // Start with a non-purchasable server render; after the cutoff the server render is already the ended state. Recheck on resume and at the exact pickup cutoff.
-export function Calendar({ serverNow = 0, droplist = false, remind = false, media }: { serverNow?: number; droplist?: boolean; remind?: boolean; media?: DropMediaSource }) {
+export function Calendar({ standaloneReminder = false, serverNow = 0, droplist = false, remind = false, media }: { standaloneReminder?: boolean; serverNow?: number; droplist?: boolean; remind?: boolean; media?: DropMediaSource }) {
   const clock = useDrop1(serverNow);
   const [mobile, setMobile] = useState(false);
   const [past, setPast] = useState(false);
@@ -120,9 +120,12 @@ export function Calendar({ serverNow = 0, droplist = false, remind = false, medi
     screen.addEventListener("change", resize);
     return () => screen.removeEventListener("change", resize);
   }, []);
-  return <div ref={box} data-clock-ready={!!clock}>
-    <Release now={clock?.now ?? serverNow} mobile={mobile} barShown={past}
-      droplist={droplist} remind={remind && !!clock} media={media} share
-      claimHref={clock?.href ?? null} />
-  </div>;
+  return <>
+    {standaloneReminder && clock && !endedAt(clock.now) && <RemindMe />}
+    <div ref={box} data-clock-ready={!!clock}>
+      <Release now={clock?.now ?? serverNow} mobile={mobile} barShown={past}
+        droplist={droplist} remind={remind && !!clock} media={media} share
+        claimHref={clock?.href ?? null} />
+    </div>
+  </>;
 }

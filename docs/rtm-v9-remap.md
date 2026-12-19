@@ -92,3 +92,9 @@ independent review separately. A targeted pass cannot certify the gate.
 RD-01 → drop-clock and f1a-guards unit cases for the no-store server decision.
 RD-02/RD-03 → uc374-lifecycle skew, stale markup, timeout and resume.
 Carry #186, #192, #248 and #295 by driving the server decision explicitly.
+
+### #354 · N-4, N-13, L-16
+RD-01/RD-03 → uc260-reminder-cutoff tests the card and standalone sheet with
+real isolated API responses and preserves the independent DropList action.
+RD-02/RD-03 → reminder-cutoff unit tests check byte-for-byte storage, crossing,
+validation and duplicates. Carry existing #260/#266 signup coverage.
