@@ -5,6 +5,9 @@ const header = (p: Page) => p.getByRole("banner");
 const link = (p: Page) => header(p).getByTestId("logo-bubble");
 const rgb = (s: string) => s.match(/[\d.]+/g)!.map(Number);
 async function scrollTo(p: Page, y: number) {
+  // Wait for the server decision before taking an exact document coordinate.
+  await expect(p.locator("[data-clock-ready=true]")).toHaveCount(1);
+  await p.evaluate(() => document.fonts.ready.then(() => undefined));
   await p.evaluate((n) => window.scrollTo(0, n), y);
   await p.waitForFunction((n) => Math.abs(window.scrollY - n) < 2, y);
   await p.waitForTimeout(600);

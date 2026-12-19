@@ -97,3 +97,25 @@ test("[#353 RD-02] [#353 RD-03] stale HTML, timeout and late allowed response fa
   await page.reload();
   await expect(page.locator(".hd-pill")).toContainText("ENDED");
 });
+
+test("[#353 RD-03] delayed authority keeps the reminder slot stable during desktop scroll", async ({page}) => {
+  await page.setViewportSize({width:1440,height:600});
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/legacy-claim", async route => {
+    await pending;
+    await route.continue();
+  });
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  const row = page.locator(".hd-row-cta");
+  await expect(row.locator("[aria-hidden=true].hd-remind")).toHaveCount(1);
+  await expect(page.getByRole("button",{name:/Remind me/})).toHaveCount(0);
+  const height = await row.evaluate(el => el.getBoundingClientRect().height);
+  await page.evaluate(() => scrollTo({top:800,behavior:"instant"}));
+  expect(await page.evaluate(() => scrollY)).toBe(800);
+  release();
+  await expect(page.getByRole("button",{name:/Remind me/})).toBeVisible();
+  expect(await row.evaluate(el => el.getBoundingClientRect().height)).toBe(height);
+  expect(await page.evaluate(() => scrollY)).toBe(800);
+});
