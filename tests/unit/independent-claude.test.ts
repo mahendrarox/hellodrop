@@ -154,7 +154,7 @@ test("[#369 RD-02] [#369 RD-04] staged runner isolates Claude, handles auth fail
   function run(token:string){
     const out=join(dir,token || "empty");
     execFileSync(process.execPath,["scripts/independent-claude.mjs","analyze"],{stdio:"pipe",
-      env:{GITHUB_REPOSITORY:repo.full_name, RUNNER_TEMP:dir, GH_TOKEN:"fake",GITHUB_OUTPUT:out,
+      env:{NODE_ENV:"test",GITHUB_REPOSITORY:repo.full_name, RUNNER_TEMP:dir, GH_TOKEN:"fake",GITHUB_OUTPUT:out,
         CLAUDE_CODE_OAUTH_TOKEN:token}});
     const encoded=readFileSync(out,"utf8").trim().slice("reports=".length);
     return JSON.parse(Buffer.from(encoded,"base64").toString());
