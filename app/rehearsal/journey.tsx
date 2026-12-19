@@ -40,6 +40,12 @@ export function Journey({ schema }: { schema: string }) {
     [error, warn] = useState(""),
     [units, qty] = useState(1),
     [consent, opt] = useState(false);
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (s || error) return;
+    const timer = window.setTimeout(() => setSlow(true), 12000);
+    return () => window.clearTimeout(timer);
+  }, [!!s, !!error]);
   const [busy, lock] = useState(false),
     [mode, view] = useState<"default" | "cashier" | "report">("default");
   const [code, enter] = useState(""),
@@ -190,7 +196,15 @@ export function Journey({ schema }: { schema: string }) {
             {error} <button onClick={() => location.reload()}>Reload</button>
           </div>
         )}
-        {!s && !error && <p role="status">Opening the test kitchen on this device…</p>}
+        {!s && !error && (
+          <section className={css.body}>
+            <b>Family Biryani · Via @marco</b>
+            <p role="status">{slow
+              ? "Still loading. You can wait or retry without clearing your saved order."
+              : "Opening your test order… The first visit downloads about 5 MB."}</p>
+            {slow && <button onClick={() => location.reload()}>Retry loading</button>}
+          </section>
+        )}
         {s && (
           <fieldset disabled={busy}>
             {!state || held ? (

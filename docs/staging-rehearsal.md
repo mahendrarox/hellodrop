@@ -3,7 +3,12 @@
 Open **/rehearsal/@marco** on the staging preview or the keyless server
 below. Use one tab in a recent browser with IndexedDB, Web Locks and WebAssembly.
 A second tab cannot write over an active test. Keep the same origin and
-browser to resume. The first visit downloads the local database engine.
+browser to resume. On iPhone, open the link in Safari and use your existing
+Vercel account if prompted. A Vercel login screen appears before the app.
+The normal first download for the local database is about 5 MB. If the test
+screen takes more than 12 seconds, **Retry loading** reloads the same URL
+without deleting the order. A different preview hostname has separate
+browser storage. Stay on the original link for the entire test.
 
 1. Check **Via @marco**, add a tray, then reserve two trays for $50.
    DropList starts unchecked. To try consent, check it before reserving and

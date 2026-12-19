@@ -13,14 +13,11 @@ test("[#364 RD-01] [#364 RD-02] T-52 T-53 T-63 T-107 T-108 creator sale, QR, rep
   page,
 }) => {
   const external: string[] = [];
-  // The shared layout links DM Sans. Block the font download and reject
-  // any other external traffic, including APIs on otherwise trusted hosts.
-  const font = "https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700;800&display=swap";
+  // No remote stylesheet or provider should gate a local order.
   await page.route("**/*", async (route) => {
     const r = route.request();
     if (!/^https?:/.test(r.url()) || new URL(r.url()).origin === origin(4)) return route.continue();
-    if (r.url() !== font || r.method() !== "GET" || r.resourceType() !== "stylesheet")
-      external.push(new URL(r.url()).origin);
+    external.push(new URL(r.url()).origin);
     return route.abort();
   });
   await open(page);
@@ -31,6 +28,7 @@ test("[#364 RD-01] [#364 RD-02] T-52 T-53 T-63 T-107 T-108 creator sale, QR, rep
   await click("Simulate payment · $50.00");
   await expect(page.getByRole("img", { name: "Test pickup QR code" })).toBeVisible();
   const id = await page.getByText(/^Order /).innerText();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await expect(page.getByText(/Simulate YES/)).toHaveCount(0);
   await click("Switch to cashier");
   await page.getByLabel("Pickup code").fill("wrong");
@@ -78,4 +76,31 @@ test("[#364 RD-03] T-43 T-44 T-59 cancel, consent, refund and reset", async ({ p
   await expect(page.locator("strong")).toHaveText("$0.00");
   await click("Start with a new buyer");
   await expect(page.getByRole("checkbox")).not.toBeChecked();
+});
+
+test("[#364 RD-01] [#364 RD-03] T-52 T-107 stalled download offers retry and resumes the same pass", async ({page})=>{
+  await open(page);
+  await button(page,"Reserve for $25.00").click();
+  await button(page,"Simulate payment · $25.00").click();
+  const id = await page.getByText(/^Order /).innerText();
+  const code = await page.locator("strong").innerText();
+  let unblock!:()=>void;
+  const stalled = new Promise<void>(resolve=>{unblock=resolve});
+  await page.route("**/rehearsal-runtime/pglite.data.gzip.bin",async route=>{
+    await stalled;
+    await route.abort();
+  },{times:1});
+  try {
+    await page.reload({waitUntil:"domcontentloaded"});
+    await expect(button(page,"Retry loading")).toBeVisible({timeout:18000});
+    await button(page,"Retry loading").click();
+  } finally {
+    unblock();
+  }
+  await expect(page.getByText(id)).toBeVisible({timeout:20000});
+  await expect(page.locator("strong")).toHaveText(code);
+  await button(page,"Switch to cashier").click();
+  await page.getByLabel("Pickup code").fill(code);
+  await button(page,"Redeem code").click();
+  await expect(page.getByText("Pickup confirmed")).toBeVisible();
 });

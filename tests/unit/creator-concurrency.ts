@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { setupRedemptionFixture } from "./redemption-refund-fixture";
 const exec = promisify(execFile);
 if (process.env.GITHUB_ACTIONS === "true" || process.env.INVENTORY_NATIVE_TEST === "1")
-  test("[#324 RD-02] A-7 A-13 T-107 T-108 parallel holds reserve once and competing payments select one premium", async () => {
+  test("[#324 RD-02] [#364 RD-02] A-7 A-13 T-107 T-108 parallel holds reserve once and competing payments select one premium", async () => {
     const bin = execFileSync("pg_config", ["--bindir"], { encoding: "utf8" }).trim();
     const root = mkdtempSync("/tmp/hd-creator-"),
       data = join(root, "db");
@@ -20,29 +20,12 @@ if (process.env.GITHUB_ACTIONS === "true" || process.env.INVENTORY_NATIVE_TEST =
       PGCONNECT_TIMEOUT: "5",
     };
     const ctl = (args: string[]) => execFileSync(join(bin, "pg_ctl"), ["-D", data, "-w", ...args], { env });
+    const psql = join(bin, "psql");
+    const args = (role: string) => [
+      "-X", "-v", "ON_ERROR_STOP=1", "-h", root, "-p", "5432", "-U", role, "-d", "postgres", "-qAt",
+    ];
     const sql = async (query: string, role = "postgres") =>
-      (
-        await exec(
-          join(bin, "psql"),
-          [
-            "-X",
-            "-v",
-            "ON_ERROR_STOP=1",
-            "-h",
-            root,
-            "-p",
-            "5432",
-            "-U",
-            role,
-            "-d",
-            "postgres",
-            "-qAt",
-            "-c",
-            query,
-          ],
-          { env, timeout: 60000 },
-        )
-      ).stdout.trim();
+      (await exec(psql, [...args(role), "-c", query], { env, timeout: 60000 })).stdout.trim();
     let started = false;
     try {
       execFileSync(
@@ -79,11 +62,14 @@ if (process.env.GITHUB_ACTIONS === "true" || process.env.INVENTORY_NATIVE_TEST =
       ]
         .map((f) => readFileSync("db/candidates/" + f + ".sql", "utf8"))
         .join("\n");
-      await sql(
-        "create role anon;create role authenticated;create role service_role bypassrls;" +
-          ddl +
-          setupRedemptionFixture,
-      );
+      // The combined schema exceeds Linux's per-argument limit. Keep setup
+      // atomic, feed it over stdin and leave the competing sessions async.
+      execFileSync(psql, [...args("postgres"), "-1", "-f", "-"], {
+        env,
+        timeout: 60000,
+        input: "create role anon;create role authenticated;create role service_role bypassrls;" +
+          ddl + setupRedemptionFixture,
+      });
       await sql(`alter table hd_inventory.drop_runs disable trigger user;
       update hd_inventory.drop_runs set opens_at=now()-interval '1 day',confirmed_version=offer_version,
       confirmed_by='seller',confirmed_at=now(),confirmation_channel='link',approved_version=offer_version,approved_at=now(),approved_by='owner';
