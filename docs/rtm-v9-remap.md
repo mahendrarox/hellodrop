@@ -186,3 +186,17 @@ See `docs/creator-pilot.md` for unverified integrations. No real payment or deli
 - RD-02 → X-7 E-1 E-5 T-33 T-34 T-63 T-65 T-108. One redemption, provider fixture, reconciled earnings and stored order.
 - RD-03 → M-8 P-6 T-43 T-44 T-59. Cancel, optional YES, wrong code, full refund and fresh buyer.
 - Evidence in staging-journey.test.ts and uc364-staging-journey.spec.ts. See [test steps and limits](staging-rehearsal.md). Real-device Instagram T-68 remains open.
+
+### #366 · Paid demand and restaurant cards
+- [#366 RD-01] P-3 D-18 C-23 O-7 O-17 → T-113 T-114. SQL payment, capacity, hold, refund and resale tests in `tests/unit/demand.test.ts`.
+- [#366 RD-02] M-7 N-10 O-18 → T-115. Verified, deduplicated non-buyer requests scoped to the sold-out run. Same unit suite and consent rehearsal.
+- [#366 RD-03] O-19 F-20 → T-116 T-117. Mobile and desktop export, user-initiated file sharing and fallback in `tests/e2e/uc366-demand.spec.ts`. K-21 creator attribution cards and competitive rankings stay separate.
+
+For local review, use a clean staging build with live payments off. From
+`/creator-preview` choose **Test a sold-out card** or open `/rehearsal/demand`.
+Simulate 24 trays, then the last tray, a next-Drop request and YES. Save
+the PNG, refund the last tray and resell it. The synthetic batch starts
+9m45s before first load. Actual elapsed time determines the rounded label.
+Its separate IndexedDB uses the checkout and DropList SQL candidates with
+no external transport. A downloaded image is a snapshot and cannot be
+revoked. No hosted schema, public share endpoint or ranking is enabled.

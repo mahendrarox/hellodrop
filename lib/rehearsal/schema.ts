@@ -16,6 +16,7 @@ export function rehearsalSchema() {
     "005_settlement",
     "006_droplist",
     "007_creators",
+    "008_demand",
   ]
     .map((f) => readFileSync(join(process.cwd(), "db/candidates", f + ".sql"), "utf8"))
     .join("\n");

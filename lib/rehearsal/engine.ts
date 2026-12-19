@@ -41,7 +41,7 @@ async function fixtureWindow(db: Transaction, sql: string, args: unknown[] = [])
   await db.query(sql, args);
   await db.exec("alter table hd_inventory.drop_runs enable trigger user");
 }
-function localServices(db: Transaction, phone: string) {
+export function localServices(db: Transaction, phone: string) {
   const store: Store = { transaction: async (fn) => fn(db) };
   // These inputs authorize only the #323 SQL inbox for one fictional number.
   const list = testDropList(store, {
@@ -58,7 +58,7 @@ function localServices(db: Transaction, phone: string) {
     admin: operator(store, staff),
   };
 }
-async function start(db: Transaction, returning = false) {
+async function start(db: Transaction, returning = false, demand = false) {
   const q = queries(db);
   const last = await q.one("select * from rehearsal order by seq desc limit 1");
   const seq = Number(last?.seq ?? 0) + 1;
@@ -92,10 +92,10 @@ async function start(db: Transaction, returning = false) {
    quantity,opens_at,closes_at,use_starts_at,use_ends_at,use_window_text,prep_lead_minutes,poster_url,
    offer_version,confirmed_version,confirmed_by,confirmed_at,confirmation_channel,approved_version,approved_by,approved_at)
    select id,$1,'Family Biryani','Chicken biryani with raita',array['1 tray'],array['milk'],2500,25,
-   now()-interval '1 hour',now()+interval '24 hours',now()+interval '25 hours',now()+interval '26 hours',
+   now()-case when $3 then interval '9 minutes 45 seconds' else interval '1 hour' end,now()+interval '24 hours',now()+interval '25 hours',now()+interval '26 hours',
    'Sample pickup',30,'/p1a-fixtures/biryani.webp',$2,$2,'sample restaurant',now(),'link',$2,'sample owner',now()
    from hd_inventory.drops`,
-    [seq, crypto.randomUUID()],
+    [seq, crypto.randomUUID(), demand],
   );
   const run = String((await q.must("select id from hd_inventory.drop_runs where run_number=$1", seq)).id);
   await admin.publishTerms(run, "BIRYANI", 103, "Sample run " + seq, false);
@@ -111,11 +111,11 @@ async function start(db: Transaction, returning = false) {
     crypto.randomUUID(),
   ]);
 }
-export async function initialize(db: PGlite, schema: string) {
+export async function initialize(db: PGlite, schema: string, demand = false) {
   await db.transaction(async (c) => {
     if ((await queries(c).must("select to_regclass('public.rehearsal') as present")).present) return;
     await c.exec("create role anon;create role authenticated;create role service_role;" + schema + fixture);
-    await start(c);
+    await start(c, false, demand);
   });
 }
 type Row = {

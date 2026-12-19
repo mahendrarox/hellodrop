@@ -14,7 +14,7 @@ import type { SqlCandidateConnection as Connection } from "../commerce/sql-check
 import { disclosure, passPrompt, prompt, samplePhone, stoppedCopy } from "./copy";
 
 type Store = { transaction<T>(run: (tx: Connection) => Promise<T>): Promise<T> };
-type Target = { scope: "restaurant" | "area" | "run"; target: string };
+type Target = { scope: "restaurant" | "area" | "run"; target: string; soldRun?: string };
 type Source = "remind" | "heart" | "next" | "about" | "change" | "checkout";
 type Message = {
   key: string;
@@ -100,7 +100,7 @@ export function testDropList(store: Store, env: EnvLike) {
     }
 
     async function confirm(targets: Target[], source: Source, wording: string, consentAt: Date) {
-      for (const { scope, target } of targets) {
+      for (const { scope, target, soldRun } of targets) {
         await query(
           `insert into hd_list.entries(customer,scope,target,source,wording,consent_at,confirmed_at)
           values($1,$2,$3,$4,$5,$6,$7) on conflict do nothing`,
@@ -111,6 +111,17 @@ export function testDropList(store: Store, env: EnvLike) {
           consentAt,
           now,
         );
+        if (source === "next" && scope === "restaurant" && soldRun) {
+          await query(
+            `insert into hd_demand.requests(run_id,customer,target)
+             select r.id,$1,d.restaurant_id from hd_inventory.drop_runs r
+             join hd_inventory.drops d on d.id=r.drop_id
+             where r.id=$2 and d.restaurant_id=$3 and r.cancelled_at is null
+             on conflict do nothing`,
+            soldRun,
+            target,
+          );
+        }
       }
       await query("update hd_list.customers set verified_at=coalesce(verified_at,$2) where id=$1", now);
     }
@@ -125,7 +136,7 @@ export function testDropList(store: Store, env: EnvLike) {
         const existing = pending.targets as Target[];
         const same =
           targets.length === existing.length &&
-          targets.every((t) => existing.some((p: Target) => p.scope === t.scope && p.target === t.target));
+          targets.every((t) => existing.some((p: Target) => p.scope === t.scope && p.target === t.target && p.soldRun === t.soldRun));
         return same ? "pending" : "busy";
       }
       assertMarketingSmsAllowed(phone, consent, env);
@@ -155,6 +166,7 @@ export function testDropList(store: Store, env: EnvLike) {
       optIn: unknown,
       requestId: string,
       browser?: string,
+      soldRun?: string,
     ) {
       if (!normalizeConsent(optIn)) throw new Error("Explicit consent required");
       const scope = scopeFor[source];
@@ -170,7 +182,16 @@ export function testDropList(store: Store, env: EnvLike) {
           return "duplicate";
         const found = await s.direct(`select 1 from hd_inventory.${table} where id=$1`, target);
         if (!found) throw new Error("Invalid target");
-        return s.request([{ scope, target }], source, normalizeConsent(optIn), browser);
+        if (soldRun !== undefined) {
+          // Require the exact run from the action. Never infer it from the
+          // restaurant when a delayed YES arrives or a second drop is live.
+          if (source !== "next" || !(await s.direct(
+            `select 1 from hd_inventory.drop_runs r join hd_inventory.drops d on d.id=r.drop_id
+             where r.id=$1 and d.restaurant_id=$2 for update of r`, soldRun, target,
+          )) || !(await s.direct("select 1 from hd_demand.report where run_id=$1 and shareable", soldRun)))
+            throw new Error("Unavailable sold-out run");
+        }
+        return s.request([{ scope, target, soldRun }], source, normalizeConsent(optIn), browser);
       });
     },
     unfollow(raw: string, restaurant: string, browser?: string) {
