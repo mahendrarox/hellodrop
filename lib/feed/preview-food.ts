@@ -2,19 +2,19 @@ import type { DropRun } from "./model";
 
 // Staging samples only. Each clip, fallback, share image and summary is keyed
 // to a Drop so a restaurant's other dish never supplies its media.
-const food: Record<string, { summary: string; details?: Pick<DropRun, "description" | "includes" | "allergens"> }> = {
-  taco: { summary: "12 tacos + sides · Serves 4–6" },
-  thali: { summary: "2 curries, dal + naan · Serves 2" },
+const food: Record<string, { summary: { dish: string; serves: string }; details?: Pick<DropRun, "description" | "includes" | "allergens"> }> = {
+  taco: { summary: { dish: "12 tacos + sides", serves: "4–6" } },
+  thali: { summary: { dish: "2 curries, dal + naan", serves: "2" } },
   biryani: {
-    summary: "Chicken biryani + raita · Serves 4",
+    summary: { dish: "Chicken biryani + raita", serves: "4" },
     details: {
-      description: "Chicken layered with fragrant basmati rice, mint and fried onions. Serves four.",
+      description: "Chicken layered with fragrant basmati rice, mint and fried onions, with cool cucumber raita on the side.",
       includes: ["Family tray of chicken biryani", "Cucumber raita"],
       allergens: ["milk"],
     },
   },
   "goat-biryani": {
-    summary: "Goat dum biryani + salan · Serves 3",
+    summary: { dish: "Goat dum biryani + salan", serves: "3" },
     details: {
       description: "Slow-cooked goat and basmati rice with mint, fried onions and mirchi ka salan.",
       includes: ["Goat dum biryani", "Mirchi ka salan", "Raita"],
@@ -22,7 +22,7 @@ const food: Record<string, { summary: string; details?: Pick<DropRun, "descripti
     },
   },
   "paneer-pulav": {
-    summary: "Paneer, peas + raita · Serves 2",
+    summary: { dish: "Paneer, peas + raita", serves: "2" },
     details: {
       description: "Golden paneer cubes and peas folded into fragrant basmati rice.",
       includes: ["Paneer pulav", "Mint raita"],
@@ -30,7 +30,7 @@ const food: Record<string, { summary: string; details?: Pick<DropRun, "descripti
     },
   },
   "egg-biryani": {
-    summary: "Spiced eggs + basmati rice · Serves 2",
+    summary: { dish: "Spiced eggs + basmati rice", serves: "2" },
     details: {
       description: "Spiced eggs with saffron rice, caramelized onions and fresh herbs.",
       includes: ["Egg biryani", "Onion raita"],
@@ -38,7 +38,7 @@ const food: Record<string, { summary: string; details?: Pick<DropRun, "descripti
     },
   },
   pizza: {
-    summary: "2 pepperoni pizzas + garlic knots · Serves 4",
+    summary: { dish: "2 pepperoni pizzas + garlic knots", serves: "4" },
     details: {
       description: "Two pepperoni pizzas with mozzarella and basil, plus warm garlic knots.",
       includes: ["2 pepperoni pizzas", "6 garlic knots"],
@@ -46,7 +46,7 @@ const food: Record<string, { summary: string; details?: Pick<DropRun, "descripti
     },
   },
   "dim-sum": {
-    summary: "Dumplings + siu mai · Serves 2",
+    summary: { dish: "Dumplings + siu mai", serves: "2" },
     details: {
       description: "A steamer of shrimp dumplings and siu mai for two.",
       includes: ["6 shrimp dumplings", "6 siu mai", "Dipping sauce"],
@@ -67,5 +67,7 @@ export function foodPreviewRun(run: DropRun): DropRun {
 }
 
 export function previewSummary(run: DropRun) {
-  return run.poster_url.startsWith("/feed-preview/") ? food[run.poster_url.slice("/feed-preview/".length,-".webp".length)]?.summary : undefined;
+  // A fallback or mismatched poster must never lend another dish its portion.
+  if (run.poster_url !== "/feed-preview/" + run.drop_id + ".webp") return undefined;
+  return food[run.drop_id]?.summary;
 }

@@ -18,6 +18,12 @@ This tab is the only source of truth for the build. It replaces every earlier se
 
 HelloDrop sells limited batches of food from local restaurants. A customer sees one drop per screen, swipes sideways between restaurants, swipes up for details and claims with one button. Local creators send customers to drops through permanent links and are paid for the customers they bring.
 
+**Product principle · Dec 19, 2026 · #346**
+
+> Make saving money feel premium. Make discovering a Drop feel like a privilege.
+
+Let the customer picture the meal, see who it feeds and know exactly what they will pay. Earn repeat visits through careful selection, a predictable weekly release and pickup that delivers what the creator showed. Discovery stays open to everyone. See DN-5 through DN-7.
+
 Before writing any code
 
 S-1. Inspect the existing repository and list, for each requirement here, whether current code is reused, changed or replaced. Wait for the owner's yes on every item marked changed or replaced.
@@ -352,6 +358,12 @@ This amendment makes the existing staged food screen easier to navigate and dist
 - **DN-2a (R-5, F-1, F-10): progressive cuisine filters.** With one restaurant per cuisine and no more than seven, words navigate directly within the ranked feed. Filter behavior is introduced only when a cuisine has multiple restaurants or the market exceeds seven, per the separately approved filter-mode release. The fixture demonstrates this behavior; it does not enable production filter mode or relax pilot restaurant activation limits.
 - **DN-3 (D-13, D-16–D-21, D-45, N-5–N-6, O-10, O-13, T-70): visual state and price.** In the existing pickup/availability line, show a small red recording-style dot and Live only for a genuinely open, allowed run, with two subtle ring pulses for claimable stock then static. In staging fixtures with payment off, explicitly label the simulated open state Live preview; never suggest checkout works. Coming soon is static amber outline and text with the existing opening day/time. Do not pulse when all remaining units are held, claims are paused, the run is closed or sold out; closed/sold-out retains its factual existing status and no duplicate badge. Honor reduced motion. Status conveys meaning in text as well as color. Price is warm amber (#FFD166 on the dark face), bold and slightly enlarged at its existing location, whole dollars only, not a new discount, crossed-out amount or urgency badge. Keep D-17's calm inventory wording and D-45 countdown unchanged. No change to calculated prices, availability, CTA eligibility, transaction or payment rules.
 - **DN-4 (A-1, A-4–A-8, L-11, T-98): attribution continuity.** Switching location, radius, cuisine, restaurant, dish or returning to a plain link must not manufacture a creator visit, clear an otherwise valid visit, renew the window, or change an order's frozen attribution. Apply the founder-approved 24-hour last-eligible-click rule in creator-first amendment #342; no rolling extension for browsing and no claim of credit after expiry. The server must resolve eligibility at hold time; a typed phone or a location preference cannot authorize identity or credit. Navigation preference writes touch only the market cookies, not attribution or consent. Actual attribution resolver, signed server visits, earning creation and payout remain separate day-one creator delivery gates; fixture tests demonstrate navigation isolation, not real creator earning.
+
+### Presentation and pickup quality · Dec 19, 2026 · #346
+
+- **DN-5 (D-10–D-17, D-34–D-37).** Keep the full-screen dish, current location and cuisine controls, dish switch, pickup line and one action. Use an approved creator clip of the actual portion and its matching poster. Keep the warm gold total beside the name. Emphasize the approved serving count or range within the existing short description. Omit unknown portions. No extra banner, crossed-out price, per-person math, discount badge, invented scarcity or claims of special access. Availability and release times come from the run.
+- **DN-6 (D-38, D-39).** Use the same portion in the existing “What you get” section and the same total in the picker, details and face. Use a darker gold for readable prices on light surfaces. Give the share icon a short visible label in details. Preserve the current link and attribution, allergens, exact contents, pickup window and total with no fees.
+- **DN-7 (R-1, R-20).** Before approval, compare the creator's video and poster with a packed sample. Check portions, included sides, packaging, freshness at handoff and a timed pickup inside the promised window. Record discrepancies with the restaurant and resolve them before release. Recheck on each repeat and use verified pickup feedback to decide whether the Drop earns another slot. This is an operator check. It grants no automated publishing authority.
 
 ## 6. Checkout, holds and payments
 
@@ -1177,6 +1189,9 @@ Discovery micro-refinement acceptance tests (DN):
 - T-DN-02. Preserve active cuisine chooser, compare all eligible restaurants once, choose a restaurant outside the current cuisine and (if needed) main cap; the link, dish, title and facts agree. A one-per-cuisine feed still navigates directly, filter-mode stays gated.
 - T-DN-03. Live/Coming soon are distinguishable by text, not color alone. Simulated open fixtures say Live preview and disable checkout. Paused, all-held, closed/sold-out and reduced-motion cases have no pulse. At 320/390/430px amber price and cue fit without extra scroll, overlap or purchase-action changes.
 - T-DN-04. A valid server-attributed creator visit survives market/cuisine/restaurant/dish browsing unchanged, without extending expiry or forging identity. Before expiry the qualifying claim receives the creator credit; after expiry it does not. Navigation-cookie isolation is tested locally; actual credit/earning is a separate creator integration acceptance requirement.
+- T-DN-05. On a narrow phone, standard phone and tablet, verify the name, gold total, serving range, availability and one action fit with the poster alone. No discount language or page scroll.
+- T-DN-06. Switch between a family tray and a meal for two. Compare portions, included items and price with the active offer, open details and share the current dish link. Check the picker price on a light background.
+- T-DN-07. Confirm the preview retains disabled checkout and respects reduced motion. Separately, a restaurant and founder must verify a packed sample against the approved media, time a pickup and document the result before launch.
 
 ## 17. Open items for the owner
 

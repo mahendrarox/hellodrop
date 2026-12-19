@@ -42,34 +42,35 @@ export function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:Reac
     </div>
   </div>;
 }
-function Share({title,path}:{title:string;path:string}){
+function Share({title,path,food}:{title:string;path:string;food:boolean}){
   const [status,setStatus]=useState("");
   return <div className="p1b-share">
-    <button className="p1b-outline" type="button" aria-label="Share" onClick={async()=>{
+    <button className="p1b-outline" type="button" onClick={async()=>{
       setStatus("");
       const result=await shareCurrent(window.location.pathname==="/nearby"?new URL(path,window.location.origin).href:window.location.href,title,navigator);
       if(result==="copied")setStatus("Drop link copied.");
       if(result==="unavailable")setStatus("Sharing is unavailable on this device.");
-    }}><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V3m-4 4 4-4 4 4M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg>Share</button>
+    }}><svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V3m-4 4 4-4 4 4M5 11v8a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-8"/></svg>{food?"Share this Drop":"Share"}</button>
     {status&&<p role="status" className="p1b-feedback">{status}</p>}
   </div>;
 }
 function Details({slide,entry,now,settings,customer}:{slide:RestaurantSlide;entry:SlideDrop;now:number;settings:FaceSettings;customer:FaceCustomer}){
   const face=presentFace(entry.run,now,slide.area.time_zone,settings,customer);
-  return <div className="p1b-details" data-testid="p1b-details-content">
+  const summary=previewSummary(entry.run);
+  return <div data-food={!!summary} className="p1b-details" data-testid="p1b-details-content">
     <h2 className="p1b-title" data-testid="p1b-name">{entry.run.name}</h2>
     <p className="p1b-muted" data-testid="p1b-description">{entry.run.description}</p>
-    <section data-testid="p1b-includes"><h3>What you get</h3><ul>{entry.run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul></section>
+    <section data-testid="p1b-includes"><h3>What you get{summary&&<span className="food-serving-detail"> Serves {summary.serves}</span>}</h3><ul>{entry.run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul></section>
     <section data-testid="p1b-allergens"><h3>Contains</h3><ul>{entry.run.allergens.map(s=><li key={s}>{s}</li>)}</ul><p className="p1b-muted">Ask the restaurant about other allergies</p></section>
-    <dl className="p1b-rows" data-testid="p1b-facts">{sheetFacts(slide,entry,now).map(row=><div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
-    {previewSummary(entry.run)&&slide.restaurant.lat!==null&&slide.restaurant.lng!==null&&
+    <dl className="p1b-rows" data-testid="p1b-facts">{sheetFacts(slide,entry,now).map(row=><div key={row.label} data-price={row.label==="Price"}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
+    {summary&&slide.restaurant.lat!==null&&slide.restaurant.lng!==null&&
       <div className="drive-preview">
         <a target="_blank" rel="noopener noreferrer" href={"https://www.google.com/maps/dir/?api=1&travelmode=driving&destination="+slide.restaurant.lat+"%2C"+slide.restaurant.lng}>
           Preview drive in Google Maps ↗
         </a>
         <small>Sample pickup point for testing only</small>
       </div>}
-    <Share title={entry.run.name} path={dropPath(slide,entry)}/>
+    <Share food={!!summary} title={entry.run.name} path={dropPath(slide,entry)}/>
     {face.plainStatus?<p className="p1b-status" data-testid="p1b-action">{face.action}</p>:<button type="button" className="p1b-action" data-testid="p1b-action" disabled>{face.action}</button>}
   </div>;
 }

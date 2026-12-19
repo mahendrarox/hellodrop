@@ -93,7 +93,9 @@ function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDeta
           <button type="button" onClick={onDetails}>{entry.run.name}</button>
         </h1>
         <strong className="food-price" data-testid="p1a-price">{face.price}</strong>
-        <p className="food-summary">{summary}</p>
+        <p className="food-summary">
+          {summary.dish}<span className="food-portion"> · <strong>Serves {summary.serves}</strong></span>
+        </p>
         <button type="button" onClick={onDetails} className="food-pickup" data-testid="p1a-facts">
           <span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4M16.5 3v4M3 10h18"/></svg>
             Pickup {when}</span>

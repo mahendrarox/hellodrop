@@ -4,6 +4,8 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Current task
 
+- **#346 · Dec 19 · DN-5–DN-7.** The discovery review branch now carries the v9 presentation and pickup standard. Keep the existing navigation, media, status and transaction paths. Review the portion and total when switching dishes, then check the share link. Pickup verification remains a human launch check. This review supersedes the local-only status of the DN snapshot below.
+
 - **DN discovery refinement — founder approved Dec 17; local review only.** Preserve the #341 staged screen; existing location preference, all-restaurant choice from the comparison sheet, eligibility-aware status cue, amber price and navigation/creator isolation are documented in v9 DN-1–DN-4. No remote write, deployment, or activation. Local regression and SSR checks passed; browser/visual verification and private review pending. Separate #344/#319 commerce candidate remains preserved. See `docs/discovery-refinement-receipt.md`.
 
 - **HelloDrop Rebaseline — Build Spec v9 FINAL (Dec 15, 2026).** v9

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {availabilityCue,anonymous,presentFace,type FaceSettings} from "../../lib/feed/face";
 import {FIXTURE_NOW,fixtureView} from "../../lib/feed/fixtures";
+import {previewSummary} from "../../lib/feed/preview-food";
 import {cuisineGroups,restaurantScopes,mainRestaurants} from "../../lib/feed/cuisines";
 import {startingPlace} from "../../lib/feed/starting-place";
 import {dropPath} from "../../lib/feed/navigation";
@@ -78,4 +79,17 @@ test("[v9 DN-01 DN-04 T-DN-01 T-DN-04] saved area wins; navigation only writes m
     if(previous===undefined)delete process.env.HELLODROP_ENV; else process.env.HELLODROP_ENV=previous;
     if(legacy===undefined)delete process.env.DEALSPRO_ENV; else process.env.DEALSPRO_ENV=legacy;
   }
+});
+
+test("[#346 RD-01] DN-5 T-DN-05 portion comes from the matching dish and never a fallback",()=>{
+  const portions={taco:"4–6", thali:"2", biryani:"4", "goat-biryani":"3",
+    "paneer-pulav":"2", "egg-biryani":"2", pizza:"4", "dim-sum":"2"};
+  for (const [id,serves] of Object.entries(portions)){
+    const summary=previewSummary(find(id));
+    assert.ok(summary?.dish);
+    assert.equal(summary.serves,serves);
+    assert.doesNotMatch(summary.dish,/\$|%|discount|exclusive|hurry|only/i);
+  }
+  for (const poster_url of ["/feed-preview/thali.webp","/p1a-fixtures/biryani.webp",""])
+    assert.equal(previewSummary({...find("biryani"),poster_url}),undefined);
 });

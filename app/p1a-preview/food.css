@@ -1,4 +1,5 @@
 /* Staged food feed. The earlier still-image comparisons retain their original layout. */
+.p1a-viewport { --food-gold-ink:#815000; }
 .p1a-header[data-food=true] { padding:calc(10px + env(safe-area-inset-top,0px)) 14px 0; gap:14px; }
 .p1a-header[data-food=true] .p1a-menu { gap:clamp(12px,5vw,24px); }
 .p1a-header[data-food=true] .p1a-menu-word { position:relative; font-weight:600; text-shadow:0 1px 5px #0009; }
@@ -9,8 +10,9 @@
 .p1a-slide[data-food=true] { container-type:inline-size; }
 [data-food=true] .p1a-top-fade { background:linear-gradient(#000c,#0005 46%,transparent); }
 [data-food=true] .p1a-bottom-fade {
-  height:max(61%,385px);
-  background:linear-gradient(transparent,rgba(0,0,0,.41) 26%,rgba(0,0,0,.8) 56%,#050403 83%,#050403);
+  /* Keep the food bright above the copy, even on taller tablets. */
+  height:clamp(400px,58%,490px);
+  background:linear-gradient(transparent,#10090261 23%,#0c0703c9 50%,#080503f5 78%,#080503);
 }
 [data-food=true] .p1a-content {
   gap:4px; padding:0 5cqw calc(6px + env(safe-area-inset-bottom,0px)); text-shadow:0 1px 6px #0008;
@@ -19,15 +21,21 @@
   display:flex; align-items:center; gap:5px; font-size:14px; color:#fff; font-weight:700;
 }
 [data-food=true] .p1a-pills { gap:8px; }
-[data-food=true] .p1a-pill { background:#10090570; border-color:#fffc; padding-inline:14px; }
+[data-food=true] .p1a-pill { background:#10090599; border-color:#ffffffa6; padding-inline:14px; }
 [data-food=true] .p1a-pill-current { background:#fff; border-color:#fff; }
 .food-copy { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; column-gap:8px; }
 .food-copy button { font:inherit; text-shadow:inherit; padding:0; background:none; color:inherit; border:none; text-align:left; cursor:pointer; }
 .food-copy button:focus-visible { outline:2px solid white; outline-offset:-2px; border-radius:4px; }
 .food-copy .p1a-name { font-size:clamp(24px,8cqw,35px); letter-spacing:-.045em; line-height:1.13; }
 .food-copy h1 button { letter-spacing:inherit; min-height:44px; }
-.food-price { font-size:clamp(21px,6.3cqw,27px); letter-spacing:-.035em; font-weight:700; }
-.food-summary { grid-column:1/-1; font-size:clamp(13px,3.9cqw,16px); line-height:1.4; color:#fffe; }
+.food-summary { grid-column:1/-1; font-size:clamp(13px,3.9cqw,16px); line-height:1.4; color:#f5eee5; text-wrap:pretty; }
+.food-portion { white-space:nowrap; color:#ffffffb3; }
+.food-portion strong { color:#fff; font-weight:700; }
+.p1b-details[data-food=true] h3 { display:flex; align-items:baseline; flex-wrap:wrap; justify-content:space-between; gap:4px; }
+.food-serving-detail { color:var(--food-gold-ink); font-size:14px; }
+.p1b-details[data-food=true] [data-price=true] dd {
+  color:var(--food-gold-ink); font-size:16px; font-weight:800; font-variant-numeric:tabular-nums;
+}
 .food-copy .food-pickup {
   grid-column:1/-1; display:flex; justify-content:space-between; align-items:center; gap:6px;
   border-top:1px solid #ffffff38; margin-top:clamp(8px,1.8dvh,16px); min-height:48px;
@@ -58,7 +66,7 @@
 
 /* Founder-approved discovery micro-refinement: no extra navigation row. */
 .food-copy .food-price {
-  color:#ffd166; font-weight:850; font-size:clamp(22px,6.8cqw,29px);
+  color:#ffd166; letter-spacing:-.035em; font-weight:850; font-size:clamp(22px,6.8cqw,29px);
   text-shadow:0 1px 3px #000,0 0 11px #000b;
   font-variant-numeric:tabular-nums;
 }

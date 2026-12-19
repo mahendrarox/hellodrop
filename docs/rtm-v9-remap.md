@@ -90,3 +90,11 @@ All five criteria run in `tests/unit/inventory-postgres.test.ts` against the can
 | DN-4, T-DN-04, A-1 A-4–A-8 L-11 T-98 | Market preference response does not touch referral cookies; plain navigation link test and synthetic sentinel browser spec. Real #342 server attribution/earning integration remains blocked; no claim of commission verification. |
 
 Local review candidate based on the #341 staging branch, not main, with #344/319 commerce candidates preserved in their separate local worktree. No GitHub issue or branch created; no hosted deployment, schema or payment changes. Pending #314 and #343 specification branches must be reconciled at private-review time; DN is deliberately appended with distinct IDs, no historic spec edited.
+
+## #346 · Value and pickup quality · Dec 19
+
+| Requirement | Evidence |
+|---|---|
+| RD-01 · DN-5 · T-DN-05 | `discovery-refinements.test.ts` checks the food fixture summaries and missing media. `uc000-v9-discovery-refinements.spec.ts` checks the unaltered hero, serving text and total at phone and tablet widths. |
+| RD-02 · DN-6 · T-DN-06 | Same browser suite checks both dishes, picker, included items, total and shared link. |
+| RD-03 · DN-7 · T-DN-07 | Browser assertions cover reduced motion and disabled checkout. Restaurant sample, packaging and pickup rehearsal require separate human evidence. |
