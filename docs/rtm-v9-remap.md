@@ -79,3 +79,10 @@ All five criteria run in `tests/unit/inventory-postgres.test.ts` against the can
 | §12, C-20, R-9, T-20 | [#325 RD-03] timing, input constraints, bounded counters. Multi-buyer payment test pending |
 | R-1, R-7, R-10, R-20, O-9, T-18, T-73 | [#325 RD-04] gate decisions, audit, approved selection, cancellation and invalidation |
 | §13, N-13 | [#325 RD-05] synthetic rollback and restore. Hosted backup and release approval pending |
+
+### #369 · N-13 · Independent Claude review
+Keep §13 release gates and all existing T-cases. This tooling adds no product
+acceptance case. tests/unit/independent-claude.test.ts maps RD-01 to event and
+owner routing, RD-02 to isolation and complete inputs, RD-03 to exact-revision
+COMMENT publication and RD-04 to activation, ordered backfill and replay.
+Live Claude execution requires the trusted workflow on main.

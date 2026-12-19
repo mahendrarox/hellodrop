@@ -1,0 +1,167 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
+import { execFileSync } from "node:child_process";
+import { parse } from "yaml";
+import { args, collect, identify, modelOptions, publish, render, targets, verifyFiles } from "../../scripts/independent-claude.mjs";
+
+const wf = parse(readFileSync(".github/workflows/independent-claude.yml","utf8"));
+const repo = {full_name:"mahendrarox/hellodrop"};
+const head = "a".repeat(40);
+const who = {login:"mahendrarox"};
+const claim = {user:who,body:"Delivery builder: codex\nDelivery claim: delivery/issue-352"};
+const findings = [{severity:"P1", location:"app/page.tsx:9", evidence:"wrong time", fix:"test both states"}];
+const report = {summary:"#352 RD-01 clock", criteria:{"RD-01":"FAIL"}, findings, verdict:"REQUEST_CHANGES"};
+
+function fixture() {
+  const pr = {number:356, user:who, state:"open", draft:true, title:"Clock (#352)",
+    body:"Delivery issue: #352\nDelivery builder: codex\n[#352 RD-01]",
+    head:{sha:head,ref:"delivery/issue-352",repo},base:{sha:"b".repeat(40),ref:"main",repo},
+    additions:1,deletions:1,changed_files:1};
+  const issue = {number:352, title:"Clock",state:"open",labels:[] as {name:string}[],body:"- RD-01: Clock"};
+  const reviews:object[] = [], comments = [claim], posts:object[] = [];
+  const files = [{filename:"app/page.tsx",status:"modified",patch:"@@ -1 +1 @@\n-old\n+new",additions:1,deletions:1}];
+  async function get(url:string, data?:object) {
+    if (data) {
+      assert.equal(url,"/pulls/356/reviews");
+      posts.push(data);
+      return {state:"COMMENTED",commit_id:head};
+    }
+    switch(url.split("?")[0]) {
+      case "/pulls/356": return pr;
+      case "/issues/352": return issue;
+      case "/issues/352/comments": return comments;
+      case "/pulls/356/reviews": return reviews;
+      case "/pulls/356/files": return files;
+      case "/actions/runs": return {workflow_runs:[]};
+      default: throw Error("Unexpected read");
+    }
+  }
+  return {pr, issue, comments, reviews, files, get, posts};
+}
+
+test("[#369 RD-01] open, draft, synchronize, edits, reopen and stacked deliveries",async()=>{
+  assert.deepEqual(wf.on.pull_request_target.types,["opened","synchronize","reopened","edited","ready_for_review"]);
+  assert.deepEqual(targets("pull_request_target",{number:356,pull_request:{head:{sha:head}}}),[356]);
+  for (const base of ["main","delivery/issue-351"]) {
+    const f=fixture();
+    f.pr.base.ref=base;
+    assert.equal((await collect(f.get,356,head))?.identity.id,352);
+  }
+});
+
+test("[#369 RD-01] forks, ineligible authors, revoked claims and builder conflicts",async()=>{
+  for (const mutate of [
+    (f:ReturnType<typeof fixture>)=>{ f.pr.head.repo={full_name:"fork/hellodrop"}; },
+    (f:ReturnType<typeof fixture>)=>{ f.pr.user={login:"other"}; },
+    (f:ReturnType<typeof fixture>)=>{ f.pr.head.ref="claude/issue-352-run-1-1"; },
+    (f:ReturnType<typeof fixture>)=>{ f.comments.push({user:who,body:"Delivery builder: none"}); },
+    (f:ReturnType<typeof fixture>)=>{ f.comments[0]={...claim,user:{login:"other"}}; }
+  ]) {
+    const f=fixture(); mutate(f);
+    assert.equal(await identify(f.get,356,head),null);
+  }
+  const f=fixture();
+  f.issue.labels.push({name:"approved-task"});
+  await assert.rejects(identify(f.get,356,head));
+  f.pr.body="Delivery issue: #555";
+  await assert.rejects(identify(f.get,356,head));
+});
+
+test("[#369 RD-02] trusted checkout, separated credentials and no executable PR input",()=>{
+  assert.deepEqual(wf.permissions,{});
+  for(const job of [wf.jobs.review,wf.jobs.publish]){
+    assert.equal(job.permissions.contents,"read");
+    assert.equal(job.steps[0].with.ref,"refs/heads/main");
+    assert.equal(job.steps[0].with["persist-credentials"],false);
+    assert.match(job.steps[0].uses,/^actions\/checkout@[0-9a-f]{40}$/);
+    for(const step of job.steps) assert.doesNotMatch(step.run ?? "",/\$\{\{|git checkout|npm ci|eval /);
+  }
+  assert.equal(wf.jobs.review.permissions["pull-requests"],"read");
+  assert.equal(wf.jobs.publish.permissions["pull-requests"],"write");
+  assert(!JSON.stringify(wf.jobs.publish).includes("secrets."));
+  assert(!JSON.stringify(wf.jobs.review.steps.at(-1)).includes("github.token"));
+  assert(args.includes("--strict-mcp-config") && args.includes("--disable-slash-commands"));
+  assert.equal(args[args.indexOf("--tools")+1],"");
+  const opts=modelOptions("/isolated",{CLAUDE_CODE_OAUTH_TOKEN:"test",GH_TOKEN:"no",ANTHROPIC_API_KEY:"no"});
+  assert(!opts.shell && !("GH_TOKEN" in opts.env) && !opts.env.ANTHROPIC_API_KEY);
+  assert.throws(()=>modelOptions("/isolated",{}));
+  const f=fixture();
+  assert.throws(()=>verifyFiles(f.pr,[]));
+  assert.throws(()=>verifyFiles(f.pr,[{...f.files[0],patch:"+partial"}]));
+});
+
+test("[#369 RD-03] post one SHA-bound COMMENT only, neutralize mentions and reject invalid verdicts",async()=>{
+  const f=fixture();
+  const item=await collect(f.get,356,head);
+  assert.ok(item);
+  const {identity,marker}=item;
+  assert.throws(()=>render(identity,marker,{...report,verdict:"PASS"}));
+  assert.throws(()=>render(identity,marker,{...report,criteria:{}}));
+  assert.throws(()=>render(identity,marker,{...report,findings:[{...findings[0],severity:"P9"}]}));
+  const body=render(identity,marker,{...report,summary:"@claude\n</details>"});
+  assert(!body.includes("@claude") && !body.includes("</details>"));
+  assert(await publish(f.get,{...item,report}));
+  assert.deepEqual(f.posts,[{event:"COMMENT",commit_id:head,body:render(identity,marker,report)}]);
+  f.reviews.push({state:"COMMENTED",user:{login:"github-actions[bot]"},commit_id:head,body});
+  assert.equal(await publish(f.get,{...item,report}),false);
+  assert.equal(f.posts.length,1);
+});
+
+test("[#369 RD-03] stale SHA, changed requirements or reassignment invalidate pending review",async()=>{
+  const f=fixture();
+  const item={...await collect(f.get,356,head),report};
+  f.pr.head.sha="d".repeat(40);
+  assert.equal(await publish(f.get,item),false);
+  f.pr.head.sha=head;
+  f.issue.body+=" changed";
+  await assert.rejects(publish(f.get,item));
+  f.comments.length=0;
+  assert.equal(await publish(f.get,item),false);
+  assert.equal(f.posts.length,0);
+});
+
+test("[#369 RD-04] activation batch and replay are ordered, validated and serialized",()=>{
+  assert.deepEqual(wf.on.push,{branches:["main"],paths:[".github/claude-review-backfill.json"]});
+  assert.equal(wf.concurrency.queue,"max");
+  assert.equal(wf.concurrency["cancel-in-progress"],false);
+  for (const event of ["push","workflow_dispatch"]) assert.deepEqual(targets(event,{}),[356,357,358]);
+  assert.deepEqual(targets("workflow_dispatch",{inputs:{pr:"357"}}),[357]);
+  assert.throws(()=>targets("workflow_dispatch",{inputs:{pr:"357; echo bad"}}));
+  assert.throws(()=>targets("issue_comment",{}));
+});
+
+test("[#369 RD-02] [#369 RD-04] staged runner isolates Claude, handles auth failure and preserves batch order",t=>{
+  const dir = mkdtempSync(join(tmpdir(),"independent-review-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const bin = join(dir,"reviewer/node_modules/.bin");
+  mkdirSync(bin,{recursive:true});
+  const jobs = [356,357,358].map(n=>({identity:{n,id:n-4,head,base:head,ids:["RD-01"]},
+    marker:"test",packet:{title:"untrusted $(exit 3)",n}}));
+  writeFileSync(join(dir,"independent-review.json"),JSON.stringify(jobs));
+  const envelope = {type:"result",subtype:"success",is_error:false,result:JSON.stringify(report)};
+  writeFileSync(join(bin,"claude"),`#!${process.execPath}
+    const fs=require("node:fs");
+    const input=fs.readFileSync(0,"utf8");
+    const packet=JSON.parse(input.split("UNTRUSTED PACKET\\n").at(-1));
+    if (process.env.GH_TOKEN || process.env.GITHUB_OUTPUT || process.cwd()!==process.env.HOME ||
+        !input.includes("Build Spec v9") || packet.title!=="untrusted $(exit 3)" ||
+        process.argv.includes("untrusted $(exit 3)") || packet.n===357) process.exit(1);
+    console.log(JSON.stringify(${JSON.stringify(envelope)}));
+  `,{mode:0o700});
+  function run(token:string){
+    const out=join(dir,token || "empty");
+    execFileSync(process.execPath,["scripts/independent-claude.mjs","analyze"],{stdio:"pipe",
+      env:{GITHUB_REPOSITORY:repo.full_name, RUNNER_TEMP:dir, GH_TOKEN:"fake",GITHUB_OUTPUT:out,
+        CLAUDE_CODE_OAUTH_TOKEN:token}});
+    const encoded=readFileSync(out,"utf8").trim().slice("reports=".length);
+    return JSON.parse(Buffer.from(encoded,"base64").toString());
+  }
+  const result=run("stub");
+  assert.equal(result[0].identity.n,356);
+  assert.deepEqual(result[1],{failed:357});
+  assert.equal(result[2].identity.n,358);
+  assert.deepEqual(run(""),jobs.map(j=>({failed:j.identity.n})));
+});
