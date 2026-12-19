@@ -121,3 +121,13 @@ pass or complete commerce acceptance is implied.
 
 See `docs/p2c-redemption-refunds-candidate.md`; real identity, test-provider
 integration, camera hardware, hosted database, messaging and settlements remain gated.
+
+## P2d #322 — reconciliation, restaurant settlement and readiness
+
+| Requirements | Executed scope |
+|---|---|
+| C-18–C-20, C-24, O-7–O-9, O-12, T-28, T-29, T-41 | [#322 RD-01] Run count snapshots, missing pass/refund repair, provider mismatch, simulated admin alerts for scheduled jobs and fault inputs |
+| C-25, C-30–C-31, R-13–R-19, R-21–R-24, O-6, N-3–N-4, T-38, T-80–T-82, T-85 | [#322 RD-02] Commission, full refund blocks, no-show eligibility, original net adjustment, invoice, durable receipt/restart, parallel native PostgreSQL and sample browser checks |
+| O-10–O-16, N-10, N-13, T-40, T-84 | [#322 RD-03] Synthetic identity separation, global/area/run pause, existing-pass access, scoped login denials, rollback and owner-only display model |
+
+See `docs/p2d-readiness.md` for all remaining owner checks. Local test evidence and simulated delivery do not certify production or hosted staging.
