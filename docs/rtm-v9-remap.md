@@ -166,3 +166,23 @@ validation and duplicates. Carry existing #260/#266 signup coverage.
   Retain uc306 RD-04 video loop thresholds with 100 ms playback sampling.
 - RD-03 → uc361-staging-integration and uc320–323 (synthetic screens), sample-pass-origin and commerce-rehearsal (single disposable order).
   See [local rehearsal](staging-rehearsal.md) for the boundary between UI and SQL.
+
+## #324 — creator pilot and earnings
+
+Uses the proposed #342 behavior at fba3029 for the disabled implementation.
+The amended T-55–T-57 and T-63 supersede conflicting seven-day expectations for this candidate only.
+
+| Requirements | Executed scope |
+|---|---|
+| K-1–K-12, K-14–K-20, K-22, A-1–A-10, T-52–T-57, T-60–T-62, T-66, T-89–T-90, T-92, T-106–T-107, T-109–T-110 | [#324 RD-01] Synthetic creator accounts and links, approved asset references, run changes and notice records, hold reservation, 24-hour decision window, verified sessions, cross-metro denial and sample browser flow |
+| A-11–A-14, E-1–E-10, O-5, T-58–T-59, T-63–T-65, T-67, T-91, T-107–T-108, T-111–T-112 | [#324 RD-02] Accepted test payments, concurrent holds, one premium, reconciliation, private reports, manual transfer evidence, suspension, void, clawback and sample browser checks |
+
+T-68 is open for real-device Instagram testing. K-13 and K-21 are deferred in #342.
+See `docs/creator-pilot.md` for unverified integrations. No real payment or delivery is asserted.
+
+### #364 · One staging order from creator arrival to earnings
+
+- RD-01 → K-14 A-1 A-8 C-7 T-52 T-53 T-106 T-107. Staging gate, synthetic referral, hold and paid pass.
+- RD-02 → X-7 E-1 E-5 T-33 T-34 T-63 T-65 T-108. One redemption, provider fixture, reconciled earnings and stored order.
+- RD-03 → M-8 P-6 T-43 T-44 T-59. Cancel, optional YES, wrong code, full refund and fresh buyer.
+- Evidence in staging-journey.test.ts and uc364-staging-journey.spec.ts. See [test steps and limits](staging-rehearsal.md). Real-device Instagram T-68 remains open.

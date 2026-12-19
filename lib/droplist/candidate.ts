@@ -1,6 +1,6 @@
 // #323. Internal disposable test service only. Never expose this connection,
 // inbound events, test browser IDs or worker commands as browser inputs.
-import { randomInt, randomUUID } from "node:crypto";
+
 import {
   GuardRefusal,
   assertAuthSmsAllowed,
@@ -137,7 +137,7 @@ export function testDropList(store: Store, env: EnvLike) {
         JSON.stringify(targets),
       );
       if (source !== "checkout")
-        await deliver({ key: "confirm:" + randomUUID(), kind: "confirm", body: prompt, consent });
+        await deliver({ key: "confirm:" + crypto.randomUUID(), kind: "confirm", body: prompt, consent });
       return "pending";
     }
     return { direct, query, one, signedIn, sent, deliver, confirm, request, now, stopped };
@@ -192,7 +192,10 @@ export function testDropList(store: Store, env: EnvLike) {
       return withCustomer(raw, async (s) => {
         if (await s.one("select 1 from hd_list.codes where customer=$1 and expires_at>$2", s.now))
           return false;
-        const code = String(randomInt(100000, 1000000));
+        // Uniform six-digit code in Node and in the offline staging fixture.
+        const sample = new Uint32Array(1);
+        do { crypto.getRandomValues(sample); } while(sample[0] >= Math.floor(2 ** 32 / 900000) * 900000);
+        const code = String(100000 + sample[0] % 900000);
         await s.query(
           `insert into hd_list.codes values($1,$2,$3,$4,0) on conflict(customer)
           do update set browser=excluded.browser,code=excluded.code,expires_at=excluded.expires_at,attempts=0`,
@@ -201,7 +204,7 @@ export function testDropList(store: Store, env: EnvLike) {
           new Date(+s.now + 600000),
         );
         return s.deliver({
-          key: "code:" + randomUUID(),
+          key: "code:" + crypto.randomUUID(),
           kind: "auth",
           body: "HelloDrop: Sign-in code " + code,
         });

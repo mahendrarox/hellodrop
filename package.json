@@ -6,6 +6,8 @@
     "node": ">=20"
   },
   "scripts": {
+    "prebuild": "node scripts/rehearsal-assets.mjs",
+    "predev": "node scripts/rehearsal-assets.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

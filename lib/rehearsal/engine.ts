@@ -1,0 +1,298 @@
+// Local browser Postgres only. No hosted connection string or transport.
+// A transaction spans each action and its view. An interrupted action cannot
+// advance the screen ahead of the underlying order.
+import type { PGlite, Transaction } from "@electric-sql/pglite";
+import { pilot, queries, hashBrowser, type Store } from "../creators/candidate";
+import { operator } from "../creators/operations";
+import { testDropList } from "../droplist/candidate";
+import { sqlCheckoutCandidate } from "../commerce/sql-checkout-store-candidate";
+import {
+  cashierCandidate,
+  cashierCode,
+  refundWorkerCandidate,
+  simulatedRefundProvider,
+  simulateNextRefund,
+} from "../commerce/redemption-refund-candidate";
+import { testOperations } from "../commerce/settlement-candidate";
+
+const staff = "36400000-0000-4000-8000-000000000001",
+  author = "36400000-0000-4000-8000-000000000002";
+const creatorPath = "/@marco/family-biryani";
+const fixture = `
+ create table rehearsal(run uuid primary key,seq int unique,browser uuid,phone text,claim uuid,request uuid,join_list boolean default false);
+ insert into hd_inventory.areas(slug,name,time_zone) values('prosper','Prosper','America/Chicago');
+ insert into hd_inventory.cuisines(slug,label) values('indian','Indian');
+ insert into hd_inventory.restaurants(area_id,cuisine_id,slug,name,address,status,terms_accepted_at)
+ select a.id,c.id,'spice-table','Spice Table','Sample pickup counter, Prosper','active',now() from hd_inventory.areas a cross join hd_inventory.cuisines c;
+ insert into hd_inventory.drops(restaurant_id,slug,dish_key,status) select id,'family-biryani','biryani','active' from hd_inventory.restaurants;
+ insert into hd_inventory.cashier_principals(login_oid,login_name,principal_id,role,restaurant_id,valid_until)
+ select oid,rolname,'${staff}','cashier',(select id from hd_inventory.restaurants),'infinity'::timestamptz from pg_roles where rolname=session_user;
+ update hd_inventory.checkout_control set test_enabled=true,paused=false;
+ insert into hd_creator.markets select id,'DFW' from hd_inventory.areas;
+ insert into hd_creator.staff values('${staff}','founder');
+ update hd_creator.control set enabled=true;
+ insert into hd_list.customers(phone,verified_at) values('+12145550199',now());
+ insert into hd_list.sessions select '${author}',id,now(),now()+interval '365 days' from hd_list.customers;
+`;
+// Fixture-only time compression. Advance an invented run into pickup before
+// scan. Never change a deployed clock, provider or actual restaurant record.
+async function fixtureWindow(db: Transaction, sql: string, args: unknown[] = []) {
+  await db.exec("alter table hd_inventory.drop_runs disable trigger user");
+  await db.query(sql, args);
+  await db.exec("alter table hd_inventory.drop_runs enable trigger user");
+}
+function localServices(db: Transaction, phone: string) {
+  const store: Store = { transaction: async (fn) => fn(db) };
+  // These inputs authorize only the #323 SQL inbox for one fictional number.
+  const list = testDropList(store, {
+    HELLODROP_ENV: "staging",
+    DROPLIST_ENABLED: "on",
+    HELLODROP_ALLOW_SMS: "true",
+    HELLODROP_ALLOW_TRANSACTIONAL_SMS: "true",
+    HELLODROP_ALLOW_MARKETING_SMS: "true",
+    HELLODROP_SMS_ALLOWLIST: phone,
+  });
+  return {
+    list,
+    creator: pilot(store, { HELLODROP_ENV: "staging", CREATOR_PROGRAM_ENABLED: "on" }),
+    admin: operator(store, staff),
+  };
+}
+async function start(db: Transaction, returning = false) {
+  const q = queries(db);
+  const last = await q.one("select * from rehearsal order by seq desc limit 1");
+  const seq = Number(last?.seq ?? 0) + 1;
+  const phone = returning && last ? String(last.phone) : "+121455501" + String(seq).padStart(2, "0");
+  if (seq > 98) throw new Error("Sample limit reached");
+  const { creator, admin } = localServices(db, phone),
+    browser = crypto.randomUUID();
+  if (!last) {
+    const a = await q.must("select id from hd_inventory.areas");
+    const id = await creator.signup(author, "marco", "Marco", "marco", String(a.id), true);
+    await admin.approve(id, ["DFW"], "Pilot 1");
+  } else {
+    await fixtureWindow(
+      db,
+      `update hd_inventory.drop_runs set opens_at=now()-interval '3 hours',
+     closes_at=now()-interval '2 hours',use_starts_at=now()-interval '1 hour',use_ends_at=now()-interval '1 minute' where id=$1`,
+      [last.run],
+    );
+  }
+  await db.query("insert into hd_list.customers(phone,verified_at) values($1,now()) on conflict do nothing", [
+    phone,
+  ]);
+  // A pre-verified sample identity. No authentication endpoint or SMS.
+  await db.query(
+    "insert into hd_list.sessions select $1,id,now(),now()+interval '1 day' from hd_list.customers where phone=$2",
+    [browser, phone],
+  );
+  await fixtureWindow(
+    db,
+    `insert into hd_inventory.drop_runs(drop_id,run_number,name,description,includes,allergens,price_cents,
+   quantity,opens_at,closes_at,use_starts_at,use_ends_at,use_window_text,prep_lead_minutes,poster_url,
+   offer_version,confirmed_version,confirmed_by,confirmed_at,confirmation_channel,approved_version,approved_by,approved_at)
+   select id,$1,'Family Biryani','Chicken biryani with raita',array['1 tray'],array['milk'],2500,25,
+   now()-interval '1 hour',now()+interval '24 hours',now()+interval '25 hours',now()+interval '26 hours',
+   'Sample pickup',30,'/p1a-fixtures/biryani.webp',$2,$2,'sample restaurant',now(),'link',$2,'sample owner',now()
+   from hd_inventory.drops`,
+    [seq, crypto.randomUUID()],
+  );
+  const run = String((await q.must("select id from hd_inventory.drop_runs where run_number=$1", seq)).id);
+  await admin.publishTerms(run, "BIRYANI", 103, "Sample run " + seq, false);
+  await creator.tag(author, run);
+  const ticket = await creator.qualify(browser, creatorPath, "external");
+  const visit = await creator.open(browser, creatorPath, ticket, "staging", "sample");
+  if (!visit.visit) throw new Error("Sample link unavailable");
+  await db.query("insert into rehearsal(run,seq,browser,phone,request) values($1,$2,$3,$4,$5)", [
+    run,
+    seq,
+    browser,
+    phone,
+    crypto.randomUUID(),
+  ]);
+}
+export async function initialize(db: PGlite, schema: string) {
+  await db.transaction(async (c) => {
+    if ((await queries(c).must("select to_regclass('public.rehearsal') as present")).present) return;
+    await c.exec("create role anon;create role authenticated;create role service_role;" + schema + fixture);
+    await start(c);
+  });
+}
+type Row = {
+  run: string;
+  seq: number;
+  browser: string;
+  phone: string;
+  request: string;
+  claim: string | null;
+  join_list: boolean;
+  state: "held" | "paid" | "used" | "refunded" | null;
+  units: number;
+  token: string | null;
+  code: string | null;
+  price: number;
+  fee: number;
+  earning: "pending" | "payable" | "void" | "held" | null;
+  available: number;
+  confirmed: boolean;
+  expires: Date | null;
+  handle: string;
+  first_sale: boolean;
+  redeemed: number;
+};
+async function read(db: Transaction) {
+  const row = await queries(db)
+    .must(`select t.*,c.state,c.units,c.hold_expires_at expires,p.token,p.text_code code,
+ b.price_cents price,b.quantity-b.paid_units-b.held_units available,e.cents fee,e.state earning,e.first_sale,
+ a.handle,exists(select from hd_list.entries x join hd_list.customers u on u.id=x.customer where u.phone=t.phone) confirmed,
+ (select count(*)::int from hd_inventory.redemption_records where claim_id=t.claim) redeemed
+ from rehearsal t join hd_inventory.drop_runs b on b.id=t.run
+ join hd_creator.visits v on v.browser_hash=encode(sha256(convert_to(t.browser::text,'UTF8')),'hex')
+ join hd_creator.accounts a on a.id=v.creator left join hd_inventory.claims c on c.id=t.claim
+ left join hd_inventory.private_passes p on p.claim_id=c.id left join hd_creator.earnings e on e.claim=c.id
+ order by t.seq desc limit 1`);
+  return row as Row;
+}
+export type Snapshot = Omit<Row, "phone" | "request" | "browser"> & { restaurant: number; gross: number };
+function project(row: Row): Snapshot {
+  const { phone, request, browser, ...summary } = row;
+  const gross = row.state && !["held", "refunded"].includes(row.state) ? row.units * row.price : 0;
+  return { ...summary, gross, restaurant: gross - Math.round((gross * 15) / 100) };
+}
+export type Action =
+  | { type: "load" | "pay" | "yes" | "refund" | "reconcile" | "restart" | "repeat" | "cancel" }
+  | { type: "reserve"; units: number; consent: boolean }
+  | { type: "redeem"; code: string };
+export async function advance(db: PGlite, action: Action, expectedRun?: string) {
+  return db.transaction(async (c) => {
+    const row = await read(c),
+      q = queries(c),
+      store = sqlCheckoutCandidate(c, c);
+    const { run, claim, phone, request, browser } = row;
+    if (expectedRun && expectedRun !== run) throw new Error("Stale rehearsal");
+    const { list, admin } = localServices(c, phone);
+    let status = "";
+    switch (action.type) {
+      case "load":
+        break;
+      case "reserve": {
+        if (row.state) throw new Error("Already reserved");
+        const h = await store.reserve({
+          runId: run,
+          phone,
+          browserHash: await hashBrowser(browser),
+          requestId: request,
+          units: action.units,
+        });
+        if (!h.referral) throw new Error("Referral expired");
+        await store.attach(h.id, "cs_test_" + h.id.replaceAll("-", ""), null);
+        await c.query("update rehearsal set claim=$1,join_list=$2 where run=$3", [
+          h.id,
+          action.consent === true,
+          run,
+        ]);
+        break;
+      }
+      case "cancel": {
+        if (!claim || row.state !== "held") throw new Error("No hold");
+        await store.releaseExpired(claim, "cs_test_" + claim.replaceAll("-", ""));
+        await c.query(
+          "update rehearsal set claim=null,request=gen_random_uuid(),join_list=false where run=$1",
+          [run],
+        );
+        break;
+      }
+      case "pay": {
+        if (!claim || row.state !== "held") throw new Error("No hold");
+        if (
+          !(await q.one(
+            "select 1 from hd_inventory.claims where id=$1 and hold_expires_at>clock_timestamp()+interval '1 second'",
+            claim,
+          ))
+        )
+          throw new Error("Hold expired");
+        const k = claim.replaceAll("-", "");
+        const event = {
+          id: "evt_" + k,
+          kind: "paid",
+          livemode: false,
+          claimId: claim,
+          sessionId: "cs_test_" + k,
+          intentId: "pi_" + k,
+          currency: "usd",
+          amountCents: row.units * row.price,
+          completedAt: new Date(Math.floor(Date.now() / 1000) * 1000).toISOString(),
+        };
+        const { result } = await q.must(
+          "select hd_inventory.process_test_payment(hd_inventory.enqueue_test_payment($1::jsonb)) result",
+          JSON.stringify(event),
+        );
+        if (result !== "fulfilled") throw new Error("Payment refused");
+        await list.order(phone, claim, "pass", row.join_list);
+        await fixtureWindow(
+          c,
+          `update hd_inventory.drop_runs set opens_at=now()-interval '2 hours',closes_at=now()-interval '1 hour',
+         use_starts_at=now()-interval '15 minutes',use_ends_at=now()+interval '24 hours' where id=$1`,
+          [run],
+        );
+        break;
+      }
+      case "yes": {
+        if (!row.join_list || !claim || (await list.reply(phone, crypto.randomUUID(), "YES")) !== "confirmed")
+          throw new Error("No pending consent");
+        break;
+      }
+      case "redeem": {
+        if (!claim || !row.token) throw new Error("No pass");
+        const code = action.code.trim();
+        if (code !== row.token && code.toUpperCase() !== row.code) {
+          status = "not_found";
+          break;
+        }
+        const result = await cashierCandidate(c).redeem(cashierCode(code, "https://example.invalid"));
+        status = result.status;
+        break;
+      }
+      case "refund": {
+        if (!row.token || row.state !== "paid") throw new Error("Cannot refund");
+        const state = await cashierCandidate(c).cantFulfil(row.token, "ran_out");
+        if (
+          state !== "refund_pending" ||
+          !(await simulateNextRefund(refundWorkerCandidate(c), simulatedRefundProvider(), "succeeded"))
+        )
+          throw new Error("Refund incomplete");
+        break;
+      }
+      case "reconcile": {
+        if (!claim || row.state !== "used") throw new Error("Pickup required");
+        const k = claim.replaceAll("-", "");
+        const matched = await testOperations(c, c).importSnapshot({
+          run,
+          complete: true,
+          livemode: false,
+          payments: [
+            {
+              session: "cs_test_" + k,
+              intent: "pi_" + k,
+              currency: "usd",
+              amount: row.units * row.price,
+              refunded: 0,
+              chargeback: 0,
+              processing: 103,
+            },
+          ],
+        });
+        if (!matched) throw new Error("Mismatch");
+        await admin.refresh();
+        break;
+      }
+      case "restart":
+      case "repeat": {
+        if (row.state === "held" || row.state === "paid") throw new Error("Finish the order first");
+        await start(c, action.type === "repeat");
+        break;
+      }
+    }
+    return { snapshot: project(await read(c)), status };
+  });
+}

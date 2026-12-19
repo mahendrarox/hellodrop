@@ -2,7 +2,8 @@
 import { assertStripeKeyMode, type EnvLike } from "../env/guards";
 import { readLaunchSettings } from "../env/launch-settings";
 
-export type HeldClaim = {id:string;name:string;unitCents:number;units:number;
+const referralFields=["visit_id","attributed_creator_id","attribution_source","fee_new","fee_repeat"] as const;
+export type HeldClaim = {referral?:Record<typeof referralFields[number],string>;id:string;name:string;unitCents:number;units:number;
   createdAt:string;expiresAt:string;sessionId:string|null;url:string|null;cancelled?:boolean};
 export type HoldRequest = {runId:string;phone:string;browserHash:string;requestId:string;units:number};
 export interface CheckoutStore {
@@ -32,6 +33,7 @@ function validateSession(raw:unknown,claim:HeldClaim):Session {
   const meta=s.metadata as Record<string,unknown>|undefined;
   if(s.livemode!==false||typeof s.id!=="string"||!/^cs_test_[A-Za-z0-9]+$/.test(s.id)
     || (claim.sessionId!==null&&s.id!==claim.sessionId)||meta?.claim_id!==claim.id
+    ||(claim.referral && referralFields.some(k=>meta?.[k]!==claim.referral?.[k]))
     ||s.client_reference_id!==claim.id||s.mode!=="payment"||s.amount_total!==claim.unitCents*claim.units||s.currency!=="usd"
     ||!(["open","complete","expired"] as unknown[]).includes(s.status)
     ||!(["paid","unpaid","no_payment_required"] as unknown[]).includes(s.payment_status))return fail("Stripe session does not match the held claim");
@@ -60,6 +62,10 @@ export function stripeTestProvider(env:EnvLike,callbackOrigin:string,request:typ
         "line_items[0][price_data][currency]":"usd","line_items[0][price_data][product_data][name]":claim.name,
         "line_items[0][price_data][unit_amount]":String(claim.unitCents),"line_items[0][quantity]":String(claim.units),
         success_url:`${origin.origin}/checkout/return`,cancel_url:`${origin.origin}/checkout/return?cancelled=1`});
+      if(claim.referral) for(const k of referralFields){
+        fields.set("metadata["+k+"]",claim.referral[k]);
+        fields.set("payment_intent_data[metadata]["+k+"]",claim.referral[k]);
+      }
       // Stripe's minimum scheduled expiry is 30 minutes; the five minute HD
       // deadline must be applied by the separately deployed expiry worker.
       // No provider session URL can be exposed once the local hold expires.

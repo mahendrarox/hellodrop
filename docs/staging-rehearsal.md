@@ -1,4 +1,33 @@
-# Local commerce rehearsal · #361
+# Staging rehearsal through creator earnings · #364
+
+Open **/rehearsal/@marco** on the staging preview or the keyless server
+below. Use one tab in a recent browser with IndexedDB, Web Locks and WebAssembly.
+A second tab cannot write over an active test. Keep the same origin and
+browser to resume. The first visit downloads the local database engine.
+
+1. Check **Via @marco**, add a tray, then reserve two trays for $50.
+   DropList starts unchecked. To try consent, check it before reserving and
+   simulate YES on the pass. Releasing a hold restores stock.
+2. Choose **Simulate payment**. The pass is tied to this reservation. Switch
+   to cashier in the same tab and scan the displayed QR or enter its code.
+   Scan again to verify there is only one pickup.
+3. View creator earnings. Expect $1.50 pending for a new verified sample
+   buyer and $42.50 restaurant net. Reconcile the test payment and reload.
+   The same order should show a payable reward and one pickup.
+4. Try **New referral · returning buyer** for a $0.75 reward. For a refund,
+   choose sold out before redemption. The earning becomes void. Start with
+   a new buyer for another run. Clearing site data discards local records.
+
+This page requires staging with live payments off or unset. It runs the
+candidate SQL locally with synthetic roles, a simulated external referral,
+preverified identity and accelerated pickup windows. Checkout, refunds,
+consent replies and payment reconciliation use simulated provider events.
+The scanner decodes the displayed QR image. There is no camera, cross-device
+handoff, external Instagram test, Stripe session, text delivery or transfer.
+Real services still require the gates below, independent review and owner
+approval. Never enter real customer details.
+
+## Separate sample screens and local startup · #361
 
 Use a clean checkout without .env files. Run `npm ci`, `npm run build`, then
 `node scripts/start-keyless-preview.mjs`. Open http://127.0.0.1:3010 in a
