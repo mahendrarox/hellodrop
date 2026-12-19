@@ -110,3 +110,14 @@ Candidate SQL and TypeScript are offline/unrouted. See `docs/p2a-checkout-candid
 
 See `docs/p2b-payment-pass-candidate.md`. No hosted payment/OTP/SMS, real customer
 pass or complete commerce acceptance is implied.
+
+## P2c #321 — restaurant QR redemption and full-refund review candidate
+
+| Requirements | Isolated evidence mapping |
+|---|---|
+| C-29, X-7–X-10, X-19–X-23, T-33, T-78, T-83 | [#321 RD-01] scoped login, code and window, duplicate refusal, offline list/conflict/time audit, native scan/refund race (CI), sample Playwright |
+| C-16, C-21, C-24, T-27, T-31 | [#321 RD-02] fifty reservations, cancelled active checkouts, late payment/no new pass, terminal expiry, exact refund obligations and counts; native cancellation race (CI) |
+| C-21–C-23, C-30–C-31, X-14–X-18, O-3–O-4, R-21, T-30–T-31, T-36–T-37, T-77, T-79 | [#321 RD-03] full refund/reopen, retry leases, sample cashier refusal, typed incidents, scoped admin, pause, closure, no-show/goodwill and synthetic compensation |
+
+See `docs/p2c-redemption-refunds-candidate.md`; real identity, test-provider
+integration, camera hardware, hosted database, messaging and settlements remain gated.
