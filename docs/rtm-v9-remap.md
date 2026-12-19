@@ -140,3 +140,16 @@ See `docs/p2d-readiness.md` for all remaining owner checks. Local test evidence 
 | M-5–M-9, M-19, M-23, N-3, N-8, T-43–T-45, T-50, T-86–T-88 | [#323 RD-02] Simulated channel guards, rollback on failed receipt, retries and code expiry. Browser preview demonstrates a failed save. |
 
 See `docs/p3-droplist.md` for scope and provider gates. The legacy signup file is outside this candidate.
+
+## #324 — creator pilot and earnings
+
+Uses the proposed #342 behavior at fba3029 for the disabled implementation.
+The amended T-55–T-57 and T-63 supersede conflicting seven-day expectations for this candidate only.
+
+| Requirements | Executed scope |
+|---|---|
+| K-1–K-12, K-14–K-20, K-22, A-1–A-10, T-52–T-57, T-60–T-62, T-66, T-89–T-90, T-92, T-106–T-107, T-109–T-110 | [#324 RD-01] Synthetic creator accounts and links, approved asset references, run changes and notice records, hold reservation, 24-hour decision window, verified sessions, cross-metro denial and sample browser flow |
+| A-11–A-14, E-1–E-10, O-5, T-58–T-59, T-63–T-65, T-67, T-91, T-107–T-108, T-111–T-112 | [#324 RD-02] Accepted test payments, concurrent holds, one premium, reconciliation, private reports, manual transfer evidence, suspension, void, clawback and sample browser checks |
+
+T-68 is open for real-device Instagram testing. K-13 and K-21 are deferred in #342.
+See `docs/creator-pilot.md` for unverified integrations. No real payment or delivery is asserted.
