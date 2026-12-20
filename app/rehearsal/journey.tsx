@@ -43,10 +43,11 @@ export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }
   const [sample, setSample] = useState<Awaited<ReturnType<typeof advance>>["demand"]>();
   function remember({ snapshot, demand }: Awaited<ReturnType<typeof advance>>) {
     // A small navigation hint only. SQL, never this cache, authorizes actions.
+    const duration = demand && cardFacts(demand.report)?.duration;
     if (offer)
       localStorage.setItem(
         receiptKey(offer.id),
-        [snapshot.state ?? "", snapshot.available, demand?.report.shareable ? "full" : ""].join("|"),
+        [snapshot.state ?? "", snapshot.available, duration ? "full" : "", duration ?? ""].join("|"),
       );
     setSample(demand);
     set(snapshot);

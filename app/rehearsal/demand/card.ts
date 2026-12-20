@@ -81,7 +81,6 @@ export async function renderDemoCard(report: Demand) {
     c.fill();
   }
   text(facts.interest || "Thanks, " + facts.area + "!", 1552, 52, ink, 834);
-  text("hellodrop.ai", 1636, 52, red, 800, 700);
   box(244, 1693, 592, 82, 41, ink);
   text("DEMO   /   SIMULATED SALES", 1747, 33, cream, 538);
   const blob = await new Promise<Blob>((resolve, reject) =>

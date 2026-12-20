@@ -88,9 +88,17 @@ test("[#372 RD-01] [#372 RD-02] [#372 RD-03] T-113 T-115 T-116 T-33 T-63 one bat
     );
     assert.deepEqual((await db.query("select count(*)::int n from hd_creator.earnings")).rows, [{ n: 1 }]);
   }));
-test("[#372 RD-03] T-114 T-117 refund pauses the export, then a different buyer takes the last unit", () =>
+test("[#372 RD-01] [#372 RD-03] T-114 T-117 refund pauses the export, then a different buyer takes the last unit", () =>
   scenario(async (go, db) => {
     const paid = await go({ type: "load" });
+    // PostgreSQL fires triggers of the same kind in alphabetical order.
+    const triggers = await db.query<{ tgname: string }>(
+      "select tgname from pg_trigger where tgrelid='hd_inventory.drop_runs'::regclass and not tgisinternal and (tgtype & 2)=2 and (tgtype & 16)=16 order by tgname",
+    );
+    const names = triggers.rows.map((row) => row.tgname);
+    assert.ok(names.includes("guard_ledger_counts"));
+    assert.ok(names.includes("stamp_full_batch"));
+    assert.ok(names.indexOf("guard_ledger_counts") < names.indexOf("stamp_full_batch"));
     const stamp = await firstSellout(db);
     const reopened = await go({ type: "refund" });
     assert.equal(reopened.snapshot.available, 1);
