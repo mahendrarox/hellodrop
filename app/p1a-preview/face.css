@@ -50,6 +50,12 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .p1b-backdrop { position:absolute; inset:0; background:rgba(0,0,0,.61); }
 .p1b-sheet { position:absolute; bottom:0; left:0; right:0; max-height:92%; border-radius:24px 24px 0 0; background:#fff; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 -10px 40px rgba(0,0,0,.18); padding-bottom:env(safe-area-inset-bottom,0px); }
 .p1b-handle { flex:none; height:44px; width:100%; border:0; background:transparent; display:grid; place-items:center; cursor:pointer; }
+.p1b-sheet:has(.p1b-close-details) .p1b-handle { width:40%; align-self:center; touch-action:none; }
+.p1b-close-details {
+  position:absolute; top:0; right:6px; height:44px; min-width:44px; padding:0 8px;
+  display:flex; align-items:center; justify-content:center; gap:4px; border:0;
+  border-radius:16px; color:#17171a; background:white; font:700 15px system-ui; cursor:pointer;
+}
 .p1b-handle span { width:36px; height:4px; border-radius:4px; background:#d9d4d0; }
 .p1b-handle:focus-visible { outline:2px solid #222; outline-offset:-3px; }
 .p1b-scroll { min-height:0; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:0 18px 22px; }

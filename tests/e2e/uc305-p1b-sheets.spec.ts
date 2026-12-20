@@ -128,7 +128,7 @@ test("[#305 RD-05] change area filters fixture feed and remembers area without g
   await expect(chooser.locator(".p1b-area-option")).toHaveText(["Frisco✓","Prosper"]);
   await expect(chooser.getByRole("button",{name:"Frisco"})).toHaveAttribute("aria-current","true");
   await chooser.getByRole("button",{name:"Prosper"}).click();await expect(page).toHaveURL(/\/prosper\/saffron-table\/biryani$/);
-  await expect(face(page).getByTestId("p1a-name")).toHaveText("Biryani Family Tray");await expect(page.getByTestId("p1a-menu").locator("button")).toHaveText(["Indian","Pizza"]);
+  await expect(face(page).getByTestId("p1a-name")).toHaveText("Biryani Family Tray");await expect(page.getByTestId("p1a-menu").locator("button")).toHaveText(["All","Indian","Pizza"]);
   await page.getByTestId("p1b-mark").click();await expect(about(page).getByTestId("p1b-current-area")).toHaveText("Prosper");
   const saved=(await page.context().cookies()).find(c=>c.name==="p1a_last_area");
   expect(saved).toMatchObject({value:"prosper",httpOnly:true,secure:true,sameSite:"Lax"});

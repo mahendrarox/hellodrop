@@ -37,8 +37,11 @@ export function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:Reac
       onTouchStart={touchStart} onTouchEnd={touchEnd} onTouchCancel={()=>{start.current=null;}}
       onPointerDown={e=>{if(e.pointerType==="mouse")point(e.clientX,e.clientY);}}
       onPointerUp={e=>{if(e.pointerType==="mouse")end(e.clientX,e.clientY);}}
-      onPointerCancel={()=>{start.current=null;}}>
+      onPointerCancel={e=>{if(e.pointerType==="mouse")start.current=null;}}>
       <button type="button" className="p1b-handle" aria-label="Close sheet" data-testid="p1b-handle" onClick={onClose}><span/></button>
+      {kind==="details"&&<button type="button" className="p1b-close-details" onClick={onClose} aria-label="Close details">
+        Close <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg>
+      </button>}
       <div ref={scroll} className="p1b-scroll" data-testid="p1b-scroll">{children}</div>
     </div>
   </div>;

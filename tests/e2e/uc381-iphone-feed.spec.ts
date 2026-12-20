@@ -1,0 +1,107 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const active = (page: Page) => page.locator('[data-testid=p1a-slide][data-active=true]');
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const details = (page: Page) => page.getByRole("dialog", { name: "Drop details" });
+const red = "rgb(249, 58, 37)";
+
+test("[#381 RD-01] F-4 F-5 T-94 T-95 All is selected before the first tap and after Pizza resets", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/prosper");
+  const menu = page.getByTestId("p1a-menu");
+  const all = button(page, "All");
+  await expect(menu.getByRole("button")).toHaveText(["All", "Indian", "Pizza"]);
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(all).toBeInViewport({ ratio: 1 });
+  await expect(page.getByTestId("p1a-slide")).toHaveCount(5);
+  await button(page, "Pizza").click();
+  await expect(button(page, "Pizza")).toHaveAttribute("aria-pressed", "true");
+  await expect(all).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByTestId("p1a-slide")).toHaveCount(1);
+  await all.click();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("p1a-slide")).toHaveCount(5);
+  await expect(active(page).getByTestId("p1a-name")).toHaveText("Two Pies + Knots");
+});
+
+test("[#381 RD-02] D-14 D-38 T-3 T-104 enabled checkout controls use logo red, unavailable offers stay disabled", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/prosper");
+  await expect(active(page).getByTestId("p1a-action")).toBeDisabled();
+  await active(page).getByTestId("p1a-quiet").click();
+  const invite = button(page, "Try test checkout");
+  await expect(invite).toHaveCSS("background-color", red);
+  await invite.click();
+  const action = active(page).getByTestId("p1a-action");
+  await expect(action).toHaveText("Reserve for $32");
+  await expect(action).toBeEnabled();
+  await expect(action).toHaveCSS("background-color", red);
+  await expect(action).toHaveCSS("color", "rgb(20, 20, 20)");
+  await info.attach("prosper-reserve", { body: await page.screenshot(), contentType: "image/png" });
+  await active(page).getByTestId("p1a-quiet").click();
+  await expect(details(page).getByTestId("p1b-action")).toHaveText("Reserve for $32");
+  await expect(details(page).getByTestId("p1b-action")).toHaveCSS("background-color", red);
+  await button(page, "Close details").click();
+  await button(page, "Pizza").click();
+  await expect(action).toBeDisabled();
+  await expect(action).not.toHaveCSS("background-color", red);
+});
+
+test("[#381 RD-03] D-53 T-8 T-104 close scrolled details, keep the same video and respect pause on a downward swipe", async ({ page, isMobile }, info) => {
+  await page.setViewportSize({ width: 390, height: 580 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/prosper");
+  await button(page, "Indian").click();
+  const slide = active(page);
+  const video = slide.locator("video");
+  const opener = slide.getByTestId("p1a-quiet");
+  const sheet = details(page);
+  const close = button(page, "Close details");
+  const clock = () => video.evaluate((v: HTMLVideoElement) => v.currentTime);
+  await expect.poll(clock).toBeGreaterThan(0.5);
+  const original = await video.elementHandle();
+  if (isMobile) await opener.tap(); else await opener.click();
+  await expect(sheet).toBeVisible();
+  await expect(video).toHaveJSProperty("paused", true);
+  const position = await clock();
+  const scroll = sheet.getByTestId("p1b-scroll");
+  await scroll.evaluate(el => { el.scrollTop = el.scrollHeight; });
+  expect(await scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  await expect(close).toBeInViewport({ ratio: 1 });
+  expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await info.attach("scrolled-details", { body: await page.screenshot(), contentType: "image/png" });
+  if (isMobile) await close.tap(); else await close.click();
+  await expect(sheet).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await expect(button(page, "Indian")).toHaveAttribute("aria-pressed", "true");
+  await expect(slide.getByTestId("p1a-name")).toHaveText("Biryani Family Tray");
+  expect(await video.evaluate((el, previous) => el === previous, original)).toBe(true);
+  await expect(video).toHaveJSProperty("paused", false);
+  await expect.poll(clock).toBeGreaterThan(position);
+  await video.evaluate((v: HTMLVideoElement) => v.pause());
+  const pausedAt = await clock();
+  await opener.click();
+  await expect(sheet).toBeInViewport({ ratio: 0.99 });
+  await expect.poll(() => sheet.evaluate(el => el.getAnimations().every(a => a.playState !== "running"))).toBe(true);
+  const box = (await sheet.getByTestId("p1b-handle").boundingBox())!;
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  if (isMobile) {
+    const touch = await page.context().newCDPSession(page);
+    try {
+      for (let i = 0; i <= 8; i++)
+        await touch.send("Input.dispatchTouchEvent", { type: i ? "touchMove" : "touchStart", touchPoints: [{ x, y: y + i * 10 }] });
+      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } finally { await touch.detach(); }
+  } else {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + 80, { steps: 8 });
+    await page.mouse.up();
+  }
+  await expect(sheet).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await expect(video).toHaveJSProperty("paused", true);
+  expect(await clock()).toBeCloseTo(pausedAt, 2);
+  await page.keyboard.press("ArrowRight");
+  await expect(slide.getByTestId("p1a-name")).toHaveText("Goat Dum Biryani");
+});
