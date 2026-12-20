@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -106,4 +107,143 @@ test("[#374 RD-03] prior bot evidence has conservative deltas; missing evidence 
   assert.equal(deltas(assessment(targets,{},{}),previous).find((d:any)=>d.id==="main-regression")?.delta,"NOT VERIFIED");
   assert.equal(deltas(assessment(targets,{main:failed},{}),previous).find((d:any)=>d.id==="main-regression")?.delta,"UNCHANGED");
   assert.deepEqual(priorAssessment([{user:{login:"other"},body:old}],"2026-12-19"),{});
+});
+
+test("[#374 RD-01] real Node JUnit counts standalone and nested cases once, including a failure and a skip", () => {
+  const dir = mkdtempSync(join(tmpdir(), "daily-junit-"));
+  try {
+    const input = join(dir, "mixed.mjs");
+    writeFileSync(input, `import { test, describe } from "node:test";
+      test("first -> second", () => {});
+      describe("suite", () => {
+        test("failure", () => { throw new Error("expected fixture failure"); });
+        test.skip("skip", () => {});
+        describe("nested", () => { test("other", () => {}); });
+      });`);
+    const run = spawnSync(process.execPath, ["--test", "--test-reporter=junit", input], {
+      env: { NODE_ENV: "test" }, encoding: "utf8", timeout: 15000,
+    });
+    assert.equal(run.status, 1);
+    assert.deepEqual(parseUnit(run.stdout), { passed: 2, failed: 1, skipped: 1 });
+    assert.equal(parseUnit(run.stdout.slice(0, run.stdout.lastIndexOf("</testsuites>"))), null);
+    const current = readFileSync("docs/RTM.md","utf8");
+    const prior = parseLegacyRtm(current);
+    assert.ok(prior);
+    const next = parseLegacyRtm(current.replace(/\*\*V[0-9.]+\*\*/i,"**v9**"));
+    assert.deepEqual(next,{ ...prior, version: "9" });
+    assert.equal(sanitizeEvidence({ ...raw, legacyRtm: next },{lane:"main",sha:main})?.green,true);
+    assert.equal(sanitizeEvidence({ ...raw, legacyRtm: null },{lane:"main",sha:main})?.green,false);
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+});
+
+test("[#374 RD-01] [#374 RD-04] separate collectors take gate outcomes and artifact IDs only from their own job", () => {
+  const jobs = parse(readFileSync(".github/workflows/daily-qa.yml","utf8")).jobs;
+  for (const [lane, source] of [["main","test"], ["review","review"]]) {
+    const producer = jobs[source], collector = jobs["collect_"+lane];
+    assert.deepEqual(collector.needs,["resolve",source]);
+    assert.equal(collector.env.QA_LANE,lane);
+    for (const key of ["gates","artifact","actual"]) {
+      assert.equal(collector.env[key==="actual" ? "QA_ACTUAL_SHA" : "QA_"+key.toUpperCase()], "${{ needs."+source+".outputs."+key+" }}");
+    }
+    assert.equal(producer.outputs.artifact,"${{ steps.raw.outputs.artifact-id }}");
+    for (const gate of Object.keys(goodGates)) {
+      assert.ok(producer.outputs.gates.includes("steps."+(gate==="rtmReport"?"rtm_report":gate)+".outcome"));
+    }
+    assert.equal(producer.env,undefined);
+    assert.deepEqual(producer.permissions,{contents:"read"});
+    const steps = producer.steps;
+    const end = steps.findIndex((step:any)=>step.id==="rtm_report");
+    assert.ok(end>0);
+    assert.deepEqual(steps.slice(end+1).map((s:any)=>s.uses),["actions/upload-artifact@v4"]);
+    assert.equal(steps.at(-1).run,undefined);
+    assert.ok(steps.every((s:any)=>!s.run?.includes("daily-qa.mjs")));
+    assert.equal(collector.steps[0].with.ref,"${{ github.sha }}");
+    assert.equal(collector.steps.find((s:any)=>s.id==="download").with["artifact-ids"],"${{ env.QA_ARTIFACT }}");
+    assert.equal(collector.steps.at(-1).run,"node scripts/daily-qa.mjs collect");
+    assert.deepEqual(collector.permissions,{contents:"read"});
+  }
+  assert.ok(jobs.report.steps.every((s:any)=>!s.uses?.includes("download-artifact")));
+  assert.equal(jobs.resolve.outputs.note,"${{ steps.snapshot.outputs.note }}");
+  assert.equal(jobs.report.steps.at(-1).env.QA_NOTE,"${{ needs.resolve.outputs.note }}");
+});
+
+// Exercise the actual CLI in a fresh process with no inherited credentials or network.
+function cli(cmd:string, env:Record<string,string>={}) {
+  const dir=mkdtempSync(join(tmpdir(),"qa-cli-"));
+  try {
+    const output=join(dir,"out"), mock=join(dir,"mock.mjs");
+    writeFileSync(output,"");
+    writeFileSync(mock,`globalThis.fetch = async (url,opts) => {
+      const u=new URL(url);
+      if (u.pathname.endsWith("/pulls/373")) return Response.json(${JSON.stringify(pr)});
+      if (!u.pathname.endsWith("/issues/109/comments")) throw Error("Unexpected endpoint");
+      if (opts.method==="POST") {
+        console.log("POST",JSON.parse(opts.body).body);
+        return Response.json({}, {status:process.env.REJECT_POST ? 403 : 201});
+      }
+      const page=u.searchParams.get("page");
+      console.log("GET",page);
+      if(page==="1") return Response.json(Array(100).fill({}));
+      if(page!=="2") throw Error("Unexpected page");
+      return Response.json(process.env.DUP ? [{user:{login:"github-actions[bot]"},body:"<!-- hellodrop-daily-qa:2026-12-19 -->"}] : []);
+    };`);
+    const r=spawnSync(process.execPath,["--import",mock,"scripts/daily-qa.mjs",cmd],{
+      encoding:"utf8",timeout:15000,
+      env:{NODE_ENV:"test",GITHUB_REF:"refs/heads/main",GITHUB_REPOSITORY:"mahendrarox/hellodrop",GH_TOKEN:"offline-fixture",
+        GITHUB_OUTPUT:output,GITHUB_EVENT_NAME:"workflow_dispatch",GITHUB_RUN_ID:"42",GITHUB_SHA:main,
+        QA_TARGETS:JSON.stringify([{lane:"main",sha:main}]),QA_MAIN:JSON.stringify(raw),QA_DAY:"2026-12-19",...env},
+    });
+    const outputs=Object.fromEntries(readFileSync(output,"utf8").trim().split("\n").map(line=>{
+      const sep=line.indexOf("=");return [line.slice(0,sep),line.slice(sep+1)];
+    }));
+    return { ...r, outputs };
+  } finally { rmSync(dir,{recursive:true,force:true}); }
+}
+
+test("[#374 RD-01] [#374 RD-03] resolve is opt-in and publish paginates, deduplicates and reports failures",()=>{
+  const empty=cli("resolve",{DAILY_QA_REVIEW_PR:""});
+  assert.equal(empty.status,0);
+  assert.equal(empty.outputs.review,"[]");
+  assert.equal(empty.outputs.note,"No designated open review PR");
+  assert.deepEqual(JSON.parse(cli("resolve",{DAILY_QA_REVIEW_PR:"373"}).outputs.review),[{lane:"review",sha:head,pr:373}]);
+  const missing=cli("resolve",{DAILY_QA_REVIEW_PR:"invalid"}).outputs;
+  const report=cli("publish",{QA_NOTE:missing.note});
+  assert.equal(report.status,0,report.stderr);
+  assert.match(report.stdout,/GET 1\nGET 2\nPOST /);
+  assert.match(report.stdout,/Designated PR unavailable or invalid/);
+  assert.equal(report.stdout.match(/POST /g)?.length,1);
+  assert.doesNotMatch(cli("publish",{DUP:"true"}).stdout,/POST/);
+  const blocked=cli("publish",{GITHUB_REF:"refs/heads/delivery/issue-374"});
+  assert.equal(blocked.status,1);
+  assert.doesNotMatch(blocked.stdout,/GET|POST/);
+  const failed=cli("publish",{REJECT_POST:"yes"});
+  assert.equal(failed.status,1);
+  assert.match(failed.stderr,/GitHub API HTTP 403/);
+  const absent=cli("publish",{QA_MAIN:""});
+  assert.equal(absent.status,1);
+  assert.match(absent.stdout,/POST [\s\S]*NOT GREEN/);
+});
+
+test("[#374 RD-01] [#374 RD-04] forged green results cannot override a failed runner gate",()=>{
+  const dir=mkdtempSync(join(tmpdir(),"qa-red-"));
+  try {
+    for(const folder of ["test-reports","playwright-results","docs"]) mkdirSync(join(dir,folder));
+    writeFileSync(join(dir,"test-reports/unit-junit.xml"),'<testsuites><testcase name="green"/></testsuites>');
+    writeFileSync(join(dir,"playwright-results/results.json"),JSON.stringify({stats:{expected:1,unexpected:0,flaky:0,skipped:0},suites:[]}));
+    writeFileSync(join(dir,"docs/RTM.md"),readFileSync("docs/RTM.md"));
+    writeFileSync(join(dir,"qa-evidence.json"), JSON.stringify({...raw,lane:"review",sha:head}));
+    const env={QA_TARGET:dir,QA_LANE:"review",QA_ACTUAL_SHA:head,QA_EXPECTED_SHA:head,QA_ARTIFACT:"987",
+      QA_GATES:JSON.stringify({...goodGates,unit:"failure"}),QA_DOWNLOAD:"success",QA_RESULT:"success"};
+    const audit=cli("collect",env);
+    assert.equal(audit.status,0,audit.stderr);
+    const e=JSON.parse(audit.outputs.evidence);
+    assert.equal(e.unit.passed,1);
+    assert.equal(e.gates.unit,"failure");
+    assert.equal(e.green,false);
+    const sent=cli("publish",{QA_TARGETS:JSON.stringify(resolveTargets(main,373,pr).targets),QA_REVIEW:JSON.stringify(e)});
+    assert.equal(sent.status,1);assert.match(sent.stdout,/review #373.*NOT GREEN/);
+    assert.match(sent.stdout,/candidate-reported counts/);
+    const missing=cli("collect",{...env,QA_GATES:JSON.stringify(goodGates),QA_DOWNLOAD:"failure"});
+    assert.equal(JSON.parse(missing.outputs.evidence).green,false);
+  } finally {rmSync(dir,{recursive:true,force:true});}
 });

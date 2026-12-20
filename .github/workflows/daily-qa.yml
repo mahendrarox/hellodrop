@@ -24,6 +24,9 @@ jobs:
       enabled: ${{ steps.snapshot.outputs.enabled }}
       day: ${{ steps.snapshot.outputs.day }}
       targets: ${{ steps.snapshot.outputs.targets }}
+      note: ${{ steps.snapshot.outputs.note }}
+      main: ${{ steps.snapshot.outputs.main }}
+      review: ${{ steps.snapshot.outputs.review }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,38 +42,33 @@ jobs:
           DAILY_QA_REVIEW_PR: ${{ vars.DAILY_QA_REVIEW_PR }}
         run: node scripts/daily-qa.mjs resolve
 
+  # Separate jobs keep Actions-owned step results and artifact IDs scoped to
+  # one lane. Each one-element matrix uses the immutable resolver snapshot.
   test:
     needs: resolve
     if: needs.resolve.outputs.enabled == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # No write or deployment permissions, no repository secrets, no cached
-    # credentials. Candidate code never runs in the report publisher job.
     permissions:
       contents: read
     strategy:
-      fail-fast: false
       matrix:
-        target: ${{ fromJSON(needs.resolve.outputs.targets) }}
-    env:
-      CI: "true"
-      LIVE_PAYMENTS: "off"
-      HELLODROP_ALLOW_SMS: "false"
-    steps:
-      - uses: actions/checkout@v4
+        target: ${{ fromJSON(needs.resolve.outputs.main) }}
+    outputs: &results
+      actual: ${{ steps.sha.outputs.actual }}
+      artifact: ${{ steps.raw.outputs.artifact-id }}
+      gates: >-
+        {"install":"${{ steps.install.outcome }}","typecheck":"${{ steps.typecheck.outcome }}","unit":"${{ steps.unit.outcome }}","rtm":"${{ steps.rtm.outcome }}","build":"${{ steps.build.outcome }}","browser":"${{ steps.browser.outcome }}","e2e":"${{ steps.e2e.outcome }}","rtmReport":"${{ steps.rtm_report.outcome }}"}
+    steps: &regression
+      - uses: actions/setup-node@v4
         with:
-          ref: ${{ github.sha }}
-          path: trusted
-          persist-credentials: false
+          node-version: 22
       - uses: actions/checkout@v4
         with:
           ref: ${{ matrix.target.sha }}
           path: target
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - name: Verify checked-out SHA
         id: sha
         working-directory: target
@@ -117,6 +115,8 @@ jobs:
         if: steps.browser.outcome == 'success'
         continue-on-error: true
         working-directory: target
+        env:
+          CI: "true"
         run: npm run test:e2e
       - name: Regenerate RTM from this execution
         id: rtm_report
@@ -124,22 +124,88 @@ jobs:
         continue-on-error: true
         working-directory: target
         run: npm run rtm
-      - name: Collect bounded test evidence even when red
-        if: ${{ always() && !cancelled() }}
-        env:
-          QA_LANE: ${{ matrix.target.lane }}
-          QA_EXPECTED_SHA: ${{ matrix.target.sha }}
-          QA_ACTUAL_SHA: ${{ steps.sha.outputs.actual }}
-          QA_GATES: >-
-            {"install":"${{ steps.install.outcome }}","typecheck":"${{ steps.typecheck.outcome }}","unit":"${{ steps.unit.outcome }}","rtm":"${{ steps.rtm.outcome }}","build":"${{ steps.build.outcome }}","browser":"${{ steps.browser.outcome }}","e2e":"${{ steps.e2e.outcome }}","rtmReport":"${{ steps.rtm_report.outcome }}"}
-        run: node trusted/scripts/daily-qa.mjs collect
       - uses: actions/upload-artifact@v4
+        id: raw
         if: ${{ always() && !cancelled() }}
         with:
-          name: daily-qa-${{ matrix.target.lane }}
-          path: qa-evidence.json
+          name: daily-qa-${{ matrix.target.lane }}-${{ github.run_attempt }}
+          path: |
+            target/test-reports/unit-junit.xml
+            target/playwright-results/results.json
+            target/docs/RTM.md
           if-no-files-found: error
           retention-days: 7
+
+  review:
+    needs: resolve
+    if: needs.resolve.outputs.enabled == 'true' && needs.resolve.outputs.review != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        target: ${{ fromJSON(needs.resolve.outputs.review) }}
+    outputs: *results
+    steps: *regression
+
+  # Fresh runner per lane. Never select by artifact name or execute test files.
+  collect_main:
+    needs: [resolve, test]
+    if: ${{ always() && !cancelled() && needs.resolve.outputs.enabled == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      evidence: ${{ steps.collect.outputs.evidence }}
+    env:
+      QA_LANE: main
+      QA_EXPECTED_SHA: ${{ github.sha }}
+      QA_ACTUAL_SHA: ${{ needs.test.outputs.actual }}
+      QA_GATES: ${{ needs.test.outputs.gates }}
+      QA_ARTIFACT: ${{ needs.test.outputs.artifact }}
+      QA_RESULT: ${{ needs.test.result }}
+    steps: &collect
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        id: download
+        if: env.QA_ARTIFACT != '' && env.QA_RESULT == 'success'
+        continue-on-error: true
+        with:
+          artifact-ids: ${{ env.QA_ARTIFACT }}
+          path: ${{ runner.temp }}/evidence
+          merge-multiple: true
+      - name: Collect bounded evidence from this lane only
+        id: collect
+        env:
+          QA_DOWNLOAD: ${{ steps.download.outcome }}
+          QA_TARGET: ${{ runner.temp }}/evidence
+        run: node scripts/daily-qa.mjs collect
+
+  collect_review:
+    needs: [resolve, review]
+    if: ${{ always() && !cancelled() && needs.resolve.outputs.enabled == 'true' && needs.resolve.outputs.review != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      evidence: ${{ steps.collect.outputs.evidence }}
+    env:
+      QA_LANE: review
+      QA_EXPECTED_SHA: ${{ fromJSON(needs.resolve.outputs.targets)[1].sha }}
+      QA_ACTUAL_SHA: ${{ needs.review.outputs.actual }}
+      QA_GATES: ${{ needs.review.outputs.gates }}
+      QA_ARTIFACT: ${{ needs.review.outputs.artifact }}
+      QA_RESULT: ${{ needs.review.result }}
+    steps: *collect
 
   hosted:
     needs: resolve
@@ -148,6 +214,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+    outputs:
+      probes: ${{ steps.observe.outputs.probes }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -157,16 +225,11 @@ jobs:
         with:
           node-version: 22
       - name: Observe hosted versions and legacy page (GET only)
+        id: observe
         run: node scripts/daily-qa.mjs probe
-      - uses: actions/upload-artifact@v4
-        with:
-          name: daily-qa-hosted
-          path: qa-probes.json
-          if-no-files-found: error
-          retention-days: 7
 
   report:
-    needs: [resolve, test, hosted]
+    needs: [resolve, collect_main, collect_review, hosted]
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && needs.resolve.outputs.enabled == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -181,15 +244,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: actions/download-artifact@v4
-        continue-on-error: true
-        with:
-          pattern: daily-qa-*
-          path: reports
-          merge-multiple: false
       - name: Publish one SHA-bound report to standing Issue 109
         env:
           GH_TOKEN: ${{ github.token }}
           QA_DAY: ${{ needs.resolve.outputs.day }}
+          QA_NOTE: ${{ needs.resolve.outputs.note }}
+          QA_MAIN: ${{ needs.collect_main.outputs.evidence }}
+          QA_REVIEW: ${{ needs.collect_review.outputs.evidence }}
+          QA_PROBES: ${{ needs.hosted.outputs.probes }}
           QA_TARGETS: ${{ needs.resolve.outputs.targets }}
         run: node scripts/daily-qa.mjs publish

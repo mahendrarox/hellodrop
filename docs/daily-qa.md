@@ -17,8 +17,8 @@ successful GitHub-native report has been observed.
    review branch (and Vercel Git deployment is disabled there).
 3. In GitHub repository Actions variables, optionally set
    `DAILY_QA_REVIEW_PR` to the owner's chosen **same-repository open
-   delivery PR number**. Default: #373 (the current #372 iPhone integration).
-   If unavailable, closed, or invalid, the report says NOT TESTED;
+   delivery PR number**. Leave empty for main only.
+   If unset, unavailable, closed, or invalid, the report says NOT TESTED;
    never silently substitutes main. Change the variable when the next
    review candidate is selected.
 4. Dispatch **Daily QA report** on main and inspect the run, including
@@ -38,6 +38,15 @@ successful GitHub-native report has been observed.
   PR is resolved once before testing to its immutable head. Each runs its
   own install, typecheck, unit tests, RTM structural check, build/startup
   refusal checks, Chromium setup, full local E2E, and regenerated RTM.
+- Main and review run on separate runners. Each exports the checked-out SHA,
+  Actions step outcomes and its own upload ID. A fresh collector for each
+  lane checks out the pinned main revision and reads only that ID. Missing
+  evidence cannot turn a failed step green. The publisher receives bounded
+  JSON job outputs and never downloads candidate code or artifacts.
+- Counts for the review lane are candidate-reported. A candidate can change
+  its own tests and reports. Gate outcomes come from Actions, not those files.
+  No review PR is chosen automatically. The report preserves the resolver's
+  reason when a candidate is unavailable or excluded.
 - No repo secrets are passed to test code; checkout credentials are not
   persisted. Candidate test artifacts are bounded, structured data only.
   No candidate checkout or arbitrary candidate artifact text executes in

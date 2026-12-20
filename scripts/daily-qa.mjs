@@ -1,6 +1,6 @@
 // Trusted daily QA driver. Candidate code is tested in a separate, read-only
 // job; its artifacts are data, never executable input or free-form comments.
-import { readFileSync, writeFileSync, appendFileSync } from "node:fs";
+import { readFileSync, statSync, appendFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -13,9 +13,16 @@ const LANES = ["main", "review"];
 const HOSTS = { staging: "https://staging.hellodrop.ai", production: "https://www.hellodrop.ai" };
 const safeCount = n => Number.isSafeInteger(n) && n >= 0 && n <= 100000 ? n : null;
 const sha = x => typeof x === "string" && SHA.test(x) ? x : null;
-const readJson = path => { try { return JSON.parse(readFileSync(path, "utf8")); } catch { return null; } };
-const readText = path => { try { return readFileSync(path, "utf8"); } catch { return ""; } };
-const writeJson = (path, obj) => writeFileSync(path, JSON.stringify(obj, null, 2) + "\n");
+// Treat all downloaded files as untrusted data. Never evaluate or import them.
+function readText(path) {
+  try {
+    const f = statSync(path);
+    if (!f.isFile() || f.size > 32 * 1024 * 1024) return "";
+    return readFileSync(path, "utf8");
+  } catch { return ""; }
+}
+const decode = text => { try { return JSON.parse(text); } catch { return null; } };
+const readJson = path => decode(readText(path));
 const output = (k, v) => appendFileSync(process.env.GITHUB_OUTPUT, `${k}=${v}\n`);
 const asGate = value => OUTCOMES.has(value) ? value : "unknown";
 
@@ -42,6 +49,33 @@ export function resolveTargets(main, number, pr) {
   return { targets, note };
 }
 export function parseUnit(xml) {
+  xml = xml.replace(/<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>/g, "");
+  // Node emits both top-level cases and suites. Count each leaf once,
+  // including cases in nested suites, without adding their parent totals.
+  const root = xml.match(/^\s*(?:<\?xml[^>]*>\s*)?<(testsuites?)\b/)?.[1];
+  if (!root || !xml.trimEnd().endsWith(`</${root}>`)) return null;
+  if (/<testcase\b/.test(xml)) {
+    let active = false, status = "passed", total = 0;
+    const counts = { passed: 0, failed: 0, skipped: 0 };
+    for (const [tag, closing, name] of xml.matchAll(/<(\/?)(testcase|failure|error|skipped)\b(?:[^"'>]|"[^"]*"|'[^']*')*>/g)) {
+      if (name === "testcase") {
+        if (Boolean(closing) !== active) return null;
+        if (!closing) {
+          status = "passed";
+          active = true;
+          if (!tag.endsWith("/>")) continue;
+        }
+        if (++total > 100000) return null;
+        counts[status]++;
+        active = false;
+      } else if (!closing) {
+        if (!active || status !== "passed") return null;
+        status = name === "skipped" ? "skipped" : "failed";
+      }
+    }
+    return !active && total > 0 ? counts : null;
+  }
+  // Retain support for the aggregate-only report format.
   const suites = [...xml.matchAll(/<testsuite\b([^>]*)>/g)];
   if (!suites.length) return null;
   let tests = 0, failed = 0, skipped = 0;
@@ -74,7 +108,7 @@ export function parseE2e(report) {
 export function parseLegacyRtm(text) {
   const total = text.match(/Cases defined in spec\s*\|\s*\*\*(\d+)\*\*/);
   const verified = text.match(/Acceptance-verified[^\n]*?\|\s*\*\*(\d+)\*\*/);
-  const version = text.match(/\*\*V(\d+\.\d+)\*\*/);
+  const version = text.match(/\*\*V(\d{1,3}(?:\.\d{1,3})?)\*\*/i);
   if (!total || !verified || !version) return null;
   const t=safeCount(Number(total[1])), v=safeCount(Number(verified[1]));
   return t!==null && v!==null && v<=t ? { version: version[1], total: t, verified: v } : null;
@@ -98,7 +132,7 @@ export function sanitizeEvidence(raw, target) {
   const e2e = counts(raw.e2e, ["passed","failed","flaky","skipped"]);
   if (e2e) e2e.files = Array.isArray(raw.e2e.files) ? [...new Set(raw.e2e.files.filter(f=>typeof f==="string" && /^uc\d{3,4}[a-z0-9-]*\.spec\.ts$/i.test(f)))].sort().slice(0,40) : [];
   const rtm = counts(raw.legacyRtm, ["total","verified"]);
-  const legacyRtm = rtm && rtm.verified <= rtm.total && /^\d{1,3}\.\d{1,3}$/.test(raw.legacyRtm.version) && gates.rtmReport === "success" ? { ...rtm, version: raw.legacyRtm.version } : null;
+  const legacyRtm = rtm && rtm.verified <= rtm.total && /^\d{1,3}(?:\.\d{1,3})?$/.test(raw.legacyRtm.version) && gates.rtmReport === "success" ? { ...rtm, version: raw.legacyRtm.version } : null;
   const green = GATES.every(k=>gates[k]==="success") && !!unit && unit.passed>0 && unit.failed===0 && !!e2e && e2e.passed>0 && e2e.failed===0 && e2e.flaky===0 && !!legacyRtm;
   return { lane: target.lane, sha: target.sha, gates, unit, e2e, legacyRtm, green };
 }
@@ -185,9 +219,9 @@ export function formatReport({day, targets, note, evidence, probes, runId, previ
     const e=sanitizeEvidence(evidence[t.lane],t);
     if(!e){ rows.push(`- ${t.lane}: missing or mismatched SHA-bound evidence.`); continue; }
     const u=e.unit, p=e.e2e, r=e.legacyRtm;
-    rows.push(`- ${t.lane}: unit ${u?`${u.passed} passed / ${u.failed} failed / ${u.skipped} skipped`:"unknown"}; E2E ${p?`${p.passed} passed / ${p.failed} failed / ${p.flaky} flaky / ${p.skipped} skipped`:"unknown"}.`);
+    rows.push(`- ${t.lane}${t.lane==="review"?" (candidate-reported counts)":""}: unit ${u?`${u.passed} passed / ${u.failed} failed / ${u.skipped} skipped`:"unknown"}; E2E ${p?`${p.passed} passed / ${p.failed} failed / ${p.flaky} flaky / ${p.skipped} skipped`:"unknown"}.`);
     if(p?.files.length) rows.push(`  - Failed/flaky spec files: ${p.files.map(f=>"\`"+f+"\`").join(", ")}.`);
-    rows.push(`  - Legacy RTM ${r?`V${r.version} ${r.verified}/${r.total} verified`:"no usable report"}; **not v9 coverage**. V9 remap remains a separate gate.`);
+    rows.push(`  - ${r && Number.parseInt(r.version,10) >= 9 ? "RTM" : "Legacy RTM"} ${r?`V${r.version} ${r.verified}/${r.total} verified`:"no usable report"}; **not v9 coverage**. V9 remap remains a separate gate.`);
   }
   rows.push("", "### Read-only hosted observations", "| Environment | Served SHA | Relationship | Legacy Drop GET | HTML hint |", "|---|---|---|---|---|");
   for(const lane of Object.keys(HOSTS)){
@@ -219,16 +253,24 @@ async function run() {
     const event=readJson(process.env.GITHUB_EVENT_PATH||"");
     const enabled=process.env.GITHUB_REF==="refs/heads/main" && eligibleSchedule(process.env.GITHUB_EVENT_NAME,event?.schedule);
     output("enabled",String(enabled));if(!enabled)return;
-    const prNumber=process.env.DAILY_QA_REVIEW_PR||"373";let pr=null;
+    const prNumber=(process.env.DAILY_QA_REVIEW_PR || "").trim();let pr=null;
     if(/^[1-9]\d{0,8}$/.test(prNumber)) {try{pr=await api(`repos/${REPO}/pulls/${prNumber}`);}catch{/* explicit unavailable */}}
     const {targets,note}=resolveTargets(process.env.GITHUB_SHA,prNumber,pr);
     output("targets",JSON.stringify(targets));output("note",note);
+    for (const lane of LANES) output(lane, JSON.stringify(targets.filter(t => t.lane === lane)));
   } else if(cmd==="collect"){
-    const statuses=JSON.parse(process.env.QA_GATES||"{}");
-    writeJson("qa-evidence.json",collectEvidence(process.env.QA_LANE,process.env.QA_EXPECTED_SHA,process.env.QA_ACTUAL_SHA,statuses,process.env.QA_TARGET||"target"));
+    // Runner-owned outcomes arrive through needs, never via the candidate archive.
+    const env = process.env;
+    const gates = decode(env.QA_GATES) ?? {};
+    const complete = env.QA_RESULT === "success" && env.QA_DOWNLOAD === "success" && /^\d+$/.test(env.QA_ARTIFACT || "");
+    const evidence = complete
+      ? collectEvidence(env.QA_LANE, env.QA_EXPECTED_SHA, env.QA_ACTUAL_SHA, gates, env.QA_TARGET)
+      : { lane: env.QA_LANE, sha: env.QA_EXPECTED_SHA, gates };
+    const bounded = sanitizeEvidence(evidence, { lane: env.QA_LANE, sha: env.QA_EXPECTED_SHA });
+    output("evidence", JSON.stringify(bounded));
   } else if(cmd==="probe"){
     const results=await Promise.all(Object.keys(HOSTS).map(lane=>observeDeployment(lane)));
-    writeJson("qa-probes.json",Object.fromEntries(results.map(p=>[p.lane,p])));
+    output("probes",JSON.stringify(Object.fromEntries(results.map(p=>[p.lane,sanitizeProbe(p,p.lane)]))));
   } else if(cmd==="publish"){
     if(process.env.GITHUB_REF!=="refs/heads/main")throw new Error("Publisher only runs on main");
     const targets=JSON.parse(process.env.QA_TARGETS||"[]");
@@ -236,9 +278,9 @@ async function run() {
     const day=process.env.QA_DAY; if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!/^\d+$/.test(process.env.GITHUB_RUN_ID))throw new Error("Invalid run identity");
     const comments=[]; for(let page=1;;page++){const batch=await api(`repos/${REPO}/issues/${ISSUE}/comments?per_page=100&page=${page}`);if(!Array.isArray(batch))throw new Error("Missing issue comment list");comments.push(...batch);if(batch.length<100)break;}
     if(priorDailyReport(comments,day)){console.log("Daily report already exists; no duplicate.");return;}
-    const evidence=Object.fromEntries(targets.map(t=>[t.lane,readJson(`reports/daily-qa-${t.lane}/qa-evidence.json`)]));
-    const probes=readJson("reports/daily-qa-hosted/qa-probes.json")||{};
-    const note=targets.length===2?"Review candidate resolved to immutable SHA.":"Review candidate not selected or unavailable.";
+    const evidence={main:decode(process.env.QA_MAIN),review:decode(process.env.QA_REVIEW)};
+    const probes=decode(process.env.QA_PROBES)||{};
+    const note=process.env.QA_NOTE || "Review candidate not selected or unavailable.";
     const body=formatReport({day,targets,note,evidence,probes,runId:process.env.GITHUB_RUN_ID,previous:priorAssessment(comments,day)});
     await api(`repos/${REPO}/issues/${ISSUE}/comments`,{method:"POST",body:JSON.stringify({body})});
     console.log("Report delivered to Issue #109.");
