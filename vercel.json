@@ -4,6 +4,8 @@
   "git": {
     "deploymentEnabled": {
       "main": true,
+      "validation/issue-369-clock": false,
+      "delivery/issue-369": false,
       "delivery/issue-352": false,
       "delivery/issue-353": false,
       "delivery/issue-354": false
