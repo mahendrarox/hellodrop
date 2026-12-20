@@ -47,6 +47,40 @@ jobs:
       - name: Fail on known vulnerabilities
         run: npm audit --audit-level=high
 
+  fast-feedback:
+    name: Fast feedback · affected mobile Playwright
+    # Independent early signal. The existing gate, e2e and delivery-trace
+    # jobs below are untouched; this report can never replace their results.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      - name: Run affected mobile E2E
+        run: node scripts/fast-e2e.mjs
+        env:
+          CI: "true"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: playwright-fast-feedback
+          path: |
+            playwright-report/
+            playwright-results/
+          retention-days: 7
+          if-no-files-found: warn
+
   e2e:
     name: Playwright E2E (mobile-first)
     runs-on: ubuntu-latest
