@@ -29,6 +29,7 @@ function prTerms(body) {
 
 // Never log raw CLI output, model text, credentials or untrusted exception messages.
 class ReviewFailure extends Error {}
+function requireReview(ok,code) { if (!ok) throw new ReviewFailure(code); }
 const failureCode = (err,fallback) => err instanceof ReviewFailure ? err.message : fallback;
 function parseReview(text) {
   try { return JSON.parse(text); }
@@ -58,7 +59,7 @@ async function api(path, body) {
       Accept: "application/vnd.github+json", "Content-Type":"application/json"},
     body: body ? JSON.stringify(body) : undefined
   });
-  assert(r.ok, "GitHub request refused (" + r.status + ")");
+  requireReview(r.ok,"API_REFUSED");
   return r.json();
 }
 
@@ -66,59 +67,60 @@ async function list(get, path) {
   const result = [];
   for (let page = 1; page <= 30; page++) {
     const rows = await get(path + "?per_page=100&page=" + page);
-    assert(Array.isArray(rows), "Invalid GitHub list");
+    requireReview(Array.isArray(rows),"API_INVALID_LIST");
     result.push(...rows);
     if (rows.length < 100) return result;
   }
-  throw Error("Enumeration incomplete");
+  throw new ReviewFailure("API_INCOMPLETE");
 }
 
-export async function identify(get, n, expected) {
-  assert(valid(n), "Bad PR number");
+export async function identify(get, n, expected, onSkip = () => {}) {
+  function skip(code) { onSkip(code); return null; }
+  requireReview(valid(n), "PR_INVALID");
   const p = await get("/pulls/" + n);
   if (p.number !== n || p.state !== "open" || p.merged ||
       p.head.repo?.full_name !== repo || p.base.repo?.full_name !== repo ||
       !["mahendrarox","github-actions[bot]"].includes(p.user.login) ||
-      !/^delivery\/issue-[1-9]\d*$/.test(p.head.ref)) return null;
+      !/^delivery\/issue-[1-9]\d*$/.test(p.head.ref)) return skip("INELIGIBLE");
+  if (expected && p.head.sha !== expected) return skip("SUPERSEDED");
   const id = primaryIssue(p);
-  assert(id && p.head.ref === "delivery/issue-" + id &&
-    p.body?.split(/\r?\n/).includes("Delivery issue: #" + id), "Ambiguous issue linkage");
-  if (expected && p.head.sha !== expected) return null;
-  assert(sha(p.head.sha) && sha(p.base.sha) && p.base.ref, "Missing commit or target");
+  requireReview(id && p.head.ref === "delivery/issue-" + id &&
+    p.body?.split(/\r?\n/).includes("Delivery issue: #" + id), "LINKAGE_AMBIGUOUS");
+  requireReview(sha(p.head.sha) && sha(p.base.sha) && p.base.ref, "REVISION_MISSING");
   const issue = await get("/issues/" + id);
   const comments = await list(get, "/issues/" + id + "/comments");
-  if (ownerRoute(comments,id,repo)?.builder !== "codex") return null;
-  assert(issue.number === id && issue.state === "open" && !issue.pull_request &&
+  if (ownerRoute(comments,id,repo)?.builder !== "codex") return skip("INELIGIBLE");
+  requireReview(issue.number === id && issue.state === "open" && !issue.pull_request &&
     !(issue.labels ?? []).some(l => l.name === "approved-task") &&
-    !/^Delivery builder: (?!codex\r?$)/m.test(p.body), "Conflicting assignment");
+    !/^Delivery builder: (?!codex\r?$)/m.test(p.body), "ASSIGNMENT_CONFLICT");
   const ids = criteria(issue);
-  assert(ids.length, "Missing RD criteria");
+  requireReview(ids.length, "CRITERIA_MISSING");
   const identity = {n, id, head:p.head.sha, base:p.base.sha, baseRef:p.base.ref, ids,
     context:hash([issue.title,issue.body,prTerms(p.body)])};
   const marker = "<!-- hellodrop-independent-claude:v1 " + reviewKey(identity) + " -->";
   const reviews = await list(get, "/pulls/" + n + "/reviews");
   if (reviews.some(r => r.user?.login === "github-actions[bot]" && r.commit_id === p.head.sha &&
-      r.state === "COMMENTED" && r.body?.startsWith(marker))) return null;
+      r.state === "COMMENTED" && r.body?.startsWith(marker))) return skip("ALREADY_REVIEWED");
   return {p,issue,identity,marker};
 }
 
 export function verifyFiles(p, files) {
-  assert(files.length > 0 && files.length === p.changed_files &&
-    new Set(files.map(f=>f.filename)).size === files.length, "Incomplete file list");
+  requireReview(files.length > 0 && files.length === p.changed_files &&
+    new Set(files.map(f=>f.filename)).size === files.length, "DIFF_INCOMPLETE");
   for (const f of files) {
     const lines = f.patch?.split("\n") ?? [];
     const changes = f.additions + f.deletions;
-    assert((changes > 0 || f.status === "renamed") &&
+    requireReview((changes > 0 || f.status === "renamed") &&
       lines.filter(l=>l.startsWith("+")).length === f.additions &&
       lines.filter(l=>l.startsWith("-")).length === f.deletions,
-      "Missing, binary or truncated patch. Manual review required");
+      "DIFF_INCOMPLETE");
   }
   for (const key of ["additions","deletions"])
-    assert(files.reduce((a,f)=>a+f[key],0) === p[key],"Incomplete diff");
+    requireReview(files.reduce((a,f)=>a+f[key],0) === p[key],"DIFF_INCOMPLETE");
 }
 
-export async function collect(get, n, expected) {
-  const selected = await identify(get,n,expected);
+export async function collect(get, n, expected, onSkip = () => {}) {
+  const selected = await identify(get,n,expected,onSkip);
   if (!selected) return null;
   const {p,issue,identity,marker} = selected;
   const files = await list(get, "/pulls/" + n + "/files");
@@ -131,11 +133,11 @@ export async function collect(get, n, expected) {
   const jobs = ci ? (await get("/actions/runs/" + ci.id + "/jobs?per_page=100")).jobs
     .map(({name,status,conclusion})=>({name,status,conclusion})) : [];
   const current = await get("/pulls/" + n);
-  assert(current.head.sha === identity.head && current.base.ref === identity.baseRef, "Revision changed");
+  requireReview(current.head.sha === identity.head && current.base.ref === identity.baseRef, "REVISION_CHANGED");
   const packet = {identity, issue: {title:issue.title,body:issue.body}, title:p.title, body:p.body,
     ci:{id:ci?.id,jobs}, files:files.map(({filename,previous_filename,status,patch}) =>
       ({filename,previous_filename,status,patch}))};
-  assert(Buffer.byteLength(JSON.stringify(packet)) <= 300000,"Diff exceeds review budget");
+  requireReview(Buffer.byteLength(JSON.stringify(packet)) <= 300000,"DIFF_TOO_LARGE");
   return {identity,marker,packet};
 }
 
@@ -175,15 +177,24 @@ function analyze({identity,marker,packet},temp) {
       ...modelOptions(home,process.env),input:trusted+"\nUNTRUSTED PACKET\n"+JSON.stringify(packet)
     });
     if (result.error?.code === "ETIMEDOUT") throw new ReviewFailure("CLI_TIMEOUT");
+    if (result.error?.code === "ENOBUFS") throw new ReviewFailure("REPORT_TOO_LARGE");
     if (result.error) throw new ReviewFailure("CLI_SPAWN");
     if (result.status !== 0) throw new ReviewFailure("CLI_EXIT");
     const envelope = parseReview(result.stdout);
     if (envelope?.type !== "result" || envelope.is_error || envelope.subtype !== "success" ||
         typeof envelope.result !== "string") throw new ReviewFailure("CLI_ENVELOPE");
-    const report = parseReview(envelope.result.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/g,""));
-    try { render(identity,marker,report); }
-    catch { throw new ReviewFailure("INVALID_REVIEW"); }
-    return {identity,marker,report};
+    // Five 32 KiB items plus JSON framing fit the two 112 KiB base64 fields.
+    // Bound the source AND the serialized item before it enters the batch.
+    requireReview(Buffer.byteLength(envelope.result) <= 32768,"REPORT_TOO_LARGE");
+    const raw = parseReview(envelope.result.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/g,""));
+    try { render(identity,marker,raw); }
+    catch (err) { throw new ReviewFailure(failureCode(err,"INVALID_REVIEW")); }
+    const report = {verdict:raw.verdict, summary:raw.summary,
+      criteria:Object.fromEntries(identity.ids.map(id=>[id,raw.criteria[id]])),
+      findings:raw.findings.map(({severity,location,evidence,fix})=>({severity,location,evidence,fix}))};
+    const item = {identity,marker,report};
+    requireReview(Buffer.byteLength(JSON.stringify(item)) <= 32768,"REPORT_TOO_LARGE");
+    return item;
   } finally { rmSync(home,{recursive:true,force:true}); }
 }
 
@@ -210,13 +221,13 @@ export function render(identity,marker,report) {
     "Head `"+identity.head+"` · Base `"+identity.base+"`",
     "Advisory only. CI, independent review requirements and founder approval remain separate.",
     "```text",...identity.ids.map(id=>id+"  "+checks[id]),...rows,plain(summary),"```"].join("\n");
-  assert(Buffer.byteLength(body) < 24000,"Review too large");
+  requireReview(Buffer.byteLength(body) < 24000,"REPORT_TOO_LARGE");
   return body;
 }
 
-export async function publish(get, item) {
+export async function publish(get, item, onSkip = () => {}) {
   const {identity,marker,report} = item;
-  const current = await identify(get,identity.n,identity.head);
+  const current = await identify(get,identity.n,identity.head,onSkip);
   if (!current) return false;
   if (current.marker !== marker || reviewKey(current.identity) !== reviewKey(identity) || !sha(identity.base))
     throw new ReviewFailure("CONTEXT_CHANGED");
@@ -247,12 +258,18 @@ async function run(mode) {
   if (mode === "collect") {
     const data = json(process.env.GITHUB_EVENT_PATH);
     const jobs = [];
-    for (const n of targets(process.env.GITHUB_EVENT_NAME,data)) {
+    const queue = targets(process.env.GITHUB_EVENT_NAME,data);
+    for (const n of queue) {
       try {
-        const item = await collect(api,n,data.pull_request?.head?.sha);
+        const item = await collect(api,n,data.pull_request?.head?.sha,code=>{
+          if (queue.length > 1 && code === "INELIGIBLE") throw new ReviewFailure(code);
+          console.log("PR #%d skipped: %s",n,code);
+        });
         if (item) jobs.push(item);
-        else console.log("PR #%d ineligible, superseded or reviewed",n);
-      } catch { jobs.push({failed:n}); console.error("PR #%d collection refused",n); }
+      } catch (err) {
+        jobs.push({failed:n});
+        console.error("PR #%d collection failed: %s",n,failureCode(err,"COLLECTION_FAILED"));
+      }
     }
     writeFileSync(file,JSON.stringify(jobs),{mode:0o600});
     output("pending",String(jobs.some(j=>j.packet)));
@@ -275,8 +292,11 @@ async function run(mode) {
     for (const item of reports) {
       try {
         if (item.failed) throw new ReviewFailure("PRIOR_STAGE_FAILED");
-        const sent = await publish(api,item);
-        console.log("PR #%d %s",item.identity.n,sent?"review posted":"stale or duplicate, skipped");
+        const sent = await publish(api,item,code=>{
+          if (code === "INELIGIBLE") throw new ReviewFailure(code);
+          console.log("PR #%d publication skipped: %s",item.identity.n,code);
+        });
+        if (sent) console.log("PR #%d review posted",item.identity.n);
       } catch (err) {
         console.error("PR #%d publication failed: %s",item.failed || item.identity.n,failureCode(err,"PUBLISH_FAILED"));
         process.exitCode = 1;
@@ -285,4 +305,8 @@ async function run(mode) {
   } else throw Error("Unknown stage");
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  run(process.argv[2]).catch(()=>{console.error("Independent review refused. Check inputs and credentials."); process.exitCode=1;});
+  run(process.argv[2]).catch(err=>{
+    const stage = ["collect","analyze","publish"].includes(process.argv[2]) ? process.argv[2] : "runner";
+    console.error("Independent review failed: %s",failureCode(err,stage.toUpperCase()+"_FAILED"));
+    process.exitCode=1;
+  });

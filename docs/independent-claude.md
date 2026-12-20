@@ -42,7 +42,24 @@ verify paid overage is disabled on the Claude account and that runner time
 is included before authorizing activation. The workflow cannot check those
 account settings. A malformed response, incomplete patch or oversized packet
 fails the run without a fabricated verdict. Inspect the failed stage before replay.
-Read the first failure code for the affected PR. TOKEN_MISSING stops before
+Read the first code for the affected PR.
+
+- SUPERSEDED and ALREADY_REVIEWED are deliberate skips. INELIGIBLE skips
+  an unrelated incoming PR, but fails a queued target or a review that
+  loses eligibility before publication. Check the open PR and owner claim.
+- LINKAGE_AMBIGUOUS, ASSIGNMENT_CONFLICT and CRITERIA_MISSING identify
+  problems with the issue reference, builder assignment or acceptance criteria.
+- API_REFUSED, API_INVALID_LIST and API_INCOMPLETE indicate GitHub access or
+  enumeration problems. DIFF_INCOMPLETE includes missing or binary patches.
+  DIFF_TOO_LARGE exceeds the input limit. REVISION_MISSING and REVISION_CHANGED
+  require checking the branch and commit. COLLECTION_FAILED covers unexpected
+  collection errors.
+- REPORT_TOO_LARGE rejects only that PR. Both the raw model answer and the
+  normalized item must fit 32 KiB each. The rendered comment stays below
+  24,000 bytes. Only documented fields reach the publisher. Other reviews
+  continue in order, and the final job fails for any failed item.
+
+TOKEN_MISSING stops before
 invocation. CLI_SPAWN, CLI_EXIT and CLI_TIMEOUT identify process failures.
 CLI_ENVELOPE means Claude reported an error or an unexpected response shape.
 INVALID_JSON and INVALID_REVIEW distinguish parsing from verdict validation.

@@ -239,3 +239,123 @@ test("[#369 RD-02] [#369 RD-04] staged runner isolates Claude, handles auth fail
   assert.deepEqual(run("","TOKEN_MISSING"),jobs.map(j=>({failed:j.identity.n})));
   assert.deepEqual(run("invalid-json","INVALID_JSON"),jobs.map(j=>({failed:j.identity.n})));
 });
+
+// Use the real three entry points. Neither the network nor Claude is available
+// to these tests. The publisher can write only to the local posts file.
+function offlineRunner(dir:string) {
+  const init=join(dir,"mock-api.mjs");
+  writeFileSync(init, `
+    import fs from "node:fs";
+    const root=process.env.RUNNER_TEMP;
+    const fixtures=JSON.parse(fs.readFileSync(root+"/fixtures.json"));
+    const seen=new Set();
+    globalThis.fetch=async (url,options)=>{
+      const path=new URL(url).pathname.split("/hellodrop/")[1];
+      const [,id,part]=path.split("/");
+      if(path==="actions/runs") return Response.json({workflow_runs:[]});
+      const f=fixtures[id];
+      if(!f || f.refused) return new Response("never-log-this",{status:403});
+      if(options.method==="POST"){
+        const post=JSON.parse(options.body);
+        if(part!=="reviews" || post.event!=="COMMENT" || post.commit_id!==f.pr.head.sha) throw Error("bad post");
+        fs.appendFileSync(root+"/posts",id+"\\n");
+        return Response.json({state:"COMMENTED",commit_id:post.commit_id});
+      }
+      if(part) return Response.json(f[part]);
+      if(path.startsWith("issues/")) return Response.json(f.issue);
+      if(seen.has(id) && f.changed) f.pr.head.sha="e".repeat(40);
+      seen.add(id);
+      return Response.json(f.pr);
+    };
+  `);
+  const fixtures:Record<number,ReturnType<typeof fixture> & {refused?:boolean,changed?:boolean}>={};
+  for(const n of [356,357,358,373,375]){
+    const f=fixture();
+    const id=n>=373 ? n-1 : n-4;
+    f.pr.number=n;
+    f.pr.title="Review (#"+id+")";
+    f.pr.body=f.pr.body.replaceAll("352",String(id))+"\nnever-log-this";
+    f.pr.head.ref="delivery/issue-"+id;
+    f.issue.number=id;
+    f.comments[0]={user:who,body:claim.body.replace("352",String(id))};
+    fixtures[n]=fixtures[id]=f;
+  }
+  function run(mode:string,env:Record<string,string>={},event:object={}) {
+    writeFileSync(join(dir,"fixtures.json"),JSON.stringify(fixtures));
+    writeFileSync(join(dir,"event"),JSON.stringify(event));
+    writeFileSync(join(dir,"outputs"),"");
+    const child=spawnSync(process.execPath,["--import",init,"scripts/independent-claude.mjs",mode],{
+      encoding:"utf8",env:{GITHUB_REPOSITORY:repo.full_name,GITHUB_EVENT_NAME:"push",
+        GITHUB_EVENT_PATH:join(dir,"event"),RUNNER_TEMP:dir,GITHUB_OUTPUT:join(dir,"outputs"),
+        GH_TOKEN:"secret-test-value",CLAUDE_CODE_OAUTH_TOKEN:"fake-credential",...env}});
+    const logs=child.stderr+child.stdout;
+    const output=readFileSync(join(dir,"outputs"),"utf8");
+    assert.doesNotMatch(logs+output,/never-log-this|fake-credential|secret-test-value/);
+    return {logs,output,status:child.status};
+  }
+  return {fixtures,run};
+}
+
+test("[#369 RD-01] [#369 RD-04] failures and skips have distinct safe codes and ineligible backfill fails",async t=>{
+  const dir=mkdtempSync(join(tmpdir(),"collector-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const {fixtures:f,run}=offlineRunner(dir);
+  f[356].pr.body="Delivery issue: #999";
+  f[357].issue.labels.push({name:"approved-task"});
+  f[358].files[0].patch="";
+  f[373].issue.body+="x".repeat(300001);
+  f[375].changed=true;
+  const bad=run("collect");
+  assert.equal(bad.status,0);
+  for(const code of ["LINKAGE_AMBIGUOUS","ASSIGNMENT_CONFLICT","DIFF_INCOMPLETE","DIFF_TOO_LARGE","REVISION_CHANGED"])
+    assert.ok(bad.logs.includes(code),bad.logs);
+  const next=offlineRunner(dir);
+  next.fixtures[358].refused=true;
+  next.fixtures[357].comments.length=0;
+  const eligible=next.fixtures[356];
+  const marker=(await identify(eligible.get,356,head))?.marker;
+  eligible.reviews.push({user:{login:"github-actions[bot]"},state:"COMMENTED",commit_id:head,body:marker});
+  const skipped=next.run("collect");
+  for(const code of ["API_REFUSED","INELIGIBLE","ALREADY_REVIEWED"])
+    assert.ok(skipped.logs.includes(code),skipped.logs);
+  const items=JSON.parse(readFileSync(join(dir,"independent-review.json"),"utf8"));
+  assert.deepEqual(items.map((i:{failed?:number,identity?:{n:number}})=>i.failed??i.identity?.n),[357,358,373,375]);
+  assert.deepEqual(items[0],{failed:357});
+  const stale=next.run("collect",{GITHUB_EVENT_NAME:"pull_request_target"},
+    {number:373,pull_request:{head:{sha:"b".repeat(40)}}});
+  assert.match(stale.logs,/SUPERSEDED/);
+});
+
+test("[#369 RD-02] [#369 RD-03] [#369 RD-04] padded response fails one PR and publishes siblings in order",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"oversize-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const {fixtures,run}=offlineRunner(dir);
+  const bin=join(dir,"reviewer/node_modules/.bin");
+  mkdirSync(bin,{recursive:true});
+  writeFileSync(join(bin,"claude"),`#!${process.execPath}
+    const input=require("node:fs").readFileSync(0,"utf8");
+    const n=JSON.parse(input.split("UNTRUSTED PACKET\\n").at(-1)).identity.n;
+    const model=${JSON.stringify(report)};
+    model.extra=n===357?"x".repeat(300000):"never-log-this";
+    model.findings[0].extra="never-log-this";
+    console.log(JSON.stringify({type:"result",subtype:"success",is_error:false,result:JSON.stringify(model)}));
+  `,{mode:0o700});
+  assert.equal(run("collect").status,0);
+  const result=run("analyze");
+  assert.equal(result.status,0,result.logs);
+  assert.match(result.logs,/357.*REPORT_TOO_LARGE/);
+  const encoded=result.output.trim().slice("reports=".length);
+  const raw=Buffer.from(encoded,"base64").toString();
+  assert.doesNotMatch(raw,/extra|never-log-this/);
+  assert.deepEqual(JSON.parse(raw)[1],{failed:357});
+  const pub=run("publish",{REPORTS:encoded});
+  assert.equal(pub.status,1);
+  assert.match(pub.logs,/357.*PRIOR_STAGE_FAILED/);
+  assert.equal(readFileSync(join(dir,"posts"),"utf8"),"356\n358\n373\n375\n");
+  fixtures[356].comments.length=0;
+  const first=JSON.parse(raw)[0];
+  const replay=run("publish",{REPORTS:Buffer.from(JSON.stringify([first])).toString("base64")});
+  assert.equal(replay.status,1);
+  assert.match(replay.logs,/356.*INELIGIBLE/);
+  assert.equal(readFileSync(join(dir,"posts"),"utf8"),"356\n358\n373\n375\n");
+});
