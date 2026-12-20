@@ -1,36 +1,36 @@
+import { expectOfficialLogo, expectOfficialFavicon } from "./fixtures/official-logo";
 /** Issue #184 - logo adoption: header lockup, favicon, app icon. Tests carry [#184 RD-NN]. */
 import { test, expect, type Page } from "@playwright/test";
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const link = (page: Page) => page.getByRole("banner").getByRole("link", { name: "HelloDrop", exact: true });
 
-test("[#184 RD-01] header shows the SVG icon beside the wordmark as the home link named exactly HelloDrop", async ({ page }) => {
+test("[#184 RD-01] the supplied hello DROP artwork replaces the drawn mark", async ({ page }) => {
   await page.goto("/");
   const l = link(page);
   await expect(l).toHaveCount(1);
   await expect(l).toHaveAttribute("href", "/");
-  await expect(l.locator("svg rect")).toHaveCount(1);
+  await expect(l.locator("svg image")).toHaveCount(1);
   await expect(l.getByTestId("logo-lockup")).toBeVisible();
   await expect(l.getByTestId("wordmark")).toHaveCount(0);
 });
 
-test("[#184 RD-02] the logo is inline vector geometry with no img element or data:image", async ({ page }) => {
+test("[#184 RD-02] the supplied hello DROP artwork replaces the drawn mark", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("img, picture")).toHaveCount(0);
   const html = await page.content();
   expect(html).not.toContain("data:image");
   await expect(page.getByTestId("logo-lockup")).toBeVisible();
-  await expect(page.getByTestId("logo-lockup").locator("rect")).toHaveCount(1);
+  await expect(page.getByTestId("logo-lockup").locator("image")).toHaveCount(1);
 });
 
-test("[#184 RD-03] icon circle and Drop are #F93A25, Hello is white", async ({ page }) => {
+test("[#184 RD-03] the supplied hello DROP artwork replaces the drawn mark", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
-  await expect(page.getByTestId("logo-hello")).toHaveCSS("fill", "rgb(255, 255, 255)");
+  await expectOfficialLogo(page.getByTestId("logo-lockup"));
   await expect(page.getByRole("banner").locator("xpath=..")).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });
 
-test("[#184 RD-04] head links an SVG favicon with the red circle and a droplet path", async ({ page, request }) => {
+test("[#184 RD-04] linked icon uses the founder artwork", async ({ page, request }) => {
   await page.goto("/");
   const href = await page.locator('head link[rel="icon"][type="image/svg+xml"], head link[rel="icon"][href$=".svg"], head link[rel="icon"][href*=".svg"]').first().getAttribute("href");
   expect(href).toBeTruthy();
@@ -38,9 +38,7 @@ test("[#184 RD-04] head links an SVG favicon with the red circle and a droplet p
   expect(res.status()).toBe(200);
   expect(res.headers()["content-type"]).toContain("image/svg+xml");
   const svg = await res.text();
-  expect(svg).toMatch(/<rect[^>]*fill="#F93A25"/i);
-  expect(svg).toMatch(/<path[^>]*d="[^"]+"[^>]*fill="#fff"/i);
-  expect(svg).not.toContain("<image");
+  expectOfficialFavicon(svg);
 });
 
 test("[#184 RD-05] head links a 180x180 PNG apple-touch-icon", async ({ page, request }) => {

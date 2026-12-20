@@ -1,4 +1,5 @@
 "use client";
+import { SheetLogo } from "../logo-lockup";
 import {TestAction,TestInvite} from "./reserve";
 
 import {useEffect,useRef,useState,type KeyboardEvent,type ReactNode,type TouchEvent} from "react";
@@ -11,9 +12,6 @@ import type {Area,RestaurantSlide,SlideDrop} from "../../lib/feed/model";
 
 export type SheetKind="details"|"about"|"area"|"location"|"restaurants";
 type Point={x:number;y:number;canDismiss:boolean};
-function SheetLogo(){
-  return <img className="p1b-brand" data-testid="logo-lockup" src="/feed-preview/hellodrop.jpg" alt="HelloDrop" width={1057} height={803} draggable={false}/>;
-}
 export function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:ReactNode;onClose:()=>void}){
   const panel=useRef<HTMLDivElement>(null);
   const scroll=useRef<HTMLDivElement>(null);

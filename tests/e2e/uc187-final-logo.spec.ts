@@ -1,18 +1,17 @@
+import { expectOfficialLogo, expectOfficialFavicon } from "./fixtures/official-logo";
 /** Issue #187 - final speech-bubble droplet icon. Tests carry [#187 RD-NN]. */
 import { test, expect, type Page } from "@playwright/test";
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const link = (page: Page) => page.getByRole("banner").getByRole("link", { name: "HelloDrop", exact: true });
 
-test("[#187 RD-01][#190 RD-08] header shows the speech-bubble icon with droplet and tail beside the wordmark, no circle", async ({ page }) => {
+test("[#187 RD-01][#190 RD-08] the supplied hello DROP artwork replaces the drawn mark", async ({ page }) => {
   await page.goto("/");
   const l = link(page);
   await expect(l).toHaveCount(1);
   await expect(l).toHaveAttribute("href", "/");
   const icon = l.getByTestId("logo-lockup");
-  await expect(icon.locator("rect[rx]")).toHaveCount(1);
-  await expect(icon.getByTestId("logo-tail")).toHaveCount(1);
-  await expect(icon.getByTestId("logo-droplet")).toHaveCount(1);
+  await expectOfficialLogo(icon);
   await expect(page.getByRole("banner").locator("circle")).toHaveCount(0);
   await expect(l.getByTestId("wordmark")).toHaveCount(0);
 });
@@ -20,19 +19,17 @@ test("[#187 RD-01][#190 RD-08] header shows the speech-bubble icon with droplet 
 test("[#187 RD-02] the icon is an SVG node with no img or data:image logo", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("logo-lockup")).toBeVisible();
-  await expect(page.locator("img, picture, image")).toHaveCount(0);
+  await expect(page.locator("img, picture, image:not([href='/feed-preview/hellodrop.jpg'])")).toHaveCount(0);
   expect(await page.content()).not.toContain("data:image");
 });
 
-test("[#187 RD-03] icon fill and Drop are #F93A25, Hello is white on black", async ({ page }) => {
+test("[#187 RD-03] the supplied hello DROP artwork replaces the drawn mark", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
-  await expect(page.getByTestId("logo-tail")).toHaveCSS("fill", "rgb(249, 58, 37)");
-  await expect(page.getByTestId("logo-hello")).toHaveCSS("fill", "rgb(255, 255, 255)");
+  await expectOfficialLogo(page.getByTestId("logo-lockup"));
   await expect(page.getByRole("banner").locator("xpath=..")).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });
 
-test("[#187 RD-04] the linked SVG favicon holds the bubble and droplet vector in #F93A25", async ({ page, request }) => {
+test("[#187 RD-04] linked icon uses the founder artwork", async ({ page, request }) => {
   await page.goto("/");
   const href = await page.locator('head link[rel="icon"][href*=".svg"]').first().getAttribute("href");
   expect(href).toBeTruthy();
@@ -40,11 +37,7 @@ test("[#187 RD-04] the linked SVG favicon holds the bubble and droplet vector in
   expect(res.status()).toBe(200);
   expect(res.headers()["content-type"]).toContain("image/svg+xml");
   const svg = await res.text();
-  expect(svg).toMatch(/<rect[^>]*rx="[^"]+"[^>]*fill="#F93A25"/i);
-  expect(svg).toMatch(/<path[^>]*fill="#F93A25"/i);
-  expect(svg).toMatch(/<path[^>]*fill="#fff"/i);
-  expect(svg).not.toContain("<circle");
-  expect(svg).not.toContain("<image");
+  expectOfficialFavicon(svg);
 });
 
 test("[#187 RD-05] the apple-touch-icon is a 180x180 PNG", async ({ page, request }) => {

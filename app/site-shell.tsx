@@ -29,7 +29,7 @@ export function SiteShell({ children, ctaHref = "#never-miss" }: { children?: Re
       <main style={{ flex: 1, padding: "0 16px" }}>{children}</main>
       <footer>
         <div className="hd-foot">
-          <span className="hd-foot-mark" data-testid="footer-wordmark">hello<b>DROP</b></span>
+          <span role="img" aria-label="HelloDrop" data-testid="footer-wordmark"><LogoLockup compact size={56} /></span>
           <nav aria-label="Footer">
             <a href="/for-restaurants">For restaurants</a>
             <a href="/r/fuzzys-taco-shop">Fuzzy&apos;s Taco Shop</a>

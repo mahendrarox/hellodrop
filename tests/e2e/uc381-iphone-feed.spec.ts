@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { expectOfficialLogo, officialSrc } from "./fixtures/official-logo";
 import { expect, test, type Page } from "@playwright/test";
 
 const active = (page: Page) => page.locator('[data-testid=p1a-slide][data-active=true]');
@@ -208,4 +210,34 @@ test("[#381 RD-03] D-38 D-53 T-8 T-104 return to videos within thumb reach at ev
     await expect(button(page, "Indian")).toHaveAttribute("aria-pressed", "true");
     await expect(active(page).getByTestId("p1a-name")).toHaveText("Biryani Family Tray");
   }
+});
+
+test("[#381 RD-03] D-4 D-5 D-40 X-24 T-8 one founder logo across feed, sheets, website, icons and Studio", async ({ page, request }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/prosper");
+  const logo = await request.get(new URL(officialSrc, page.url()).href);
+  expect(logo.ok()).toBe(true);
+  expect(createHash("sha256").update(await logo.body()).digest("hex")).toBe(
+    "08c2a75e238576bf2c98069ca8b075a5196816238055d757bb636a3b271f46a7"
+  );
+  await expectOfficialLogo(page.getByTestId("p1b-mark"));
+  await page.getByTestId("p1b-mark").click();
+  const about = page.getByRole("dialog").getByRole("img", { name: "HelloDrop" });
+  await expect(about).toHaveAttribute("src", officialSrc);
+  await expect(about).toHaveJSProperty("naturalWidth", 1057);
+  await page.keyboard.press("Escape");
+  await active(page).getByTestId("p1a-quiet").click();
+  await expect(details(page).getByRole("img", { name: "HelloDrop" })).toHaveAttribute("src", officialSrc);
+  await page.goto("/studio/discover");
+  await expectOfficialLogo(page.getByTestId("logo-icon"));
+  await page.goto("/");
+  await expectOfficialLogo(page.getByTestId("home-link"));
+  await expectOfficialLogo(page.getByTestId("footer-wordmark"));
+  const touch = await page.locator('head link[rel="apple-touch-icon"]').first().getAttribute("href");
+  expect(touch).toBeTruthy();
+  const icon = await request.get(new URL(touch!, page.url()).href);
+  expect(createHash("sha256").update(await icon.body()).digest("hex")).toBe(
+    "4f5fd6db1cfe4df0bb8d4f29ffd48c1407e3406e19e639ce64a9e24815f5cc9c"
+  );
+  await info.attach("official-header", { body: await page.getByTestId("home-link").screenshot(), contentType: "image/png" });
 });

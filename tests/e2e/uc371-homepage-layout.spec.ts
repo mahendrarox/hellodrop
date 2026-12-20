@@ -1,3 +1,4 @@
+import { expectOfficialLogo } from "./fixtures/official-logo";
 /** Issue #179 - UC-371 static Concept C homepage layout. Tests carry [#179 RD-NN]. */
 import { test, expect, type Page } from "@playwright/test";
 
@@ -125,14 +126,13 @@ test("[#179 RD-14] at 1440px all five sections render without overflow; H1 and p
   await expect(page.getByTestId("footer-promise")).toBeVisible();
 });
 
-test("[#179 RD-15] DM Sans, #000 background, #fff text, Hello white and Drop #F93A25", async ({ page }) => {
+test("[#179 RD-15] DM Sans, #000 background, #fff text and official logo", async ({ page }) => {
   await page.goto("/");
   const shell = page.getByRole("banner").locator("xpath=..");
   await expect(shell).toHaveCSS("background-color", "rgb(0, 0, 0)");
   await expect(shell).toHaveCSS("color", "rgb(255, 255, 255)");
   expect(await shell.evaluate((e) => getComputedStyle(e).fontFamily)).toMatch(/^"?DM Sans"?,/);
-  await expect(page.getByTestId("logo-hello")).toHaveCSS("fill", "rgb(255, 255, 255)");
-  await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
+  await expectOfficialLogo(page.getByTestId("logo-lockup"));
 });
 
 test("[#179 RD-17] [#184 RD-06] title, description and robots keep the UC-370 values", async ({ page }) => {

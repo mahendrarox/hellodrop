@@ -1,3 +1,4 @@
+import { expectOfficialLogo } from "./fixtures/official-logo";
 import { test, expect, type Page } from "@playwright/test";
 const active = (p: Page) => p.locator('[data-testid="p1a-slide"][data-active="true"]');
 const button = (p: Page, name: string) => p.getByRole("button", { name, exact: true });
@@ -47,7 +48,7 @@ test("[#368 RD-01] [#368 RD-02] D-15 D-16 D-22 T-3 changing dish keeps the refer
   await expect(button(page, "Closed")).toBeDisabled();
 });
 
-test("[#368 RD-03] [#368 RD-02] X-7 A-8 E-1 T-34 T-63 one selected food order through QR, repeat scan and earnings", async ({
+test("[#381 RD-03] [#368 RD-03] [#368 RD-02] X-7 A-8 E-1 T-34 T-63 one selected food order through QR, repeat scan and earnings", async ({
   page,
 }, info) => {
   test.setTimeout(90000);
@@ -62,6 +63,8 @@ test("[#368 RD-03] [#368 RD-02] X-7 A-8 E-1 T-34 T-63 one selected food order th
   await click("Reserve for $32");
   await expect(page).toHaveURL(/\/rehearsal\/@marco\?offer=biryani$/);
   await expect(button(page, "Add one")).toBeVisible({ timeout: 25000 });
+  await expectOfficialLogo(page.getByTestId("logo-lockup"));
+  await info.attach("official-checkout", { body: await page.screenshot({ scale: "css" }), contentType: "image/png" });
   await expect(page.getByText("9 left", { exact: true })).toBeVisible();
   await expect(page.getByText("Saffron Table · Prosper", { exact: true })).toBeVisible();
   await expect(page.getByText("Via @marco", { exact: true })).toBeVisible();
@@ -71,14 +74,17 @@ test("[#368 RD-03] [#368 RD-02] X-7 A-8 E-1 T-34 T-63 one selected food order th
   await expect(page.getByText("2 held · 7 still available")).toBeVisible();
   await click("Simulate payment · $64.00");
   await expect(page.getByRole("img", { name: "Test pickup QR code" })).toBeVisible();
+  await expectOfficialLogo(page.getByTestId("logo-lockup"));
   await expect(page.getByText("2 × Biryani Family Tray")).toBeVisible();
   const id = await page.getByText(/^Order /).innerText();
   await click("Switch to cashier");
+  await expectOfficialLogo(page.getByTestId("logo-lockup"));
   await click("Scan displayed QR");
   await expect(page.getByText("Pickup confirmed")).toBeVisible();
   await click("Scan again");
   await expect(page.getByText(/Already redeemed/)).toBeVisible();
   await click("View creator earnings");
+  await expectOfficialLogo(page.getByTestId("logo-lockup"));
   await expect(page.getByText("Pending reconciliation")).toBeVisible();
   await expect(page.getByText("$54.40", { exact: true })).toBeVisible();
   await click("Reconcile test payment");
