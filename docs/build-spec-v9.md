@@ -650,6 +650,33 @@ K-21. After a run sells out, a shareable card: "{Drop} sold out in {duration}. {
 
 K-22. Help text states the one known gap: a follower who changes browser before giving a phone number cannot be credited.
 
+### Local creator pilot
+
+**Pilot question.** Can a short video bring nearby customers to pickup and bring them back for another Drop at a positive contribution? Start small. The creator program stays off until its existing gates are met.
+
+K-23. Start with up to three approved creators serving Prosper, Frisco and McKinney. Look for a local food reviewer, a family dining creator and an Indian food specialist. Review recent restaurant videos and evidence of engagement near the pickup location (roughly 5–10 miles). Follower count alone does not qualify. Rotate one primary creator per small run within K-3 to K-6. Rotation neither reserves a tag nor displaces a valid one.
+
+K-24. From one restaurant shoot, try different openings for original 10–20 second vertical social videos. Show the actual dish and portion in the first two seconds, name the pickup area and window, then give one action. Keep the 6–10 second website loop separate under K-7 and K-8. There is no posting quota. Choose only angles the evidence supports.
+
+| Angle | What the creator can show |
+|---|---|
+| Value | Open the tray and compare the same portion and pickup terms only when the regular price is verified. |
+| Limited batch | Show the approved batch size and dated opening. Leave remaining stock to the live page. |
+| Local discovery | Show the storefront, neighborhood and what comes in the box. |
+| Behind the scenes | Film the kitchen preparing the actual item with permission. |
+| Sold out | Use verified results for the named run only while eligible under K-26. |
+| Next time | Point to “Tell me next time” only where available. Make no promise of a reservation. |
+
+K-25. Use original footage with permission for the intended channels. Disclose payment or a free tasting clearly in the video and beside the link. Include spoken disclosure for a spoken endorsement. Never require praise. An admin records approval of the exact edit, caption, rights and terms. The restaurant confirms the offer and the founder authorizes publication. Recheck both approvals and availability before sharing, apply R-20 and resubmit changed edits. Never auto-post. Use K-14 to K-17 with price-free captions and DMs. A Story sticker or DM opens the tracked Drop link (L-4). A bio can use the creator page (L-5). On a live run, follow the same mobile path from the Drop through reservation, prepayment, private QR pass and pickup. DropList is optional and requires its own consent under §§6–8.
+
+K-26. Keep a private, aggregate record by run and creator. Record the opening used, channel, date, reported views and source. Mark unverified local reach unknown. Compare link opens, attributed paid orders, redeemed claims, new customers, refunds, creator cost per redeemed claim and 30-day repeat rate. Use §§10–11 once per qualifying claim. Repeat measurement itself earns nothing. Divide net creator cost by attributed redeemed claims, showing N/A for zero. Keep run totals separate from creator credit. Compare similar dishes, prices, batch sizes and windows, changing one opening at a time. Attribution alone cannot prove extra sales.
+
+When verified sell-out reporting is enabled, time the first full paid batch from opening to its latest provider payment completion. Holds never count. Preserve that time on resale. Withhold public proof while reopened or if cancelled, reduced after opening, mismatched, simulated or unverified. When “Tell me next time” is enabled, count distinct confirmed, active non-buyers once per run. Exclude pending, stopped or removed follows and anyone who buys after reopening. These requests can inform the next batch negotiation. They are neither orders nor permission for extra messages. Never raise capacity automatically.
+
+K-27. Pay only under the existing earnings rules. No retainers, view bonuses, CPM payments or automatic budget increases. At the E-10 review, show acquisition cost, mature 30-day repeat cohorts and contribution after refunds, processing and creator costs alongside comparable runs. Mark incomplete cohorts pending. Repeat effective formats with fresh footage. Expansion needs credible evidence of additional pickups, repeat demand, positive contribution and a founder decision. Any future incentive needs a separate approved budget with a per-creator and total cap.
+
+**Illustrative run only.** At 25 one-unit orders of $25 each, $625 in eligible sales earns $93.75 at an assumed 15% commission. With no refunds, processing at $1.03 per order costs $25.75. If every first-time buyer redeems an eligible attributed claim at $1.50, creator fees total $37.50. That leaves $30.50 before other costs, or $1.22 per order. Use actual terms and ledger amounts for decisions.
+
 ## 10. Attribution
 
 One question is answered once, when a hold is taken: which creator, if any, brought this customer. The answer is written on the claim and never changed.
@@ -1147,6 +1174,16 @@ T-66. Given Thali for Two sold out last week and a new run is scheduled, then pr
 T-67. Given a creator is suspended, then their links redirect, new claims earn nothing and unpaid earnings are void.
 
 T-68. Manual check on real phones: a follower taps a creator link in Instagram, pays, and receives the pass without leaving the in-app browser.
+
+T-123. A local reviewer with pickup-area engagement and a larger account with no local evidence apply for a small run with one available tag. Only the qualified, approved reviewer can join the pilot. Rotation cannot bypass a full cap.
+
+T-124. A 15-second social edit with a clear tasting disclosure may be approved for social use. It cannot replace the website loop. Missing rights, an unsupported savings claim, a changed edit or a changed offer price blocks sharing until corrected and approved again.
+
+T-125. A follower opens a creator Story twice, prepays for two units in one eligible claim and presents the QR twice. Record one paid order, one redemption and one earning. Without separate consent there is no DropList join. A million views alone earns zero.
+
+T-126. With verified reporting enabled, 24 paid units plus one hold in a batch of 25 provide no sell-out proof. Payment fills the batch. Two confirmed requests from the same non-buyer and one pending request count as one. A refund reopens the run and hides the proof. When that requester buys the last unit, requests fall to zero and the original sell-out duration stands.
+
+T-127. Under the illustrative terms in K-27, 25 redeemed orders leave $30.50 before other costs. A different run with zero redemptions shows N/A for creator cost per redemption. With immature repeat data or no founder decision, neither run authorizes expansion or a bonus.
 
 T-89. Given a creator opens their own link and types another person's number into a form in that browser, then no visit is linked to that person and a later purchase by them elsewhere is not credited to the creator.
 
