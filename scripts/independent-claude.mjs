@@ -24,7 +24,9 @@ export function targets(event, data, batch = json(".github/claude-review-backfil
     assert(/^[1-9]\d*$/.test(data.inputs.pr) && valid(Number(data.inputs.pr)), "Invalid PR number");
     return [Number(data.inputs.pr)];
   }
-  assert(Array.isArray(batch) && batch.length === 3 && batch.every(valid), "Invalid activation queue");
+  assert(Array.isArray(batch) && batch.length >= 3 && batch.length <= 5 &&
+    batch.every(valid) && new Set(batch).size === batch.length &&
+    [356,357,358].every((n,i)=>batch[i] === n), "Invalid activation queue");
   return batch;
 }
 
@@ -132,10 +134,9 @@ PASS only for fully verified criteria with no findings. REQUEST_CHANGES requires
 Use INCOMPLETE if the evidence is insufficient. A verdict is advisory. Never approve a merge.`;
 
 export function modelOptions(home, env) {
-  const auth = env.CLAUDE_CODE_OAUTH_TOKEN ? {CLAUDE_CODE_OAUTH_TOKEN:env.CLAUDE_CODE_OAUTH_TOKEN}
-    : {ANTHROPIC_API_KEY:env.ANTHROPIC_API_KEY};
-  assert(Object.values(auth)[0], "Claude authentication unavailable");
-  return {cwd:home, env:{...auth,HOME:home,PATH:"/usr/local/bin:/usr/bin:/bin",
+  const token = env.CLAUDE_CODE_OAUTH_TOKEN?.trim();
+  assert(token, "Claude subscription authentication unavailable");
+  return {cwd:home, env:{CLAUDE_CODE_OAUTH_TOKEN:token,HOME:home,PATH:"/usr/local/bin:/usr/bin:/bin",
     DISABLE_AUTOUPDATER:"1", DISABLE_UPDATES:"1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:"1"},
     timeout:600000,killSignal:"SIGKILL",maxBuffer:1024*1024,encoding:"utf8",shell:false};
 }
@@ -203,6 +204,15 @@ export async function publish(get, item) {
   return true;
 }
 
+// Linux limits each environment string. Five valid 24 KB reviews can exceed
+// the limit once base64 encoded. Keep both publisher inputs below 128 KiB.
+export function reportParts(reports) {
+  const encoded = Buffer.from(JSON.stringify(reports)).toString("base64");
+  const limit = 112 * 1024;
+  assert(encoded.length <= 2 * limit, "Review batch exceeds publisher capacity");
+  return [encoded.slice(0,limit),encoded.slice(limit)];
+}
+
 async function run(mode) {
   const temp = process.env.RUNNER_TEMP;
   assert(process.env.GITHUB_REPOSITORY === repo && temp, "Wrong repository or runner");
@@ -230,9 +240,12 @@ async function run(mode) {
         reports.push({failed:job.identity.n});
       }
     }
-    output("reports",Buffer.from(JSON.stringify(reports)).toString("base64"));
+    const [first,rest] = reportParts(reports);
+    output("reports",first);
+    if (rest) output("continuation",rest);
   } else if (mode === "publish") {
-    const reports = JSON.parse(Buffer.from(process.env.REPORTS,"base64").toString());
+    const encoded = process.env.REPORTS + (process.env.CONTINUATION ?? "");
+    const reports = JSON.parse(Buffer.from(encoded,"base64").toString());
     for (const item of reports) {
       try {
         assert(!item.failed,"Prior stage failed");

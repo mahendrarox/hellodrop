@@ -163,8 +163,9 @@ validation and duplicates. Carry existing #260/#266 signup coverage.
 ### #369 · N-13 · Independent Claude review
 Keep §13 release gates and all existing T-cases. This tooling adds no product
 acceptance case. tests/unit/independent-claude.test.ts maps RD-01 to event and
-owner routing, RD-02 to isolation and complete inputs, RD-03 to exact-revision
-COMMENT publication and RD-04 to activation, ordered backfill and replay.
+owner routing, RD-02 to subscription-only isolation and complete inputs, RD-03
+to exact-revision COMMENT publication and RD-04 to ordered activation
+(#356–358, then #373 and #375), bounded report transport and single-PR replay.
 Live Claude execution requires the trusted workflow on main.
 
 ### #361 · N-4, N-13, L-16, O-13, T-70, X-7, T-33, T-34, M-5, R-14

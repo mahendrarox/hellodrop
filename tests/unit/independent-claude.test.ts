@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { execFileSync } from "node:child_process";
 import { parse } from "yaml";
-import { args, collect, identify, modelOptions, publish, render, targets, verifyFiles } from "../../scripts/independent-claude.mjs";
+import { args, collect, identify, modelOptions, publish, render, reportParts, targets, verifyFiles } from "../../scripts/independent-claude.mjs";
 
 const wf = parse(readFileSync(".github/workflows/independent-claude.yml","utf8"));
 const repo = {full_name:"mahendrarox/hellodrop"};
@@ -86,8 +86,15 @@ test("[#369 RD-02] trusted checkout, separated credentials and no executable PR 
   assert(args.includes("--strict-mcp-config") && args.includes("--disable-slash-commands"));
   assert.equal(args[args.indexOf("--tools")+1],"");
   const opts=modelOptions("/isolated",{CLAUDE_CODE_OAUTH_TOKEN:"test",GH_TOKEN:"no",ANTHROPIC_API_KEY:"no"});
-  assert(!opts.shell && !("GH_TOKEN" in opts.env) && !opts.env.ANTHROPIC_API_KEY);
+  assert(!opts.shell && !("GH_TOKEN" in opts.env) && !("ANTHROPIC_API_KEY" in opts.env));
+  assert.equal(opts.env.CLAUDE_CODE_OAUTH_TOKEN,"test");
   assert.throws(()=>modelOptions("/isolated",{}));
+  assert.throws(()=>modelOptions("/isolated",{ANTHROPIC_API_KEY:"dummy",CLAUDE_REVIEW_ALLOW_API:"true"}));
+  assert.throws(()=>modelOptions("/isolated",{CLAUDE_CODE_OAUTH_TOKEN:"  ",ANTHROPIC_API_KEY:"dummy"}));
+  assert.deepEqual(wf.jobs.review.steps.at(-1).env,{
+    CLAUDE_CODE_OAUTH_TOKEN:"${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}"
+  });
+  assert.doesNotMatch(JSON.stringify(wf),/ANTHROPIC_API_KEY|CLAUDE_REVIEW_ALLOW_API/);
   const f=fixture();
   assert.throws(()=>verifyFiles(f.pr,[]));
   assert.throws(()=>verifyFiles(f.pr,[{...f.files[0],patch:"+partial"}]));
@@ -127,10 +134,30 @@ test("[#369 RD-04] activation batch and replay are ordered, validated and serial
   assert.deepEqual(wf.on.push,{branches:["main"],paths:[".github/claude-review-backfill.json"]});
   assert.equal(wf.concurrency.queue,"max");
   assert.equal(wf.concurrency["cancel-in-progress"],false);
-  for (const event of ["push","workflow_dispatch"]) assert.deepEqual(targets(event,{}),[356,357,358]);
+  for (const event of ["push","workflow_dispatch"]) {
+    const queue=targets(event,{});
+    assert.deepEqual(queue.slice(0,3),[356,357,358]);
+    assert.deepEqual(queue.slice(3),[373,375]);
+    assert.deepEqual(targets(event,{},[356,357,358]),[356,357,358]);
+    assert.throws(()=>targets(event,{},[356,357,358,373,373]));
+    assert.throws(()=>targets(event,{},[356,357,358,373,375,379]));
+    assert.throws(()=>targets(event,{},[358,357,356]));
+  }
+  assert.deepEqual(targets("workflow_dispatch",{inputs:{pr:"375"}}),[375]);
+  assert.deepEqual(targets("pull_request_target",{number:373,pull_request:{head:{sha:head}}}),[373]);
   assert.deepEqual(targets("workflow_dispatch",{inputs:{pr:"357"}}),[357]);
   assert.throws(()=>targets("workflow_dispatch",{inputs:{pr:"357; echo bad"}}));
   assert.throws(()=>targets("issue_comment",{}));
+});
+
+test("[#369 RD-04] five long reviews reach the publisher without truncating or reordering",()=>{
+  const reports=targets("push",{}).map((n:number)=>({n,body:"x".repeat(23500)}));
+  const parts=reportParts(reports);
+  assert(parts.every(s=>s.length>0 && s.length<128*1024));
+  assert.deepEqual(JSON.parse(Buffer.from(parts.join(""),"base64").toString()),reports);
+  assert.throws(()=>reportParts(["x".repeat(200000)]));
+  assert.equal(wf.jobs.review.outputs.continuation,"${{ steps.analyze.outputs.continuation }}");
+  assert.equal(wf.jobs.publish.steps.at(-1).env.CONTINUATION,"${{ needs.review.outputs.continuation }}");
 });
 
 test("[#369 RD-02] [#369 RD-04] staged runner isolates Claude, handles auth failure and preserves batch order",t=>{
@@ -155,7 +182,7 @@ test("[#369 RD-02] [#369 RD-04] staged runner isolates Claude, handles auth fail
     const out=join(dir,token || "empty");
     execFileSync(process.execPath,["scripts/independent-claude.mjs","analyze"],{stdio:"pipe",
       env:{NODE_ENV:"test",GITHUB_REPOSITORY:repo.full_name, RUNNER_TEMP:dir, GH_TOKEN:"fake",GITHUB_OUTPUT:out,
-        CLAUDE_CODE_OAUTH_TOKEN:token}});
+        CLAUDE_CODE_OAUTH_TOKEN:token,ANTHROPIC_API_KEY:"dummy",CLAUDE_REVIEW_ALLOW_API:"true"}});
     const encoded=readFileSync(out,"utf8").trim().slice("reports=".length);
     return JSON.parse(Buffer.from(encoded,"base64").toString());
   }

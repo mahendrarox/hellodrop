@@ -4,10 +4,13 @@
 
 This workflow becomes available only after owner-approved integration on main.
 The push that adds the queue file to main reviews the latest open revisions of
-#356, #357 and #358 in that order. A failed item is recorded, successful siblings
+#356, #357 and #358 in that order, then #373 and #375. Each PR must still
+be open and eligible. A failed item is recorded, successful siblings
 can still publish, and the run fails if any item failed. There is no merge,
 deployment, builder dispatch, issue label or environment change in this workflow.
-The workflow cannot independently certify its own introduction.
+The workflow cannot independently certify its own introduction. Before it is
+on main, comments asking Claude for review do not start this workflow.
+Do not label a Codex delivery as an approved Claude build to obtain a review.
 
 Open, reopen, edit, ready-for-review and synchronize events include draft and
 stacked delivery branches. The workflow checks the issuing repository, author,
@@ -20,18 +23,21 @@ never grant merge permission.
 ## Operation
 
 Use Actions → Independent Claude review → Run workflow on main. Enter the PR
-number to retry one request or leave it blank to process the three original
+number to retry one request or leave it blank to process the five queued
 PRs. Existing GitHub Actions bot reviews for the same head, base and issue/PR
 context are skipped. Review identity includes a SHA-256 digest of that context.
 The workflow queues events serially. A superseded event cannot publish a current
 verdict. GitHub binds each COMMENT review to the exact commit even if a push
 races the final check. Always compare the review commit to the current head.
 
-The reviewer prefers the existing CLAUDE_CODE_OAUTH_TOKEN Actions secret.
-Metered ANTHROPIC_API_KEY fallback requires explicit repository variable
-CLAUDE_REVIEW_ALLOW_API=true and an absent OAuth token. A missing credential,
-malformed response, incomplete patch or oversized packet fails the run without
-a fabricated verdict. Inspect the job stage, correct the cause and replay.
+The reviewer uses only the existing CLAUDE_CODE_OAUTH_TOKEN Actions secret.
+It never receives an API key. A missing or rejected token fails the affected
+review without switching to a billed API. GitHub does not need a browser
+session. Subscription usage still counts. For a zero-additional-spend launch,
+verify paid overage is disabled on the Claude account and that runner time
+is included before authorizing activation. The workflow cannot check those
+account settings. A malformed response, incomplete patch or oversized packet
+fails the run without a fabricated verdict. Inspect the failed stage before replay.
 Disable this workflow in Actions to stop automatic reviews independently of
 the Claude builder. No approval label starts the reviewer.
 
@@ -52,5 +58,4 @@ advisory findings. None is a GitHub approval. A green workflow confirms
 processing only. Verify actual CI results, gate evidence, independent review
 and owner approval separately. CI may still be running at collection time.
 
-The existing ChatGPT repair watch covers #356–358 only. No general automatic
-code repair is authorized by this workflow.
+Repair watches operate separately. This workflow cannot authorize code changes.
