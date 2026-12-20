@@ -41,6 +41,9 @@ test("[#381 RD-02] D-14 D-38 T-3 T-104 enabled checkout controls use logo red, u
   await active(page).getByTestId("p1a-quiet").click();
   await expect(details(page).getByTestId("p1b-action")).toHaveText("Reserve for $32");
   await expect(details(page).getByTestId("p1b-action")).toHaveCSS("background-color", red);
+  await details(page).getByTestId("p1b-scroll").evaluate(el => { el.scrollTop = el.scrollHeight; });
+  await expect(details(page).getByTestId("p1b-action")).toBeInViewport({ ratio: 0.99 });
+  await info.attach("reserve-details", { body: await page.screenshot(), contentType: "image/png" });
   await button(page, "Close details").click();
   await button(page, "Pizza").click();
   await expect(action).toBeDisabled();
@@ -80,28 +83,72 @@ test("[#381 RD-03] D-53 T-8 T-104 close scrolled details, keep the same video an
   await expect.poll(clock).toBeGreaterThan(position);
   await video.evaluate((v: HTMLVideoElement) => v.pause());
   const pausedAt = await clock();
-  await opener.click();
-  await expect(sheet).toBeInViewport({ ratio: 0.99 });
-  await expect.poll(() => sheet.evaluate(el => el.getAnimations().every(a => a.playState !== "running"))).toBe(true);
-  const box = (await sheet.getByTestId("p1b-handle").boundingBox())!;
-  const x = box.x + box.width / 2, y = box.y + box.height / 2;
-  if (isMobile) {
-    const touch = await page.context().newCDPSession(page);
-    try {
-      for (let i = 0; i <= 8; i++)
-        await touch.send("Input.dispatchTouchEvent", { type: i ? "touchMove" : "touchStart", touchPoints: [{ x, y: y + i * 10 }] });
-      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    } finally { await touch.detach(); }
-  } else {
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x, y + 80, { steps: 8 });
-    await page.mouse.up();
+  for (const atBottom of [false, true]) {
+    await opener.click();
+    await expect(sheet).toBeInViewport({ ratio: 0.99 });
+    await expect.poll(() => sheet.evaluate(el => el.getAnimations().every(a => a.playState !== "running"))).toBe(true);
+    if (atBottom) {
+      await scroll.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      expect(await scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    } else await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBe(0);
+    const box = (await sheet.getByTestId("p1b-handle").boundingBox())!;
+    const x = box.x + box.width / 2, y = box.y + box.height / 2;
+    if (isMobile) {
+      const touch = await page.context().newCDPSession(page);
+      try {
+        for (let i = 0; i <= 8; i++)
+          await touch.send("Input.dispatchTouchEvent", { type: i ? "touchMove" : "touchStart", touchPoints: [{ x, y: y + i * 10 }] });
+        await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      } finally { await touch.detach(); }
+    } else {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x, y + 80, { steps: 8 });
+      await page.mouse.up();
+    }
+    await expect(sheet).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await expect(video).toHaveJSProperty("paused", true);
+    expect(await clock()).toBeCloseTo(pausedAt, 2);
   }
-  await expect(sheet).toHaveCount(0);
-  await expect(opener).toBeFocused();
-  await expect(video).toHaveJSProperty("paused", true);
-  expect(await clock()).toBeCloseTo(pausedAt, 2);
   await page.keyboard.press("ArrowRight");
   await expect(slide.getByTestId("p1a-name")).toHaveText("Goat Dum Biryani");
+});
+
+test("[#381 RD-03] D-38 D-53 T-8 T-104 return to videos within thumb reach at every scroll position", async ({ page, isMobile }, info) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/prosper");
+  await button(page, "Indian").click();
+  const opener = active(page).getByTestId("p1a-quiet");
+  const sheet = details(page);
+  const back = button(page, "Back to videos");
+  const scroll = sheet.getByTestId("p1b-scroll");
+  const logo = sheet.getByRole("img", { name: "HelloDrop" });
+  for (const fraction of [0, 0.5, 1]) {
+    await opener.click();
+    await expect(sheet).toBeInViewport({ ratio: 0.99 });
+    await expect(logo).toHaveAttribute("src", "/feed-preview/hellodrop.jpg");
+    await expect(logo).toHaveJSProperty("naturalWidth", 1057);
+    await scroll.evaluate((el, f) => { el.scrollTop = (el.scrollHeight - el.clientHeight) * f; }, fraction);
+    if (fraction) expect(await scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await expect(logo).toBeInViewport({ ratio: 0.99 });
+    await expect(button(page, "Close details")).toBeInViewport({ ratio: 0.99 });
+    await expect(back).toBeInViewport({ ratio: 0.99 });
+    const rect = (await back.boundingBox())!;
+    expect(rect.height).toBeGreaterThanOrEqual(44);
+    expect(rect.y).toBeGreaterThanOrEqual(568 * 0.8);
+    if (fraction === 1) {
+      const checkout = button(page, "Try test checkout");
+      await expect(checkout).toHaveCSS("background-color", red);
+      await expect(checkout).toBeInViewport({ ratio: 0.99 });
+      const action = (await checkout.boundingBox())!;
+      expect(action.y + action.height).toBeLessThanOrEqual(rect.y);
+      await info.attach("return-from-bottom", { body: await page.screenshot(), contentType: "image/png" });
+    }
+    if (isMobile) await back.tap(); else await back.click();
+    await expect(sheet).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await expect(button(page, "Indian")).toHaveAttribute("aria-pressed", "true");
+    await expect(active(page).getByTestId("p1a-name")).toHaveText("Biryani Family Tray");
+  }
 });

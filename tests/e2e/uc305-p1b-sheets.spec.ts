@@ -84,7 +84,9 @@ test("[#305 RD-03] overlay, focus containment and return, isolated scroll, close
   const control=face(page).getByTestId("p1a-quiet");
   await control.click();const sheet=details(page);
   await expect(sheet.getByTestId("p1b-handle")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");await expect(sheet.getByRole("button",{name:"Back to videos"})).toBeFocused();
   await page.keyboard.press("Shift+Tab");await expect(sheet.getByRole("button",{name:"Share"})).toBeFocused();
+  await page.keyboard.press("Tab");await expect(sheet.getByRole("button",{name:"Back to videos"})).toBeFocused();
   await page.keyboard.press("Tab");await expect(sheet.getByTestId("p1b-handle")).toBeFocused();
   const scroll=sheet.getByTestId("p1b-scroll");
   expect(await scroll.evaluate(e=>e.scrollHeight>e.clientHeight)).toBe(true);

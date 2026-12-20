@@ -2,7 +2,6 @@
 import {TestAction,TestInvite} from "./reserve";
 
 import {useEffect,useRef,useState,type KeyboardEvent,type ReactNode,type TouchEvent} from "react";
-import {LogoLockup} from "../logo-lockup";
 import {presentFace,type FaceCustomer,type FaceSettings} from "../../lib/feed/face";
 import {HOW_DROPS_WORK,shareCurrent,sheetFacts,sheetSwipe} from "../../lib/feed/sheets";
 import {previewSummary} from "../../lib/feed/preview-food";
@@ -11,7 +10,10 @@ import {fixtureTables} from "../../lib/feed/fixtures";
 import type {Area,RestaurantSlide,SlideDrop} from "../../lib/feed/model";
 
 export type SheetKind="details"|"about"|"area"|"location"|"restaurants";
-type Point={x:number;y:number;atTop:boolean};
+type Point={x:number;y:number;canDismiss:boolean};
+function SheetLogo(){
+  return <img className="p1b-brand" data-testid="logo-lockup" src="/feed-preview/hellodrop.jpg" alt="HelloDrop" width={1057} height={803} draggable={false}/>;
+}
 export function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:ReactNode;onClose:()=>void}){
   const panel=useRef<HTMLDivElement>(null);
   const scroll=useRef<HTMLDivElement>(null);
@@ -27,22 +29,34 @@ export function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:Reac
     if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
     else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
   }
-  const point=(x:number,y:number)=>{start.current={x,y,atTop:(scroll.current?.scrollTop??0)<=0};};
-  const end=(x:number,y:number)=>{const p=start.current;start.current=null;if(p?.atTop&&sheetSwipe(x-p.x,y-p.y,"down"))onClose();};
-  function touchStart(event:TouchEvent){if(event.touches.length===1)point(event.touches[0].clientX,event.touches[0].clientY);else start.current=null;}
+  const point=(x:number,y:number,target:EventTarget)=>{
+    // The header stays outside the scroll area. Pull it down at any reading position.
+    const header=kind==="details"&&target instanceof Element&&!!target.closest(".p1b-details-header");
+    start.current={x,y,canDismiss:header||(scroll.current?.scrollTop??0)<=0};
+  };
+  const end=(x:number,y:number)=>{const p=start.current;start.current=null;if(p?.canDismiss&&sheetSwipe(x-p.x,y-p.y,"down"))onClose();};
+  function touchStart(event:TouchEvent){if(event.touches.length===1)point(event.touches[0].clientX,event.touches[0].clientY,event.target);else start.current=null;}
   function touchEnd(event:TouchEvent){if(event.changedTouches.length===1)end(event.changedTouches[0].clientX,event.changedTouches[0].clientY);}
+  const handle=<button type="button" className="p1b-handle" aria-label="Close sheet" data-testid="p1b-handle" onClick={onClose}><span/></button>;
   return <div className="p1b-layer" data-testid="p1b-layer">
     <div className="p1b-backdrop" data-testid="p1b-backdrop" aria-hidden="true" onClick={onClose}/>
     <div className="p1b-sheet" ref={panel} role="dialog" aria-modal="true" aria-label={kind==="location"?"Change location":kind==="restaurants"?"Choose a restaurant":kind==="details"?"Drop details":kind==="about"?"About HelloDrop":"Change area"} data-testid={"p1b-"+kind+"-sheet"} onKeyDown={keys}
       onTouchStart={touchStart} onTouchEnd={touchEnd} onTouchCancel={()=>{start.current=null;}}
-      onPointerDown={e=>{if(e.pointerType==="mouse")point(e.clientX,e.clientY);}}
+      onPointerDown={e=>{if(e.pointerType==="mouse")point(e.clientX,e.clientY,e.target);}}
       onPointerUp={e=>{if(e.pointerType==="mouse")end(e.clientX,e.clientY);}}
       onPointerCancel={e=>{if(e.pointerType==="mouse")start.current=null;}}>
-      <button type="button" className="p1b-handle" aria-label="Close sheet" data-testid="p1b-handle" onClick={onClose}><span/></button>
-      {kind==="details"&&<button type="button" className="p1b-close-details" onClick={onClose} aria-label="Close details">
-        Close <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg>
-      </button>}
+      {kind==="details"?<div className="p1b-details-header">
+        <SheetLogo/>
+        {handle}
+        <button type="button" className="p1b-close-details" onClick={onClose} aria-label="Close details">
+          Close <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg>
+        </button>
+      </div>:handle}
       <div ref={scroll} className="p1b-scroll" data-testid="p1b-scroll">{children}</div>
+      {kind==="details"&&<button type="button" className="p1b-return" onClick={onClose}>
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 6 6 6 6-6"/></svg>
+        Back to videos
+      </button>}
     </div>
   </div>;
 }
@@ -79,7 +93,7 @@ function Details({slide,entry,now,settings,customer}:{slide:RestaurantSlide;entr
 }
 function About({area,onChange}:{area:string;onChange:()=>void}){
   return <div className="p1b-about" data-testid="p1b-about-content">
-    <div className="p1b-logo" aria-label="HelloDrop"><LogoLockup/></div>
+    <div className="p1b-logo"><SheetLogo/></div>
     <h2 className="p1b-title">How drops work</h2>
     <ol className="p1b-steps">{HOW_DROPS_WORK.map(s=><li key={s}>{s}</li>)}</ol>
     <div className="p1b-area-row"><div><span className="p1b-muted">Your area</span><strong data-testid="p1b-current-area">{area}</strong></div><button className="p1b-small" type="button" onClick={onChange}>Change</button></div>
