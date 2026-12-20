@@ -242,15 +242,33 @@ export function assertSupabaseSeparation(env: EnvLike = process.env): string {
   if (!PROJECT_REF_RE.test(other)) {
     throw new GuardRefusal(
       "supabase",
-      `${otherVar}=${JSON.stringify(other)} is not a valid Supabase project ref`,
+      `${otherVar} is not a valid Supabase project ref`,
     );
   }
 
-  let host: string;
+  // A third project is different from the opposite project, but is still wrong.
+  const own = target === "staging" ? "STAGING_SUPABASE_REF" : "PRODUCTION_SUPABASE_REF";
+  const expected = configValue(env, own);
+  const hosted = env.VERCEL === "1" || !!env.VERCEL_ENV;
+  if ((hosted || expected !== undefined) && (!expected || !PROJECT_REF_RE.test(expected))) {
+    throw new GuardRefusal("supabase", "HELLODROP_" + own + " must identify the deployment project");
+  }
+  let parsed: URL;
   try {
-    host = new URL(url).hostname.toLowerCase();
+    parsed = new URL(url);
   } catch {
-    throw new GuardRefusal("supabase", `NEXT_PUBLIC_SUPABASE_URL is not a URL: ${url}`);
+    throw new GuardRefusal("supabase", "NEXT_PUBLIC_SUPABASE_URL is not a URL");
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== "/") {
+    throw new GuardRefusal("supabase", "Supabase URL must be a project origin");
+  }
+  if (!hosted && expected === undefined && (host === "127.0.0.1" || host === "localhost")
+      && (parsed.protocol === "http:" || parsed.protocol === "https:")) {
+    return `local:${host}`;
+  }
+  if (parsed.protocol !== "https:" || parsed.port) {
+    throw new GuardRefusal("supabase", "Hosted Supabase requires a standard HTTPS project origin");
   }
 
   const labels = host.split(".");
@@ -258,17 +276,19 @@ export function assertSupabaseSeparation(env: EnvLike = process.env): string {
     labels.length >= 3 && labels.slice(1).join(".") === "supabase.co" ? labels[0] : null;
 
   if (!ref) {
-    if (host === "127.0.0.1" || host === "localhost") return `local:${host}`;
-    throw new GuardRefusal("supabase", `cannot identify a Supabase project from host ${host}`);
+    throw new GuardRefusal("supabase", "Unrecognized Supabase project host");
   }
   if (!PROJECT_REF_RE.test(ref)) {
-    throw new GuardRefusal("supabase", `${ref} is not a valid Supabase project ref`);
+    throw new GuardRefusal("supabase", "Invalid Supabase URL project ref");
   }
   if (other === ref) {
     throw new GuardRefusal(
       "supabase",
       `${target} points at project ${ref}, which is also the other environment's project`,
     );
+  }
+  if (expected !== undefined && expected !== ref) {
+    throw new GuardRefusal("supabase", "Supabase URL does not match HELLODROP_" + own);
   }
   return ref;
 }
