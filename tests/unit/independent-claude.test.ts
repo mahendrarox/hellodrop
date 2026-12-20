@@ -285,7 +285,7 @@ function offlineRunner(dir:string) {
     writeFileSync(join(dir,"event"),JSON.stringify(event));
     writeFileSync(join(dir,"outputs"),"");
     const child=spawnSync(process.execPath,["--import",init,"scripts/independent-claude.mjs",mode],{
-      encoding:"utf8",env:{GITHUB_REPOSITORY:repo.full_name,GITHUB_EVENT_NAME:"push",
+      encoding:"utf8",env:{NODE_ENV:"test",GITHUB_REPOSITORY:repo.full_name,GITHUB_EVENT_NAME:"push",
         GITHUB_EVENT_PATH:join(dir,"event"),RUNNER_TEMP:dir,GITHUB_OUTPUT:join(dir,"outputs"),
         GH_TOKEN:"secret-test-value",CLAUDE_CODE_OAUTH_TOKEN:"fake-credential",...env}});
     const logs=child.stderr+child.stdout;
