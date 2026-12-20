@@ -18,6 +18,14 @@ import { LocationButton,LocationSheet,PickupDistance } from "./location";
 import { devicePlace,distanceLabel,distanceOrigin,findCity,metroOf,type Place } from "../../lib/feed/locations";
 import {RestaurantPicker,RestaurantSheet} from "./restaurants";
 
+// All can be pressed while a different button identifies the visible restaurant.
+function currentCuisine(menu:HTMLDivElement|null) {
+  return menu?.querySelector<HTMLButtonElement>('button[data-current="true"]')
+    ?? (menu?.dataset.filtered==="true"
+      ? menu.querySelector<HTMLButtonElement>('button[data-current][aria-pressed="true"]')
+      : null);
+}
+
 function SlideMedia({entry,active,next,covered,dimmed,crossfade}:{entry:SlideDrop;covered:boolean;active:boolean;next:boolean;dimmed:boolean;crossfade:boolean}) {
   const video=useRef<HTMLVideoElement>(null);
   // Keep the same media element and timestamp while a sheet covers the feed.
@@ -180,8 +188,8 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
     }catch{/* private/browser storage failure must never break the feed */}
   },[canonical]);
   useEffect(()=>{
-    const current=menu.current?.querySelector<HTMLElement>('[aria-pressed="true"],[data-current="true"]');
     const parent=menu.current;
+    const current=currentCuisine(parent);
     if(!parent||!current)return;
     const a=parent.getBoundingClientRect(),b=current.getBoundingClientRect();
     if(b.left<a.left)parent.scrollLeft-=a.left-b.left;
@@ -223,7 +231,7 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
     const chosen=selectedEntry(next,selection,snapshot.now);
     setSelection(prev=>({...prev,[next.restaurant.id]:chosen.drop.id}));
     setActiveId(next.restaurant.id);address(next,chosen);
-    if(keyboard)requestAnimationFrame(()=>menu.current?.querySelector<HTMLElement>('[aria-pressed="true"],[data-current="true"]')?.focus());
+    if(keyboard)requestAnimationFrame(()=>currentCuisine(menu.current)?.focus());
   }
   function changeCuisine(target?:CuisineGroup,pick?:RestaurantSlide){
     const stay=target?.restaurants.find(s=>s.restaurant.id===slide?.restaurant.id);

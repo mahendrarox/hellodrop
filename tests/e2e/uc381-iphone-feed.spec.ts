@@ -24,6 +24,43 @@ test("[#381 RD-01] F-4 F-5 T-94 T-95 All is selected before the first tap and af
   await expect(active(page).getByTestId("p1a-name")).toHaveText("Two Pies + Knots");
 });
 
+test("[#381 RD-01] D-7 F-4 T-95 All stays selected while arrows focus the current cuisine and swipes reveal it", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/prosper");
+  const menu = page.getByTestId("p1a-menu");
+  const all = button(page, "All");
+  const current = menu.locator('[data-current="true"]');
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect(active(page).getByTestId("p1a-name")).toHaveText("Biryani Family Tray");
+  await page.keyboard.press("ArrowRight");
+  await expect(active(page).getByTestId("p1a-name")).toHaveText("Goat Dum Biryani");
+  await expect(current).toHaveText("Indian");
+  await expect(current).toBeFocused();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+
+  // Force overflow in the existing multi-cuisine fixture even with narrow fonts.
+  // Use swipes so automatic browser scrolling on focus cannot mask a regression.
+  await page.goto("/?p1a=motion");
+  await page.addStyleTag({ content: '[data-testid=p1a-menu] { max-width: 176px }' });
+  await expect(menu.getByRole("button")).toHaveText(["All", "Tacos", "Indian", "Pizza", "Dim sum"]);
+  await expect(button(page, "Dim sum")).not.toBeInViewport();
+  for (let i = 0; i < 6; i++) {
+    await page.mouse.move(285, 240);
+    await page.mouse.down();
+    await page.mouse.move(50, 240, { steps: 8 });
+    await page.mouse.up();
+  }
+  await expect(current).toHaveText("Dim sum");
+  await expect(current).toBeInViewport({ ratio: 0.98 });
+  expect(await menu.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("ArrowLeft");
+  await expect(current).toHaveText("Pizza");
+  await expect(current).toBeFocused();
+  await expect(all).toHaveAttribute("aria-pressed", "true");
+});
+
 test("[#381 RD-02] D-14 D-38 T-3 T-104 enabled checkout controls use logo red, unavailable offers stay disabled", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/prosper");
