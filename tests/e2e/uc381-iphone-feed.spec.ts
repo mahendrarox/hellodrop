@@ -131,7 +131,17 @@ test("[#381 RD-03] D-38 D-53 T-8 T-104 return to videos within thumb reach at ev
     await expect(logo).toHaveJSProperty("naturalWidth", 1057);
     await scroll.evaluate((el, f) => { el.scrollTop = (el.scrollHeight - el.clientHeight) * f; }, fraction);
     if (fraction) expect(await scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
-    await expect(logo).toBeInViewport({ ratio: 0.99 });
+    // The speech-bubble clip removes the JPEG's black border. Check the entire
+    // layout box, since IntersectionObserver discounts those clipped pixels.
+    await expect(logo).toBeVisible();
+    await expect(logo).toBeInViewport();
+    expect(await logo.evaluate(el => {
+      const box = el.getBoundingClientRect();
+      const header = el.parentElement!.getBoundingClientRect();
+      return box.left >= Math.max(0, header.left) && box.top >= Math.max(0, header.top)
+        && box.right <= Math.min(innerWidth, header.right) && box.bottom <= Math.min(innerHeight, header.bottom)
+        && document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2) === el;
+    })).toBe(true);
     await expect(button(page, "Close details")).toBeInViewport({ ratio: 0.99 });
     await expect(back).toBeInViewport({ ratio: 0.99 });
     const rect = (await back.boundingBox())!;
