@@ -8,7 +8,10 @@ export async function POST(req: Request) {
   try { body = await req.json(); } catch { body = {}; }
   const v = validateReminder((body ?? {}) as Record<string, unknown>);
   if (!v.ok) return Response.json({ ok: false, error: v.error }, { status: 400 });
-  try { saveReminder(v.phone); } catch { return Response.json({ ok: false, error: "We couldn't save that. Please try again." }, { status: 500 }); }
+  try {
+    if (saveReminder(v.phone) === "expired")
+      return Response.json({ ok: false, error: "This Drop has ended." }, { status: 410 });
+  } catch { return Response.json({ ok: false, error: "We couldn't save that. Please try again." }, { status: 500 }); }
   return Response.json({ ok: true });
 }
 

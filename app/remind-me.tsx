@@ -22,6 +22,10 @@ export function RemindMe({ home = false }: { home?: boolean }) {
     try {
       const r = await fetch("/api/reminders", { method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ scope: REMINDER_SCOPE, phone, consent }) });
+      if (r.status === 410) {
+        window.dispatchEvent(new Event("hd:drop1-ended"));
+        return;
+      }
       const j = await r.json();
       setBusy(false);
       if (r.ok && j.ok) {

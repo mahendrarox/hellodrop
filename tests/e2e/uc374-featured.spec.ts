@@ -64,6 +64,9 @@ test("[#186 RD-06] pickup end in Chicago", async ({page}) => {
   await expect(bar(page)).toBeVisible();
   await expect(card(page).getByText("This Drop has ended")).toHaveCount(0);
   await page.clock.setFixedTime(before+1);
+  await page.route("**/api/legacy-claim", route => route.fulfill({
+    json:{href:null}, headers:{"x-hellodrop-server-ms":String(before+1)}
+  }));
   await page.evaluate(()=>window.dispatchEvent(new Event("pageshow")));
   await expect(card(page).getByText("This Drop has ended",{exact:true})).toBeVisible();
   await expect(page.locator(".hd-action, .hd-bar")).toHaveCount(0);

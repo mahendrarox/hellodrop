@@ -1,3 +1,4 @@
+import { origin } from "./fixtures/instants";
 /** Issue #192 - homepage must be static. Tests carry [#192 RD-NN]. */
 import { test, expect } from "@playwright/test";
 import { createElement } from "react";
@@ -14,7 +15,7 @@ test("[#192 RD-01] homepage is not force-dynamic and builds static", async () =>
 
 test("[#192 RD-02] after the cutoff the mounted Calendar shows only the ended state", async ({ page }) => {
   await page.clock.setFixedTime(Date.parse("2026-12-18T02:00:01Z"));
-  await page.goto("/");
+  await page.goto(origin(3)+"/");
   const card = page.getByTestId("featured");
   await expect(card.getByText("This Drop has ended", { exact: true })).toHaveCount(1);
   await expect(card.getByText("Back soon")).toHaveCount(0);

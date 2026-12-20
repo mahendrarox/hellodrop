@@ -1,5 +1,5 @@
 /** Issue #205 - top bar exactly like dealspro.ai. Tests carry [#205 RD-NN]. */
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures/drop-clock";
 
 const header = (p: Page) => p.getByRole("banner");
 const cta = (p: Page) => header(p).getByRole("link", { name: "Get Drop Alerts", exact: true });
@@ -106,7 +106,7 @@ test("[#205 RD-08] hero badge 76-92px from top desktop and mobile; anchors scrol
     expect(await css(page, id, "scroll-margin-top")).toBe("76px");
 });
 
-test("[#205 RD-09] Drop card $25 Opening soon and mobile sticky claim bar unchanged, footer uncovered", async ({ page }) => {
+test("[#352 RD-05] [#205 RD-09] Drop card $25 Opening soon and mobile sticky claim bar unchanged, footer uncovered", async ({ page }) => {
   await page.setViewportSize(M); await page.goto("/");
   await expect(page.getByText("Regular Taco Family Meal").first()).toBeVisible();
   await expect(page.getByTestId("meal-price")).toHaveText("$25");
