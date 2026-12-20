@@ -12,6 +12,17 @@ GitHub is the ledger. Priority labels `priority:now`, `priority:next`, `priority
 4. Staging/live require distinct feature acceptance evidence, not a merged PR, passing local CI, HTTP 200 or generic smoke. The pilot consumes an owner comment `Delivery verified: staging <40-char-sha> deployment=<id> run=<id> artifact=<id>` (or production). The current exact-environment GitHub deployment must report success, issue merge must be an ancestor of its SHA, and a trusted main workflow `.github/workflows/delivery-acceptance.yml` must have executed successfully at that SHA with a nonexpired artifact named `delivery-acceptance-N-ENV-SHA`. M2 must inspect its real feature acceptance results before the owner attests. **There is no such producer in this pilot**; integrate it only after the separate environment work. Until then no feature is advanced beyond Merged. New deployment/expired evidence removes verified classification; older receipts are not reused. Generic CI artifacts never count as deployed acceptance.
 5. Explicit owner issue-body line `Supersedes: #N` records supersession; reconcile flags it, never closes it. Abandoned external claim threshold is 48h (last owner claim/commit). This is an alert, not permission to start again.
 
+## Reading the requirement report
+
+On a pull request into `main`, `delivery/issue-N`, or a Claude task branch, open the CI run summary and look for **Delivery traceability**. Download `delivery-rd-evidence` for the same table in `requirements.md`. The table identifies the PR head and the tested merge commit. A stacked PR can pass this check while remaining unmerged.
+
+1. Write one behavior per issue bullet, for example `- RD-02: Changing cities keeps the visitor as the starting point for mileage.`
+2. Include the matching tag in the PR description and in the title of each test that proves the behavior, for example `[#336 RD-02]` for criterion 02 on issue 336. Use the actual issue and criterion numbers.
+3. Each criterion needs a passing tagged test. A failure blocks it even if another test passed. Skipped tests and expected failures cannot supply passing evidence. Mobile and desktop results are shown separately.
+4. If GitHub shows **BLOCKED**, inspect the linkage step, upstream checks and requirement rows. Correct the missing evidence and run fresh CI before review. An issue edit by itself does not start a PR run. After changing requirements, update the PR description or push the corresponding tests.
+
+The gate checks declared links and executed outcomes. A reviewer still needs to confirm that the assertions prove the behavior and cover the intended scope. Making the check mandatory for merging is a separate repository ruleset setting.
+
 ## Activate after independent review
 
 - After approved merge, Actions → Delivery Sync → Run workflow on **main** with apply unchecked. Download delivery-sync-report artifact. Review all exceptions, then confirm with founder.

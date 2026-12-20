@@ -1,14 +1,22 @@
 "use client";
 
-import { useEffect,useRef,useState,type CSSProperties,type PointerEvent } from "react";
+import { useMemo,useEffect,useRef,useState,type CSSProperties,type PointerEvent } from "react";
+import {TestAction,TestStock} from "./reserve";
+import {referral} from "../../lib/rehearsal/offers";
 import { LogoIcon } from "../logo-icon";
 import { anonymous,presentFace,quietWhen,refreshDelay,type FaceCustomer,type FaceSettings } from "../../lib/feed/face";
 import { readPreview,fixtureTables,type PreviewRequest } from "../../lib/feed/fixtures";
-import { keepVisitOrder,type FeedSnapshot,type RestaurantSlide,type SlideDrop } from "../../lib/feed/model";
+import { MAX_RESTAURANTS_PER_AREA,keepVisitOrder,type FeedSnapshot,type RestaurantSlide,type SlideDrop } from "../../lib/feed/model";
 import { dropPath,selectedEntry,slideDelta,snapIndex,swipeAxis,type View } from "../../lib/feed/navigation";
 import {FeedSheet,type SheetKind} from "./sheets";
 import {sheetSwipe} from "../../lib/feed/sheets";
+import {previewSummary} from "../../lib/feed/preview-food";
 import "./face.css";
+import "./food.css";
+import {cuisineGroups,mainRestaurants,type CuisineGroup} from "../../lib/feed/cuisines";
+import { LocationButton,LocationSheet,PickupDistance } from "./location";
+import { devicePlace,distanceLabel,distanceOrigin,findCity,metroOf,type Place } from "../../lib/feed/locations";
+import {RestaurantPicker,RestaurantSheet} from "./restaurants";
 
 function SlideMedia({entry,active,next,dimmed,crossfade}:{entry:SlideDrop;active:boolean;next:boolean;dimmed:boolean;crossfade:boolean}) {
   const video=useRef<HTMLVideoElement>(null);
@@ -22,6 +30,8 @@ function SlideMedia({entry,active,next,dimmed,crossfade}:{entry:SlideDrop;active
     sync();motion.addEventListener("change",sync);document.addEventListener("visibilitychange",sync);
     return ()=>{motion.removeEventListener("change",sync);document.removeEventListener("visibilitychange",sync);};
   },[]);
+  const clip=entry.run.video_url;
+  const dual=clip?.startsWith("/feed-preview/") && clip.endsWith(".mp4");
   const mounted=(active||next)&&allowed&&!dimmed&&!failed&&!!entry.run.video_url;
   useEffect(()=>{
     const el=video.current;
@@ -39,13 +49,17 @@ function SlideMedia({entry,active,next,dimmed,crossfade}:{entry:SlideDrop;active
   }
   return <div className={"p1a-media"+(dimmed?" p1a-dimmed":"")+(crossfade?" p1c-enter-media":"")} data-testid="p1a-media">
     <img className="p1a-poster" src={entry.run.poster_url} alt="" draggable={false} aria-hidden="true"/>
-    {mounted&&<video ref={video} src={entry.run.video_url!} poster={entry.run.poster_url} muted={!audible} loop playsInline preload="metadata" aria-hidden="true"
-      data-ready={active&&ready} onPlaying={()=>setReady(true)} onError={()=>{setFailed(true);setReady(false);}}/>}
+    {mounted&&<video ref={video} src={dual?undefined:clip!} poster={entry.run.poster_url} muted={!audible} loop playsInline preload="metadata" aria-hidden="true"
+      data-ready={active&&ready} onPlaying={()=>setReady(true)} onError={()=>{setFailed(true);setReady(false);}}>
+      {dual&&clip&&<><source src={clip} type="video/mp4"/><source src={clip.replace(/\.mp4$/, ".webm")} type="video/webm"/></>}
+    </video>}
     {active&&mounted&&ready&&<button type="button" className="p1c-video-toggle" aria-label={audible?"Mute video":"Unmute video"} onClick={toggleSound}/>}
   </div>;
 }
-function FaceSlide({slide,entry,active,next,now,settings,customer,onDetails,onSelect}:{slide:RestaurantSlide;entry:SlideDrop;active:boolean;next:boolean;now:number;settings:FaceSettings;customer:FaceCustomer;onDetails:()=>void;onSelect:(id:string)=>void}) {
+function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDetails,onSelect,viewer,browsing,onPrecise}:{onPrecise:(place:Place)=>void;browsing?:string;viewer?:Place;slide:RestaurantSlide;entry:SlideDrop;active:boolean;next:boolean;covered:boolean;now:number;settings:FaceSettings;customer:FaceCustomer;onDetails:()=>void;onSelect:(id:string)=>void}) {
   const face=presentFace(entry.run,now,slide.area.time_zone,settings,customer);
+  const summary=previewSummary(entry.run);
+  const when=quietWhen(entry.run,now,slide.area.time_zone);
   const previous=useRef(entry.run.poster_url);
   const [oldPoster,setOldPoster]=useState<string|null>(null);
   useEffect(()=>{
@@ -55,34 +69,69 @@ function FaceSlide({slide,entry,active,next,now,settings,customer,onDetails,onSe
     setOldPoster(old);const timer=window.setTimeout(()=>setOldPoster(null),150);
     return ()=>window.clearTimeout(timer);
   },[entry.run.poster_url]);
-  return <section className="p1a-slide" aria-label={slide.restaurant.name} aria-hidden={!active} inert={!active} data-testid="p1a-slide" data-active={active} data-state={face.state}>
+  const distance=viewer?distanceLabel(slide,viewer):"";
+  return <section className="p1a-slide" aria-label={slide.restaurant.name} aria-hidden={!active} inert={!active} data-testid="p1a-slide" data-active={active} data-state={face.state} data-food={!!summary}>
     {oldPoster&&<img className="p1c-old-poster" src={oldPoster} alt="" aria-hidden="true" draggable={false}/>}
-    <SlideMedia key={entry.drop.id+":"+entry.run.id+":"+entry.run.video_url} entry={entry} active={active} next={next} dimmed={face.dimmed} crossfade={!!oldPoster}/>
+    <SlideMedia key={entry.drop.id+":"+entry.run.id+":"+entry.run.video_url} entry={entry} active={active&&!covered} next={next&&!covered} dimmed={face.dimmed} crossfade={!!oldPoster}/>
     <div className="p1a-top-fade" aria-hidden="true" />
     <div className="p1a-bottom-fade" aria-hidden="true" />
     <div className="p1a-content" data-testid="p1a-content">
-      <p className="p1a-restaurant" data-testid="p1a-restaurant">{slide.restaurant.name}</p>
+      <p className="p1a-restaurant" data-testid="p1a-restaurant">
+        {summary&&<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>}
+        {slide.restaurant.name}{summary&&(!distance||browsing!==slide.area.slug)&&" · "+slide.area.name}
+        {distance&&viewer&&<>
+          <span aria-hidden="true" className="distance-dot">·</span>
+          <PickupDistance label={distance} viewer={viewer} onPrecise={onPrecise}/>
+        </>}
+      </p>
       {slide.drops.length===2&&<div className="p1a-pills" data-testid="p1a-pills" aria-label="Drop choices">
         {slide.drops.map(d=><button key={d.drop.id} type="button" className="p1c-pill-target" aria-pressed={entry.drop.id===d.drop.id} data-selected={entry.drop.id===d.drop.id} onClick={()=>onSelect(d.drop.id)}>
           <span className={"p1a-pill"+(entry.drop.id===d.drop.id?" p1a-pill-current":"")}>{d.run.short_name??d.run.name}</span>
         </button>)}
       </div>}
+      {summary?<div className="food-copy">
+        <h1 className="p1a-name" data-testid="p1a-name">
+          <button type="button" onClick={onDetails}>{entry.run.name}</button>
+        </h1>
+        <strong className="food-price" data-testid="p1a-price">{face.price}</strong>
+        <p className="food-summary">{summary}</p>
+        <button type="button" onClick={onDetails} className="food-pickup" data-testid="p1a-facts">
+          <span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4M16.5 3v4M3 10h18"/></svg>
+            Pickup {when}</span>
+          <span className="food-availability" data-testid="p1a-fact">{active&&settings.trial==="marco"?<TestStock key={entry.drop.id} entry={entry} fact={face.fact}/>:face.fact}</span>
+        </button>
+      </div>:<>
       <h1 className="p1a-name" data-testid="p1a-name">{entry.run.name}</h1>
       <p className="p1a-facts" data-testid="p1a-facts"><strong data-testid="p1a-price">{face.price}</strong><span key={face.fact} data-testid="p1a-fact">{face.fact}</span></p>
-      {face.plainStatus?<span className="p1a-plain-status" data-testid="p1a-action">{face.action}</span>:<button type="button" className="p1a-button" data-testid="p1a-action" disabled>{face.action}</button>}
-      <button type="button" className="p1a-quiet" data-testid="p1a-quiet" aria-label={"View details: "+quietWhen(entry.run,now,slide.area.time_zone)+" · "+slide.area.name} onClick={onDetails}><span className="p1a-up" aria-hidden="true" /><span>{quietWhen(entry.run,now,slide.area.time_zone)} · {slide.area.name}</span></button>
+      </>}
+      {summary&&active&&settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings}/>:face.plainStatus?<span className="p1a-plain-status" data-testid="p1a-action">{face.action}</span>:<button type="button" className="p1a-button" data-testid="p1a-action" disabled>{face.action}</button>}
+      <button type="button" className="p1a-quiet" data-testid="p1a-quiet" aria-label={"View details: "+quietWhen(entry.run,now,slide.area.time_zone)+" · "+slide.area.name} onClick={onDetails}>{summary?<span>View details</span>:null}<span className="p1a-up" aria-hidden="true" />{!summary&&<span>{when} · {slide.area.name}</span>}</button>
     </div>
   </section>;
 }
 
 type Gesture={x:number;y:number;id:number;width:number;axis:"horizontal"|"vertical"|null};
 const SEEN="hellodrop_p1c_fixture_seen";
-function FeedFace({snapshot,initial,settings,canonical,customer=anonymous,onDelay}:{snapshot:FeedSnapshot;initial:View;settings:FaceSettings;canonical:boolean;customer?:FaceCustomer;onDelay:(ms:number)=>void}) {
+function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonymous,onDelay,place,onOrigin,viewer,onPrecise}:LocationProps & {place?:Place;snapshot:FeedSnapshot;initial:View;settings:FaceSettings;canonical:boolean;customer?:FaceCustomer;onDelay:(ms:number)=>void}) {
   const [activeId,setActiveId]=useState(initial.snapshot.slides[initial.index]?.restaurant.id??"");
   const [selection,setSelection]=useState<Record<string,string>>(()=>initial.index>=0?{[initial.snapshot.slides[initial.index].restaurant.id]:initial.selectedDrop}:{});
+  const [filter,setFilter]=useState<string|null>(null);
+  const [pin,setPin]=useState<string>();
+  const [jump,setJump]=useState(false);
+  const [hint,setHint]=useState(false);
+  const groups=useMemo(()=>cuisineGroups(inventory.slides),[inventory.slides]);
+  const discovery=groups.some(g=>g.restaurants.length>1) ||
+    (inventory.slides.length>MAX_RESTAURANTS_PER_AREA && inventory.slides.some(s=>!!previewSummary(s.drops[0].run)));
+  const filtered=discovery?groups.find(g=>g.cuisine.id===filter):undefined;
+  const snapshot=useMemo(()=>({
+    now:inventory.now,
+    slides:filtered?.restaurants??(discovery?mainRestaurants(inventory.slides,pin):inventory.slides),
+  }),[inventory,discovery,filtered,pin]);
   const index=Math.max(0,snapshot.slides.findIndex(s=>s.restaurant.id===activeId));
   const slide=snapshot.slides[index];
+  const group=groups.find(g=>g.cuisine.id===slide?.cuisine.id);
   const entry=slide?selectedEntry(slide,selection,snapshot.now):undefined;
+  const showFood=!!entry&&!!previewSummary(entry.run);
   const [sheet,setSheet]=useState<SheetKind|null>(null);
   const [drag,setDrag]=useState(0);
   const [dragging,setDragging]=useState(false);
@@ -90,11 +139,24 @@ function FeedFace({snapshot,initial,settings,canonical,customer=anonymous,onDela
   const [nudge,setNudge]=useState(false);
   const viewport=useRef<HTMLDivElement>(null);
   const menu=useRef<HTMLDivElement>(null);
+  const surface=useRef<HTMLDivElement>(null);
   const start=useRef<Gesture|null>(null);
   const trigger=useRef<HTMLElement|null>(null);
   const suppressClick=useRef(false);
   const highlighted=snapIndex(index,Math.sign(-drag)*Math.floor(Math.abs(drag)/width+.5),snapshot.slides.length);
 
+  // A browser fling can consume the next tap even with touch-action:none.
+  // Claim moves only on the custom swipe surface. The menu and sheets scroll normally.
+  const hasSlide=!!slide;
+  useEffect(()=>{
+    const el=surface.current;
+    if(!el)return;
+    function claimSwipe(event:TouchEvent){
+      if(event.touches.length===1&&event.cancelable)event.preventDefault();
+    }
+    el.addEventListener("touchmove",claimSwipe,{passive:false});
+    return ()=>el.removeEventListener("touchmove",claimSwipe);
+  },[hasSlide]);
   useEffect(()=>{
     if(!viewport.current)return;
     const resize=()=>setWidth(viewport.current?.clientWidth||390);
@@ -116,39 +178,72 @@ function FeedFace({snapshot,initial,settings,canonical,customer=anonymous,onDela
     const a=parent.getBoundingClientRect(),b=current.getBoundingClientRect();
     if(b.left<a.left)parent.scrollLeft-=a.left-b.left;
     if(b.right>a.right)parent.scrollLeft+=b.right-a.right;
-  },[highlighted]);
+  },[highlighted,filtered?.cuisine.id]);
+  useEffect(()=>{
+    if(!hint)return;
+    const timer=window.setTimeout(()=>setHint(false),3600);
+    return ()=>window.clearTimeout(timer);
+  },[hint]);
+  useEffect(()=>{
+    if(filter&&!filtered)setFilter(null);
+    if(sheet==="restaurants"&&(!group||group.restaurants.length<2))setSheet(null);
+  },[filter,filtered,group,sheet]);
   useEffect(()=>{
     if(slide&&entry)onDelay(refreshDelay(presentFace(entry.run,snapshot.now,slide.area.time_zone,settings,customer)));
   },[slide,entry,snapshot.now,settings.claimsPaused,settings.livePayments,settings.dropListEnabled,customer,onDelay]);
   // Canonical area entry becomes a shareable current-drop address without
   // adding history. The root query fixtures retain their diagnostic URLs.
   useEffect(()=>{
-    if(canonical&&slide&&entry&&location.pathname.split("/").filter(Boolean).length===1)
-      window.history.replaceState(window.history.state,"",dropPath(slide,entry));
-  },[canonical,slide,entry]);
+    if(slide&&entry&&((canonical&&location.pathname.split("/").filter(Boolean).length===1)||slide.restaurant.id!==activeId))
+      window.history.replaceState(window.history.state,"",dropPath(slide,entry)+(settings.trial==="marco"?referral:""));
+  },[canonical,slide,entry,activeId]);
 
+  useEffect(()=>{
+    if(slide&&entry)document.title=entry.run.name+" at "+slide.restaurant.name;
+  },[slide,entry]);
   function address(s:RestaurantSlide,d:SlideDrop){
-    const path=dropPath(s,d);
+    const path=dropPath(s,d)+(settings.trial==="marco"?referral:"");
     if(location.pathname!==path||location.search)window.history.replaceState(window.history.state,"",path);
   }
   function go(nextIndex:number,keyboard=false){
-    setNudge(false);setDrag(0);setDragging(false);
+    setJump(false);setHint(false);setNudge(false);setDrag(0);setDragging(false);
     const next=snapshot.slides[snapIndex(index,nextIndex-index,snapshot.slides.length)];
     if(!next||next.restaurant.id===slide?.restaurant.id)return;
+    visit(next,keyboard);
+  }
+  function visit(next:RestaurantSlide,keyboard=false){
     const chosen=selectedEntry(next,selection,snapshot.now);
     setSelection(prev=>({...prev,[next.restaurant.id]:chosen.drop.id}));
     setActiveId(next.restaurant.id);address(next,chosen);
     if(keyboard)requestAnimationFrame(()=>menu.current?.querySelector<HTMLElement>('[data-current="true"]')?.focus());
   }
+  function changeCuisine(target?:CuisineGroup,pick?:RestaurantSlide){
+    const stay=target?.restaurants.find(s=>s.restaurant.id===slide?.restaurant.id);
+    const next=pick??(target?(stay??target.restaurants[0]):slide);
+    if(!next)return;
+    setNudge(false);setJump(true);setDrag(0);setDragging(false);
+    setFilter(target?.cuisine.id??null);
+    if(!target)setPin(next.restaurant.id);
+    setHint(false);
+    if(target&&target.restaurants.length>1&&!pick){
+      try{
+        if(!localStorage.getItem("hellodrop_cuisine_tip")){
+          localStorage.setItem("hellodrop_cuisine_tip","1");setHint(true);
+        }
+      }catch{/* Filtering works without browser storage. */}
+    }
+    visit(next);
+  }
   function choose(id:string){
     if(!slide)return;
     const chosen=slide.drops.find(d=>d.drop.id===id);if(!chosen||id===entry?.drop.id)return;
-    setNudge(false);setSelection(prev=>({...prev,[slide.restaurant.id]:id}));address(slide,chosen);
+    setHint(false);setNudge(false);setSelection(prev=>({...prev,[slide.restaurant.id]:id}));address(slide,chosen);
   }
   function open(kind:SheetKind){
     if(sheet||kind==="details"&&!entry)return;
     setNudge(false);
-    const fallback=viewport.current?.querySelector<HTMLElement>(kind==="about"?"[data-testid=p1b-mark]":"[data-active=true] [data-testid=p1a-quiet]");
+    setHint(false);
+    const fallback=viewport.current?.querySelector<HTMLElement>(kind==="location"?".location-trigger":kind==="restaurants"?".restaurant-picker":kind==="about"?"[data-testid=p1b-mark]":"[data-active=true] [data-testid=p1a-quiet]");
     trigger.current=document.activeElement instanceof HTMLElement&&viewport.current?.contains(document.activeElement)?document.activeElement:fallback??null;
     setSheet(kind);
   }
@@ -163,7 +258,7 @@ function FeedFace({snapshot,initial,settings,canonical,customer=anonymous,onDela
   });
   function down(e:PointerEvent<HTMLDivElement>){
     if(sheet||!e.isPrimary||e.button!==0)return;
-    setNudge(false);suppressClick.current=false;
+    setJump(false);setHint(false);setNudge(false);suppressClick.current=false;
     start.current={x:e.clientX,y:e.clientY,id:e.pointerId,width:e.currentTarget.clientWidth,axis:null};
     if(e.target instanceof Element&&!e.target.closest("button,a,input"))e.currentTarget.setPointerCapture(e.pointerId);
   }
@@ -191,35 +286,104 @@ function FeedFace({snapshot,initial,settings,canonical,customer=anonymous,onDela
   }
   function cancel(){start.current=null;setDrag(0);setDragging(false);}
   const area=slide?.area??initial.area;
+  const city=place?.city??((canonical||showFood)?findCity(area.slug):undefined);
+  const mileageOrigin=distanceOrigin(viewer,city);
   const neighbour=fixtureTables.areas.find(a=>a.id!==area.id);
   return <main className="p1a-shell" data-testid="p1a-shell">
     <div className="p1a-viewport" data-testid="p1a-viewport" ref={viewport}>
       <div inert={!!sheet} aria-hidden={!!sheet} style={{height:"100%"}}>
-      <header className="p1a-header" data-testid="p1a-header">
+      <header className="p1a-header" data-located={!!city} data-food={showFood} data-testid="p1a-header">
         <button type="button" className="p1a-mark" data-testid="p1b-mark" aria-label="About HelloDrop" onClick={()=>open("about")}><LogoIcon size={34}/></button>
-        {snapshot.slides.length>1&&<div className="p1a-menu" data-testid="p1a-menu" ref={menu} aria-label="Restaurant cuisines">
-          {snapshot.slides.map((s,i)=><button type="button" key={s.restaurant.id} data-current={i===highlighted} aria-current={i===highlighted?"true":undefined} className="p1a-menu-word" onClick={()=>go(i)}>{s.cuisine.label}</button>)}
+        {city&&<LocationButton city={city} place={place} onOpen={()=>open("location")}/>}
+        {(discovery||snapshot.slides.length>1)&&<div className="p1a-menu" data-testid="p1a-menu" ref={menu} aria-label="Restaurant cuisines" data-filtered={!!filtered}>
+          {filtered&&<button type="button" className="p1a-menu-word cuisine-all" onClick={()=>changeCuisine()}>All</button>}
+          {groups.map(g=>{
+            const current=g.cuisine.id===snapshot.slides[highlighted]?.cuisine.id;
+            const selected=filtered===g;
+            return <button type="button" key={g.cuisine.id} data-current={current}
+              aria-current={current?"true":undefined} aria-pressed={discovery?selected:undefined}
+              aria-label={g.cuisine.label} className="p1a-menu-word"
+              onClick={()=>discovery?changeCuisine(selected?undefined:g):go(snapshot.slides.indexOf(g.restaurants[0]))}>
+              {g.cuisine.label}{selected&&<span className="cuisine-count">{g.restaurants.length}</span>}
+            </button>;
+          })}
         </div>}
+        {group&&group.restaurants.length>1&&<RestaurantPicker group={group} current={slide.restaurant.id}
+          selection={selection} now={snapshot.now} onOpen={()=>open("restaurants")}/>}
+        {hint&&filtered&&<span className="cuisine-tip" role="status">Swipe for more · Tap All to reset</span>}
       </header>
       {/* Keep gesture capture on the stationary surface, not the translating
           track: the outgoing inert slide may cover the next pointerdown. */}
-      {slide?<div className="p1c-gesture-surface" data-testid="p1c-gesture-surface"
+      {slide?<div ref={surface} className="p1c-gesture-surface" data-testid="p1c-gesture-surface"
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={e=>{if(start.current?.id===e.pointerId)cancel();}}
         onLostPointerCapture={e=>{if(e.target===e.currentTarget&&start.current?.id===e.pointerId&&!e.currentTarget.hasPointerCapture(e.pointerId))cancel();}}
         onDragStart={e=>e.preventDefault()}
         onClickCapture={e=>{if(suppressClick.current&&e.detail!==0){e.preventDefault();e.stopPropagation();suppressClick.current=false;}}}>
-        <div className="p1a-track" data-testid="p1c-track" data-dragging={dragging} data-nudge={nudge} style={{"--p1c-position":`calc(-${index*100}% + ${drag}px)`,"--p1c-nudge":index===snapshot.slides.length-1?"64px":"-64px"} as CSSProperties}
+        <div className="p1a-track" data-testid="p1c-track" data-dragging={dragging} data-jump={jump} data-nudge={nudge} style={{"--p1c-position":`calc(-${index*100}% + ${drag}px)`,"--p1c-nudge":index===snapshot.slides.length-1?"64px":"-64px"} as CSSProperties}
           onAnimationEnd={e=>{if(e.animationName==="p1c-nudge")setNudge(false);}}>
-          {snapshot.slides.map((s,i)=><FaceSlide key={s.restaurant.id} slide={s} entry={selectedEntry(s,selection,snapshot.now)} active={i===index} next={i===index+1} now={snapshot.now} settings={settings} customer={customer} onDetails={()=>open("details")} onSelect={choose}/>)}
+          {snapshot.slides.map((s,i)=><FaceSlide key={s.restaurant.id} browsing={place?.range==="metro"?undefined:city?.slug} viewer={mileageOrigin} onPrecise={onPrecise} slide={s} entry={selectedEntry(s,selection,snapshot.now)} active={i===index} next={i===index+1} covered={!!sheet} now={snapshot.now} settings={settings} customer={customer} onDetails={()=>open("details")} onSelect={choose}/>)}
         </div>
+      </div>:city?<div className="p1c-empty nearby-empty">
+        <h1>{place?"No Drops within "+place.range+" miles of "+city.name:"No Drops in "+city.name+" right now"}</h1>
+        <form method="post" action="/p1a-preview/area">
+          <input type="hidden" name="area" value={city.slug}/>
+          <button type="submit" name="range" value="metro">Browse {metroOf(city).name}</button>
+        </form>
+        <button type="button" onClick={()=>open("location")}>Change city</button>
       </div>:<div className="p1c-empty" data-testid="p1c-empty"><h1>No Drops near {area.name} right now</h1>{neighbour&&<a href={"/"+neighbour.slug}>See Drops in {neighbour.name}</a>}</div>}
       </div>
-      {sheet&&<FeedSheet kind={sheet} onClose={close} onChange={()=>setSheet("area")} slide={slide} entry={entry} area={area} now={snapshot.now} settings={settings} customer={customer}/>}
+      {sheet==="restaurants"&&group&&<RestaurantSheet viewer={mileageOrigin} group={group} current={slide.restaurant.id}
+        selection={selection} now={snapshot.now} settings={settings} customer={customer} onClose={close}
+        onPick={picked=>{changeCuisine(group,picked);close();}}/>}
+      {sheet==="location"&&city&&<LocationSheet viewer={viewer} onPrecise={onPrecise} onOrigin={onOrigin} initial={city} place={place} now={snapshot.now} onClose={close}/>}
+      {sheet&&sheet!=="location"&&sheet!=="restaurants"&&<FeedSheet kind={sheet} onClose={close} onChange={()=>setSheet(place||(city&&!fixtureTables.areas.some(a=>a.slug===city.slug))?"location":"area")} slide={slide} entry={entry} area={place?initial.area:area} now={snapshot.now} settings={settings} customer={customer}/>}
     </div>
   </main>;
 }
 
-export function FixtureFeed({request,initial,settings}:{request:PreviewRequest;initial:View;settings:FaceSettings}){
+type LocationProps={viewer?:Place;onOrigin:(place:Place)=>void;onPrecise:(viewer:Place)=>void};
+type FeedProps={viewer?:Place;request:PreviewRequest;initial:View;settings:FaceSettings};
+export function FixtureFeed(props:FeedProps){
+  const [refined,setRefined]=useState<FeedProps>();
+  const [precise,setPrecise]=useState<Place>();
+  function applyOrigin(place:Place){
+    const request:PreviewRequest={kind:"nearby",place};
+    const result=readPreview(request);
+    if(result.kind==="view"){
+      window.history.replaceState(window.history.state,"","/nearby"+(props.settings.trial==="marco"?referral:""));
+      setRefined({...props,request,initial:result.view});
+    }
+  }
+  useEffect(()=>{
+    const {request}=props;
+    if(request.kind==="fixture"||!navigator.permissions||precise)return;
+    // A late fix may update mileage. Never move a selected market, a shared
+    // dish, or a feed someone is already interacting with.
+    let cancelled=false;
+    let follow=request.kind==="nearby"&&request.place.source!=="saved"&&!refined;
+    const stop=()=>{follow=false;};
+    window.addEventListener("pointerdown",stop,{once:true});
+    window.addEventListener("keydown",stop,{once:true});
+    const limit=window.setTimeout(stop,1800);
+    void navigator.permissions.query({name:"geolocation"}).then(permission=>{
+      if(cancelled||permission.state!=="granted")return;
+      navigator.geolocation?.getCurrentPosition(({coords})=>{
+        if(cancelled||permission.state!=="granted"||document.hidden)return;
+        const fix=devicePlace(coords,request.kind==="nearby"?request.place.range:"10");
+        if(!fix)return;
+        setPrecise(fix);
+        if(follow)applyOrigin(fix);
+      },()=>{}, {timeout:7000,maximumAge:30000,enableHighAccuracy:true});
+    }).catch(()=>{ /* Keep the network estimate when Permissions is unavailable. */ });
+    return ()=>{cancelled=true;clearTimeout(limit);window.removeEventListener("pointerdown",stop);window.removeEventListener("keydown",stop);};
+  },[props,refined,precise]);
+  const [revision,setRevision]=useState(0);
+  return <Visit key={revision+(refined?"-refined":"")} {...(refined??props)}
+    viewer={precise??props.viewer} onPrecise={setPrecise}
+    onOrigin={place=>{applyOrigin(place);setRevision(n=>n+1);}}/>;
+}
+
+function Visit({request,initial,settings,onOrigin,viewer,onPrecise}:FeedProps & LocationProps){
   const [snapshot,setSnapshot]=useState(initial.snapshot);
   const [delay,setDelay]=useState(30000);
   const origin=useRef<number|null>(null);
@@ -235,5 +399,5 @@ export function FixtureFeed({request,initial,settings}:{request:PreviewRequest;i
     const timer=window.setInterval(sync,delay);window.addEventListener("pageshow",sync);document.addEventListener("visibilitychange",sync);
     return ()=>{clearInterval(timer);window.removeEventListener("pageshow",sync);document.removeEventListener("visibilitychange",sync);};
   },[request,delay,initial.snapshot.now]);
-  return <FeedFace snapshot={snapshot} initial={initial} settings={liveSettings} canonical={request.kind==="route"} onDelay={setDelay}/>;
+  return <FeedFace viewer={viewer} onPrecise={onPrecise} onOrigin={onOrigin} place={request.kind==="nearby"?request.place:undefined} snapshot={snapshot} initial={initial} settings={liveSettings} canonical={request.kind==="route"} onDelay={setDelay}/>;
 }

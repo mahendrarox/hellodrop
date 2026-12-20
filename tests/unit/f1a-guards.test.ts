@@ -49,7 +49,8 @@ test("[#295 RD-05] [#301 RD-03] missing or invalid launch settings fail closed",
   assert.deepEqual(readLaunchSettings({}), { livePayments: "off", claimsPaused: false });
 });
 
-test("[#295 RD-01] [#301 RD-03] server route reads environment at request time, never caches blocked or enabled hrefs", async () => {
+test("[#295 RD-01] [#301 RD-03] server route reads environment at request time, never caches blocked or enabled hrefs", async (t) => {
+  t.mock.method(Date, "now", () => Date.parse("2026-12-13T15:00:00Z"));
   const keys = ["LIVE_PAYMENTS", "CLAIMS_PAUSED", "NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL"] as const;
   const old = Object.fromEntries(keys.map((key) => [key, process.env[key]]));
   try {

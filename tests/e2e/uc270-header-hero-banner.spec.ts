@@ -1,5 +1,5 @@
 /** Issue #270 - header outline pill, hero, DropList banner copy at 390. */
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures/drop-clock";
 import { mkdirSync } from "node:fs";
 
 test("[#270 RD-01] 390px header outline pill with bell+hamburger, hero lines and gradient, no overflow", async ({ page }) => {
@@ -24,9 +24,10 @@ test("[#270 RD-01] 390px header outline pill with bell+hamburger, hero lines and
   await page.screenshot({ path: "test-results/issue-270-390.png" });
 });
 
-test("[#270 RD-02] banner shows truthful future-Drop copy with Join DropList at 390 and still opens the sheet", async ({ page }) => {
+test("[#352 RD-05] [#270 RD-02] banner shows truthful future-Drop copy with Join DropList at 390 and still opens the sheet", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await expect(page.locator("[data-clock-ready=true]")).toHaveCount(1);
   const banner = page.getByTestId("droplist-join");
   await expect(banner.getByText("Never miss their next Drop", { exact: true })).toBeVisible();
   await expect(banner.getByText("Discover future Drops. Always free.", { exact: true })).toBeVisible();

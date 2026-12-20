@@ -1,3 +1,4 @@
+import { serverNow } from "../lib/time/server-clock";
 export const metadata = {
   title: "HelloDrop — Limited Food Drops Near You",
   description: "Discover limited-batch food drops from local restaurants. Prepaid orders. Fresh pickup.",
@@ -19,7 +20,7 @@ import { HomeSections } from "./home-sections";
 export default function Home() {
   return (
     <SiteShell>
-      <HomeSections serverNow={Date.now()} />
+      <HomeSections serverNow={serverNow()} />
     </SiteShell>
   );
 }

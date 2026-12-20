@@ -12,9 +12,19 @@ const sha = s => typeof s === "string" && /^[a-f0-9]{40}$/.test(s);
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const unique = a => [...new Set(a)];
 const owner = repo => repo.split("/")[0];
-export function trustedPR(p, repo) {
-  return p.base?.ref === "main" && p.head?.repo?.full_name === repo &&
+function trustedAuthor(p, repo) {
+  return p.head?.repo?.full_name === repo &&
     (p.user?.login === owner(repo) || ["github-actions[bot]", "claude[bot]"].includes(p.user?.login));
+}
+// Reconciliation and promotion still require main. A stack is eligible only
+// for reviewing the evidence, never as proof of a merge.
+export function trustedPR(p, repo) {
+  return p.base?.ref === "main" && trustedAuthor(p, repo);
+}
+function traceablePR(p, repo) {
+  return trustedPR(p, repo) || (trustedAuthor(p, repo) &&
+    p.base?.repo?.full_name === repo &&
+    /^(delivery\/issue-[1-9]\d*|claude\/issue-[1-9]\d*-run-\d+-\d+)$/.test(p.base.ref));
 }
 // Deliberately do not turn incidental references or test tags into ownership.
 export function primaryIssue(p) {
@@ -43,21 +53,24 @@ export function ownerRoute(comments, issue, repo) {
 }
 export function checkTrace(pr, issue, openPRs, repo, comments = []) {
   const errors = [];
-  if (!trustedPR(pr, repo)) errors.push("untrusted or non-main implementation PR");
+  if (!traceablePR(pr, repo)) errors.push("untrusted implementation PR or unsupported base branch");
   if (!issue || issue.pull_request || primaryIssue(pr) !== issue.number) errors.push("missing or ambiguous primary Issue");
   else {
     if (issue.state !== "open") errors.push("primary Issue is not open");
     const rd = criteria(issue);
     if (!rd.length) errors.push("Issue needs explicit RD acceptance criteria");
     for (const id of rd) if (!(pr.body ?? "").includes("[#" + issue.number + " " + id + "]")) errors.push("missing PR evidence mapping " + id);
-    if (openPRs.some(p => p.number !== pr.number && primaryIssue(p) === issue.number && trustedPR(p, repo))) errors.push("another open PR owns this Issue");
+    if (openPRs.some(p => p.number !== pr.number && primaryIssue(p) === issue.number && traceablePR(p, repo))) errors.push("another open PR owns this Issue");
     if (pr.head?.ref?.startsWith("claude/")) {
       if (!names(issue).includes("approved-task")) errors.push("Claude task lacks founder authorization label");
     } else {
       if (pr.head?.ref !== "delivery/issue-" + issue.number) errors.push("non-Claude builder must claim canonical issue branch");
       if (!(pr.body??"").split(/\r?\n/).includes("Delivery issue: #"+issue.number)) errors.push("missing explicit Delivery issue line");
       if (names(issue).includes("approved-task")) errors.push("Claude authorization already present; non-Claude route refused");
-      if (!ownerRoute(comments,issue.number,repo)) errors.push("missing founder-recorded non-Claude builder route");
+      const route=ownerRoute(comments,issue.number,repo);
+      if (!route) errors.push("missing founder-recorded non-Claude builder route");
+      else if (/^Delivery builder:/m.test(pr.body??"") && !(pr.body??"").split(/\r?\n/).includes("Delivery builder: "+route.builder))
+        errors.push("PR builder does not match founder assignment");
     }
   }
   return errors;
@@ -210,10 +223,15 @@ async function run() {
     const issue=await api("GET","/issues/"+id), open=await pages(api,"/pulls?state=open");
     const comments=await pages(api,"/issues/"+id+"/comments");
     const errors=checkTrace(pr,issue,open,repo,comments);
-    if(errors.length) throw Error(errors.join("; "));
     if(!sha(pr.head.sha)||pr.head.sha!==process.env.DELIVERY_HEAD) throw Error("PR head changed; re-run");
+    if(pr.base.ref!==process.env.DELIVERY_BASE || pr.base.sha!==process.env.DELIVERY_BASE_SHA)
+      throw Error("PR base changed; re-run");
+    if(issue.number!==id||issue.pull_request) throw Error("expected a linked Issue");
+    // Still render test coverage when assignment or PR mappings are missing.
+    // This step fails independently and cannot be rescued by a green table.
     writeFileSync(process.env.DELIVERY_ISSUE_FILE,issue.body??"");
     writeFileSync(process.env.GITHUB_OUTPUT,"issue="+id+"\n",{flag:"a"});
+    if(errors.length) throw Error(errors.join("; "));
     return;
   }
   const main=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();

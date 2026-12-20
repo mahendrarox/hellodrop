@@ -36,7 +36,8 @@ export function previewRoute(tables:FeedTables,now:number,areaSlug:string,restau
     if(drop.status!=="active"||!available(drop.id))return {kind:"redirect",path:areaPath};
     target=drop.id;
   }
-  const snapshot=readFeed(tables,now,{areaId:area.id,targetDropId:target,visitIds});
+  // The preview menu needs the full area even when All has seven slots.
+  const snapshot=readFeed(tables,now,{areaId:area.id,targetDropId:target,visitIds,limit:Infinity});
   const first=snapshot.slides[0];
   return {kind:"view",view:{snapshot,index:first?0:-1,selectedDrop:first?(target??bestDrop(first,now).drop.id):"",paused:false,area}};
 }

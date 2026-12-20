@@ -1,0 +1,147 @@
+.page {
+  min-height: 100svh;
+  background: #f7f5ee;
+  color: #23231f;
+  padding: 16px;
+  font:
+    16px/1.45 system-ui,
+    sans-serif;
+}
+.page * {
+  box-sizing: border-box;
+}
+.wrap {
+  max-width: 460px;
+  margin: auto;
+}
+.page header,
+.tabs,
+.state,
+.check {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.page header {
+  font-weight: 700;
+}
+.page header button {
+  margin-left: auto;
+  border: 1px solid #cccac3;
+}
+.page button {
+  min-height: 46px;
+  font: inherit;
+  font-weight: 650;
+  color: inherit;
+  cursor: pointer;
+  border: 0;
+  background: transparent;
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+.page :focus-visible {
+  outline: 3px solid #1763a4;
+  outline-offset: 3px;
+}
+.notice,
+.eyebrow {
+  font-weight: 700;
+  color: #635e51;
+  font-size: 13px;
+}
+.notice {
+  text-align: center;
+  margin: 14px 0;
+}
+.tabs {
+  background: #eae8df;
+  padding: 4px;
+  border-radius: 16px;
+  gap: 2px;
+}
+.tabs button {
+  flex: 1;
+  font-size: 14px;
+  padding: 6px;
+}
+.tabs [aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 2px 4px #12121214;
+}
+.card,
+.inbox {
+  border: 1px solid #e3ded2;
+  background: white;
+  border-radius: 24px;
+  padding: 20px;
+  margin-top: 16px;
+}
+.card h1 {
+  font-size: 28px;
+  line-height: 1.14;
+  letter-spacing: -0.9px;
+  margin: 6px 0;
+}
+.card p {
+  margin: 6px 0 16px;
+}
+.number {
+  display: block;
+  font-size: 14px;
+  font-weight: 650;
+}
+.number input {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-size: 17px;
+  padding: 12px;
+  margin-top: 4px;
+  border-radius: 12px;
+  border: 1px solid #d5d2ca;
+  background: #faf9f5;
+}
+.check {
+  cursor: pointer;
+  min-height: 48px;
+  margin: 12px 0;
+}
+.check input {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  accent-color: #ba2920;
+}
+.small {
+  font-size: 13px;
+  color: #55544d;
+}
+.small a {
+  text-decoration: underline;
+}
+.card .primary,
+.inbox button {
+  width: 100%;
+  background: #b62a21;
+  color: white;
+  min-height: 52px;
+}
+.card [role="alert"] {
+  color: #92251f;
+  margin-top: 12px;
+}
+.card .state {
+  font-weight: 700;
+  margin: 12px 0;
+}
+.state span {
+  font-size: 30px;
+  color: #c82d24;
+}
+.inbox {
+  background: #fff8ec;
+}
+.inbox button {
+  background: #23231f;
+}

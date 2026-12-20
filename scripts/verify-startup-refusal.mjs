@@ -36,15 +36,21 @@ const SAFE = {
   DEALSPRO_PRODUCTION_SUPABASE_REF: "prodprojectrefxx",
 };
 
+// Don't inherit payment credentials or launch settings from the runner.
+const inherited = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+  key !== "STRIPE_SECRET_KEY" && key !== "LIVE_PAYMENTS" &&
+  !/^(HELLODROP|DEALSPRO)_(ENV|ALLOW_SMS|STAGING_SUPABASE_REF|PRODUCTION_SUPABASE_REF)$/.test(key)
+));
+
 /** Start the built server and report whether it served a request. */
-function tryBoot(env, port, timeoutMs = 25_000) {
+function tryBoot(env, port, path = "/", timeoutMs = 25_000) {
   return new Promise((resolve) => {
     // detached gives the child its own process group. `npx next start`
     // spawns the actual server as a grandchild, so signalling only the
     // npx wrapper left a live server holding the port — which then broke
     // the next check rather than this one.
-    const child = spawn("npx", ["next", "start", "-p", String(port)], {
-      env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(HELLODROP|DEALSPRO)_(ENV|ALLOW_SMS|STAGING_SUPABASE_REF|PRODUCTION_SUPABASE_REF)$/.test(k))), ...env, PORT: String(port) },
+    const child = spawn("npx", ["next", "start", "-H", "127.0.0.1", "-p", String(port)], {
+      env: { ...inherited, ...env, PORT: String(port) },
       stdio: ["ignore", "pipe", "pipe"],
       detached: true,
     });
@@ -83,7 +89,7 @@ function tryBoot(env, port, timeoutMs = 25_000) {
 
     const poll = setInterval(async () => {
       try {
-        const r = await fetch(`http://127.0.0.1:${port}/`, { signal: AbortSignal.timeout(1500) });
+        const r = await fetch(`http://127.0.0.1:${port}${path}`, { signal: AbortSignal.timeout(1500), redirect: "manual" });
         if (r.ok) done(true);
       } catch { /* not up yet */ }
     }, 700);
@@ -91,19 +97,28 @@ function tryBoot(env, port, timeoutMs = 25_000) {
   });
 }
 
+const stagingFeed = {
+  HELLODROP_ENV: "staging",
+  NEXT_PUBLIC_SUPABASE_URL: SAFE.NEXT_PUBLIC_SUPABASE_URL,
+  HELLODROP_PRODUCTION_SUPABASE_REF: SAFE.DEALSPRO_PRODUCTION_SUPABASE_REF,
+};
 const checks = [
+  // Probe a dynamic route so a prerendered homepage cannot hide a startup failure.
+  ["[#327 RD-01] T-70 staging feed, Stripe and payment mode unset", stagingFeed, true, "/p1a-preview?fixture=motion"],
+  ["[#327 RD-02] T-70 staging checkout on without Stripe", { ...stagingFeed, LIVE_PAYMENTS: "on" }, false, "/api/version", "[stripe] REFUSED"],
   ["live Stripe key in staging", { ...SAFE, STRIPE_SECRET_KEY: "sk_live_should_be_refused" }, false],
   ["missing DEALSPRO_ENV", { ...SAFE, DEALSPRO_ENV: "" }, false],
   ["missing opposite Supabase ref", { ...SAFE, DEALSPRO_PRODUCTION_SUPABASE_REF: "" }, false],
+  ["[#327 RD-03] T-70 keyless staging without opposite ref", { ...stagingFeed, HELLODROP_PRODUCTION_SUPABASE_REF: "" }, false, "/api/version", "[supabase] REFUSED"],
   ["a correct staging configuration", SAFE, true],
   ["canonical HelloDrop staging configuration", { HELLODROP_ENV:"staging", HELLODROP_PRODUCTION_SUPABASE_REF:"prodprojectrefxx", STRIPE_SECRET_KEY:SAFE.STRIPE_SECRET_KEY, NEXT_PUBLIC_SUPABASE_URL:SAFE.NEXT_PUBLIC_SUPABASE_URL }, true],
   ["conflicting environment aliases", {...SAFE, HELLODROP_ENV:"production"}, false],
 ];
 
 let failed = 0;
-for (const [name, env, shouldServe] of checks) {
-  const { served, out } = await tryBoot(env, await freePort());
-  const ok = served === shouldServe;
+for (const [name, env, shouldServe, path, expectedRefusal] of checks) {
+  const { served, out } = await tryBoot(env, await freePort(), path);
+  const ok = served === shouldServe && (!expectedRefusal || out.includes(expectedRefusal));
   if (!ok) failed++;
   console.log(`  [${ok ? "PASS" : "FAIL"}] ${name} — ${served ? "SERVED" : "did not serve"}${ok ? "" : ` (expected ${shouldServe ? "SERVED" : "refusal"})`}`);
   if (!ok) console.log(out.split("\n").slice(-6).map((l) => `        ${l}`).join("\n"));
