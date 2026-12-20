@@ -7,6 +7,7 @@ import { testNow, receiptKey, type FoodOffer } from "../../lib/rehearsal/offers"
 import { advance, type Selection, type Snapshot, type Action } from "../../lib/rehearsal/engine";
 import { checkoutLabel, disclosure } from "../../lib/droplist/copy";
 import { LogoLockup } from "../logo-lockup";
+import { stockReceipt } from "../../lib/rehearsal/stock";
 import { cardFacts } from "../../lib/demand/report";
 import { ShareCard } from "./demand/preview";
 import { connect } from "./local";
@@ -43,11 +44,10 @@ export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }
   const [sample, setSample] = useState<Awaited<ReturnType<typeof advance>>["demand"]>();
   function remember({ snapshot, demand }: Awaited<ReturnType<typeof advance>>) {
     // A small navigation hint only. SQL, never this cache, authorizes actions.
-    const duration = demand && cardFacts(demand.report)?.duration;
     if (offer)
       localStorage.setItem(
         receiptKey(offer.id),
-        [snapshot.state ?? "", snapshot.available, duration ? "full" : "", duration ?? ""].join("|"),
+        stockReceipt(snapshot.state, snapshot.available, demand?.report),
       );
     setSample(demand);
     set(snapshot);

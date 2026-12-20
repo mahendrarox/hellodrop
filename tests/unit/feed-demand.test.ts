@@ -8,6 +8,7 @@ import { cashierCandidate } from "../../lib/commerce/redemption-refund-candidate
 import { sqlCheckoutCandidate } from "../../lib/commerce/sql-checkout-store-candidate";
 import { hashBrowser } from "../../lib/creators/candidate";
 import { firstSellout } from "./demand-stamp";
+import { stockFact, stockReceipt } from "../../lib/rehearsal/stock";
 import { cardFacts } from "../../lib/demand/report";
 
 async function scenario(
@@ -116,7 +117,7 @@ test("[#372 RD-01] [#372 RD-03] T-114 T-117 refund pauses the export, then a dif
     assert.equal(next.demand?.report.units, 0);
   }));
 
-test("[#372 RD-02] [#372 RD-03] O-19 T-117 incomplete batch evidence keeps earnings pending and the export hidden after reload", () =>
+test("[#372 RD-01] [#372 RD-02] [#372 RD-03] D-16 D-18 T-6 T-114 O-19 T-117 incomplete batch evidence keeps earnings pending and the export hidden after reload", () =>
   scenario(async (go, db) => {
     const paid = await go({ type: "load" });
     await go({ type: "redeem", code: paid.snapshot.token! });
@@ -125,7 +126,20 @@ test("[#372 RD-02] [#372 RD-03] O-19 T-117 incomplete batch evidence keeps earni
     const result = await go({ type: "reconcile" });
     assert.equal(result.status, "mismatch");
     assert.equal(result.snapshot.earning, "pending");
-    assert.equal(cardFacts((await go({ type: "load" })).demand!.report), null);
+    const { snapshot, demand } = await go({ type: "load" });
+    const report = demand!.report;
+    assert.equal(cardFacts(report), null);
+    assert.equal(snapshot.available, 0);
+    assert.equal(report.units, report.quantity);
+    const face = (d: typeof report) =>
+      stockFact(stockReceipt(snapshot.state, snapshot.available, d), d.quantity, "9 left");
+    assert.match(face(report), /^Sold out in /);
+    assert.equal(face({ ...report, seconds: 11100 }), "Sold out in 3 hours");
+    assert.equal(face({ ...report, seconds: 0 }), "Sold out in under 1 minute");
+    assert.equal(face({ ...report, seconds: null }), "Sold out");
+    assert.equal(face({ ...report, units: 8, held: 1 }), "All being claimed");
+    assert.equal(face({ ...report, units: 8 }), "Back soon");
+    assert.equal(stockFact("used|10|full|0", 9, "9 left"), "9 left");
   }));
 
 test("[#372 RD-01] T-113 O-17 repeated buyer, inclusive ten-minute cut and reversed provider notices", async () => {

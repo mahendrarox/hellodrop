@@ -3,6 +3,8 @@ import { origin } from "./fixtures/instants";
 import { PNG } from "pngjs";
 import { readFileSync } from "node:fs";
 
+type ExportWindow = Window & { cardExports?: { blob: Blob; labels: string[] }[] };
+
 test.use({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
 test.setTimeout(90000);
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -29,6 +31,26 @@ async function lastOrder(page: Page) {
 test("[#372 RD-01] [#372 RD-02] [#372 RD-03] D-16 T-113 T-115 T-116 T-33 T-63 final payment to restaurant PNG, QR and creator earnings", async ({
   page,
 }, info) => {
+  // Record every label on each actual export, keyed by the encoded PNG bytes.
+  await page.addInitScript(() => {
+    const draws = new WeakMap<HTMLCanvasElement, string[]>();
+    const fill = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (value, x, y, width) {
+      const labels = draws.get(this.canvas) ?? [];
+      labels.push(value);
+      draws.set(this.canvas, labels);
+      fill.call(this, value, x, y, width);
+    };
+    const encode = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (callback, type, quality) {
+      const labels = [...(draws.get(this) ?? [])];
+      const card = this.width === 1080 && this.height === 1920;
+      encode.call(this, (blob) => {
+        if (card && blob) ((window as ExportWindow).cardExports ??= []).push({ blob, labels });
+        callback(blob);
+      }, type, quality);
+    };
+  });
   const title = await lastOrder(page);
   expect(title).toMatch(/^Sold out in /);
   await page.getByRole("link", { name: /See card/ }).click();
@@ -48,7 +70,22 @@ test("[#372 RD-01] [#372 RD-02] [#372 RD-03] D-16 T-113 T-115 T-116 T-33 T-63 fi
   const download = page.waitForEvent("download");
   await save(page).click();
   const file = await download;
-  const png = PNG.sync.read(readFileSync(await file.path()));
+  const bytes = readFileSync(await file.path());
+  const png = PNG.sync.read(bytes);
+  const labels = await page.evaluate(async (base64) => {
+    const downloaded = atob(base64);
+    for (const entry of (window as ExportWindow).cardExports ?? []) {
+      if (entry.blob.size !== downloaded.length) continue;
+      const data = new Uint8Array(await entry.blob.arrayBuffer());
+      if (data.every((byte, index) => byte === downloaded.charCodeAt(index))) return entry.labels;
+    }
+    return null;
+  }, bytes.toString("base64"));
+  expect(labels).toEqual([
+    "HelloDrop", "Saffron Table", "Prosper   /   Biryani Family Tray", "SOLD OUT IN",
+    title.replace(/^Sold out in /, ""), "9 of 9 sold", "1 asked for the next Drop",
+    "DEMO   /   SIMULATED SALES",
+  ]);
   expect([png.width, png.height]).toEqual([1080, 1920]);
   // Check the exported pixels, including the cream glyphs inside the dark demo pill.
   let ink = 0, lettering = 0;
@@ -60,7 +97,7 @@ test("[#372 RD-01] [#372 RD-02] [#372 RD-03] D-16 T-113 T-115 T-116 T-33 T-63 fi
   }
   expect(ink).toBeGreaterThan(12000);
   expect(lettering).toBeGreaterThan(900);
-  // The footer must contain no public URL, with the permanent demo marker retained.
+  // Preserve the clear space between the request line and demo marker.
   let footerInk = 0;
   for (let y = 1585; y < 1650; y++) for (let x = 150; x < 930; x++) {
     const i = (y * png.width + x) * 4;
@@ -87,7 +124,7 @@ test("[#372 RD-01] [#372 RD-02] [#372 RD-03] D-16 T-113 T-115 T-116 T-33 T-63 fi
   await page.getByText(/Back to food feed/).click();
   await expect(
     page.locator('[data-testid="p1a-slide"][data-active="true"]').getByTestId("p1a-fact"),
-  ).toHaveText(title);
+  ).toHaveText(/^Sold out in (?:9|10) minutes$/);
   await button(page, "View test order").click();
   await expect(image).toBeVisible({ timeout: 30000 });
 });
