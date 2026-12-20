@@ -650,6 +650,33 @@ K-21. After a run sells out, a shareable card: "{Drop} sold out in {duration}. {
 
 K-22. Help text states the one known gap: a follower who changes browser before giving a phone number cannot be credited.
 
+### Local creator pilot
+
+**Pilot question.** Can a short video bring nearby customers to pickup and bring them back for another Drop at a positive contribution? Start small. The creator program stays off until its existing gates are met.
+
+K-23. Start with up to three approved creators serving Prosper, Frisco and McKinney. Look for a local food reviewer, a family dining creator and an Indian food specialist. Review recent restaurant videos and evidence of engagement near the pickup location (roughly 5–10 miles). Follower count alone does not qualify. Rotate one primary creator per small run within K-3 to K-6. Rotation neither reserves a tag nor displaces a valid one.
+
+K-24. From one restaurant shoot, try different openings for original 10–20 second vertical social videos. Show the actual dish and portion in the first two seconds, name the pickup area and window, then give one action. Keep the 6–10 second website loop separate under K-7 and K-8. There is no posting quota. Choose only angles the evidence supports.
+
+| Angle | What the creator can show |
+|---|---|
+| Value | Open the tray and compare the same portion and pickup terms only when the regular price is verified. |
+| Limited batch | Show the approved batch size and dated opening. Leave remaining stock to the live page. |
+| Local discovery | Show the storefront, neighborhood and what comes in the box. |
+| Behind the scenes | Film the kitchen preparing the actual item with permission. |
+| Sold out | Use verified results for the named run only while eligible under K-26. |
+| Next time | Point to “Tell me next time” only where available. Make no promise of a reservation. |
+
+K-25. Use original footage with permission for the intended channels. Disclose payment or a free tasting clearly in the video and beside the link. Include spoken disclosure for a spoken endorsement. Never require praise. An admin records approval of the exact edit, caption, rights and terms. The restaurant confirms the offer and the founder authorizes publication. Recheck both approvals and availability before sharing, apply R-20 and resubmit changed edits. Never auto-post. Use K-14 to K-17 with price-free captions and DMs. A Story sticker or DM opens the tracked Drop link (L-4). A bio can use the creator page (L-5). On a live run, follow the same mobile path from the Drop through reservation, prepayment, private QR pass and pickup. DropList is optional and requires its own consent under §§6–8.
+
+K-26. Keep a private, aggregate record by run and creator. Record the opening used, channel, date, reported views and source. Mark unverified local reach unknown. Compare link opens, attributed paid orders, redeemed claims, new customers, refunds, creator cost per redeemed claim and 30-day repeat rate. Use §§10–11 once per qualifying claim. Repeat measurement itself earns nothing. Divide net creator cost by attributed redeemed claims, showing N/A for zero. Keep run totals separate from creator credit. Compare similar dishes, prices, batch sizes and windows, changing one opening at a time. Attribution alone cannot prove extra sales.
+
+When verified sell-out reporting is enabled, time the first full paid batch from opening to its latest provider payment completion. Holds never count. Preserve that time on resale. Withhold public proof while reopened or if cancelled, reduced after opening, mismatched, simulated or unverified. When “Tell me next time” is enabled, count distinct confirmed, active non-buyers once per run. Exclude pending, stopped or removed follows and anyone who buys after reopening. These requests can inform the next batch negotiation. They are neither orders nor permission for extra messages. Never raise capacity automatically.
+
+K-27. Pay only under the existing earnings rules. No retainers, view bonuses, CPM payments or automatic budget increases. At the E-10 review, show acquisition cost, mature 30-day repeat cohorts and contribution after refunds, processing and creator costs alongside comparable runs. Mark incomplete cohorts pending. Repeat effective formats with fresh footage. Expansion needs credible evidence of additional pickups, repeat demand, positive contribution and a founder decision. Any future incentive needs a separate approved budget with a per-creator and total cap.
+
+**Illustrative run only.** At 25 one-unit orders of $25 each, $625 in eligible sales earns $93.75 at an assumed 15% commission. With no refunds, processing at $1.03 per order costs $25.75. If every first-time buyer redeems an eligible attributed claim at $1.50, creator fees total $37.50. That leaves $30.50 before other costs, or $1.22 per order. Use actual terms and ledger amounts for decisions.
+
 ## 10. Attribution
 
 One question is answered once, when a hold is taken: which creator, if any, brought this customer. The answer is written on the claim and never changed.
@@ -954,7 +981,19 @@ F-17. Restaurant sourcing is a separate workstream with its own requirements, an
 
 F-18. Filter mode also needs, when built: a one-time message on first use ("Showing all 5 Indian restaurants. Tap All to see everything."); a change of area clears the filter; a creator's credit is unaffected by filtering; a direct link opens the main feed with no cuisine picked.
 
-F-19. Not planned at all: a native app, an interface for AI agents, an activity line on the drop ("4 claimed in the last hour"), demand pledges, neighbourhood pickup points, customer referral rewards, and public ratings.
+F-19. Not planned at all: a native app, an activity line on the drop ("4 claimed in the last hour"), demand pledges, neighbourhood pickup points, customer referral rewards, and public ratings.
+
+**Pre-negotiated restaurant Drops and AI discovery**
+
+**Recommendation for the pilot.** Start with three restaurants in one area. Choose a different cuisine for each, one proven dish per restaurant and a predictable pickup window. Use local creators and direct links to sell ahead of the kitchen cutoff. For example, a restaurant might offer 25 Friday biryani trays at $20 each, normally $30, for pickup from 6 to 8 pm. At 15% commission the restaurant receives $17 per tray before its own costs. HelloDrop has $3 before processing and any creator fee. Check that the restaurant can fulfil even one paid order on those terms. The restaurant sets a cap of 25 and accepts any volume up to that cap. The first buyer gets a firm reservation on payment without waiting for a group to form.
+
+Measure units paid by cutoff, refunds, on-time pickup, repeat buyers and contribution after processing and creator fees. Expand only if both sides can repeat the offer profitably. Then test one assistant as a distribution partner for the same supply. Measure additional first-time buyers who redeem. Compare similar runs with and without that channel. A referral alone does not prove an extra sale. Defer wider integrations until the pilot shows additional profitable redemptions. These are pilot recommendations. Launch scope and settings stay unchanged.
+
+F-21. Negotiate before listing so buyers can prepay immediately for a later pickup. No minimum group size or post-payment renegotiation. Record exactly what the restaurant commits to HelloDrop for that run. Distinguish an exclusive price, an exclusive dish or bundle, and reserved capacity. Record the units, portion, price, claim cutoff, pickup window and permitted distribution channels. Claim exclusivity only within the agreed scope. Show savings only against a verified price for the same portion and pickup terms. The restaurant confirms the exact offer and the founder authorizes publication (R-1, R-2, O-9). Apply R-20 to both approvals. Withhold partner distribution on any change to those terms until both reconfirm.
+
+F-22. AI discovery is read-only, off by default and requires separate owner approval. Only surface a public, approved live run with claims enabled, units available and permission for this channel. Return its restaurant, area, dish, portion, total price, dated cutoff and pickup window with time zone, remaining units (D-17), time checked and permanent link (L-10). Suppress unavailable, paused, expired, cancelled, unapproved or unverifiable offers. Exclude test inventory, private terms and customer data. Never imply a platform partnership, guaranteed placement or guaranteed lowest price.
+
+F-23. An assistant can refer a customer to HelloDrop. A search, click or estimate creates no hold, order, consent or payment. Collect no private chat history. Show current terms on arrival and require the customer's explicit choice before checkout. Recheck run, price, eligibility and capacity at hold. Availability is a snapshot until the hold succeeds. A changed offer requires fresh confirmation. All channels share one inventory pool and the same per-phone limit, atomic hold, prepaid checkout, pass, redemption, refund and settlement rules (§§6–7, 12). No autonomous purchases. Record referral source separately from creator attribution (§§10–11). An assistant referral alone cannot overwrite creator credit or earn a commission.
 
 F-20. Restaurant competition stays off. Public rankings, comparative benchmarks and weekly winners require a later owner decision once sufficient comparable local demand exists. Evaluate equivalent batch sizes, refund and pickup outcomes, offer quality and genuine inventory before comparing speeds. No paid placement or change to feed order.
 
@@ -1146,6 +1185,16 @@ T-67. Given a creator is suspended, then their links redirect, new claims earn n
 
 T-68. Manual check on real phones: a follower taps a creator link in Instagram, pays, and receives the pass without leaving the in-app browser.
 
+T-123. A local reviewer with pickup-area engagement and a larger account with no local evidence apply for a small run with one available tag. Only the qualified, approved reviewer can join the pilot. Rotation cannot bypass a full cap.
+
+T-124. A 15-second social edit with a clear tasting disclosure may be approved for social use. It cannot replace the website loop. Missing rights, an unsupported savings claim, a changed edit or a changed offer price blocks sharing until corrected and approved again.
+
+T-125. A follower opens a creator Story twice, prepays for two units in one eligible claim and presents the QR twice. Record one paid order, one redemption and one earning. Without separate consent there is no DropList join. A million views alone earns zero.
+
+T-126. With verified reporting enabled, 24 paid units plus one hold in a batch of 25 provide no sell-out proof. Payment fills the batch. Two confirmed requests from the same non-buyer and one pending request count as one. A refund reopens the run and hides the proof. When that requester buys the last unit, requests fall to zero and the original sell-out duration stands.
+
+T-127. Under the illustrative terms in K-27, 25 redeemed orders leave $30.50 before other costs. A different run with zero redemptions shows N/A for creator cost per redemption. With immature repeat data or no founder decision, neither run authorizes expansion or a bonus.
+
 T-89. Given a creator opens their own link and types another person's number into a form in that browser, then no visit is linked to that person and a later purchase by them elsewhere is not credited to the creator.
 
 T-90. Given two live drops in one area, then their sharing keywords differ.
@@ -1155,6 +1204,20 @@ T-91. Given a payout that failed with no money moved, then its earnings return t
 T-92. Given a new run is scheduled for a tagged drop, then each tagged creator receives one text saying what changed.
 
 Later phases. These apply when the feature in section 15 is built.
+
+AI discovery tests for the later phase (#376)
+
+T-118. A restaurant approves 25 trays at $20 with no minimum. With founder authorization, a single paid claim stands even if no one else buys. Changing the price or permitted channel removes the offer from assistant results until both parties reconfirm.
+
+T-119. With discovery off, even an approved run returns no offer. When enabled for an authorized channel, a 25-unit live run with 18 paid and 2 held returns 5 available, current public terms, local deadlines, time checked and the permanent link. A fixture or missing approval returns nothing.
+
+T-120. A saved result opens after a pause, sell-out, cutoff or cancellation. Its link still resolves under §3, but the unavailable run cannot accept a new hold. If the link now shows a later run, the customer must confirm its current terms before checkout.
+
+T-121. Reading an offer repeatedly changes no inventory. An assistant referral and a direct buyer then request the last unit together. At most one hold succeeds. A buyer already at the phone limit is refused across channels.
+
+T-122. A customer with eligible creator credit returns through an assistant and redeems one paid order. Reporting shows one order and one redemption. The creator rules apply once. The referral grants no additional payout or marketing consent.
+
+Other later-phase tests
 
 T-93. Filter mode: given 13 restaurants (5 Indian, 4 Mexican, 2 pizza, 1 BBQ, 1 dim sum that is sold out), then the main feed holds 7 with at most 2 per cuisine.
 

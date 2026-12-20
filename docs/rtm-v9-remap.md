@@ -21,8 +21,28 @@ Principle: remap, not retire. Every active v9 requirement traceable to implement
 | F | Later phases (off) | later | T-93–T-100 |
 | T-1..T-100 | Acceptance tests | per above | — |
 
+### #376 · Pre-negotiated supply and future AI discovery
+
+| Issue criterion | Requirements | Later acceptance cases |
+|---|---|---|
+| [#376 RD-01] Pilot economics, verified terms and two approvals | F-17, F-19, F-21, R-1, R-2, R-20 | T-118 |
+| [#376 RD-02] Public availability and stale links | F-22, D-17, L-10, L-16, O-10 | T-119, T-120 |
+| [#376 RD-03] One checkout and separate referral evidence | F-23, C-7, C-8, C-12, A-8 | T-121, T-122 |
+
+`tests/unit/v9-ai-discovery-spec.test.ts` checks the document only. Runtime cases stay pending until separate implementation and owner approval.
+
 ## Disposition rule for V2.60 (917 cases)
 Each UC gets one of: `superseded-by-v9:<ID>`, `carried:<v9 ID>`, `archived-history`. Default for unmapped: archived-history (not deleted). ucNNN tests keep running as regression until disposition = archived with replacement test named. Bulk mapping is incremental per slice, not a big-bang exercise.
+
+## Local creator pilot · #378
+
+| Evidence | Requirements | Acceptance cases | What to verify |
+|---|---|---|---|
+| [#378 RD-01] | K-23, K-24 | T-123, T-124 | Local fit, tag limits and separate social and website assets |
+| [#378 RD-02] | K-25, K-26 | T-124, T-125, T-126 | Approval, disclosures, pickup, consent and verified demand |
+| [#378 RD-03] | K-27, E-10 | T-127 | Contribution, guarded spending and founder review |
+
+`tests/unit/v9-local-creator-spec.test.ts` checks the specification, mappings and worked example only. Product behavior and pilot results remain unverified. No legacy disposition changes.
 
 ## Ratchet
 - scripts/rtm.mjs + docs/RTM.md remapped to v9 IDs; columns: v9 ID, phase, implementation files, test tag `[#<issue> RD-NN]`/T-id, status (not-built/building/verified).
@@ -193,6 +213,8 @@ See `docs/creator-pilot.md` for unverified integrations. No real payment or deli
 - RD-03 → X-7 A-8 E-1 T-63. The selected test order goes through QR redemption, duplicate refusal, reconciliation and reload. This is limited evidence for a synthetic single-browser journey. It does not certify hosted authentication, external attribution or payment processing. See [the staging guide](staging-rehearsal.md).
 
 ### #366 · Paid demand and restaurant cards
+
+The owner requested adding demand tracking and shareable sold-out cards to v9 under #366, keeping restaurant competition off. O-17–O-19, F-20 and T-113–T-117 carry forward the #367 requirements from that decision. #372 covers integration with #371 in the synthetic rehearsal only. Publication and live activation remain separate owner decisions.
 - [#366 RD-01] P-3 D-18 C-23 O-7 O-17 → T-113 T-114. SQL payment, capacity, hold, refund and resale tests in `tests/unit/demand.test.ts`.
 - [#366 RD-02] M-7 N-10 O-18 → T-115. Verified, deduplicated non-buyer requests scoped to the sold-out run. Same unit suite and consent rehearsal.
 - [#366 RD-03] O-19 F-20 → T-116 T-117. Mobile and desktop export, user-initiated file sharing and fallback in `tests/e2e/uc366-demand.spec.ts`. K-21 creator attribution cards and competitive rankings stay separate.
