@@ -72,3 +72,29 @@ the isolated pickup window, reconciliation must leave exactly one $42.50
 transfer and one statement. The Stripe adapter uses an injected test double
 and the test's launch settings exist only in memory. This does not change
 the keyless web server or send a network request to Stripe.
+
+## Automatic hosted check · #364 RD-01–03
+
+The **HelloDrop staging journey** workflow targets only the staging preview
+for `delivery/issue-364`. A push starts the check. A successful staging
+deployment event for the same branch can also start it. The job waits for
+`/api/version` to return the triggering SHA, drives the above test with
+WebKit and the iPhone 13 profile, then checks the SHA again. A superseded
+build cannot claim a pass for a different revision. Read the run summary in
+GitHub Actions. The regular local CI suite and main staging smoke remain separate.
+
+For automated authentication, the hellodrop-staging project needs a Trusted
+Sources GitHub Actions rule for Preview only. Retain existing trusted sources.
+Require all of the following claims together.
+
+| Claim | Required value |
+| --- | --- |
+| aud | `https://hellodrop-staging-git-delivery-issue-364-dealspros-projects.vercel.app` |
+| repository | `mahendrarox/hellodrop` |
+| ref | `refs/heads/delivery/issue-364` |
+| workflow_ref | `mahendrarox/hellodrop/.github/workflows/hosted-rehearsal.yml@refs/heads/delivery/issue-364` |
+
+The job uses short-lived OIDC credentials and refuses redirects. It does
+not use a browser login or the manual share link. A denied identity fails
+the job. Never commit a share URL or put it in a run summary. The workflow
+does not redeploy, merge, publish, activate providers or change access.

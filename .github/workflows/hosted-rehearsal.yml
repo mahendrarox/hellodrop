@@ -1,0 +1,43 @@
+name: HelloDrop staging journey
+
+# A push can precede the Vercel deployment. Wait for /api/version to match.
+# Also handle same-revision rebuilds when Vercel publishes deployment events.
+on:
+  push:
+    branches: ['delivery/issue-364']
+  deployment_status:
+
+permissions: {}
+
+jobs:
+  rehearsal:
+    if: >-
+      github.repository == 'mahendrarox/hellodrop' &&
+      github.ref == 'refs/heads/delivery/issue-364' &&
+      (github.event_name == 'push' ||
+       (github.event.deployment_status.state == 'success' &&
+        github.event.deployment.environment != 'Production' &&
+        startsWith(github.event.deployment_status.environment_url, 'https://hellodrop-staging-')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npx --no-install playwright install --with-deps webkit
+      - name: Verify hosted order on iPhone WebKit
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { runHosted, origin } = await import('file://' + process.cwd() + '/tests/hosted/rehearsal.mjs')
+            await runHosted(context.sha, () => core.getIDToken(origin))
+            await core.summary.addHeading('Staging rehearsal passed').addRaw(
+              context.sha + ' · @marco · two trays · one pickup · duplicate refused · $1.50 payable after reload. Simulated only.'
+            ).write()
