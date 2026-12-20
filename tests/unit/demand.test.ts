@@ -4,6 +4,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { initialize, localServices, advance } from "../../lib/rehearsal/engine";
 import { simulate } from "../../lib/rehearsal/demand";
 import { rehearsalSchema, rehearsalAllowed } from "../../lib/rehearsal/schema";
+import { firstSellout } from "./demand-stamp";
 import { cardFacts } from "../../lib/demand/report";
 
 async function example(fn: (db: PGlite) => Promise<void>) {
@@ -37,10 +38,12 @@ test("[#366 RD-01] T-113 T-114 last hold, multi-unit sales, provider retries, fi
     assert.equal(cardFacts({ ...paid, seconds: 59 })?.duration, "under 1 min");
     await db.exec("select hd_inventory.process_test_payment(event_id) from hd_inventory.payment_inbox");
     assert.deepEqual((await simulate(db, "load")).report, paid);
+    const stamp = await firstSellout(db);
     const reopened = (await simulate(db, "refund")).report;
     assert.equal(reopened.units, 24);
     assert.equal(cardFacts(reopened), null);
     const resold = (await simulate(db, "fill")).report;
+    assert.equal(await firstSellout(db), stamp);
     assert.equal(resold.seconds, paid.seconds);
     assert.ok(cardFacts(resold));
     await db.exec("update hd_inventory.drop_runs set cancelled_at=now()");

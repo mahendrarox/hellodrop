@@ -47,12 +47,23 @@ test("[#372 RD-01] [#372 RD-02] [#372 RD-03] T-113 T-115 T-116 T-33 T-63 final p
   const file = await download;
   const png = PNG.sync.read(readFileSync(await file.path()));
   expect([png.width, png.height]).toEqual([1080, 1920]);
+  // Check the exported pixels, including the cream glyphs inside the dark demo pill.
+  let ink = 0, lettering = 0;
+  for (let y = 1710; y < 1758; y++) for (let x = 268; x < 812; x++) {
+    const i = (y * png.width + x) * 4;
+    const [r, g, b] = png.data.subarray(i, i + 3);
+    if (r < 70 && g < 60 && b < 50) ink++;
+    if (r > 220 && g > 205 && b > 175) lettering++;
+  }
+  expect(ink).toBeGreaterThan(12000);
+  expect(lettering).toBeGreaterThan(900);
   for (const width of [320, 390, 430]) {
     await page.setViewportSize({ width, height: 844 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await page.reload();
   await expect(image).toBeVisible({ timeout: 30000 });
+  await expect(page.getByText("$32.00 paid", { exact: true })).toBeVisible();
   await button(page, "Switch to cashier").click();
   await button(page, "Scan displayed QR").click();
   await expect(page.getByText("Pickup confirmed")).toBeVisible();

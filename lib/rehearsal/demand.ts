@@ -49,7 +49,7 @@ export async function simulate(db: PGlite, action: DemoAction) {
 }
 export async function simulateInRun(tx: Transaction, action: DemoAction) {
   const q = queries(tx);
-  const { run, seller } = await q.must(`select t.run,d.restaurant_id seller from rehearsal t
+  const { run, seller, cap } = await q.must(`select t.run,d.restaurant_id seller,r.max_units_per_phone cap from rehearsal t
       join hd_inventory.drop_runs r on r.id=t.run join hd_inventory.drops d on d.id=r.drop_id order by t.seq desc limit 1`);
   const id = String(run);
   const before = await demandReport(tx, id);
@@ -57,7 +57,7 @@ export async function simulateInRun(tx: Transaction, action: DemoAction) {
     let left = before.quantity - before.units - before.held;
     if (!before.units) left--; // Leave the last unit for a separate purchase.
     while (left > 0) {
-      const n = Math.min(4, left);
+      const n = Math.min(Number(cap), left);
       await purchase(tx, id, n);
       left -= n;
     }

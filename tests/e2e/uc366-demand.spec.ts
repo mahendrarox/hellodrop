@@ -53,6 +53,10 @@ test("[#366 RD-03] T-117 share only the watermarked image on user action, preser
           data.files?.[0].name,
           data.files?.[0].type,
         ]);
+        if (!document.body.dataset.cancelled) {
+          document.body.dataset.cancelled = "true";
+          throw new DOMException("Cancelled", "AbortError");
+        }
         throw new Error("Simulated unavailability");
       },
     });
@@ -68,6 +72,10 @@ test("[#366 RD-03] T-117 share only the watermarked image on user action, preser
     "data-shared",
     JSON.stringify([["files"], 1, "HelloDrop-Sold-Out-Demo.png", "image/png"]),
   );
+  await expect(page.locator("body")).toHaveAttribute("data-cancelled", "true");
+  await expect(page.getByText(/Save the PNG instead/)).toHaveCount(0);
+  await expect(page.getByText("Save PNG")).toBeVisible();
+  await share.click();
   await expect(page.getByText(/Save the PNG instead/)).toBeVisible();
   await expect(page.getByText("Save PNG")).toBeVisible();
 });

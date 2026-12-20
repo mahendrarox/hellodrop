@@ -97,9 +97,9 @@ async function start(db: Transaction, returning = false, offer?: Selection, stan
   await fixtureWindow(
     db,
     `insert into hd_inventory.drop_runs(drop_id,run_number,name,description,includes,allergens,price_cents,
-   quantity,opens_at,closes_at,use_starts_at,use_ends_at,use_window_text,prep_lead_minutes,poster_url,
+   quantity,max_units_per_phone,opens_at,closes_at,use_starts_at,use_ends_at,use_window_text,prep_lead_minutes,poster_url,
    offer_version,confirmed_version,confirmed_by,confirmed_at,confirmation_channel,approved_version,approved_by,approved_at)
-   select id,$1,$3,$4,$5::text[],$6::text[],$7,$8,
+   select id,$1,$3,$4,$5::text[],$6::text[],$7,$8,coalesce($13::int,hd_inventory.max_units_per_phone()),
    now()-make_interval(secs=>$12),$9::timestamptz,$9::timestamptz+interval '1 hour',$9::timestamptz+interval '2 hours',
    $10,30,$11,$2,$2,'sample restaurant',now(),'link',$2,'sample owner',now()
    from hd_inventory.drops`,
@@ -116,6 +116,7 @@ async function start(db: Transaction, returning = false, offer?: Selection, stan
       dish?.use_window_text ?? "Sample pickup",
       dish?.poster_url ?? "/p1a-fixtures/biryani.webp",
       standaloneDemand ? 585 : offer ? 550 : 3600,
+      dish?.max_units_per_phone ?? null,
     ],
   );
   const run = String((await q.must("select id from hd_inventory.drop_runs where run_number=$1", seq)).id);
