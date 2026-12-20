@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { parse } from "yaml";
 import { args, collect, identify, modelOptions, publish, render, reportParts, targets, verifyFiles } from "../../scripts/independent-claude.mjs";
 
@@ -117,6 +117,41 @@ test("[#369 RD-03] post one SHA-bound COMMENT only, neutralize mentions and reje
   assert.equal(f.posts.length,1);
 });
 
+test("[#369 RD-03] advancing main keeps the reviewed snapshot and never bills a second review",async()=>{
+  const f=fixture();
+  const item=await collect(f.get,356,head);
+  assert.ok(item);
+  const reviewedBase=f.pr.base.sha;
+  f.pr.base.sha="c".repeat(40);
+  assert(await publish(f.get,{...item,report}));
+  const body=render(item.identity,item.marker,report);
+  assert.ok(body.includes(reviewedBase));
+  assert.deepEqual(f.posts,[{event:"COMMENT",commit_id:head,body}]);
+  f.reviews.push({state:"COMMENTED",user:{login:"github-actions[bot]"},commit_id:head,body});
+  f.pr.base.sha="e".repeat(40);
+  assert.equal(await collect(f.get,356,head),null);
+  assert.equal(await publish(f.get,{...item,report}),false);
+  assert.equal(f.posts.length,1);
+});
+
+test("[#369 RD-01] [#369 RD-03] skip receipt edits but recheck a changed target or criterion",async()=>{
+  const f=fixture();
+  const item=await collect(f.get,356,head);
+  assert.ok(item);
+  f.reviews.push({state:"COMMENTED",user:{login:"github-actions[bot]"},commit_id:head,
+    body:render(item.identity,item.marker,report)});
+  f.pr.title="Clarified title (#352)";
+  f.pr.body+=" CI passed. Receipt updated.";
+  assert.equal(await collect(f.get,356,head),null);
+  f.pr.base.ref="delivery/issue-351";
+  await assert.rejects(publish(f.get,{...item,report}),/CONTEXT_CHANGED/);
+  assert.ok(await collect(f.get,356,head));
+  f.pr.base.ref="main";
+  f.pr.body+="\n- RD-01: New acceptance condition";
+  assert.ok(await collect(f.get,356,head));
+  assert.equal(f.posts.length,0);
+});
+
 test("[#369 RD-03] stale SHA, changed requirements or reassignment invalidate pending review",async()=>{
   const f=fixture();
   const item={...await collect(f.get,356,head),report};
@@ -173,22 +208,34 @@ test("[#369 RD-02] [#369 RD-04] staged runner isolates Claude, handles auth fail
     const fs=require("node:fs");
     const input=fs.readFileSync(0,"utf8");
     const packet=JSON.parse(input.split("UNTRUSTED PACKET\\n").at(-1));
+    if (packet.n===357) {
+      console.error("never-log-this",process.env.CLAUDE_CODE_OAUTH_TOKEN);
+      process.exit(1);
+    }
+    if (process.env.CLAUDE_CODE_OAUTH_TOKEN==="invalid-json") {
+      console.log("malformed-never-log-this");
+      process.exit(0);
+    }
     if (process.env.GH_TOKEN || process.env.GITHUB_OUTPUT || process.cwd()!==process.env.HOME ||
         !input.includes("Build Spec v9") || packet.title!=="untrusted $(exit 3)" ||
-        process.argv.includes("untrusted $(exit 3)") || packet.n===357) process.exit(1);
+        process.argv.includes("untrusted $(exit 3)")) process.exit(1);
     console.log(JSON.stringify(${JSON.stringify(envelope)}));
   `,{mode:0o700});
-  function run(token:string){
+  function run(token:string,reason:string){
     const out=join(dir,token || "empty");
-    execFileSync(process.execPath,["scripts/independent-claude.mjs","analyze"],{stdio:"pipe",
+    const child=spawnSync(process.execPath,["scripts/independent-claude.mjs","analyze"],{stdio:"pipe",encoding:"utf8",
       env:{NODE_ENV:"test",GITHUB_REPOSITORY:repo.full_name, RUNNER_TEMP:dir, GH_TOKEN:"fake",GITHUB_OUTPUT:out,
         CLAUDE_CODE_OAUTH_TOKEN:token,ANTHROPIC_API_KEY:"dummy",CLAUDE_REVIEW_ALLOW_API:"true"}});
+    assert.equal(child.status,0);
+    assert.ok(child.stderr.includes(reason),child.stderr);
+    assert.doesNotMatch(child.stderr+child.stdout,/never-log-this|invalid-json|untrusted|stub|dummy/);
     const encoded=readFileSync(out,"utf8").trim().slice("reports=".length);
     return JSON.parse(Buffer.from(encoded,"base64").toString());
   }
-  const result=run("stub");
+  const result=run("stub","CLI_EXIT");
   assert.equal(result[0].identity.n,356);
   assert.deepEqual(result[1],{failed:357});
   assert.equal(result[2].identity.n,358);
-  assert.deepEqual(run(""),jobs.map(j=>({failed:j.identity.n})));
+  assert.deepEqual(run("","TOKEN_MISSING"),jobs.map(j=>({failed:j.identity.n})));
+  assert.deepEqual(run("invalid-json","INVALID_JSON"),jobs.map(j=>({failed:j.identity.n})));
 });

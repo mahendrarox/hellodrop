@@ -14,6 +14,27 @@ const sha = value => /^[0-9a-f]{40}$/.test(value);
 const valid = n => Number.isSafeInteger(n) && n > 0;
 const hash = value => createHash("sha256").update(JSON.stringify(value)).digest("hex");
 
+// The base tip describes what Claude saw. Only retargeting changes the branch
+// under review. Ignore receipt prose but keep the issue and acceptance terms.
+function reviewKey({n,id,head,baseRef,ids,context}) {
+  return hash({n,id,head,baseRef,ids,context});
+}
+
+function prTerms(body) {
+  const terms=body.split(/\r?\n/).map(s=>s.trim()).filter(s=>
+    /^(?:[-*]\s*)?(?:Delivery (?:issue|builder|claim):|Issue:|RD-\d+\s*:)/i.test(s));
+  const tags=[...new Set(body.match(/\[#\d+ RD-\d+\]/g) ?? [])].sort();
+  return {terms,tags};
+}
+
+// Never log raw CLI output, model text, credentials or untrusted exception messages.
+class ReviewFailure extends Error {}
+const failureCode = (err,fallback) => err instanceof ReviewFailure ? err.message : fallback;
+function parseReview(text) {
+  try { return JSON.parse(text); }
+  catch { throw new ReviewFailure("INVALID_JSON"); }
+}
+
 export function targets(event, data, batch = json(".github/claude-review-backfill.json")) {
   if (event === "pull_request_target") {
     assert(valid(data.number) && sha(data.pull_request?.head?.sha), "Invalid event");
@@ -63,7 +84,7 @@ export async function identify(get, n, expected) {
   assert(id && p.head.ref === "delivery/issue-" + id &&
     p.body?.split(/\r?\n/).includes("Delivery issue: #" + id), "Ambiguous issue linkage");
   if (expected && p.head.sha !== expected) return null;
-  assert(sha(p.head.sha) && sha(p.base.sha), "Missing commit");
+  assert(sha(p.head.sha) && sha(p.base.sha) && p.base.ref, "Missing commit or target");
   const issue = await get("/issues/" + id);
   const comments = await list(get, "/issues/" + id + "/comments");
   if (ownerRoute(comments,id,repo)?.builder !== "codex") return null;
@@ -73,8 +94,8 @@ export async function identify(get, n, expected) {
   const ids = criteria(issue);
   assert(ids.length, "Missing RD criteria");
   const identity = {n, id, head:p.head.sha, base:p.base.sha, baseRef:p.base.ref, ids,
-    context:hash([issue.title,issue.body,p.title,p.body])};
-  const marker = "<!-- hellodrop-independent-claude:v1 " + hash(identity) + " -->";
+    context:hash([issue.title,issue.body,prTerms(p.body)])};
+  const marker = "<!-- hellodrop-independent-claude:v1 " + reviewKey(identity) + " -->";
   const reviews = await list(get, "/pulls/" + n + "/reviews");
   if (reviews.some(r => r.user?.login === "github-actions[bot]" && r.commit_id === p.head.sha &&
       r.state === "COMMENTED" && r.body?.startsWith(marker))) return null;
@@ -110,7 +131,7 @@ export async function collect(get, n, expected) {
   const jobs = ci ? (await get("/actions/runs/" + ci.id + "/jobs?per_page=100")).jobs
     .map(({name,status,conclusion})=>({name,status,conclusion})) : [];
   const current = await get("/pulls/" + n);
-  assert(current.head.sha === identity.head && current.base.sha === identity.base, "Revision changed");
+  assert(current.head.sha === identity.head && current.base.ref === identity.baseRef, "Revision changed");
   const packet = {identity, issue: {title:issue.title,body:issue.body}, title:p.title, body:p.body,
     ci:{id:ci?.id,jobs}, files:files.map(({filename,previous_filename,status,patch}) =>
       ({filename,previous_filename,status,patch}))};
@@ -135,7 +156,7 @@ Use INCOMPLETE if the evidence is insufficient. A verdict is advisory. Never app
 
 export function modelOptions(home, env) {
   const token = env.CLAUDE_CODE_OAUTH_TOKEN?.trim();
-  assert(token, "Claude subscription authentication unavailable");
+  if (!token) throw new ReviewFailure("TOKEN_MISSING");
   return {cwd:home, env:{CLAUDE_CODE_OAUTH_TOKEN:token,HOME:home,PATH:"/usr/local/bin:/usr/bin:/bin",
     DISABLE_AUTOUPDATER:"1", DISABLE_UPDATES:"1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:"1"},
     timeout:600000,killSignal:"SIGKILL",maxBuffer:1024*1024,encoding:"utf8",shell:false};
@@ -153,11 +174,15 @@ function analyze({identity,marker,packet},temp) {
     const result = spawnSync(join(temp,"reviewer/node_modules/.bin/claude"),args,{
       ...modelOptions(home,process.env),input:trusted+"\nUNTRUSTED PACKET\n"+JSON.stringify(packet)
     });
-    assert(result.status === 0,"Claude invocation failed");
-    const envelope = JSON.parse(result.stdout);
-    assert(envelope.type === "result" && !envelope.is_error && envelope.subtype === "success","Claude returned an error");
-    const report = JSON.parse(envelope.result.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/g,""));
-    render(identity,marker,report);
+    if (result.error?.code === "ETIMEDOUT") throw new ReviewFailure("CLI_TIMEOUT");
+    if (result.error) throw new ReviewFailure("CLI_SPAWN");
+    if (result.status !== 0) throw new ReviewFailure("CLI_EXIT");
+    const envelope = parseReview(result.stdout);
+    if (envelope?.type !== "result" || envelope.is_error || envelope.subtype !== "success" ||
+        typeof envelope.result !== "string") throw new ReviewFailure("CLI_ENVELOPE");
+    const report = parseReview(envelope.result.trim().replace(/^\x60{3}(?:json)?\s*|\s*\x60{3}$/g,""));
+    try { render(identity,marker,report); }
+    catch { throw new ReviewFailure("INVALID_REVIEW"); }
     return {identity,marker,report};
   } finally { rmSync(home,{recursive:true,force:true}); }
 }
@@ -193,11 +218,12 @@ export async function publish(get, item) {
   const {identity,marker,report} = item;
   const current = await identify(get,identity.n,identity.head);
   if (!current) return false;
-  assert(current.marker === marker && hash(current.identity) === hash(identity),"Review context changed");
-  const body = render(current.identity,current.marker,report);
+  if (current.marker !== marker || reviewKey(current.identity) !== reviewKey(identity) || !sha(identity.base))
+    throw new ReviewFailure("CONTEXT_CHANGED");
+  const body = render(identity,current.marker,report);
   const latest = await get("/pulls/"+identity.n);
-  assert(latest.state === "open" && !latest.merged && latest.head.sha === identity.head &&
-    latest.base.sha === identity.base && latest.base.ref === identity.baseRef, "Stale review");
+  if (latest.state !== "open" || latest.merged || latest.head.sha !== identity.head ||
+      latest.base.ref !== identity.baseRef) throw new ReviewFailure("STALE_TARGET");
   // The only permitted GitHub mutation. commit_id binds even a concurrent push.
   const receipt = await get("/pulls/"+identity.n+"/reviews",{event:"COMMENT",commit_id:identity.head,body});
   assert(receipt.commit_id === identity.head && receipt.state === "COMMENTED","Review post not confirmed");
@@ -235,8 +261,8 @@ async function run(mode) {
     for (const job of json(file)) {
       if (job.failed) { reports.push(job); continue; }
       try { reports.push(analyze(job,temp)); }
-      catch {
-        console.error("PR #%d Claude auth, execution or output validation failed",job.identity.n);
+      catch (err) {
+        console.error("PR #%d review failed: %s",job.identity.n,failureCode(err,"ANALYZE_FAILED"));
         reports.push({failed:job.identity.n});
       }
     }
@@ -248,11 +274,11 @@ async function run(mode) {
     const reports = JSON.parse(Buffer.from(encoded,"base64").toString());
     for (const item of reports) {
       try {
-        assert(!item.failed,"Prior stage failed");
+        if (item.failed) throw new ReviewFailure("PRIOR_STAGE_FAILED");
         const sent = await publish(api,item);
         console.log("PR #%d %s",item.identity.n,sent?"review posted":"stale or duplicate, skipped");
-      } catch {
-        console.error("Incomplete review for PR #%d. Inspect the failed stage and replay.",item.failed || item.identity.n);
+      } catch (err) {
+        console.error("PR #%d publication failed: %s",item.failed || item.identity.n,failureCode(err,"PUBLISH_FAILED"));
         process.exitCode = 1;
       }
     }

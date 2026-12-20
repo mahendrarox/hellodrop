@@ -24,8 +24,12 @@ never grant merge permission.
 
 Use Actions → Independent Claude review → Run workflow on main. Enter the PR
 number to retry one request or leave it blank to process the five queued
-PRs. Existing GitHub Actions bot reviews for the same head, base and issue/PR
-context are skipped. Review identity includes a SHA-256 digest of that context.
+PRs. The review key covers the head SHA, target branch name, issue number,
+issue title and body, delivery linkage, evidence tags and acceptance criteria.
+Editing a receipt or advancing the tip of the same target branch does not
+consume another review. The recorded base SHA is the snapshot supplied to
+Claude. A different target branch, changed requirements or a changed head
+invalidates a pending verdict. The publisher rechecks the live assignment.
 The workflow queues events serially. A superseded event cannot publish a current
 verdict. GitHub binds each COMMENT review to the exact commit even if a push
 races the final check. Always compare the review commit to the current head.
@@ -38,6 +42,14 @@ verify paid overage is disabled on the Claude account and that runner time
 is included before authorizing activation. The workflow cannot check those
 account settings. A malformed response, incomplete patch or oversized packet
 fails the run without a fabricated verdict. Inspect the failed stage before replay.
+Read the first failure code for the affected PR. TOKEN_MISSING stops before
+invocation. CLI_SPAWN, CLI_EXIT and CLI_TIMEOUT identify process failures.
+CLI_ENVELOPE means Claude reported an error or an unexpected response shape.
+INVALID_JSON and INVALID_REVIEW distinguish parsing from verdict validation.
+CONTEXT_CHANGED or STALE_TARGET means the result must not be published.
+PRIOR_STAGE_FAILED points back to collection or analysis. No raw CLI output,
+review packet or credential is included in these diagnostics.
+
 Disable this workflow in Actions to stop automatic reviews independently of
 the Claude builder. No approval label starts the reviewer.
 
