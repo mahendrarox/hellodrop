@@ -542,7 +542,7 @@ export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }
                     </b>{" "}
                     · {d.orders} orders · {d.buyers} buyers
                     <p>{d.first_ten} sold in the first 10 min</p>
-                    <p>{d.requests} confirmed next-Drop requests</p>
+                    <p>{d.requests} confirmed next-Drop {d.requests === 1 ? "request" : "requests"}</p>
                   </div>
                   {facts && (
                     <>

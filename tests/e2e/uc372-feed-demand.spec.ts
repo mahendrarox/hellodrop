@@ -36,6 +36,7 @@ test("[#372 RD-01] [#372 RD-02] [#372 RD-03] T-113 T-115 T-116 T-33 T-63 final p
     name: /Demo.*Saffron Table.*Prosper.*Biryani Family Tray.*9 of 9 sold.*1 asked/,
   });
   await expect(image).toBeVisible();
+  await expect(batch(page).getByText("1 confirmed next-Drop request", { exact: true })).toBeVisible();
   await expect(image).not.toHaveAttribute("alt", /marco|55501|pass|claim|earnings/i);
   await info.attach("restaurant-batch", {
     body: await batch(page).screenshot({ scale: "css" }),
