@@ -1,5 +1,5 @@
 /** Issue #198 - sticky top banner. Tests carry [#198 RD-NN]. */
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures/drop-clock";
 
 const header = (p: Page) => p.getByRole("banner");
 async function scrollBy(p: Page, y: number) {
@@ -58,7 +58,7 @@ test("[#198 RD-05] How Drops Work anchor jump leaves the heading below the fixed
   }
 });
 
-test("[#198 RD-06] mobile at max scroll: footer promise not covered by either bar", async ({ page }) => {
+test("[#352 RD-05] [#198 RD-06] mobile at max scroll: footer promise not covered by either bar", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/");
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));

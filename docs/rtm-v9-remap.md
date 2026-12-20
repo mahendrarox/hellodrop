@@ -86,3 +86,11 @@ acceptance case. tests/unit/independent-claude.test.ts maps RD-01 to event and
 owner routing, RD-02 to isolation and complete inputs, RD-03 to exact-revision
 COMMENT publication and RD-04 to activation, ordered backfill and replay.
 Live Claude execution requires the trusted workflow on main.
+
+### #352 · N-4, N-13, §16 T-70 (payments off)
+Carry the legacy Drop #1 regression suite while the static pages exist.
+RD-01/RD-04 → server-clock unit tests and managed clock contract.
+RD-02/RD-03 → uc374-lifecycle raw HTML, hydration, transition and resume.
+RD-05 → original uc194/198/205/218/238/266/270/272/275 assertions on both
+projects, including both serial dependents. Require the full CI report and
+independent review separately. A targeted pass cannot certify the gate.

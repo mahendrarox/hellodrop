@@ -1,5 +1,5 @@
 /** Issue #238 — Astra mockup visual fidelity. Render-only. */
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures/drop-clock";
 import { createElement } from "react";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -10,7 +10,6 @@ const FAKE = /(?<!Get )First Access|testimonial|\b\d+\s+(claimed|sold|people|nei
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 async function open(page: Page, width: number, path = "/") {
   await page.setViewportSize({ width, height: 900 });
-  await page.clock.setFixedTime(Date.parse("2026-12-13T15:00:00Z"));
   await page.goto(path);
 }
 
@@ -27,9 +26,11 @@ test("[#238 RD-01] hero eyebrow, headline lines and sub at 390 and 1440", async 
   }
 });
 
-test("[#238 RD-02] drop card hierarchy, pill, disabled CTA, no wrapper or DropList text", async ({ page }) => {
+test("[#352 RD-05] [#238 RD-02] drop card hierarchy, pill, disabled CTA, no wrapper or DropList text", async ({ page }) => {
   await open(page, 390);
   const card = page.getByTestId("featured");
+  await expect(card.locator(".hd-pill")).toHaveText("DROP #01 · UPCOMING");
+  await expect(card.getByRole("button", { name: "Remind me about this Drop" })).toBeVisible();
   const text = (await card.innerText()).replace(/\s+/g, " ");
   const order = ["DROP #01 · UPCOMING", "Fuzzy's Taco Shop", "Farmers Branch, TX", "Regular Taco Family Meal", "Serves 4–6 · 25 meals total", "$25", "Thu, Dec 17 · 5–8 PM pickup", "Remind me about this Drop"];
   let at = -1;
@@ -99,7 +100,7 @@ test("[#238 RD-06] DropList banner stays unmounted in production pages", async (
   for (const f of walk("app")) if (!f.endsWith("drop-list-banner.tsx") && !f.endsWith("droplist-join.tsx")) expect(readFileSync(f, "utf8"), f).not.toMatch(/drop-list-banner"|DropListBanner/);
 });
 
-test("[#238 RD-07] storefront, Drop page and for-restaurants render 200 with consistent card and no fakes", async ({ page }) => {
+test("[#352 RD-05] [#238 RD-07] storefront, Drop page and for-restaurants render 200 with consistent card and no fakes", async ({ page }) => {
   for (const path of ["/r/fuzzys-taco-shop", "/d/fuzzys-taco-shop-drop-1", "/for-restaurants"]) {
     const res = await page.goto(path);
     expect(res!.status(), path).toBe(200);

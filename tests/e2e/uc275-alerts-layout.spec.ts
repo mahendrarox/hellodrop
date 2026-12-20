@@ -1,5 +1,5 @@
 /** Issue #275 - alerts panel full width + one disabled Back soon control. */
-import { test, expect } from "@playwright/test";
+import { test, expect } from "./fixtures/drop-clock";
 import { mkdirSync } from "node:fs";
 
 for (const [w, h] of [[390, 844], [1440, 900]]) {
@@ -26,7 +26,7 @@ for (const [w, h] of [[390, 844], [1440, 900]]) {
   });
 }
 
-test("[#275 RD-02] homepage card shows $25 + outline Remind + One-time note and disabled Back soon", async ({ page }) => {
+test("[#352 RD-05] [#275 RD-02] homepage card shows $25 + outline Remind + One-time note and disabled Back soon", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   const card = page.getByTestId("featured");
