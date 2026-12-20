@@ -21,6 +21,16 @@ Principle: remap, not retire. Every active v9 requirement traceable to implement
 | F | Later phases (off) | later | T-93–T-100 |
 | T-1..T-100 | Acceptance tests | per above | — |
 
+### #376 · Pre-negotiated supply and future AI discovery
+
+| Issue criterion | Requirements | Later acceptance cases |
+|---|---|---|
+| [#376 RD-01] Pilot economics, verified terms and two approvals | F-17, F-19, F-21, R-1, R-2, R-20 | T-118 |
+| [#376 RD-02] Public availability and stale links | F-22, D-17, L-10, L-16, O-10 | T-119, T-120 |
+| [#376 RD-03] One checkout and separate referral evidence | F-23, C-7, C-8, C-12, A-8 | T-121, T-122 |
+
+`tests/unit/v9-ai-discovery-spec.test.ts` checks the document only. Runtime cases stay pending until separate implementation and owner approval.
+
 ## Disposition rule for V2.60 (917 cases)
 Each UC gets one of: `superseded-by-v9:<ID>`, `carried:<v9 ID>`, `archived-history`. Default for unmapped: archived-history (not deleted). ucNNN tests keep running as regression until disposition = archived with replacement test named. Bulk mapping is incremental per slice, not a big-bang exercise.
 

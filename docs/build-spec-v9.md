@@ -946,7 +946,19 @@ F-17. Restaurant sourcing is a separate workstream with its own requirements, an
 
 F-18. Filter mode also needs, when built: a one-time message on first use ("Showing all 5 Indian restaurants. Tap All to see everything."); a change of area clears the filter; a creator's credit is unaffected by filtering; a direct link opens the main feed with no cuisine picked.
 
-F-19. Not planned at all: a native app, an interface for AI agents, an activity line on the drop ("4 claimed in the last hour"), demand pledges, neighbourhood pickup points, customer referral rewards, and public ratings.
+F-19. Not planned at all: a native app, an activity line on the drop ("4 claimed in the last hour"), demand pledges, neighbourhood pickup points, customer referral rewards, and public ratings.
+
+**Pre-negotiated restaurant Drops and AI discovery**
+
+**Recommendation for the pilot.** Start with three restaurants in one area. Choose a different cuisine for each, one proven dish per restaurant and a predictable pickup window. Use local creators and direct links to sell ahead of the kitchen cutoff. For example, a restaurant might offer 25 Friday biryani trays at $20 each, normally $30, for pickup from 6 to 8 pm. At 15% commission the restaurant receives $17 per tray before its own costs. HelloDrop has $3 before processing and any creator fee. Check that the restaurant can fulfil even one paid order on those terms. The restaurant sets a cap of 25 and accepts any volume up to that cap. The first buyer gets a firm reservation on payment without waiting for a group to form.
+
+Measure units paid by cutoff, refunds, on-time pickup, repeat buyers and contribution after processing and creator fees. Expand only if both sides can repeat the offer profitably. Then test one assistant as a distribution partner for the same supply. Measure additional first-time buyers who redeem. Compare similar runs with and without that channel. A referral alone does not prove an extra sale. Defer wider integrations until the pilot shows additional profitable redemptions. These are pilot recommendations. Launch scope and settings stay unchanged.
+
+F-21. Negotiate before listing so buyers can prepay immediately for a later pickup. No minimum group size or post-payment renegotiation. Record exactly what the restaurant commits to HelloDrop for that run. Distinguish an exclusive price, an exclusive dish or bundle, and reserved capacity. Record the units, portion, price, claim cutoff, pickup window and permitted distribution channels. Claim exclusivity only within the agreed scope. Show savings only against a verified price for the same portion and pickup terms. The restaurant confirms the exact offer and the founder authorizes publication (R-1, R-2, O-9). Apply R-20 to both approvals. Withhold partner distribution on any change to those terms until both reconfirm.
+
+F-22. AI discovery is read-only, off by default and requires separate owner approval. Only surface a public, approved live run with claims enabled, units available and permission for this channel. Return its restaurant, area, dish, portion, total price, dated cutoff and pickup window with time zone, remaining units (D-17), time checked and permanent link (L-10). Suppress unavailable, paused, expired, cancelled, unapproved or unverifiable offers. Exclude test inventory, private terms and customer data. Never imply a platform partnership, guaranteed placement or guaranteed lowest price.
+
+F-23. An assistant can refer a customer to HelloDrop. A search, click or estimate creates no hold, order, consent or payment. Collect no private chat history. Show current terms on arrival and require the customer's explicit choice before checkout. Recheck run, price, eligibility and capacity at hold. Availability is a snapshot until the hold succeeds. A changed offer requires fresh confirmation. All channels share one inventory pool and the same per-phone limit, atomic hold, prepaid checkout, pass, redemption, refund and settlement rules (§§6–7, 12). No autonomous purchases. Record referral source separately from creator attribution (§§10–11). An assistant referral alone cannot overwrite creator credit or earn a commission.
 
 ## 16. Acceptance tests
 
@@ -1145,6 +1157,20 @@ T-91. Given a payout that failed with no money moved, then its earnings return t
 T-92. Given a new run is scheduled for a tagged drop, then each tagged creator receives one text saying what changed.
 
 Later phases. These apply when the feature in section 15 is built.
+
+AI discovery tests for the later phase (#376)
+
+T-118. A restaurant approves 25 trays at $20 with no minimum. With founder authorization, a single paid claim stands even if no one else buys. Changing the price or permitted channel removes the offer from assistant results until both parties reconfirm.
+
+T-119. With discovery off, even an approved run returns no offer. When enabled for an authorized channel, a 25-unit live run with 18 paid and 2 held returns 5 available, current public terms, local deadlines, time checked and the permanent link. A fixture or missing approval returns nothing.
+
+T-120. A saved result opens after a pause, sell-out, cutoff or cancellation. Its link still resolves under §3, but the unavailable run cannot accept a new hold. If the link now shows a later run, the customer must confirm its current terms before checkout.
+
+T-121. Reading an offer repeatedly changes no inventory. An assistant referral and a direct buyer then request the last unit together. At most one hold succeeds. A buyer already at the phone limit is refused across channels.
+
+T-122. A customer with eligible creator credit returns through an assistant and redeems one paid order. Reporting shows one order and one redemption. The creator rules apply once. The referral grants no additional payout or marketing consent.
+
+Other later-phase tests
 
 T-93. Filter mode: given 13 restaurants (5 Indian, 4 Mexican, 2 pizza, 1 BBQ, 1 dim sum that is sold out), then the main feed holds 7 with at most 2 per cuisine.
 
