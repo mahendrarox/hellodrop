@@ -8,7 +8,7 @@ Principle: remap, not retire. Every active v9 requirement traceable to implement
 | S | Scope/settings/build order | all | T-70, §13 gates |
 | P | Product rules | all | T-32, T-69/T-70 |
 | L | Links/routing | 1 | T-2, T-13–T-16 |
-| D | Drop screen | 1 | T-1, T-3–T-12, T-69–T-72 |
+| D | Drop screen | 1 | T-1, T-3–T-12, T-69–T-72, T-101–T-105 |
 | C | Checkout/holds/payments | 2 | T-19–T-32, T-40–T-42, T-74–T-76 |
 | X | Pass/redemption/My passes/auth | 2 | T-33–T-37, T-77–T-79, T-83, T-84 |
 | M | DropList/texts/consent | 3 (order msgs 2) | T-39, T-43–T-51, T-86–T-88 |
@@ -19,7 +19,7 @@ Principle: remap, not retire. Every active v9 requirement traceable to implement
 | O | Admin/ops/launch gates | 2 | T-40, T-84, §13 checklist |
 | N | Non-functional | all | T-9, T-15, T-68 |
 | F | Later phases (off) | later | T-93–T-100 |
-| T-1..T-100 | Acceptance tests | per above | — |
+| T-1..T-105 | Acceptance tests | per above | — |
 
 ## Disposition rule for V2.60 (917 cases)
 Each UC gets one of: `superseded-by-v9:<ID>`, `carried:<v9 ID>`, `archived-history`. Default for unmapped: archived-history (not deleted). ucNNN tests keep running as regression until disposition = archived with replacement test named. Bulk mapping is incremental per slice, not a big-bang exercise.
@@ -33,7 +33,7 @@ Each UC gets one of: `superseded-by-v9:<ID>`, `carried:<v9 ID>`, `archived-histo
 ## P1a — issue #302 (preview only, verification pending)
 | v9 IDs | P1a evidence | T IDs / disposition |
 |---|---|---|
-| D-1–D-16, D-46 | `app/p1a-preview/face.tsx`, `face.css`, [#302 RD-01], [#302 RD-02], [#302 RD-04], [#302 RD-06] | T-3/T-7/T-8/T-10 partial: visible face and menu only; gestures, sheets, selection behavior remain P1b/P1c. |
+| D-1–D-3, D-10–D-16, D-46 | `app/p1a-preview/face.tsx`, `face.css`, [#302 RD-01], [#302 RD-02], [#302 RD-04], [#302 RD-06] | T-3/T-7/T-8/T-10 partial: visible face under prior spec; old menu words historical preview evidence only, revised dish tabs/thumbnail selection and tests T-101–T-105 pending. |
 | D-17–D-21, D-43–D-45, R-7/R-20, §4/§12 | `lib/feed/model.ts`, `face.ts`, `fixtures.ts`, [#302 RD-03], [#302 RD-04] | T-5, T-6, T-69, T-70, T-72 state presentation only; T-11/T-12 counter adapter cadence and derived state, live API updates pending F1b/F2. |
 | D-35, D-37 | fixture image, video fallback and dimmed state [#302 RD-05] | T-9 poster-only; video swipe deferred P1c. |
 | L-15, S-2/S-3 | staging root fixture metadata, legacy routes preserved [#302 RD-01] | T-15 plain preview only; permanent and creator routes deferred. |
@@ -49,7 +49,7 @@ approved restaurant photography. This table records mappings, not verified passe
 |---|---|
 | D-5, D-15, D-30/D-31 (sheet subset), D-38 | `app/p1a-preview/sheets.tsx`, `face.tsx`, `lib/feed/sheets.ts`, [#305 RD-01], [#305 RD-03]; T-8 vertical only, T-69/T-70 payment-off presentation only |
 | D-39 | [#305 RD-04] share current address and clipboard fallback; L-11 dynamic feed addresses deferred |
-| D-40, D-41 | [#305 RD-02], [#305 RD-05] fixture area selection and remembered-area preview; L-8 public last-area routing deferred |
+| D-40, D-41 (prior individual-area picker only) | [#305 RD-02], [#305 RD-05] fixture area selection and remembered-area preview; revised All areas and L-8 routing pending |
 | D-1, D-3 | [#305 RD-06] details/about 390px/430px screenshot comparisons; no claim of verified visual match before independent review |
 
 Exact P1a face hierarchy preserved; existing quiet-line control now opens details, so #302's control-count assertion enumerates both the original payment-position button and newly required opener. No legacy tests removed.
@@ -57,8 +57,8 @@ Exact P1a face hierarchy preserved; existing quiet-line control now opens detail
 ## P1c — issue #306 (staging fixtures, verification pending)
 | v9 IDs | Evidence mapping |
 |---|---|
-| D-6–D-9, D-30–D-33 | `app/p1a-preview/face.tsx`, `face.css`, `lib/feed/navigation.ts`, [#306 RD-01], [#306 RD-03]; swipe, menu, keyboard, nudge and sheet isolation |
-| D-22–D-25, D-47 | [#306 RD-02] pill selection, retained choice, detail/address and media updates |
+| D-30–D-32 (gesture subset) | `app/p1a-preview/face.tsx`, `face.css`, `lib/feed/navigation.ts`, [#306 RD-01], [#306 RD-03]; swipe, keyboard and sheet isolation; prior menu and nudge evidence retained as historical preview, not current D-6–D-9 or D-33 |
+| D-22–D-25, D-47 (prior pill selection only) | [#306 RD-02] prior pill selection, retained choice, detail/address and media updates; current thumbnail/variant/select behavior pending |
 | D-34–D-37 | [#306 RD-04] fixture motion only; creator media attribution deferred to Phase 4; videos synthetic, no real restaurant footage |
 | D-26–D-29, L-1–L-3, L-8–L-16 | `lib/feed/model.ts`, `navigation.ts`, [#306 RD-05] ranked stable fixture feeds, per-area cap, extra linked restaurant, staging clean URLs, retired/cancelled redirect and OG; legacy root and redirects retained until release |
 | D-1–D-3, D-35, L-15 | [#306 RD-06] existing #302/#305 screenshot matrix and repaired art-only thali/biryani posters and OG assets; independent visual acceptance pending |
@@ -67,3 +67,11 @@ No production routes, payment, consent, messaging, or real customer data enabled
 The last-area root remains the explicit staging preview query until the legacy
 homepage replacement is authorized; the empty fixture does not collect phone
 numbers while DropList is disabled.
+
+
+## #312 — mobile requirements publication (not runtime verification)
+
+| Revised requirements | Disposition |
+|---|---|
+| D-4, D-6–D-9, D-12–D-14, D-22–D-25, D-33–D-34, D-41, D-47–D-51, L-8, R-20, §4, §12 | [#312 RD-01] [#312 RD-03] documentation only; T-10, T-101–T-105 pending runtime; old preview controls not verified against the new design |
+| D-30, D-38, D-52–D-53 | [#312 RD-02] documentation only; T-8 and T-104 pending revised runtime acceptance |

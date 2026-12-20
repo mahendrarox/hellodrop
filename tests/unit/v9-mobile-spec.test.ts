@@ -53,3 +53,30 @@ test("[#312 RD-03] v9 keeps all active IDs unique, History intact and launch gat
   check("R-5", /activation is refused/);
   check("P-6", /verified consent/);
 });
+
+
+test("[#312 RD-01] the revised dish fields, all-area boundaries, fixtures and offer facts are specified", () => {
+  check("L-8", /All areas/, /direct link/, /L-11/);
+  check("D-41", /D-28 separately/, /R-5/, /UTC/, /local pickup time/, /L-11/);
+  check("T-101", /display-only/, /eligible pilot fixtures/, /R-5/);
+  check("T-103", /display-only/, /not pilot activation data/);
+  check("T-10", /display-only/, /All areas/);
+  check("D-13", /action omits price/, /whole-dollar price/);
+  check("D-34", /always muted/);
+  check("D-47", /no sound control/);
+  assert.match(active, /\| dish_display \| dish_key, display_group, variant_label/);
+  assert.match(active, /serving_count is a positive whole number confirmed by the restaurant/);
+  assert.match(active, /\| Servings \| Positive whole number confirmed by the restaurant/);
+  check("R-20", /display group, variant label, serving count/);
+});
+
+test("[#312 RD-03] heart consent and revised trace mappings agree with the existing rules", () => {
+  check("D-4", /M-7 to M-10, M-12 and M-18/, /signed-in browser/, /pending until YES/, /never authorizes marketing texts/);
+  check("M-10", /signed-in browser/, /one tap/, /until YES/);
+  check("M-12", /directly above the button/);
+  check("M-18", /signed-in browser/, /sign-in/);
+  const remap = readFileSync(resolve(import.meta.dirname, "../../docs/rtm-v9-remap.md"), "utf8");
+  assert.match(remap, /\| D \| Drop screen .*T-101–T-105/);
+  assert.match(remap, /old preview controls not verified against the new design/);
+  assert.match(remap, /prior menu and nudge evidence retained as historical preview/);
+});

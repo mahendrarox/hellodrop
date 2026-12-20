@@ -123,7 +123,7 @@ Every route renders the same feed. The route decides which restaurants are in it
 | L-6 | /{area}/creators | Directory | n/a | No |
 | L-7 | /creator | Creator dashboard | n/a | n/a |
 
-L-8. With no area in the address, use the last area or the default area on first visit. Never prompt for location on first load. The pickup area button and Change area in About open the same picker (D-41).
+L-8. With no area in the address, use the last area or the default area on first visit. If the remembered selection is All areas, use / for the initial combined feed; /{area} remains a single area on direct entry, and addresses for selected Drops follow L-11. Preserve the locally selected All areas context across in-feed navigation only; a fresh direct link uses its linked area. Never prompt for location on first load. The pickup area button and Change area in About open the same picker (D-41).
 
 L-9. Slugs are lowercase letters, digits and hyphens. A drop slug is unique across all of HelloDrop. A handle is unique, 3 to 24 letters, digits or underscores, fixed once approved and never reused.
 
@@ -150,8 +150,9 @@ Names are logical. Map them to existing tables first (S-1). Every table has id, 
 | areas | slug, name, time_zone, is_default |  |
 | cuisines | slug, label (12 characters at most) | Fixed list managed by admin. No free text |
 | restaurants | area_id, cuisine_id, slug, name, address, lat, lng, status (draft, active, paused), contact_phone, payout_account_ref, terms_accepted_at | Slug unique in area |
-| drops | restaurant_id, slug, dish_key, status (draft, active, retired), redirect_drop_id | Permanent. Slug unique everywhere |
-| drop_runs | drop_id, run_number, name, short_name, description, includes (list), allergens (list), price_cents, quantity, paid_units, held_units, max_units_per_phone, format, opens_at, closes_at, use_starts_at, use_ends_at, use_window_text, prep_lead_minutes, video_url, poster_url, cancelled_at, first_sold_out_at, final_count_sent_at | One dated batch. paid_units + held_units <= quantity, enforced by the database |
+| dish_display | dish_key, display_group, variant_label | Admin-maintained. One row per dish_key, nonblank group and short label (at most 12 characters); approved mapping copied into each run |
+| drops | restaurant_id, slug, dish_key, status (draft, active, retired), redirect_drop_id | Permanent. Slug unique everywhere; dish_key references dish_display |
+| drop_runs | drop_id, run_number, name, short_name, description, includes (list), allergens (list), display_group, variant_label, serving_count, price_cents, quantity, paid_units, held_units, max_units_per_phone, format, opens_at, closes_at, use_starts_at, use_ends_at, use_window_text, prep_lead_minutes, video_url, poster_url, cancelled_at, first_sold_out_at, final_count_sent_at | One dated batch. paid_units + held_units <= quantity, enforced by the database. Nonblank display_group and variant_label copied from the managed mapping; serving_count is a positive whole number confirmed by the restaurant; all three are frozen approval content (R-20) |
 | customers | phone (E.164, unique), phone_verified_at, marketing_consent_at, marketing_confirmed_at, stopped_at, email |  |
 | claims | run_id, customer_id, units, amount_cents, status, hold_expires_at, session_ref, payment_ref, paid_at, pass_token, pass_code, used_at, attributed_creator_id, visit_id, attribution_source | Pass token and code unique. Attribution fields written once |
 | refunds | claim_id, amount_cents, reason, status (pending, completed, failed), provider_ref |  |
@@ -220,7 +221,7 @@ D-3. The video fills the slide. A dark fade covers the lower 60% and a lighter o
 
 Header and pickup area
 
-D-4. The top row holds the small red HelloDrop mark with its white drop, dish tabs and the restaurant DropList heart when enabled. Keep the heart in sync with details and require the consent in section 8. A tap alone never authorizes texts.
+D-4. The top row holds the small red HelloDrop mark with its white drop, dish tabs and the restaurant DropList heart when enabled. Keep the heart in sync with details and require the consent in section 8. Follow M-7 to M-10, M-12 and M-18. A signed-in browser can join or leave the restaurant follow by one tap using its confirmed number; show the consent meaning on the heart control. Otherwise open the join sheet with the M-12 wording above the number submission, send the M-9 confirmation and leave the follow pending until YES. Removal on an unsigned browser offers sign-in, or STOP. A tap without confirmed consent never authorizes marketing texts.
 
 D-5. Tapping the mark opens the about sheet (D-40). There is no "?" button, wordmark or progress line.
 
@@ -232,7 +233,7 @@ D-7. Mark the current dish with bold white text and a short white underline. Kee
 
 D-8. A tab opens the last valid choice for that area and dish this visit, else the highest-ranked eligible Drop. A direct link takes priority. Tapping the active tab opens comparison when there are alternatives. Switching restaurants keeps the dish selected.
 
-D-9. Below the tabs put the restaurant count with a list icon on the left and the pickup area with a pin on the right. Count distinct eligible restaurants for this dish and area. Hide the count for one restaurant. Keep the area picker available.
+D-9. Below the tabs put the restaurant count with a list icon on the left and the pickup area with a pin on the right. Count distinct eligible restaurants for this dish and selected area, or across the eligible per-area feeds for All areas. Hide the count for one restaurant. Keep the area picker available.
 
 Face of a drop, bottom of the slide, in order
 
@@ -242,7 +243,7 @@ D-11. For two Drops at one restaurant use D-22 to D-25. Never show two selectors
 
 D-12. Show the Drop name in large, extra-bold white type on at most two lines. Below it, give the short contents and the verified serving count, for example “Family tray + raita · Serves 4”. Never infer portions from price.
 
-D-13. Below a fine divider, place the pickup day and time on the left and the current status on the right. Use the weekday within six days and calendar date later. Show the countdown per D-45, allowing wrapping without overlap.
+D-13. Below a fine divider, place the pickup day and time on the left and the current status on the right. When the primary action omits price, show the same whole-dollar price in this offer-facts row, separate from the status. Use the weekday within six days and calendar date later. Show the countdown per D-45, allowing wrapping without overlap.
 
 D-14. Keep one wide, rounded primary action. The live action reads “Claim for ${price}” in dark type on white, in whole dollars without a crossed-out or per-person price. Follow the state table for other actions. When the action omits price, show it in the offer facts.
 
@@ -305,7 +306,7 @@ D-24. First shown: the drop named in the link, else the better-ranked. The choic
 
 D-25. Live and scheduled Drops rank above sold-out ones. A restaurant has at most two live or scheduled Drops. Count it once per applicable dish group, regardless of how many choices it offers there.
 
-D-47. A tap selects a thumbnail. When the strip overflows, horizontal dragging scrolls the strip without selecting or changing the feed. A sideways swipe on the video navigates restaurants. Reset new video playback to muted.
+D-47. A tap selects a thumbnail. When the strip overflows, horizontal dragging scrolls the strip without selecting or changing the feed. A sideways swipe on the video navigates restaurants. Playback is always muted on this face, including initial and switched videos (D-34); no sound control.
 
 Order and stability
 
@@ -327,7 +328,7 @@ D-32. The feed never advances by itself.
 
 D-33. Keep the labelled thumbnails visible as the browsing cue. The feed stays still on entry.
 
-D-34. Only the current video plays, muted, inline and looping. Tapping the video pauses or resumes it. A swipe must never also toggle playback.
+D-34. Only the current video plays, always muted, inline and looping. Tapping the video pauses or resumes it. A swipe must never also toggle playback.
 
 D-35. On selection stop the old clip immediately and cover it with the selected poster. Reveal the new clip only once it has a playable frame. Ignore late frames, errors and callbacks from older selections. If playback fails, retain the correct poster and offer a play or retry action. Load at most the current and next video. Thumbnails use stills.
 
@@ -349,7 +350,7 @@ About sheet
 
 D-40. Holds: the full "hello DROP" logo, how drops work in three lines, My passes, the current area with "Change", the area DropList signup, links for restaurants and creators, "Text us" support, terms and privacy.
 
-D-41. List All areas and active pickup areas, nearest first if location is shared. Show the number of restaurants for the current dish in each area, or “Other dishes” if only other groups match. Remember the selection and refresh every tab, count and thumbnail. Preserve the current Drop if eligible, else keep the dish where possible, else show the first available dish and explain the change. Use D-42 if empty. Leave subscriptions untouched. When DropList is enabled, offer the optional “Also get texts for {new area}” for an individual area only.
+D-41. List All areas and active pickup areas, nearest first if location is shared. All areas combines each eligible area feed after applying D-27 and D-28 separately to that area, never bypassing R-5; rank the union by D-26 using UTC instants, stable within the visit per D-29. Each selected Drop retains its own area address (L-11) and uses that area’s local pickup time and city. The combined selector is not a new geographic area or subscription target. Show the number of restaurants for the current dish in each area, or “Other dishes” if only other groups match. Remember the selection and refresh every tab, count and thumbnail. Preserve the current Drop if eligible, else keep the dish where possible, else show the first available dish and explain the change. Use D-42 if empty. Leave subscriptions untouched. When DropList is enabled, offer the optional “Also get texts for {new area}” for an individual area only.
 
 Empty feed
 
@@ -742,6 +743,8 @@ The template. Every drop uses the same fields. A restaurant cannot change layout
 | Name | 4 words and 28 characters at most. No price, no exclamation marks, not all capitals |
 | Short name | Needed when the restaurant has two drops. 10 characters at most |
 | Description | One sentence, 120 characters at most |
+| Dish display group and variant | Use admin-managed dish_key mapping; no inferred or free-text variant; snapshot on the run before approval |
+| Servings | Positive whole number confirmed by the restaurant and reviewed with portion/value under R-1 |
 | What you get | A list of what is included, with portion or count, for example "12 tacos", "Rice, 16 oz" |
 | Contains | Allergens from a fixed list: milk, egg, wheat, soy, peanut, tree nut, fish, shellfish, sesame. "None declared" must be chosen explicitly |
 | Price | Whole dollars, 5 to 200 |
@@ -762,7 +765,7 @@ R-4. A restaurant is activated only when it has accepted the terms, which includ
 
 R-5. Until FILTER_MODE_RELEASED, activation is refused if the area already has a restaurant with that cuisine, or already has MAX_RESTAURANTS_PER_AREA restaurants.
 
-R-20. Approval belongs to the exact content approved. Any later change to an approved run before it opens clears approved_at: name, short name, description, what you get, allergens, price, format, times, preparation time, video, poster, or a higher quantity. Lowering quantity or the per-phone limit does not. An unapproved run is never shown and does not open, even after its opening time has passed, until it is approved again.
+R-20. Approval belongs to the exact content approved. Any later change to an approved run before it opens clears approved_at: name, short name, description, what you get, allergens, display group, variant label, serving count, price, format, times, preparation time, video, poster, or a higher quantity. Lowering quantity or the per-phone limit does not. An unapproved run is never shown and does not open, even after its opening time has passed, until it is approved again.
 
 Drops and runs
 
@@ -984,13 +987,13 @@ T-8. Tap View details, click it, press Enter, press Up or swipe up 80 px with 10
 
 T-9. Given reduced motion, then nothing autoplays and the screen is complete with posters.
 
-T-10. With four Biryani restaurants, show one active Biryani tab, four choices and “4 restaurants”. Switching restaurants preserves the active tab. Changing tabs and returning restores the selected Biryani for this area.
+T-10. With four Biryani restaurants in the display-only sample fixture for All areas (not pilot activation data), show one active Biryani tab, four choices and “4 restaurants”. Switching restaurants preserves the active tab. Changing tabs and returning restores the selected Biryani for this area.
 
-T-101. In the sample feed, All areas shows four Biryani restaurants. Prosper shows Chicken and Paneer. Frisco opens Goat directly. Change to Pulav and back. No offer outside the selected area appears. An empty area uses D-42.
+T-101. In the display-only sample feed (not pilot activation data), All areas shows four Biryani restaurants. Separately use eligible pilot fixtures from multiple areas to check that D-26 ranking uses UTC, D-28 is applied independently per area, each Drop uses its actual pickup time zone and its own L-11 address, direct entry is scoped to that area, and R-5 is never bypassed. Prosper shows Chicken and Paneer. Frisco opens Goat directly. Change to Pulav and back. No offer outside the selected area appears. An empty area uses D-42.
 
 T-102. Select Goat, Paneer and Egg quickly, then choose Chicken from comparison. Verify the actual playing clip, poster, title, price, pickup and claim target agree after every settled selection. Delay an older clip and block the last clip in separate runs. No old image or audio may return. The correct poster and retry remain usable.
 
-T-103. Compare two restaurants offering Chicken. Check distinguishing labels, all three sorts and the selected marker. Tap anywhere on the other row. The sheet closes and D-50 updates once. Dismiss without selecting and confirm the same Drop stays visible.
+T-103. Compare two restaurants offering Chicken in display-only fixtures (not pilot activation data). Check distinguishing labels, all three sorts and the selected marker. Tap anywhere on the other row. The sheet closes and D-50 updates once. Dismiss without selecting and confirm the same Drop stays visible.
 
 T-104. Open details by tap and by swipe for the same Drop. Compare all D-38 fields, pass and feature gates, and the action against the face. Scroll to the bottom without moving the feed. Close by each D-53 path. Check focus, selection, pause state and zero holds or purchases.
 
