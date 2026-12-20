@@ -152,6 +152,7 @@ export function CreatorPreview({ landing, rehearsal }: { landing: string; rehear
         </header>
         <p className={css.notice}>Sample only · No purchases, payouts or messages</p>
         {rehearsal && <a href="/rehearsal/@marco">Test a full order with @marco</a>}
+        {rehearsal && <a href="/rehearsal/demand">Test a sold-out card</a>}
         {landing ? (
           <Landing bio={landing === "@marco"} />
         ) : (

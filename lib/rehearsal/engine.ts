@@ -3,9 +3,11 @@
 // advance the screen ahead of the underlying order.
 import type { PGlite, Transaction } from "@electric-sql/pglite";
 import type { FoodOffer } from "./offers";
-import { pilot, queries, hashBrowser, type Store } from "../creators/candidate";
-import { operator } from "../creators/operations";
-import { testDropList } from "../droplist/candidate";
+import { queries, hashBrowser } from "../creators/candidate";
+import { localServices, staff } from "./services";
+export { localServices } from "./services";
+import { simulateInRun } from "./demand";
+import type { TestPaymentRow } from "../commerce/settlement-candidate";
 import { sqlCheckoutCandidate } from "../commerce/sql-checkout-store-candidate";
 import {
   cashierCandidate,
@@ -16,8 +18,7 @@ import {
 } from "../commerce/redemption-refund-candidate";
 import { testOperations } from "../commerce/settlement-candidate";
 
-const staff = "36400000-0000-4000-8000-000000000001",
-  author = "36400000-0000-4000-8000-000000000002";
+const author = "36400000-0000-4000-8000-000000000002";
 // The legacy single-dish demo retains its own store. Each feed run uses
 // the remaining sample batch, never synthetic "paid" claims for other buyers.
 export type Selection = FoodOffer & { deadline: number };
@@ -63,24 +64,7 @@ async function fixtureWindow(db: Transaction, sql: string, args: unknown[] = [])
   await db.query(sql, args);
   await db.exec("alter table hd_inventory.drop_runs enable trigger user");
 }
-function localServices(db: Transaction, phone: string) {
-  const store: Store = { transaction: async (fn) => fn(db) };
-  // These inputs authorize only the #323 SQL inbox for one fictional number.
-  const list = testDropList(store, {
-    HELLODROP_ENV: "staging",
-    DROPLIST_ENABLED: "on",
-    HELLODROP_ALLOW_SMS: "true",
-    HELLODROP_ALLOW_TRANSACTIONAL_SMS: "true",
-    HELLODROP_ALLOW_MARKETING_SMS: "true",
-    HELLODROP_SMS_ALLOWLIST: phone,
-  });
-  return {
-    list,
-    creator: pilot(store, { HELLODROP_ENV: "staging", CREATOR_PROGRAM_ENABLED: "on" }),
-    admin: operator(store, staff),
-  };
-}
-async function start(db: Transaction, returning = false, offer?: Selection) {
+async function start(db: Transaction, returning = false, offer?: Selection, standaloneDemand = false) {
   const dish = offer?.run;
   const creatorPath = "/@marco/" + (offer?.slug ?? "family-biryani");
   const q = queries(db);
@@ -97,8 +81,8 @@ async function start(db: Transaction, returning = false, offer?: Selection) {
   } else {
     await fixtureWindow(
       db,
-      `update hd_inventory.drop_runs set opens_at=now()-interval '3 hours',
-     closes_at=now()-interval '2 hours',use_starts_at=now()-interval '1 hour',use_ends_at=now()-interval '1 minute' where id=$1`,
+      // Close the prior fixture without moving the start of its demand timeline.
+      "update hd_inventory.drop_runs set closes_at=least(closes_at,now()) where id=$1",
       [last.run],
     );
   }
@@ -116,7 +100,7 @@ async function start(db: Transaction, returning = false, offer?: Selection) {
    quantity,opens_at,closes_at,use_starts_at,use_ends_at,use_window_text,prep_lead_minutes,poster_url,
    offer_version,confirmed_version,confirmed_by,confirmed_at,confirmation_channel,approved_version,approved_by,approved_at)
    select id,$1,$3,$4,$5::text[],$6::text[],$7,$8,
-   now()-interval '1 hour',$9::timestamptz,$9::timestamptz+interval '1 hour',$9::timestamptz+interval '2 hours',
+   now()-make_interval(secs=>$12),$9::timestamptz,$9::timestamptz+interval '1 hour',$9::timestamptz+interval '2 hours',
    $10,30,$11,$2,$2,'sample restaurant',now(),'link',$2,'sample owner',now()
    from hd_inventory.drops`,
     [
@@ -131,6 +115,7 @@ async function start(db: Transaction, returning = false, offer?: Selection) {
       new Date(offer?.deadline ?? Date.now() + 86400000).toISOString(),
       dish?.use_window_text ?? "Sample pickup",
       dish?.poster_url ?? "/p1a-fixtures/biryani.webp",
+      standaloneDemand ? 585 : offer ? 550 : 3600,
     ],
   );
   const run = String((await q.must("select id from hd_inventory.drop_runs where run_number=$1", seq)).id);
@@ -147,13 +132,14 @@ async function start(db: Transaction, returning = false, offer?: Selection) {
     crypto.randomUUID(),
   ]);
 }
-export async function initialize(db: PGlite, schema: string, offer?: Selection) {
+export async function initialize(db: PGlite, schema: string, sample?: Selection | true) {
+  const offer = sample === true ? undefined : sample;
   await db.transaction(async (c) => {
     if ((await queries(c).must("select to_regclass('public.rehearsal') as present")).present) return;
     await c.exec("create role anon;create role authenticated;create role service_role;" + schema);
     await seedMenu(c, offer);
     await c.exec(fixture);
-    await start(c, false, offer);
+    await start(c, false, offer, sample === true);
   });
 }
 type Row = {
@@ -199,6 +185,7 @@ function project(row: Row): Snapshot {
 }
 export type Action =
   | { type: "load" | "pay" | "yes" | "refund" | "reconcile" | "restart" | "repeat" | "cancel" }
+  | { type: "prime" | "interest" | "confirmInterest" | "resell" }
   | { type: "reserve"; units: number; consent: boolean }
   | { type: "redeem"; code: string };
 export async function advance(db: PGlite, action: Action, expectedRun?: string, offer?: Selection) {
@@ -225,6 +212,23 @@ export async function advance(db: PGlite, action: Action, expectedRun?: string, 
     switch (action.type) {
       case "load":
         break;
+      case "prime":
+      case "resell": {
+        if (!offer || Date.now() >= offer.deadline) throw new Error("Drop closed");
+        const { report } = await simulateInRun(c, "load");
+        const initial = !row.state && report.units === 0 && row.available > 1;
+        const reopened = row.state === "refunded" && row.available === 1 && report.seconds !== null;
+        if (action.type === "prime" ? !initial : !reopened) throw new Error("Unavailable batch");
+        await simulateInRun(c, "fill");
+        break;
+      }
+      case "interest":
+      case "confirmInterest": {
+        if (!offer || !(await simulateInRun(c, "load")).report.shareable)
+          throw new Error("No sold-out batch");
+        await simulateInRun(c, action.type === "interest" ? "request" : "yes");
+        break;
+      }
       case "reserve": {
         if (row.state) throw new Error("Already reserved");
         if (offer && Date.now() >= offer.deadline) throw new Error("Drop closed");
@@ -272,7 +276,7 @@ export async function advance(db: PGlite, action: Action, expectedRun?: string, 
           intentId: "pi_" + k,
           currency: "usd",
           amountCents: row.units * row.price,
-          completedAt: new Date(Math.floor(Date.now() / 1000) * 1000).toISOString(),
+          completedAt: (await q.must("select clock_timestamp() as ts")).ts,
         };
         const { result } = await q.must(
           "select hd_inventory.process_test_payment(hd_inventory.enqueue_test_payment($1::jsonb)) result",
@@ -280,12 +284,13 @@ export async function advance(db: PGlite, action: Action, expectedRun?: string, 
         );
         if (result !== "fulfilled") throw new Error("Payment refused");
         await list.order(phone, claim, "pass", row.join_list);
-        await fixtureWindow(
-          c,
-          `update hd_inventory.drop_runs set opens_at=now()-interval '2 hours',closes_at=now()-interval '1 hour',
+        if (!offer)
+          await fixtureWindow(
+            c,
+            `update hd_inventory.drop_runs set opens_at=now()-interval '2 hours',closes_at=now()-interval '1 hour',
          use_starts_at=now()-interval '15 minutes',use_ends_at=now()+interval '24 hours' where id=$1`,
-          [run],
-        );
+            [run],
+          );
         break;
       }
       case "yes": {
@@ -300,7 +305,27 @@ export async function advance(db: PGlite, action: Action, expectedRun?: string, 
           status = "not_found";
           break;
         }
+        // Compress the pickup window only for this test scan. Restore the original
+        // timestamps (including microseconds) before reading any demand summary.
+        if (offer) {
+          await c.query(
+            "create temporary table scan_window on commit drop as select id,opens_at,closes_at,use_starts_at,use_ends_at from hd_inventory.drop_runs where id=$1",
+            [run],
+          );
+          await fixtureWindow(
+            c,
+            `update hd_inventory.drop_runs set opens_at=now()-interval '2 hours',closes_at=now()-interval '1 hour',
+              use_starts_at=now()-interval '15 minutes',use_ends_at=now()+interval '24 hours' where id=$1`,
+            [run],
+          );
+        }
         const result = await cashierCandidate(c).redeem(cashierCode(code, "https://example.invalid"));
+        if (offer)
+          await fixtureWindow(
+            c,
+            `update hd_inventory.drop_runs r set opens_at=w.opens_at,closes_at=w.closes_at,
+          use_starts_at=w.use_starts_at,use_ends_at=w.use_ends_at from scan_window w where r.id=w.id`,
+          );
         status = result.status;
         break;
       }
@@ -316,24 +341,28 @@ export async function advance(db: PGlite, action: Action, expectedRun?: string, 
       }
       case "reconcile": {
         if (!claim || row.state !== "used") throw new Error("Pickup required");
-        const k = claim.replaceAll("-", "");
+        // Build the complete synthetic provider export from original event
+        // evidence, independently of the payment rows it must reconcile.
+        const payments = await c.query<TestPaymentRow>(
+          `
+          select distinct e->>'sessionId' session,e->>'intentId' intent,e->>'currency' currency,
+            (e->>'amountCents')::int amount,0 refunded,0 chargeback,103 processing
+          from hd_inventory.payment_inbox i cross join lateral (select i.evidence e) src
+          join hd_inventory.claims c on c.id=(e->>'claimId')::uuid
+          where c.run_id=$1 and i.result='fulfilled' and e->>'kind'='paid'`,
+          [run],
+        );
         const matched = await testOperations(c, c).importSnapshot({
           run,
           complete: true,
           livemode: false,
-          payments: [
-            {
-              session: "cs_test_" + k,
-              intent: "pi_" + k,
-              currency: "usd",
-              amount: row.units * row.price,
-              refunded: 0,
-              chargeback: 0,
-              processing: 103,
-            },
-          ],
+          payments: payments.rows,
         });
-        if (!matched) throw new Error("Mismatch");
+        // Commit the mismatch marker so a reload cannot bring the card back.
+        if (!matched) {
+          status = "mismatch";
+          break;
+        }
         await admin.refresh();
         break;
       }
@@ -344,6 +373,8 @@ export async function advance(db: PGlite, action: Action, expectedRun?: string, 
         break;
       }
     }
-    return { snapshot: project(await read(c)), status };
+    const snapshot = project(await read(c));
+    const demand = offer ? await simulateInRun(c, "load") : undefined;
+    return { snapshot, status, demand };
   });
 }

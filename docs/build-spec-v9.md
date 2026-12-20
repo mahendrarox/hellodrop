@@ -814,6 +814,14 @@ O-8. Each finished run saves one summary record with those figures, for later an
 
 O-9. Every admin action is written to the audit table.
 
+Restaurant demand and sharing · Dec 19, 2026 · #366
+
+O-17. For each batch, record changes to available inventory, holds, paid capacity and cancellation. Report net paid units over time, paid orders, distinct buyer numbers and units sold within ten minutes of opening. Count each confirmed payment once. Exclude holds, failures, refunds in progress or completed and known chargebacks. Preserve the original sell-out duration through reopening and resale (D-18, C-23). Measure from opening to the latest provider completion in the first full batch, even when notices arrive out of order.
+
+O-18. “Tell me next time” on a sold-out run records that run against the restaurant follow. Count verified, active non-buyers once per run after consent is confirmed. Exclude generic follows, views, reminders, checkout joins, pending responses and stopped or removed follows. Remove buyers from this count if they buy reopened units. Report requests separately from orders. They indicate interest and carry no purchase commitment, early access or additional messaging permission.
+
+O-19. Automatically prepare a restaurant card for a fully paid, approved batch. Show HelloDrop, restaurant, area, dish, units sold and the first sell-out duration, rounded up to minutes with sub-minute wording. Include positive O-18 totals. Allow deliberate native sharing and PNG download. Never auto-post. Recheck eligibility after changes. Suppress on cancellation, reopen, post-opening quantity reduction, payment mismatch or insufficient net sales. No customer data, links to private passes, creator earnings or ranks. Keep the customer Drop screen and K-21 creator-specific scope unchanged. Use visibly marked simulations until authorized restaurant access and real payment evidence are available.
+
 Emergency stop
 
 O-10. CLAIMS_PAUSED can be set globally, per area or per run by an admin. It blocks new holds at once and shows "Back soon" in place of the claim button.
@@ -947,6 +955,8 @@ F-17. Restaurant sourcing is a separate workstream with its own requirements, an
 F-18. Filter mode also needs, when built: a one-time message on first use ("Showing all 5 Indian restaurants. Tap All to see everything."); a change of area clears the filter; a creator's credit is unaffected by filtering; a direct link opens the main feed with no cuisine picked.
 
 F-19. Not planned at all: a native app, an interface for AI agents, an activity line on the drop ("4 claimed in the last hour"), demand pledges, neighbourhood pickup points, customer referral rewards, and public ratings.
+
+F-20. Restaurant competition stays off. Public rankings, comparative benchmarks and weekly winners require a later owner decision once sufficient comparable local demand exists. Evaluate equivalent batch sizes, refund and pickup outcomes, offer quality and genuine inventory before comparing speeds. No paid placement or change to feed order.
 
 ## 16. Acceptance tests
 
@@ -1161,6 +1171,18 @@ T-98. Filter mode: given a follower arrived on a creator link and picks a cuisin
 T-99. Dine-in: given a pass valid Mon to Thu, 5 to 9 PM, when it is scanned on Saturday, then it is refused with the next valid time.
 
 T-100. Transfers: given a used pass, then transfer is unavailable. Given the recipient is at their limit for that run, then it is refused.
+
+Demand and restaurant sharing · #366
+
+T-113. Given a 25-unit batch, 24 paid units and one held, no card exists. Completing the last payment creates one eligible report. Retried notices change no totals. Multi-unit quantities, orders, buyers and ten-minute velocity are distinct.
+
+T-114. A pre-close refund hides the card until resale and preserves the first sell-out duration. A retained post-close refund, cancellation, chargeback or post-opening capacity cut cannot create a marketing achievement.
+
+T-115. For one sold-out run, pending consent, ordinary follows and buyers add zero requests. A confirmed request counts once. STOP or unfollow removes it. Another run does not inherit it. No private details appear on the card.
+
+T-116. A 1080 × 1920 restaurant PNG can be saved on a phone or desktop. Simulated sales are visibly marked. When file sharing is supported it sends only that PNG on a deliberate tap. Cancellation or failure leaves download available.
+
+T-117. The rehearsal remains isolated to staging with live payments disabled. Browser reload preserves the result. No automatic social posts, standings or cross-restaurant comparisons appear.
 
 ## 17. Open items for the owner
 

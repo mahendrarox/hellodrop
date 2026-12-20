@@ -23,7 +23,7 @@ export async function connect(
   schema: string,
   ready: (db: PGlite) => void,
   stop: Promise<void>,
-  offer?: Selection,
+  offer?: Selection | true,
 ) {
   const modulePath = "/rehearsal-runtime/index.js";
   const [{ PGlite }, options] = await Promise.all([
@@ -32,15 +32,20 @@ export async function connect(
     >,
     runtime(),
   ]);
-  await navigator.locks.request("hd-rehearsal-v1", { ifAvailable: true }, async (lock) => {
-    if (!lock) throw new Error("busy");
-    const db = new PGlite(offer ? "idb://hd-feed-v1-" + offer.id : "idb://hd-rehearsal-v1", options);
-    try {
-      await initialize(db, schema, offer);
-      ready(db);
-      await stop;
-    } finally {
-      await db.close();
-    }
-  });
+  const name = offer === true ? "hd-demand-v1" : offer ? "hd-feed-v2-" + offer.id : "hd-rehearsal-v1";
+  await navigator.locks.request(
+    offer === true ? name : "hd-rehearsal-v1",
+    { ifAvailable: true },
+    async (lock) => {
+      if (!lock) throw new Error("busy");
+      const db = new PGlite("idb://" + name, options);
+      try {
+        await initialize(db, schema, offer);
+        ready(db);
+        await stop;
+      } finally {
+        await db.close();
+      }
+    },
+  );
 }

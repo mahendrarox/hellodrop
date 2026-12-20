@@ -117,7 +117,7 @@ export function TestStock({ entry, fact }: { entry: SlideDrop; fact: string }) {
         const at = testNow();
         const run = entry.run;
         if (runState(run, at) === "closed") return setLabel("Closed");
-        const raw = localStorage.getItem(receiptKey(entry.drop.id))?.split("|")[1];
+        const [state, raw, eligibility] = (localStorage.getItem(receiptKey(entry.drop.id)) ?? "").split("|");
         const n = Number(raw);
         setLabel(
           available(run, at) &&
@@ -125,7 +125,13 @@ export function TestStock({ entry, fact }: { entry: SlideDrop; fact: string }) {
             Number.isInteger(n) &&
             n >= 0 &&
             n <= run.quantity - run.paid_units - run.held_units
-            ? n + " left"
+            ? n === 0
+              ? state === "held"
+                ? "All held"
+                : eligibility === "full"
+                  ? "Sold out"
+                  : "Unavailable"
+              : n + " left"
             : fact,
         );
       } catch {

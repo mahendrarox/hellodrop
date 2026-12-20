@@ -7,6 +7,8 @@ import { testNow, receiptKey, type FoodOffer } from "../../lib/rehearsal/offers"
 import { advance, type Selection, type Snapshot, type Action } from "../../lib/rehearsal/engine";
 import { checkoutLabel, disclosure } from "../../lib/droplist/copy";
 import { LogoLockup } from "../logo-lockup";
+import { cardFacts } from "../../lib/demand/report";
+import { ShareCard } from "./demand/preview";
 import { connect } from "./local";
 import css from "./journey.module.css";
 const usd = (n: number) => "$" + (n / 100).toFixed(2);
@@ -38,10 +40,15 @@ export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }
   const seller = offer ? offer.restaurant + " · " + offer.area : "Spice Table · Prosper";
   const selection = useRef<Selection | undefined>(undefined);
   const [closed, close] = useState(false);
-  function remember(snapshot: Snapshot) {
+  const [sample, setSample] = useState<Awaited<ReturnType<typeof advance>>["demand"]>();
+  function remember({ snapshot, demand }: Awaited<ReturnType<typeof advance>>) {
     // A small navigation hint only. SQL, never this cache, authorizes actions.
     if (offer)
-      localStorage.setItem(receiptKey(offer.id), [snapshot.state ?? "", snapshot.available].join("|"));
+      localStorage.setItem(
+        receiptKey(offer.id),
+        [snapshot.state ?? "", snapshot.available, demand?.report.shareable ? "full" : ""].join("|"),
+      );
+    setSample(demand);
     set(snapshot);
   }
   const db = useRef<PGlite | null>(null),
@@ -113,7 +120,7 @@ export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }
         db.current = d;
         advance(d, { type: "load" }, undefined, selection.current)
           .then((r) => {
-            if (live) remember(r.snapshot);
+            if (live) remember(r);
           })
           .catch(fail);
       },
@@ -156,7 +163,10 @@ export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }
       // may navigate away immediately, without waiting for pagehide cleanup.
       await connection.exec("CHECKPOINT");
       await connection.syncToFs();
-      remember(r.snapshot);
+      remember(r);
+      if (r.status === "mismatch")
+        warn("Test payments did not match. Sharing and reconciliation are paused.");
+      if (a.type === "interest" || a.type === "confirmInterest" || a.type === "resell") return;
       if (a.type === "redeem") {
         const outcome: Record<string, string> = {
           used: "Pickup confirmed",
@@ -176,6 +186,7 @@ export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }
       }
       if (a.type !== "yes") window.scrollTo(0, 0);
     } catch (e) {
+      setSample(undefined); // Never leave an export available after an uncertain write.
       const msg = e instanceof Error ? e.message : "";
       warn(
         msg.includes("Drop closed") || msg.includes("Run not live")
@@ -202,6 +213,8 @@ export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }
     refunded = state === "refunded",
     paid = state === "paid",
     held = state === "held";
+  const d = sample?.report;
+  const facts = d && cardFacts(d);
   const report = mode === "report" || refunded;
   const index = report ? 3 : mode === "cashier" || used ? 2 : paid ? 1 : 0;
   return (
@@ -338,6 +351,20 @@ export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }
                         {closed ? "Drop closed" : "Reserve for " + usd(s.price * units)}
                       </button>
                       <small>5-minute hold · No service fees</small>
+                      {d && d.units === 0 && s.available > 1 && !closed && (
+                        <div className={css.scenario}>
+                          <b>Test a sell-out</b>
+                          <p>Simulate other buyers, then reserve the last one yourself.</p>
+                          <button onClick={() => act({ type: "prime" })}>
+                            Simulate {s.available - 1} sold · leave 1
+                          </button>
+                        </div>
+                      )}
+                      {d && d.units > 0 && (
+                        <p role="status">
+                          {d.units} of {d.quantity} sold · Reserve the last one to test the card.
+                        </p>
+                      )}
                     </>
                   )}
                 </div>
@@ -355,6 +382,11 @@ export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }
                     <p>
                       {seller} · Pickup {offer.run.use_window_text}
                     </p>
+                  )}
+                  {facts && (
+                    <a className={css.sold} href="#batch">
+                      Sold out in {facts.duration} · See card ↓
+                    </a>
                   )}
                   {report ? (
                     <>
@@ -487,6 +519,47 @@ export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }
                       )}
                     </>
                   )}
+                </div>
+              </section>
+            )}
+            {sample && d && d.seconds !== null && !error && (
+              <section className={css.batch} id="batch" aria-label="Restaurant demand">
+                <div className={css.body}>
+                  <small>RESTAURANT · SIMULATED BATCH</small>
+                  <h2>
+                    {facts
+                      ? "Sold out in " + facts.duration
+                      : s.available > 0 && !closed
+                        ? "Reopened · card paused"
+                        : "Card paused"}
+                  </h2>
+                  <p>
+                    {d.restaurant} · {d.area} · {d.dish}
+                  </p>
+                  <div aria-live="polite">
+                    <b>
+                      {d.units} of {d.quantity} sold
+                    </b>{" "}
+                    · {d.orders} orders · {d.buyers} buyers
+                    <p>{d.first_ten} sold in the first 10 min</p>
+                    <p>{d.requests} confirmed next-Drop requests</p>
+                  </div>
+                  {facts && (
+                    <>
+                      <small>
+                        {sample.pending
+                          ? "Waiting for the non-buyer’s reply."
+                          : "Try a request from a different sample customer."}
+                      </small>
+                      <button onClick={() => act({ type: sample.pending ? "confirmInterest" : "interest" })}>
+                        {sample.pending ? "Simulate non-buyer YES" : "Simulate “Tell me next time”"}
+                      </button>
+                    </>
+                  )}
+                  {!facts && refunded && s.available === 1 && !closed && (
+                    <button onClick={() => act({ type: "resell" })}>Resell to another test buyer</button>
+                  )}
+                  {facts && !busy && <ShareCard sample={sample} />}
                 </div>
               </section>
             )}

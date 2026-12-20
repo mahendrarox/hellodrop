@@ -204,3 +204,31 @@
   padding: 12px;
 }
 .back{display:block;min-height:44px;line-height:44px;color:#a02f19;font-size:15px;text-align:center;font-weight:700;}
+.scenario {
+  margin-top: 18px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #faf3df;
+}
+.batch {
+  margin-top: 16px;
+  scroll-margin-top: 12px;
+}
+.sold {
+  display: block;
+  padding: 12px;
+  border-radius: 12px;
+  text-align: center;
+  color: #762209;
+  background: #ffedb3;
+  font-weight: 700;
+  margin: 12px 0;
+}
+.batch section {
+  margin-top: 12px;
+  box-shadow: none;
+}
+.batch button, .batch a {
+  flex: 1;
+  min-width: 0;
+}
