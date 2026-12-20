@@ -1,5 +1,5 @@
 /** Issue #266 - Remind me on the homepage Drop card (reuses #260 sheet and API). */
-import { test, expect, type Page, type APIRequestContext } from "@playwright/test";
+import { test, expect, type Page, type APIRequestContext } from "./fixtures/drop-clock";
 import { reminderPhone } from "./reminder-phone";
 
 const PATH = "/";
@@ -17,7 +17,7 @@ async function open(page: Page) {
   return page.getByTestId("remind-sheet");
 }
 
-test("[#266 RD-01] Remind me renders at 390 with no overflow and opens sheet with unchecked consent", async ({ page }) => {
+test("[#352 RD-05] [#266 RD-01] Remind me renders at 390 with no overflow and opens sheet with unchecked consent", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(PATH);
   await expect(page.getByRole("button", { name: "Remind me" })).toBeVisible();
@@ -29,7 +29,7 @@ test("[#266 RD-01] Remind me renders at 390 with no overflow and opens sheet wit
   await expect(sheet.getByText(/not live yet/).first()).toBeVisible();
 });
 
-test("[#266 RD-02] invalid phone or unchecked consent refused with exact notice and nothing persisted", async ({ page, request }, info) => {
+test("[#352 RD-05] [#266 RD-02] invalid phone or unchecked consent refused with exact notice and nothing persisted", async ({ page, request }, info) => {
   const before = await count(request);
   const sheet = await open(page);
   await sheet.locator("input[name=phone]").fill("12345");
@@ -47,7 +47,7 @@ test("[#266 RD-02] invalid phone or unchecked consent refused with exact notice 
   expect(await count(request)).toBe(before);
 });
 
-test("[#266 RD-02] valid reminder persists via API and shows confirmed state", async ({ page, request }, info) => {
+test("[#352 RD-05] [#266 RD-02] valid reminder persists via API and shows confirmed state", async ({ page, request }, info) => {
   const before = await count(request);
   const sheet = await open(page);
   await sheet.locator("input[name=phone]").fill(reminderPhone(info, 4));

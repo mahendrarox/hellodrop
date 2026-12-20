@@ -136,12 +136,17 @@ test("[#306 RD-04] poster, active-only muted looping media, tap sound, reset, re
   await expect(video()).toHaveJSProperty("muted",false);
   await page.keyboard.press("ArrowRight");await expect(title(page)).toHaveText("Biryani Family Tray");
   await expect.poll(()=>video().evaluate((e:HTMLVideoElement)=>!e.paused&&e.muted)).toBe(true);
-  await expect.poll(()=>video().evaluate((e:HTMLVideoElement)=>e.currentTime)).toBeGreaterThan(1.5);
-  await expect.poll(()=>video().evaluate((e:HTMLVideoElement)=>e.currentTime)).toBeLessThan(0.8);
+  // The staged food clip runs eight seconds. Observe real playback across
+  // the clip, including the wrap, without seeking or relaxing the timeout.
+  const playbackTime = () => video().evaluate((e: HTMLVideoElement) => e.currentTime);
+  await expect.poll(playbackTime, { intervals: [100] }).toBeGreaterThan(1.5);
+  await expect.poll(playbackTime, { intervals: [100] }).toBeGreaterThan(4.5);
+  await expect.poll(playbackTime, { intervals: [100] }).toBeGreaterThan(6.5);
+  await expect.poll(playbackTime, { intervals: [100] }).toBeLessThan(0.8);
   await expect(title(page)).toHaveText("Biryani Family Tray");
   await active(page).getByRole("button",{name:"Thali",exact:true}).click();
   await expect.poll(()=>video().evaluate((e:HTMLVideoElement)=>!e.paused&&e.muted)).toBe(true);
-  await expect(video()).toHaveAttribute("src","/p1a-fixtures/thali-motion.webm");
+  await expect.poll(()=>video().evaluate((e:HTMLVideoElement)=>new URL(e.currentSrc).pathname)).toMatch(/^\/feed-preview\/thali\.(mp4|webm)$/);
   for(const key of ["motion-fail","motion-paused","motion-sold","motion-closed"]){
     if(key==="motion-fail"){const fail=page.waitForResponse(r=>r.url().endsWith("/missing-motion.webm"));await open(page,key);expect((await fail).status()).toBe(404);}else await open(page,key);
     await expect(video()).toHaveCount(0);

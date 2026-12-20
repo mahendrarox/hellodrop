@@ -1,5 +1,5 @@
 /** Issue #194 - full hello DROP speech-bubble lockup in the header. Tests carry [#194 RD-NN]. */
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page } from "./fixtures/drop-clock";
 
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const link = (page: Page) => page.getByRole("banner").getByRole("link", { name: "HelloDrop", exact: true });
@@ -82,7 +82,7 @@ test("[#194 RD-06] title, meta description and robots are exact", async ({ page 
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", "index, follow");
 });
 
-test("[#194 RD-07] H1, Drop #1 card and footer promise are preserved", async ({ page }) => {
+test("[#352 RD-05] [#194 RD-07] H1, Drop #1 card and footer promise are preserved", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(page.locator("h1")).toHaveText("Great food. Limited Drops. Gone fast.");

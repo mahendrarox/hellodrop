@@ -1,0 +1,206 @@
+.page {
+  min-height: 100svh;
+  padding: 12px 16px 30px;
+  background: #f7f5ee;
+  color: #20211e;
+  font:
+    16px/1.4 "DM Sans",
+    system-ui,
+    sans-serif;
+}
+.page * {
+  box-sizing: border-box;
+}
+.wrap {
+  max-width: 440px;
+  margin: auto;
+}
+.page header,
+.line,
+.check,
+.stepper,
+.page ol,
+.page form {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.page header {
+  gap: 14px;
+}
+.line,
+.page ol {
+  justify-content: space-between;
+}
+.page small,
+.page footer {
+  display: block;
+  font-size: 13px;
+  color: #5f5b51;
+}
+.page ol {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+  gap: 6px;
+}
+.page li {
+  flex: 1;
+  text-align: center;
+  color: #645f55;
+  border-top: 4px solid #dedbd4;
+  padding-top: 7px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.page li[data-done="true"] {
+  border-color: #157057;
+}
+.page li[aria-current] {
+  color: #ac251a;
+  border-color: #c83125;
+}
+.page fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+.page section {
+  border-radius: 22px;
+  overflow: hidden;
+  background: white;
+  box-shadow: 0 4px 14px #3829060c;
+}
+.hero {
+  height: clamp(180px, 29svh, 250px);
+  background:
+    linear-gradient(#170a0000 24%, #100600dc),
+    url(/p1a-fixtures/biryani.webp) center/cover;
+  color: white;
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  justify-content: end;
+  padding: 18px;
+}
+.hero span {
+  margin-bottom: auto;
+  background: #1f211eeb;
+  padding: 6px 12px;
+  font-size: 14px;
+  font-weight: bold;
+  border-radius: 20px;
+}
+.page h1 {
+  font-size: 29px;
+  line-height: 1.15;
+  letter-spacing: -1px;
+  margin: 12px 0 4px;
+}
+.page h2 {
+  font-size: 22px;
+  margin: 12px 0;
+}
+.body {
+  padding: 18px;
+}
+.body p {
+  margin: 10px 0;
+}
+.page button,
+.page input {
+  border: 1px solid #d2d0c9;
+  border-radius: 13px;
+  font: inherit;
+  min-height: 46px;
+  background: white;
+  color: inherit;
+  padding: 9px;
+  width: 100%;
+  margin: 5px 0;
+  font-weight: 700;
+}
+.page button {
+  cursor: pointer;
+}
+.page button:disabled {
+  cursor: default;
+  opacity: 0.52;
+}
+.page .primary {
+  background: #ba2b1f;
+  border: 0;
+  color: white;
+  min-height: 52px;
+  margin: 12px 0;
+}
+.page :focus-visible {
+  outline: 3px solid #1d66a6;
+  outline-offset: 2px;
+}
+.stepper button {
+  font-size: 20px;
+  width: 46px;
+}
+.check {
+  margin: 12px 0;
+  min-height: 46px;
+  cursor: pointer;
+}
+.check input {
+  flex-shrink: 0;
+  width: 22px;
+  min-height: 22px;
+  accent-color: #ba2b1f;
+}
+.qr {
+  width: min(215px, 90%);
+  height: auto;
+  display: block;
+  margin: auto;
+}
+.code {
+  display: block;
+  text-align: center;
+  letter-spacing: 3px;
+  font: 700 19px monospace;
+  margin: 4px 0 14px;
+}
+.page form input {
+  min-width: 0;
+  flex: 1;
+  font-weight: 500;
+}
+.page form button {
+  width: auto;
+}
+.result,
+.reward {
+  background: #edf7f2;
+  color: #115943;
+  padding: 12px;
+  text-align: center;
+  border-radius: 12px;
+}
+.reward strong {
+  font-size: 36px;
+  display: block;
+}
+.page dl div {
+  padding: 7px 0;
+  border-bottom: 1px solid #eee;
+}
+.page dd {
+  font-weight: 700;
+  margin: 0;
+}
+.page footer {
+  text-align: center;
+  padding: 16px;
+}
+.page [role="alert"] {
+  color: #942015;
+  padding: 12px;
+}
+.back{display:block;min-height:44px;line-height:44px;color:#a02f19;font-size:15px;text-align:center;font-weight:700;}
