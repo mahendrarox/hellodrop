@@ -45,6 +45,16 @@ Each UC gets one of: `superseded-by-v9:<ID>`, `carried:<v9 ID>`, `archived-histo
 
 `tests/unit/v9-local-creator-spec.test.ts` checks the specification, mappings and worked example only. Product behavior and pilot results remain unverified. No legacy disposition changes.
 
+## HelloDrop AI Video Studio · #383
+
+| Evidence | Requirements | Acceptance cases | What to verify |
+|---|---|---|---|
+| [#383 RD-01] | R-25, R-26 | T-128, T-129 | Source permission, context and accurate food |
+| [#383 RD-02] | R-27, R-28, D-34, D-35, D-36 | T-130, T-131 | Native playback, distinct edits, offer controls and creator priority |
+| [#383 RD-03] | R-29, R-20 | T-132, T-133 | Exact approvals, reapproval and withdrawal |
+
+`tests/unit/v9-video-studio-spec.test.ts` checks the specification and mapping only. Rendering, rights handling and iPhone acceptance require implementation evidence. Existing legacy dispositions remain unchanged.
+
 ## Ratchet
 - scripts/rtm.mjs + docs/RTM.md remapped to v9 IDs; columns: v9 ID, phase, implementation files, test tag `[#<issue> RD-NN]`/T-id, status (not-built/building/verified).
 - Floor = verified v9 IDs, raised only by passing tagged tests; no bulk-rename farming (Issue #283 guardrails).

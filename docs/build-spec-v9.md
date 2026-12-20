@@ -787,7 +787,7 @@ The template. Every drop uses the same fields. A restaurant cannot change layout
 | Opens at, closes at | Opens in the future. Closes per C-20 |
 | Pickup window | Start and end |
 | Preparation time | Minutes the kitchen needs after the final count |
-| Video and poster | Vertical, 6 to 10 seconds. Needed to go live |
+| Video and poster | Required to go live. Use a vertical 6–10 second loop or a 15–20 second restaurant edit from AI Video Studio (R-27). |
 
 R-1. A run is approved by an admin before it can open. Approval covers the video, the copy, taste, portion, value for the price, the kitchen's capacity for the batch, and the restaurant's record. It records who and when.
 
@@ -840,6 +840,22 @@ R-22. A goodwill refund, a HelloDrop error or a chargeback on an order the resta
 R-23. If a restaurant has no later settlement within 30 days, an outstanding adjustment is invoiced. The agreement in R-4 states this.
 
 R-24. A failed settlement transfer is recovered exactly as a creator payout is (E-7): reconcile first, retry with the same id and key, never create a second transfer for the same run.
+
+### HelloDrop AI Video Studio
+
+Each restaurant tells its own story inside the same HelloDrop feed. A restaurant can reuse an existing shoot without filming a new ad. Studio prepares a private draft for one Drop and run. A social post is never the customer player.
+
+R-25. Start with an Instagram Reel or YouTube URL, including Shorts, or upload the restaurant’s original footage. Accept 30- and 60-second references. Save the source, owner, intended use and permission record privately. A public link grants no editing or hosting rights. Analyze only through access that permits this use. If unavailable or restricted, ask for an authorized file or a description and flag missing evidence. Never scrape, rip, bypass access controls or render an unverified source. Require documented permission for commercial editing and display of every reused element, including footage, people, branding and audio. Omit uncleared material. Never import platform music by default.
+
+R-26. Build an editable shot list with timecodes and source notes. Capture the dish, preparation, ingredients, plating, portion, packaging, restaurant character, camera movement, light, pace and opening hook wherever supported. Mark unknowns and conflicts for restaurant confirmation. Use the approved offer as the authority for facts. Translate the reference into an original sequence using cleared footage of the actual dish. AI may select shots, reframe, adjust color and suggest cuts. Never clone a creator’s voice or likeness, invent ingredients, inflate servings, add sides or fake a testimonial. Block misleading edits. If a usable shot is missing, request it or keep the existing approved asset.
+
+R-27. Render a 15–20 second, 9:16 restaurant video with a matching poster. Show the actual food within two seconds, then preparation, portion and the complete offer. Cut back to the opening for a seamless muted loop. Keep food visible above the controls. Leave logos, text, prices, availability and calls to action out of the file. Apply N-1 and N-2. This option is for the run’s own video. Standard 6–10 second loops remain valid. K-7 and K-24 still govern creator website loops and separate social edits. A social approval never authorizes a website edit.
+
+**Example for a confirmed biryani tray.** Open on rice as the lid lifts (0–3s). Show chicken and rice up close (3–7s), filling the actual tray (7–12s), then the included raita (12–16s). End on the complete tray (16–20s) and cut back to the opening. Omit the raita if it is outside the offer. A pizza Drop can open on a slice lifting instead.
+
+R-28. Preview and serve the approved file and poster in the same native HelloDrop player for every source. No social iframe, platform controls or outbound playback step. Use the shared feed for the restaurant, pickup, price, remaining units, deadline and action state under D-14 to D-17 and D-50. In the iPhone staging preview, show the gold price and enabled red Reserve button as live interface elements. Keep unavailable actions disabled. Preserve D-30 and D-34 to D-37, D-53, reduced motion and creator priority. A swipe works immediately. Never require watching to reserve. On playback failure keep the selected poster and offer retry. Never fall back to a third-party player. A reference creates no creator tag, credit or earnings.
+
+R-29. Record source permissions, edit and poster versions, run version, reviewer, decisions and times under O-9. An admin checks rights, food accuracy, playback and the exact preview, recording a reason for rejection. The restaurant confirms the exact offer and media and the founder authorizes publication under R-1. Replacing either file before opening clears both approvals under R-20 and requires fresh media review. Never auto-publish. If permission expires or is withdrawn, suppress the affected media and its derivatives immediately. Before opening block publication. During an open run use only a still-authorized approved fallback under D-36. If none remains, pause new claims under O-10, use a neutral placeholder and alert operations. Preserve existing passes and R-9. Never substitute an unapproved edit.
 
 ## 13. Admin, operations and launch gates
 
@@ -1228,6 +1244,18 @@ T-125. A follower opens a creator Story twice, prepays for two units in one elig
 T-126. With verified reporting enabled, 24 paid units plus one hold in a batch of 25 provide no sell-out proof. Payment fills the batch. Two confirmed requests from the same non-buyer and one pending request count as one. A refund reopens the run and hides the proof. When that requester buys the last unit, requests fall to zero and the original sell-out duration stands.
 
 T-127. Under the illustrative terms in K-27, 25 redeemed orders leave $30.50 before other costs. A different run with zero redemptions shows N/A for creator cost per redemption. With immature repeat data or no founder decision, neither run authorizes expansion or a bonus.
+
+T-128. Enter a public 30-second Reel without reuse permission and an inaccessible 60-second YouTube link. Neither produces a playable copy. Studio identifies the missing rights or access. An authorized original upload works without a social login. An uncleared song is absent from the render.
+
+T-129. A reference shows two trays and a side. The run includes one tray and no side. Flag the mismatch, record the source timecodes and block the misleading draft. A restaurant-confirmed edit shows exactly one tray. No guessed serving count or allergen reaches the offer.
+
+T-130. Accept 15- and 20-second Studio restaurant edits with matching posters. Reject 14 and 21 seconds for this format. Verify 9:16, food by second two and the loop transition. Keep an existing 8-second website loop valid. A creator’s social edit alone fails website approval.
+
+T-131. On iPhone Safari, swipe between biryani and pizza before either finishes. The same controls stay in place, only the current video plays muted and the correct price and stock update without re-rendering the file. Test pause, details, close, reduced motion, slow playback and retry. Verify D-36 priority and unchanged credit. No request to a social player is made. Record the founder’s manual result before accepting the build.
+
+T-132. An approved edit with only one publication gate cannot open. With all approvals recorded, change only the poster, then separately only the video before opening. Each clears both gates. The old approval cannot publish either revision. Verify the audit record and fresh approval of each exact version.
+
+T-133. Withdraw rights to an approved edit. Suppress its poster and derivatives too. A scheduled run cannot open with it. On an open run verify approved fallback, then remove the last valid asset. New claims pause, operations receives an alert and an existing pass remains usable.
 
 T-89. Given a creator opens their own link and types another person's number into a form in that browser, then no visit is linked to that person and a later purchase by them elsewhere is not credited to the creator.
 
