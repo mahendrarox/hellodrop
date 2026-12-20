@@ -1,3 +1,37 @@
+# Test a sold-out Drop on iPhone · #372
+
+After approval for staging, use Safari on one phone, in one tab, on the same
+hostname for all roles. Open `/prosper?via=marco`. Use the local build steps
+below for a desktop rehearsal. This version starts fresh sample orders in
+a new local feed database. It leaves earlier demo data untouched.
+
+1. Select **Biryani** at Saffron Table and tap **Reserve for $32**. The nine
+   available trays are the entire test batch. The fixture's 16 earlier units
+   have no payment evidence and contribute nothing to this report.
+2. Choose **Simulate 8 sold · leave 1**. Two sample buyers pay for four each.
+   Reserve the last tray. Check that a hold alone shows no card. Simulate
+   the $32 payment. Expect a pickup pass and **Sold out in … · See card**.
+3. Tap **See card**. Expect nine trays, three orders and three buyers. The
+   synthetic run opens 9 minutes 10 seconds before it is created. Elapsed
+   time determines the rounded duration. Tap **Simulate “Tell me next time”**
+   and check zero confirmed requests. Tap **Simulate non-buyer YES** and
+   check one. Save the demo PNG or open the share sheet and cancel. Only
+   the marked image is shared. A saved copy cannot be withdrawn.
+4. Reload. Switch to cashier, scan the displayed QR, and scan again. Expect
+   one pickup and a duplicate refusal. Open creator earnings and reconcile.
+   Expect $27.20 net for this order and one $1.50 payable test reward. The
+   full batch must match the simulated payment evidence. Return to the feed
+   and check **Sold out**. Reopen the order to see the same card.
+5. For a refund, choose **Start with a new buyer** from earnings and repeat
+   steps 1–2. Switch to cashier and choose **Sold out · simulate full refund**
+   before scanning. The reward becomes void. Check the card disappears.
+   Choose **Resell to another test buyer**. The first duration returns while
+   the original order stays refunded. The test offers no payouts or rankings.
+
+This is a simulated creator visit. No hosted changes, real payments, texts,
+camera permissions or cross-device handoff are required. An actual iPhone
+is still needed to confirm the native share sheet.
+
 # Food feed to creator earnings · #368
 
 Use `/prosper?via=marco` on **this revision** after an approved staging deployment.
@@ -22,8 +56,8 @@ and `node scripts/start-keyless-preview.mjs`. Open
 The test feed uses a simulated clock starting at the original release fixture
 when first opened in this browser. It advances with elapsed time, including
 while the page is hidden. Only offers open at the start are enrolled. The
-checkout uses the remaining fixture stock as its own batch and advances pickup
-time after the simulated payment. An individual test database belongs to a
+checkout uses the remaining fixture stock as its own batch and compresses pickup
+time only during the test scan. An individual test database belongs to a
 single dish on this browser. Clearing site data erases these records.
 The browser stores only the clock and a navigation/count hint outside the
 local database. Checkout rechecks the offer, deadline and inventory.

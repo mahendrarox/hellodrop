@@ -17,7 +17,7 @@ function duration(ms:number): string {
   return h ? h+"h"+(minutes%60 ? " "+minutes%60+"m":"") : minutes+"m";
 }
 export function countdown(ms:number): string { return "closes in "+duration(ms); }
-function soldDuration(ms:number):string {
+export function soldDuration(ms:number):string {
   const minutes=Math.max(0,Math.floor(ms/60000)), h=Math.floor(minutes/60), m=minutes%60;
   if(!minutes)return "under 1 minute";
   return h ? h+" hour"+(h===1?"":"s") : m+" minute"+(m===1?"":"s");

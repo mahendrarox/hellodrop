@@ -31,7 +31,7 @@ export function timerText(ms: number) {
   );
 }
 export const referral = "?via=marco";
-export const receiptKey = (id: string) => "hd-food-v1-" + id;
+export const receiptKey = (id: string) => "hd-food-v2-" + id;
 
 // Enrol only open, approved fixture offers in this rehearsal. No prices,
 // attribution rates, arbitrary creators or SQL values come from query strings.

@@ -244,3 +244,28 @@ See `docs/creator-pilot.md` for unverified integrations. No real payment or deli
 - RD-01 → D-13 D-22–23 D-45 T-3. uc368-feed-order and feed-order.test cover the selected price, tab, test clock and phone widths. Gold CTA and seconds apply to the requested test treatment.
 - RD-02 → O-10 O-13 T-70. The same suites check server flags, trusted menu lookup, denied entries and the exact cutoff. C-1 uses a separate test checkout page and a return link.
 - RD-03 → X-7 A-8 E-1 T-63. The selected test order goes through QR redemption, duplicate refusal, reconciliation and reload. This is limited evidence for a synthetic single-browser journey. It does not certify hosted authentication, external attribution or payment processing. See [the staging guide](staging-rehearsal.md).
+
+### #366 · Paid demand and restaurant cards
+
+The owner requested adding demand tracking and shareable sold-out cards to v9 under #366, keeping restaurant competition off. O-17–O-19, F-20 and T-113–T-117 carry forward the #367 requirements from that decision. #372 covers integration with #371 in the synthetic rehearsal only. Publication and live activation remain separate owner decisions.
+- [#366 RD-01] P-3 D-18 C-23 O-7 O-17 → T-113 T-114. SQL payment, capacity, hold, refund and resale tests in `tests/unit/demand.test.ts`.
+- [#366 RD-02] M-7 N-10 O-18 → T-115. Verified, deduplicated non-buyer requests scoped to the sold-out run. Same unit suite and consent rehearsal.
+- [#366 RD-03] O-19 F-20 → T-116 T-117. Mobile and desktop export, user-initiated file sharing and fallback in `tests/e2e/uc366-demand.spec.ts`. K-21 creator attribution cards and competitive rankings stay separate.
+
+For local review, use a clean staging build with live payments off. From
+`/creator-preview` choose **Test a sold-out card** or open `/rehearsal/demand`.
+Simulate 24 trays, then the last tray, a next-Drop request and YES. Save
+the PNG, refund the last tray and resell it. The synthetic batch starts
+9m45s before first load. Actual elapsed time determines the rounded label.
+Its separate IndexedDB uses the checkout and DropList SQL candidates with
+no external transport. A downloaded image is a snapshot and cannot be
+revoked. No hosted schema, public share endpoint or ranking is enabled.
+
+### #372 · Integrated iPhone rehearsal
+- [#372 RD-01] O-17 D-17 D-18 A-8 → T-6 T-113 T-114. The feed shows completed minutes or hours from the first sell-out, independently of card rounding and eligibility. The selected stock becomes the test batch. Simulated purchases use the checkout ledger. Holds alone cannot mark a sell-out.
+- [#372 RD-02] O-18 O-19 F-20 → T-115 T-116 T-117. Scope non-buyer consent to the selected run, export the restaurant PNG, suppress sharing after a payment mismatch and keep it suppressed on reload.
+- [#372 RD-03] C-23 X-7 E-1 → T-33 T-63 T-114. Single pickup, duplicate refusal, one pending to payable reward, and a separate refund and resale on the same batch.
+
+See `tests/unit/feed-demand.test.ts` and `tests/e2e/uc372-feed-demand.spec.ts`.
+The standalone #366 checks still cover the full 25-unit fixture and simulated
+share API. Device share sheets and hosted acceptance remain separate.

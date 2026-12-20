@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { available, receiptKey, referral, testNow, timerText } from "../../lib/rehearsal/offers";
+import { stockFact } from "../../lib/rehearsal/stock";
 import { FIXTURE_NOW } from "../../lib/feed/fixtures";
 import { wholeDollars, type FaceSettings } from "../../lib/feed/face";
 import { dropPath } from "../../lib/feed/navigation";
@@ -117,15 +118,10 @@ export function TestStock({ entry, fact }: { entry: SlideDrop; fact: string }) {
         const at = testNow();
         const run = entry.run;
         if (runState(run, at) === "closed") return setLabel("Closed");
-        const raw = localStorage.getItem(receiptKey(entry.drop.id))?.split("|")[1];
-        const n = Number(raw);
+        const receipt = localStorage.getItem(receiptKey(entry.drop.id)) ?? "";
         setLabel(
-          available(run, at) &&
-            raw &&
-            Number.isInteger(n) &&
-            n >= 0 &&
-            n <= run.quantity - run.paid_units - run.held_units
-            ? n + " left"
+          available(run, at)
+            ? stockFact(receipt, run.quantity - run.paid_units - run.held_units, fact)
             : fact,
         );
       } catch {
