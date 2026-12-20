@@ -12,9 +12,10 @@ Principle: remap, not retire. Every active v9 requirement traceable to implement
 | C | Checkout/holds/payments | 2 | T-19–T-32, T-40–T-42, T-74–T-76 |
 | X | Pass/redemption/My passes/auth | 2 | T-33–T-37, T-77–T-79, T-83, T-84 |
 | M | DropList/texts/consent | 3 (order msgs 2) | T-39, T-43–T-51, T-86–T-88 |
-| K | Creators | 4 | T-52, T-54, T-60–T-62, T-66–T-68, T-90, T-92 |
-| A | Attribution | 4 (recorded 2) | T-53, T-55–T-59, T-89 |
-| E | Earnings/payouts | 4 | T-63, T-64, T-91 |
+| T-106–T-112 | Creator acceptance tests | 2e | #342 |
+| K | Creators | 2e launch; advanced 4 | T-52, T-54, T-60–T-62, T-66–T-68, T-90, T-92 |
+| A | Attribution | 2/2e (recorded in hold) | T-53, T-55–T-59, T-89 |
+| E | Earnings/payouts | 2e launch | T-63, T-64, T-91 |
 | R | Restaurants/runs/settlement | 1–2 | T-17, T-18, T-38, T-73, T-80, T-81, T-85 |
 | O | Admin/ops/launch gates | 2 | T-40, T-84, §13 checklist |
 | N | Non-functional | all | T-9, T-15, T-68 |
@@ -107,6 +108,17 @@ All five criteria run in `tests/unit/inventory-postgres.test.ts` against the can
 | §12, C-20, R-9, T-20 | [#325 RD-03] timing, input constraints, bounded counters. Multi-buyer payment test pending |
 | R-1, R-7, R-10, R-20, O-9, T-18, T-73 | [#325 RD-04] gate decisions, audit, approved selection, cancellation and invalidation |
 | §13, N-13 | [#325 RD-05] synthetic rollback and restore. Hosted backup and release approval pending |
+
+
+## Creator-first launch amendment — issue #342 (specification publication only)
+
+| v9 requirement(s) | Acceptance case(s) | Delivery evidence / downstream dependency |
+|---|---|---|
+| S-4, K-1–K-4, K-7–K-9, K-13, K-20–K-22, O-13–O-16 | T-52, T-60–T-62, T-65–T-68, T-70, T-90, T-92, T-110 | [#342 RD-01] specification check; prototype/runtime review separately in #324; preserve #312/#314 mobile design |
+| L-4–L-12, A-1–A-14, C-8/C-13, X-25, §4 | T-52–T-59, T-89, T-106–T-108 | [#342 RD-02] specification check; #296 database safeguards/F2, #319 checkout, #320 payment and #324 creator links/attribution |
+| E-1–E-10, A-13/A-14, R-2/R-14/R-21, O-5 | T-58/T-59/T-63/T-64/T-67/T-91, T-108–T-109, T-111–T-112 | [#342 RD-03] specification check; #321 refund, #322 reconciliation, #324 manual creator earnings |
+
+T-106–T-112 deliberately leave T-101–T-105 reserved for the separate mobile-spec PR #314. These rows are requirement mappings, not implementation or deployment evidence. The creator pilot is launch-critical but initially disabled; no production or hosted database write is authorized by this amendment.
 
 ## F1b verified decision principals • #344 (isolated candidate)
 
