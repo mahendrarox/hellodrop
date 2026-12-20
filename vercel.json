@@ -4,6 +4,7 @@
   "git": {
     "deploymentEnabled": {
       "main": true,
+      "review-once/369-0fba907ce9": false,
       "delivery/issue-352": false,
       "delivery/issue-353": false,
       "delivery/issue-354": false,
