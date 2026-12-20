@@ -1,3 +1,4 @@
+import { origin } from "./fixtures/instants";
 /** Issue #248 - mockup fidelity repair. Render-only. Tests carry [#248 RD-NN]. */
 import { test, expect, type Page } from "@playwright/test";
 
@@ -5,7 +6,7 @@ const overflow = (page: Page) => page.evaluate(() => document.documentElement.sc
 async function open(page: Page, width: number, at = "2026-12-13T15:00:00Z", path = "/") {
   await page.setViewportSize({ width, height: 900 });
   await page.clock.setFixedTime(Date.parse(at));
-  await page.goto(path);
+  await page.goto(Date.parse(at) >= Date.parse("2026-12-18T02:00:00Z") ? origin(2)+path : path);
 }
 const lines = (page: Page) => page.getByTestId("hero-title").evaluate((h) => {
   const out: string[] = []; let top = -1;

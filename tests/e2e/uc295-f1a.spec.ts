@@ -15,8 +15,16 @@ async function open(page: Page, path = "/") {
   await page.goto("about:blank");
   await page.setViewportSize({ width: 390, height: 900 });
   await page.clock.setFixedTime(BEFORE);
-  const response = page.waitForResponse(r => r.url().endsWith("/api/legacy-claim"))
-    .then(async r => ({ ok: r.ok(), headers: r.headers(), body: await r.json() }));
+  // The initial pageshow can supersede a fetch after headers arrive.
+  // Only requestfinished guarantees a complete response body. A failed
+  // or missing decision still fails the test, as does any non-OK status.
+  const response = page.waitForEvent("requestfinished", req =>
+    req.url().endsWith("/api/legacy-claim") && req.frame() === page.mainFrame()
+  ).then(async req => {
+    const r = await req.response();
+    if (!r) throw new Error("Missing completed claim response");
+    return { ok: r.ok(), headers: r.headers(), body: await r.json() };
+  });
   const [decision] = await Promise.all([response, page.goto(path)]);
   expect(decision.ok).toBe(true);
   return decision;
@@ -84,7 +92,7 @@ test("[#295 RD-01] [#301 RD-01] [#301 RD-02] [#301 RD-03] configured URL, real s
 async function mode(page: Page, live: string | undefined, pause?: string, url = PAY) {
   const href = legacyClaimHref({ LIVE_PAYMENTS: live, CLAIMS_PAUSED: pause, NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL: url });
   await page.route("**/api/legacy-claim", route => route.fulfill({
-    json: { href }, headers: { "cache-control": "no-store" },
+    json: { href }, headers: { "cache-control": "no-store", "x-hellodrop-server-ms": String(BEFORE) },
   }));
   return href;
 }
@@ -125,7 +133,7 @@ test("[#295 RD-05] [#301 RD-03] invalid and missing modes remain blocked at hydr
 
 test("[#295 RD-04] [#301 RD-03] resuming a page revokes a previously enabled link on a new blocked decision", async ({ page }) => {
   let href = legacyClaimHref({ LIVE_PAYMENTS: "on", NEXT_PUBLIC_HELLODROP_DROP1_PAYMENT_URL: PAY });
-  await page.route("**/api/legacy-claim", route => route.fulfill({ json: { href } }));
+  await page.route("**/api/legacy-claim", route => route.fulfill({ json: { href }, headers: { "x-hellodrop-server-ms": String(BEFORE) } }));
   await open(page);
   await expect(card(page).locator("a.hd-action")).toHaveAttribute("href", PAY + "?" + REF);
   href = null;

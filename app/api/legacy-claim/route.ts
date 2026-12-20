@@ -1,12 +1,13 @@
 import { legacyClaimHref } from "../../../lib/release/legacy-claim";
+import { endedAt, TIME_HEADER } from "../../../lib/release/drop1";
+import { serverNow } from "../../../lib/time/server-clock";
 
-// Public pages remain static; no payment destination is baked into them.
-// Read the private launch settings at request time. Never cache an enabled link.
 export const dynamic = "force-dynamic";
 
 export function GET(): Response {
+  const now = serverNow();
   return Response.json(
-    { href: legacyClaimHref(process.env) },
-    { headers: { "Cache-Control": "no-store, max-age=0" } },
+    { href: endedAt(now) ? null : legacyClaimHref(process.env) },
+    { headers: { "Cache-Control": "no-store, max-age=0", [TIME_HEADER]: String(now) } },
   );
 }

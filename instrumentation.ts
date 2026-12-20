@@ -1,3 +1,4 @@
+import { serverNow } from "./lib/time/server-clock";
 /**
  * Next.js instrumentation — the real server startup path.
  *
@@ -19,6 +20,7 @@ export function register(): void {
   if (process.env.NEXT_RUNTIME && process.env.NEXT_RUNTIME !== "nodejs") return;
 
   const { environment, supabaseRef, smsLive } = assertStartupSafety(process.env);
+  serverNow();
   // Deliberately terse and secret-free: environment, project ref and
   // whether SMS can leave the building. No keys, no URLs.
   console.log(
