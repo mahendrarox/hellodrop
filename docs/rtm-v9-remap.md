@@ -79,3 +79,16 @@ All five criteria run in `tests/unit/inventory-postgres.test.ts` against the can
 | §12, C-20, R-9, T-20 | [#325 RD-03] timing, input constraints, bounded counters. Multi-buyer payment test pending |
 | R-1, R-7, R-10, R-20, O-9, T-18, T-73 | [#325 RD-04] gate decisions, audit, approved selection, cancellation and invalidation |
 | §13, N-13 | [#325 RD-05] synthetic rollback and restore. Hosted backup and release approval pending |
+
+## Daily QA reporting candidate — issue #374
+
+| Requirements | Evidence mapping |
+|---|---|
+| N-13 | [#374 RD-01] immutable main/review SHA selection; separate executed local test evidence; red/unknown fail closed |
+| N-4, N-13 | [#374 RD-02] GET-only hosted observations, protected/unknown SHA reporting, legacy RTM distinguished from v9 |
+| N-13 | [#374 RD-03] main-only daily report publisher, Central schedule, serial deduplication and least privilege |
+| N-13 | [#374 RD-04] artifact sanitization and review-branch deployment disablement |
+
+Automated unit and CI evidence only; schedule activation, actual #109 delivery,
+and independent Claude review are not implied. No requirement or existing test
+has been dropped or marked verified by this mapping.

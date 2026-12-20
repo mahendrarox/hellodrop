@@ -1,0 +1,195 @@
+name: Daily QA report
+# Inactive on delivery branches. The schedule starts only after owner-approved
+# merge to main. Both UTC hours cover Central standard/daylight time.
+on:
+  schedule:
+    - cron: "35 15 * * *"
+    - cron: "35 16 * * *"
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: hellodrop-daily-qa
+  cancel-in-progress: false
+
+jobs:
+  resolve:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      enabled: ${{ steps.snapshot.outputs.enabled }}
+      day: ${{ steps.snapshot.outputs.day }}
+      targets: ${{ steps.snapshot.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Resolve immutable test targets
+        id: snapshot
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DAILY_QA_REVIEW_PR: ${{ vars.DAILY_QA_REVIEW_PR }}
+        run: node scripts/daily-qa.mjs resolve
+
+  test:
+    needs: resolve
+    if: needs.resolve.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # No write or deployment permissions, no repository secrets, no cached
+    # credentials. Candidate code never runs in the report publisher job.
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.resolve.outputs.targets) }}
+    env:
+      CI: "true"
+      LIVE_PAYMENTS: "off"
+      HELLODROP_ALLOW_SMS: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: trusted
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.target.sha }}
+          path: target
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify checked-out SHA
+        id: sha
+        working-directory: target
+        run: echo "actual=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Install
+        id: install
+        continue-on-error: true
+        working-directory: target
+        run: npm ci
+      - name: Typecheck
+        id: typecheck
+        if: steps.install.outcome == 'success'
+        continue-on-error: true
+        working-directory: target
+        run: npm run typecheck
+      - name: Unit
+        id: unit
+        if: steps.install.outcome == 'success'
+        continue-on-error: true
+        working-directory: target
+        run: npm run test:unit
+      - name: RTM structural check
+        id: rtm
+        if: steps.install.outcome == 'success'
+        continue-on-error: true
+        working-directory: target
+        run: npm run rtm:check
+      - name: Build and startup refusal checks
+        id: build
+        if: steps.install.outcome == 'success'
+        continue-on-error: true
+        working-directory: target
+        run: |
+          npm run build
+          node scripts/verify-startup-refusal.mjs
+      - name: Install Playwright Chromium
+        id: browser
+        if: steps.install.outcome == 'success'
+        continue-on-error: true
+        working-directory: target
+        run: npx playwright install --with-deps chromium
+      - name: Full local E2E
+        id: e2e
+        if: steps.browser.outcome == 'success'
+        continue-on-error: true
+        working-directory: target
+        run: npm run test:e2e
+      - name: Regenerate RTM from this execution
+        id: rtm_report
+        if: steps.install.outcome == 'success'
+        continue-on-error: true
+        working-directory: target
+        run: npm run rtm
+      - name: Collect bounded test evidence even when red
+        if: ${{ always() && !cancelled() }}
+        env:
+          QA_LANE: ${{ matrix.target.lane }}
+          QA_EXPECTED_SHA: ${{ matrix.target.sha }}
+          QA_ACTUAL_SHA: ${{ steps.sha.outputs.actual }}
+          QA_GATES: >-
+            {"install":"${{ steps.install.outcome }}","typecheck":"${{ steps.typecheck.outcome }}","unit":"${{ steps.unit.outcome }}","rtm":"${{ steps.rtm.outcome }}","build":"${{ steps.build.outcome }}","browser":"${{ steps.browser.outcome }}","e2e":"${{ steps.e2e.outcome }}","rtmReport":"${{ steps.rtm_report.outcome }}"}
+        run: node trusted/scripts/daily-qa.mjs collect
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && !cancelled() }}
+        with:
+          name: daily-qa-${{ matrix.target.lane }}
+          path: qa-evidence.json
+          if-no-files-found: error
+          retention-days: 7
+
+  hosted:
+    needs: resolve
+    if: needs.resolve.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Observe hosted versions and legacy page (GET only)
+        run: node scripts/daily-qa.mjs probe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daily-qa-hosted
+          path: qa-probes.json
+          if-no-files-found: error
+          retention-days: 7
+
+  report:
+    needs: [resolve, test, hosted]
+    if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && needs.resolve.outputs.enabled == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: daily-qa-*
+          path: reports
+          merge-multiple: false
+      - name: Publish one SHA-bound report to standing Issue 109
+        env:
+          GH_TOKEN: ${{ github.token }}
+          QA_DAY: ${{ needs.resolve.outputs.day }}
+          QA_TARGETS: ${{ needs.resolve.outputs.targets }}
+        run: node scripts/daily-qa.mjs publish
