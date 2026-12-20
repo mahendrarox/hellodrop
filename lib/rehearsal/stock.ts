@@ -5,7 +5,7 @@ import { soldDuration } from "../feed/face";
 export function stockReceipt(state: string | null, available: number, d?: Demand | null) {
   const full = available === 0 && d && !d.cancelled && d.held === 0 && d.units === d.quantity;
   const status = full ? "full" : d?.held ? "held" : "";
-  return [state ?? "", available, status, full ? d.seconds ?? "" : ""].join("|");
+  return [state ?? "", available, status, full ? d.face_seconds ?? "" : ""].join("|");
 }
 
 export function stockFact(receipt: string, max: number, fallback: string) {

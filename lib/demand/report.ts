@@ -14,7 +14,9 @@ export type Demand = {
   timeline: [number, number][];
   cancelled: boolean;
   shareable: boolean;
+  // The card rounds up. The feed reports only completed minutes or hours.
   seconds: number | null;
+  face_seconds: number | null;
 };
 
 // Only a trusted adapter may choose the run. No caller-supplied sales or timing.
@@ -22,7 +24,8 @@ export async function demandReport(db: SqlCandidateConnection, run: string): Pro
   const result = await db.query(
     `select dish,restaurant,area,quantity,held,units,orders,buyers,
     first_ten,requests,timeline,cancelled,shareable,
-    ceil(extract(epoch from first_sold_out_at-opens_at))::int seconds
+    ceil(extract(epoch from first_sold_out_at-opens_at))::int seconds,
+    floor(extract(epoch from first_sold_out_at-opens_at))::int face_seconds
     from hd_demand.report where run_id=$1`,
     [run],
   );

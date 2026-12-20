@@ -28,7 +28,7 @@ async function lastOrder(page: Page) {
   await expect(batch(page)).toContainText("9 of 9 sold · 3 orders · 3 buyers");
   return batch(page).getByRole("heading").innerText();
 }
-test("[#372 RD-01] [#372 RD-02] [#372 RD-03] D-16 T-113 T-115 T-116 T-33 T-63 final payment to restaurant PNG, QR and creator earnings", async ({
+test("[#372 RD-01] [#372 RD-02] [#372 RD-03] D-17 D-18 T-6 T-113 T-115 T-116 T-33 T-63 final payment to restaurant PNG, QR and creator earnings", async ({
   page,
 }, info) => {
   // Record every label on each actual export, keyed by the encoded PNG bytes.
@@ -122,9 +122,15 @@ test("[#372 RD-01] [#372 RD-02] [#372 RD-03] D-16 T-113 T-115 T-116 T-33 T-63 fi
   await expect(page.getByText("$1.50", { exact: true }).first()).toBeVisible();
   await expect(batch(page).getByRole("heading")).toHaveText(title);
   await page.getByText(/Back to food feed/).click();
+  const elapsed = await page.evaluate(() =>
+    Number(localStorage.getItem("hd-food-v2-biryani")?.split("|")[3]),
+  );
+  // The test batch opens 550 seconds before setup. Wall time may cross a minute.
+  expect(elapsed).toBeGreaterThanOrEqual(550);
+  expect(elapsed).toBeLessThan(660);
   await expect(
     page.locator('[data-testid="p1a-slide"][data-active="true"]').getByTestId("p1a-fact"),
-  ).toHaveText(/^Sold out in (?:9|10) minutes$/);
+  ).toHaveText("Sold out in " + Math.floor(elapsed / 60) + " minutes");
   await button(page, "View test order").click();
   await expect(image).toBeVisible({ timeout: 30000 });
 });

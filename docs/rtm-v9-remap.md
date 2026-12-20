@@ -229,7 +229,7 @@ no external transport. A downloaded image is a snapshot and cannot be
 revoked. No hosted schema, public share endpoint or ranking is enabled.
 
 ### #372 · Integrated iPhone rehearsal
-- [#372 RD-01] O-17 D-18 A-8 → T-113 T-114. The selected stock becomes the test batch. Simulated purchases use the checkout ledger. Holds alone cannot mark a sell-out.
+- [#372 RD-01] O-17 D-17 D-18 A-8 → T-6 T-113 T-114. The feed shows completed minutes or hours from the first sell-out, independently of card rounding and eligibility. The selected stock becomes the test batch. Simulated purchases use the checkout ledger. Holds alone cannot mark a sell-out.
 - [#372 RD-02] O-18 O-19 F-20 → T-115 T-116 T-117. Scope non-buyer consent to the selected run, export the restaurant PNG, suppress sharing after a payment mismatch and keep it suppressed on reload.
 - [#372 RD-03] C-23 X-7 E-1 → T-33 T-63 T-114. Single pickup, duplicate refusal, one pending to payable reward, and a separate refund and resale on the same batch.
 

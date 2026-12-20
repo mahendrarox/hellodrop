@@ -117,7 +117,7 @@ test("[#372 RD-01] [#372 RD-03] T-114 T-117 refund pauses the export, then a dif
     assert.equal(next.demand?.report.units, 0);
   }));
 
-test("[#372 RD-01] [#372 RD-02] [#372 RD-03] D-16 D-18 T-6 T-114 O-19 T-117 incomplete batch evidence keeps earnings pending and the export hidden after reload", () =>
+test("[#372 RD-01] [#372 RD-02] [#372 RD-03] D-17 D-18 T-6 T-114 O-19 T-117 incomplete batch evidence keeps earnings pending and the export hidden after reload", () =>
   scenario(async (go, db) => {
     const paid = await go({ type: "load" });
     await go({ type: "redeem", code: paid.snapshot.token! });
@@ -134,12 +134,25 @@ test("[#372 RD-01] [#372 RD-02] [#372 RD-03] D-16 D-18 T-6 T-114 O-19 T-117 inco
     const face = (d: typeof report) =>
       stockFact(stockReceipt(snapshot.state, snapshot.available, d), d.quantity, "9 left");
     assert.match(face(report), /^Sold out in /);
-    assert.equal(face({ ...report, seconds: 11100 }), "Sold out in 3 hours");
-    assert.equal(face({ ...report, seconds: 0 }), "Sold out in under 1 minute");
-    assert.equal(face({ ...report, seconds: null }), "Sold out");
+    assert.equal(face({ ...report, face_seconds: 11100 }), "Sold out in 3 hours");
+    assert.equal(face({ ...report, face_seconds: 0 }), "Sold out in under 1 minute");
+    assert.equal(face({ ...report, face_seconds: null }), "Sold out");
     assert.equal(face({ ...report, units: 8, held: 1 }), "All being claimed");
     assert.equal(face({ ...report, units: 8 }), "Back soon");
     assert.equal(stockFact("used|10|full|0", 9, "9 left"), "9 left");
+    // Vary only the disposable opening clock relative to the first paid sell-out.
+    for (const [ms, expected] of [
+      [59400, "under 1 minute"], [60000, "1 minute"],
+      [10799400, "2 hours"], [10800000, "3 hours"],
+    ] as const) {
+      await db.exec(`alter table hd_inventory.drop_runs disable trigger user;
+        update hd_inventory.drop_runs set opens_at=first_sold_out_at-interval '${ms} milliseconds';
+        alter table hd_inventory.drop_runs enable trigger user`);
+      const timed = (await go({ type: "load" })).demand!.report;
+      assert.equal(timed.seconds, Math.ceil(ms / 1000));
+      assert.equal(timed.face_seconds, Math.floor(ms / 1000));
+      assert.equal(face(timed), "Sold out in " + expected);
+    }
   }));
 
 test("[#372 RD-01] T-113 O-17 repeated buyer, inclusive ten-minute cut and reversed provider notices", async () => {
