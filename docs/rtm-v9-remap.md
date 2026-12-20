@@ -12,6 +12,7 @@ Principle: remap, not retire. Every active v9 requirement traceable to implement
 | C | Checkout/holds/payments | 2 | T-19–T-32, T-40–T-42, T-74–T-76 |
 | X | Pass/redemption/My passes/auth | 2 | T-33–T-37, T-77–T-79, T-83, T-84 |
 | M | DropList/texts/consent | 3 (order msgs 2) | T-39, T-43–T-51, T-86–T-88 |
+| T-106–T-112 | Creator acceptance tests | 2e | #342 |
 | K | Creators | 2e launch; advanced 4 | T-52, T-54, T-60–T-62, T-66–T-68, T-90, T-92 |
 | A | Attribution | 2/2e (recorded in hold) | T-53, T-55–T-59, T-89 |
 | E | Earnings/payouts | 2e launch | T-63, T-64, T-91 |
@@ -19,10 +20,30 @@ Principle: remap, not retire. Every active v9 requirement traceable to implement
 | O | Admin/ops/launch gates | 2 | T-40, T-84, §13 checklist |
 | N | Non-functional | all | T-9, T-15, T-68 |
 | F | Later phases (off) | later | T-93–T-100 |
-| T-1..T-100, T-106–T-112 | Acceptance tests | per above | — |
+| T-1..T-100 | Acceptance tests | per above | — |
+
+### #376 · Pre-negotiated supply and future AI discovery
+
+| Issue criterion | Requirements | Later acceptance cases |
+|---|---|---|
+| [#376 RD-01] Pilot economics, verified terms and two approvals | F-17, F-19, F-21, R-1, R-2, R-20 | T-118 |
+| [#376 RD-02] Public availability and stale links | F-22, D-17, L-10, L-16, O-10 | T-119, T-120 |
+| [#376 RD-03] One checkout and separate referral evidence | F-23, C-7, C-8, C-12, A-8 | T-121, T-122 |
+
+`tests/unit/v9-ai-discovery-spec.test.ts` checks the document only. Runtime cases stay pending until separate implementation and owner approval.
 
 ## Disposition rule for V2.60 (917 cases)
 Each UC gets one of: `superseded-by-v9:<ID>`, `carried:<v9 ID>`, `archived-history`. Default for unmapped: archived-history (not deleted). ucNNN tests keep running as regression until disposition = archived with replacement test named. Bulk mapping is incremental per slice, not a big-bang exercise.
+
+## Local creator pilot · #378
+
+| Evidence | Requirements | Acceptance cases | What to verify |
+|---|---|---|---|
+| [#378 RD-01] | K-23, K-24 | T-123, T-124 | Local fit, tag limits and separate social and website assets |
+| [#378 RD-02] | K-25, K-26 | T-124, T-125, T-126 | Approval, disclosures, pickup, consent and verified demand |
+| [#378 RD-03] | K-27, E-10 | T-127 | Contribution, guarded spending and founder review |
+
+`tests/unit/v9-local-creator-spec.test.ts` checks the specification, mappings and worked example only. Product behavior and pilot results remain unverified. No legacy disposition changes.
 
 ## Ratchet
 - scripts/rtm.mjs + docs/RTM.md remapped to v9 IDs; columns: v9 ID, phase, implementation files, test tag `[#<issue> RD-NN]`/T-id, status (not-built/building/verified).
