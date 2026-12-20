@@ -51,6 +51,19 @@ Each UC gets one of: `superseded-by-v9:<ID>`, `carried:<v9 ID>`, `archived-histo
 - Report-only until first v9 slice (F1a) lands; then floor applies. RTM must not gate F1a at 0%.
 - F1a seeds first rows: S settings/LIVE_PAYMENTS, O-10 CLAIMS_PAUSED, M channel guards.
 
+## Daily QA reporting candidate — issue #374
+
+| Requirements | Evidence mapping |
+|---|---|
+| N-13 | [#374 RD-01] immutable main/review SHA selection; separate executed local test evidence; red/unknown fail closed |
+| N-4, N-13 | [#374 RD-02] GET-only hosted observations, protected/unknown SHA reporting, legacy RTM distinguished from v9 |
+| N-13 | [#374 RD-03] main-only daily report publisher, Central schedule, serial deduplication and least privilege |
+| N-13 | [#374 RD-04] artifact sanitization and review-branch deployment disablement |
+
+Automated unit and CI evidence only; schedule activation, actual #109 delivery,
+and independent Claude review are not implied. No requirement or existing test
+has been dropped or marked verified by this mapping.
+
 ## P1a — issue #302 (preview only, verification pending)
 | v9 IDs | P1a evidence | T IDs / disposition |
 |---|---|---|
