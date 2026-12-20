@@ -247,6 +247,10 @@ function offlineRunner(dir:string) {
   writeFileSync(init, `
     import fs from "node:fs";
     const root=process.env.RUNNER_TEMP;
+    if(process.env.TEST_DEADLINE){
+      const start=Date.now();
+      Date.now=()=>start+(fs.existsSync(root+"/slow")?60*60_000:0);
+    }
     const fixtures=JSON.parse(fs.readFileSync(root+"/fixtures.json"));
     const seen=new Set();
     globalThis.fetch=async (url,options)=>{
@@ -295,6 +299,61 @@ function offlineRunner(dir:string) {
   }
   return {fixtures,run};
 }
+
+test("[#369 RD-04] skipped and all-failed batches serialize without an installer or credential",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"empty-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const {fixtures,run}=offlineRunner(dir);
+  const steps=wf.jobs.review.steps;
+  assert.equal(steps.at(-2).if,"steps.collect.outputs.pending == 'true'");
+  assert.equal(steps.at(-1).id,"analyze");
+  assert.equal(steps.at(-1).if,undefined);
+  const ids=[356,357,358,373,375];
+  for(const failed of [false,true]){
+    for(const n of ids) fixtures[n].refused=failed;
+    const collected=failed?run("collect"):run("collect",{GITHUB_EVENT_NAME:"pull_request_target"},
+      {number:373,pull_request:{head:{sha:"b".repeat(40)}}});
+    assert.equal(collected.status,0);
+    assert.equal(collected.output.trim(),"pending=false");
+    if(!failed) assert.match(collected.logs,/SUPERSEDED/);
+    const res=run("analyze",{CLAUDE_CODE_OAUTH_TOKEN:""});
+    assert.equal(res.status,0,res.logs);
+    const encoded=res.output.trim().slice("reports=".length);
+    assert.deepEqual(JSON.parse(Buffer.from(encoded,"base64").toString()),failed?ids.map(n=>({failed:n})):[]);
+    const pub=run("publish",{REPORTS:encoded});
+    assert.equal(pub.status,failed?1:0);
+    if(failed) for(const n of ids) assert.match(pub.logs,new RegExp(n+".*PRIOR_STAGE_FAILED"));
+    assert.throws(()=>readFileSync(join(dir,"posts")),/ENOENT/);
+  }
+  assert.equal(run("publish",{REPORTS:""}).status,1);
+});
+
+test("[#369 RD-04] batch deadline preserves completed reviews and refuses further CLI calls",t=>{
+  const dir=mkdtempSync(join(tmpdir(),"deadline-"));
+  t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const {run}=offlineRunner(dir);
+  assert.equal(modelOptions(dir,{CLAUDE_CODE_OAUTH_TOKEN:"fake"},1234).timeout,1234);
+  const bin=join(dir,"reviewer/node_modules/.bin");
+  mkdirSync(bin,{recursive:true});
+  const slow=join(dir,"slow");
+  writeFileSync(join(bin,"claude"),`#!${process.execPath}
+    require("node:fs").readFileSync(0,"utf8");
+    require("node:fs").appendFileSync(${JSON.stringify(slow)},"called");
+    console.log(JSON.stringify({type:"result",subtype:"success",is_error:false,result:JSON.stringify(${JSON.stringify(report)})}));
+  `,{mode:0o700});
+  assert.equal(run("collect").status,0);
+  const res=run("analyze",{TEST_DEADLINE:"1"});
+  assert.equal(res.status,0,res.logs);
+  assert.equal(readFileSync(slow,"utf8"),"called");
+  assert.doesNotMatch(res.logs,/356.*failed/,res.logs);
+  const pub=run("publish",{REPORTS:res.output.trim().slice("reports=".length)});
+  assert.equal(pub.status,1);
+  for(const n of [357,358,373,375]){
+    assert.match(res.logs,new RegExp(n+".*BATCH_DEADLINE"));
+    assert.match(pub.logs,new RegExp(n+".*PRIOR_STAGE_FAILED"));
+  }
+  assert.equal(readFileSync(join(dir,"posts"),"utf8"),"356\n");
+});
 
 test("[#369 RD-01] [#369 RD-04] failures and skips have distinct safe codes and ineligible backfill fails",async t=>{
   const dir=mkdtempSync(join(tmpdir(),"collector-"));

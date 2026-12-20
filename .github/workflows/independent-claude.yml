@@ -42,14 +42,17 @@ jobs:
           ref: refs/heads/main
           persist-credentials: false
       - id: collect
+        timeout-minutes: 8
         name: Validate founder route and prepare inert review packets
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/independent-claude.mjs collect
       - name: Install pinned Claude Code outside the checkout
+        timeout-minutes: 8
         if: steps.collect.outputs.pending == 'true'
         working-directory: ${{ runner.temp }}
         run: npm install --prefix "$RUNNER_TEMP/reviewer" --no-audit --no-fund --no-save @anthropic-ai/claude-code@2.1.353
+      # Only installation depends on pending. Always serialize skips and failures.
       - id: analyze
         name: Run Claude without GitHub credentials or tools
         env:

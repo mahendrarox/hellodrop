@@ -156,25 +156,26 @@ Return only one JSON object. Use every RD ID exactly once as a key under criteri
 PASS only for fully verified criteria with no findings. REQUEST_CHANGES requires findings.
 Use INCOMPLETE if the evidence is insufficient. A verdict is advisory. Never approve a merge.`;
 
-export function modelOptions(home, env) {
+export function modelOptions(home, env, remaining = 600000) {
+  requireReview(remaining > 0,"BATCH_DEADLINE");
   const token = env.CLAUDE_CODE_OAUTH_TOKEN?.trim();
   if (!token) throw new ReviewFailure("TOKEN_MISSING");
   return {cwd:home, env:{CLAUDE_CODE_OAUTH_TOKEN:token,HOME:home,PATH:"/usr/local/bin:/usr/bin:/bin",
     DISABLE_AUTOUPDATER:"1", DISABLE_UPDATES:"1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC:"1"},
-    timeout:600000,killSignal:"SIGKILL",maxBuffer:1024*1024,encoding:"utf8",shell:false};
+    timeout:Math.min(600000,remaining),killSignal:"SIGKILL",maxBuffer:1024*1024,encoding:"utf8",shell:false};
 }
 
 export const args = ["-p","--output-format","json","--no-session-persistence",
   "--tools","","--strict-mcp-config","--mcp-config",'{"mcpServers":{}}',
   "--disable-slash-commands","--max-turns","1","--system-prompt",instructions];
 
-function analyze({identity,marker,packet},temp) {
+function analyze({identity,marker,packet},temp,deadline) {
   const home = mkdtempSync(join(temp,"claude-"));
   try {
     const trusted = ["WORKING-RULES.md","HANDOFF.md","docs/build-spec-v9.md","docs/rtm-v9-remap.md"]
       .map(file=>file+"\n"+read(file)).join("\n");
     const result = spawnSync(join(temp,"reviewer/node_modules/.bin/claude"),args,{
-      ...modelOptions(home,process.env),input:trusted+"\nUNTRUSTED PACKET\n"+JSON.stringify(packet)
+      ...modelOptions(home,process.env,deadline-Date.now()),input:trusted+"\nUNTRUSTED PACKET\n"+JSON.stringify(packet)
     });
     if (result.error?.code === "ETIMEDOUT") throw new ReviewFailure("CLI_TIMEOUT");
     if (result.error?.code === "ENOBUFS") throw new ReviewFailure("REPORT_TOO_LARGE");
@@ -274,10 +275,12 @@ async function run(mode) {
     writeFileSync(file,JSON.stringify(jobs),{mode:0o600});
     output("pending",String(jobs.some(j=>j.packet)));
   } else if (mode === "analyze") {
+    // Reserve time for setup and output within the 60-minute review job.
+    const deadline = Date.now() + 40 * 60_000;
     const reports = [];
     for (const job of json(file)) {
       if (job.failed) { reports.push(job); continue; }
-      try { reports.push(analyze(job,temp)); }
+      try { reports.push(analyze(job,temp,deadline)); }
       catch (err) {
         console.error("PR #%d review failed: %s",job.identity.n,failureCode(err,"ANALYZE_FAILED"));
         reports.push({failed:job.identity.n});

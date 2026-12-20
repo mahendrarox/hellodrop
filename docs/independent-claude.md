@@ -22,6 +22,14 @@ never grant merge permission.
 
 ## Operation
 
+Only the installer checks for pending packets. Analysis always serializes
+the collected list after successful collection and setup. An all-skipped
+run sends an encoded empty list and succeeds. Collection failures retain
+their PR numbers and fail publication individually. Missing output fails closed.
+Collection and installation have eight minutes each. Analysis has a shared
+40-minute deadline and a ten-minute limit per invocation. On expiry, completed
+reviews still publish and unstarted items report BATCH_DEADLINE.
+
 Use Actions → Independent Claude review → Run workflow on main. Enter the PR
 number to retry one request or leave it blank to process the five queued
 PRs. The review key covers the head SHA, target branch name, issue number,
