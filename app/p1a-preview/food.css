@@ -3,7 +3,7 @@
 .p1a-header[data-food=true] .p1a-menu { gap:clamp(12px,5vw,24px); }
 .p1a-header[data-food=true] .p1a-menu-word { position:relative; font-weight:600; text-shadow:0 1px 5px #0009; }
 .p1a-header[data-food=true] [data-current=true] { font-weight:800; }
-.p1a-header[data-food=true] [data-current=true]:not([aria-pressed=false])::after {
+.p1a-header[data-food=true] [data-current=true]::after {
   content:""; position:absolute; left:0; right:0; bottom:3px; height:2px; background:white; border-radius:2px;
 }
 .p1a-slide[data-food=true] { container-type:inline-size; }

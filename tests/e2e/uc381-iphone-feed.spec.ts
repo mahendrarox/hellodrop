@@ -5,21 +5,31 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const details = (page: Page) => page.getByRole("dialog", { name: "Drop details" });
 const red = "rgb(249, 58, 37)";
 
-test("[#381 RD-01] F-4 F-5 T-94 T-95 All is selected before the first tap and after Pizza resets", async ({ page }) => {
+test("[#381 RD-01] D-7 F-4 F-5 T-94 T-95 All is selected and the current cuisine is underlined before the first tap and after Pizza resets", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/prosper");
   const menu = page.getByTestId("p1a-menu");
   const all = button(page, "All");
+  const hasUnderline = (name: string) => button(page, name).evaluate(el => {
+    const line = getComputedStyle(el, "::after");
+    return line.content !== "none" && line.display !== "none" &&
+      parseFloat(line.height) > 0 && line.backgroundColor === "rgb(255, 255, 255)";
+  });
   await expect(menu.getByRole("button")).toHaveText(["All", "Indian", "Pizza"]);
   await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => hasUnderline("Indian")).toBe(true);
+  expect(await hasUnderline("Pizza")).toBe(false);
   await expect(all).toBeInViewport({ ratio: 1 });
   await expect(page.getByTestId("p1a-slide")).toHaveCount(5);
   await button(page, "Pizza").click();
   await expect(button(page, "Pizza")).toHaveAttribute("aria-pressed", "true");
+  expect(await hasUnderline("Pizza")).toBe(false);
   await expect(all).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId("p1a-slide")).toHaveCount(1);
   await all.click();
   await expect(all).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => hasUnderline("Pizza")).toBe(true);
+  expect(await hasUnderline("Indian")).toBe(false);
   await expect(page.getByTestId("p1a-slide")).toHaveCount(5);
   await expect(active(page).getByTestId("p1a-name")).toHaveText("Two Pies + Knots");
 });
