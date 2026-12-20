@@ -88,6 +88,9 @@ export function parseUnit(xml) {
   if (![tests,failed,skipped].every(n=>safeCount(n)!==null)) return null;
   return { passed: tests - failed - skipped, failed, skipped };
 }
+// Only expose short plain spec basenames in the Markdown report.
+const safeSpec = name => typeof name === "string" &&
+  /^[a-z0-9][a-z0-9_.-]{0,95}\.spec\.ts$/i.test(name) && !name.includes("..");
 export function parseE2e(report) {
   const s = report?.stats;
   const result = { passed: safeCount(s?.expected), failed: safeCount(s?.unexpected), flaky: safeCount(s?.flaky), skipped: safeCount(s?.skipped) };
@@ -96,8 +99,9 @@ export function parseE2e(report) {
   const visit = suite => {
     for (const spec of Array.isArray(suite?.specs) ? suite.specs : []) {
       if (Array.isArray(spec.tests) && spec.tests.some(t => t.status === "unexpected" || t.status === "flaky")) {
-        const name = String(spec.file || suite.file || "").split("/").at(-1);
-        if (/^uc\d{3,4}[a-z0-9-]*\.spec\.ts$/i.test(name)) files.add(name);
+        const path = spec.file || suite.file;
+        const name = typeof path === "string" ? path.split(/[\\/]/).at(-1) : null;
+        if (safeSpec(name)) files.add(name);
       }
     }
     for (const child of Array.isArray(suite?.suites) ? suite.suites : []) visit(child);
@@ -130,7 +134,7 @@ export function sanitizeEvidence(raw, target) {
   const gates = Object.fromEntries(GATES.map(k=>[k,asGate(raw.gates?.[k])]));
   const unit = counts(raw.unit, ["passed","failed","skipped"]);
   const e2e = counts(raw.e2e, ["passed","failed","flaky","skipped"]);
-  if (e2e) e2e.files = Array.isArray(raw.e2e.files) ? [...new Set(raw.e2e.files.filter(f=>typeof f==="string" && /^uc\d{3,4}[a-z0-9-]*\.spec\.ts$/i.test(f)))].sort().slice(0,40) : [];
+  if (e2e) e2e.files = Array.isArray(raw.e2e.files) ? [...new Set(raw.e2e.files.filter(safeSpec))].sort().slice(0,40) : [];
   const rtm = counts(raw.legacyRtm, ["total","verified"]);
   const legacyRtm = rtm && rtm.verified <= rtm.total && /^\d{1,3}(?:\.\d{1,3})?$/.test(raw.legacyRtm.version) && gates.rtmReport === "success" ? { ...rtm, version: raw.legacyRtm.version } : null;
   const green = GATES.every(k=>gates[k]==="success") && !!unit && unit.passed>0 && unit.failed===0 && !!e2e && e2e.passed>0 && e2e.failed===0 && e2e.flaky===0 && !!legacyRtm;
@@ -165,8 +169,9 @@ export async function observeDeployment(lane, fetcher = fetch) {
 }
 export function sanitizeProbe(raw, lane) {
   const allowed = new Set(["observed","protected","redirect","error","unknown","unreachable"]);
-  if(raw?.lane!==lane) return null;
+  if(typeof lane !== "string" || !Object.hasOwn(HOSTS,lane) || raw?.lane!==lane) return null;
   return {
+    lane,
     version: { status: allowed.has(raw.version?.status)?raw.version.status:"unknown", sha:sha(raw.version?.sha), http:safeCount(raw.version?.http) },
     page: { status: allowed.has(raw.page?.status)?raw.page.status:"unknown", http:safeCount(raw.page?.http), hint:["ended-text","upcoming-text","neither-observed","unknown"].includes(raw.page?.hint)?raw.page.hint:"unknown" }
   };

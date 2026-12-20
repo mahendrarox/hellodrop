@@ -84,11 +84,16 @@ function parsePlaywright(json) {
   const walk = (suites) => {
     for (const s of suites ?? []) {
       for (const spec of s.specs ?? []) {
-        const statuses = (spec.tests ?? []).map((t) => t.status);
-        let status = "skip";
-        if (statuses.includes("unexpected")) status = "fail";
-        else if (statuses.some((x) => x === "expected" || x === "flaky")) status = "pass";
-        cases.push({ name: String(spec.title ?? ""), status });
+        for (const t of spec.tests ?? []) {
+          // An expected failure is not evidence of a working requirement.
+          // Keep the project name so mobile and desktop cannot hide each other.
+          let status = "skip";
+          if (t.status === "unexpected") status = "fail";
+          else if (["expected","flaky"].includes(t.status) &&
+              (t.expectedStatus ?? "passed") === "passed" &&
+              (!t.results || t.results.at(-1)?.status === "passed")) status = "pass";
+          cases.push({ name: String(spec.title ?? "") + (t.projectName ? " ("+t.projectName+")" : ""), status });
+        }
       }
       walk(s.suites);
     }
@@ -116,10 +121,18 @@ function readReport(file, kind) {
  * ------------------------------------------------------------------ */
 
 const body = readFileSync(bodyFile, "utf8");
-const criteria = [...body.matchAll(/^\s*[-*]\s*(RD-\d+)\s*:\s*(.+)$/gm)].map((m) => ({
-  id: m[1],
-  text: m[2].trim(),
-}));
+const criteria = [];
+const seen = new Set();
+for (const line of body.split(/\r?\n/)) {
+  if (!/^\s*(?:[-*]\s*)?RD-/i.test(line)) continue;
+  const m = /^\s*[-*]\s*(RD-\d{2,})\s*:\s*(\S.*)$/.exec(line);
+  if (!m || seen.has(m[1])) {
+    console.error("Malformed, empty or duplicate criterion. Use unique lines like - RD-01: expected behavior");
+    process.exit(1);
+  }
+  seen.add(m[1]);
+  criteria.push({id:m[1],text:m[2].trim()});
+}
 if (criteria.length === 0) {
   console.error("No RD-NN acceptance criteria found in the Issue body.");
   process.exit(1);
@@ -141,6 +154,10 @@ if (pwFile) {
 }
 
 const all = [...unit, ...e2e];
+// Escape untrusted issue text and test names before rendering in Markdown.
+const cell = value => value.replace(/[\r\n]+/g, " ").replace(/&/g, "&amp;")
+  .replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/\|/g,"&#124;")
+  .replace(/`/g,"&#96;").replace(/\[/g,"&#91;").replace(/\]/g,"&#93;");
 
 /* ------------------------------------------------------------------ *
  * The table
@@ -164,7 +181,7 @@ for (const c of criteria) {
   }
   const ok = pass.size > 0 && fail.size === 0;
   if (!ok) bad = true;
-  const label = (set, suffix) => [...set].map((t) => `\`${t.replace(/\|/g, "\\|")}\`${suffix}`);
+  const label = (set, suffix) => [...set].map((t) => `\`${t.replace(/[\r\n]+/g, " ").replace(/\|/g, "\\|").replace(/`/g, "ˋ")}\`${suffix}`);
   const names = [
     ...label(pass, ""),
     ...label(fail, " **(failing)**"),
@@ -172,7 +189,7 @@ for (const c of criteria) {
   ].join("<br>");
   const result = fail.size ? "FAIL" : pass.size ? "PASS" : skip.size ? "SKIPPED ONLY" : "NO TEST";
   rows.push(
-    `| ${c.id} | ${c.text.replace(/\|/g, "\\|")} | ${names || "_no test found_"} | ${result} |`,
+    `| ${c.id} | ${cell(c.text)} | ${names || "_no test found_"} | ${result} |`,
   );
 }
 console.log(rows.join("\n"));

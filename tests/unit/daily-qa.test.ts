@@ -175,6 +175,14 @@ function cli(cmd:string, env:Record<string,string>={}) {
     writeFileSync(output,"");
     writeFileSync(mock,`globalThis.fetch = async (url,opts) => {
       const u=new URL(url);
+      if (u.hostname==="staging.hellodrop.ai" || u.hostname==="www.hellodrop.ai") {
+        if (opts.method!=="GET" || opts.redirect!=="manual") throw Error("Unsafe probe");
+        if (u.pathname==="/api/version") return Response.json({
+          commit:u.hostname==="staging.hellodrop.ai" ? process.env.STAGE_SHA : process.env.GITHUB_SHA
+        });
+        if (u.pathname==="/d/fuzzys-taco-shop-drop-1") return new Response("This Drop has ended");
+        throw Error("Unexpected probe path");
+      }
       if (u.pathname.endsWith("/pulls/373")) return Response.json(${JSON.stringify(pr)});
       if (!u.pathname.endsWith("/issues/109/comments")) throw Error("Unexpected endpoint");
       if (opts.method==="POST") {
@@ -199,6 +207,36 @@ function cli(cmd:string, env:Record<string,string>={}) {
     return { ...r, outputs };
   } finally { rmSync(dir,{recursive:true,force:true}); }
 }
+
+test("[#374 RD-02] probe job outputs survive the publish CLI with the correct served revisions",()=>{
+  const QA_TARGETS=JSON.stringify(resolveTargets(main,"373",pr).targets);
+  for (const [stage,relationship] of [[head,"review"],["c".repeat(40),"other commit"]] as const) {
+    const probe=cli("probe",{STAGE_SHA:stage});
+    assert.equal(probe.status,0,probe.stderr);
+    const QA_PROBES=probe.outputs.probes;
+    const observed=JSON.parse(QA_PROBES);
+    assert.equal(sanitizeProbe(observed.staging,"production"),null);
+    assert.deepEqual(sanitizeProbe(observed.staging,"staging"),observed.staging);
+    const report=cli("publish",{QA_TARGETS,QA_PROBES,QA_REVIEW:JSON.stringify({...raw,lane:"review",sha:head})});
+    assert.equal(report.status,0,report.stderr);
+    assert.ok(report.stdout.includes("| staging | `"+stage+"` | "+relationship+" | observed (200) | ended-text |"));
+    assert.ok(report.stdout.includes("| production | `"+main+"` | main | observed (200) | ended-text |"));
+    for (const lane of ["staging","production"]) assert.ok(report.stdout.includes("| "+lane+"-version | Observed/pass |"));
+  }
+});
+
+test("[#374 RD-01] retain safe failed and flaky spec names without requiring a UC prefix",()=>{
+  const files=["tests/e2e/staging-journey.spec.ts","test\\checkout_mobile.spec.ts","@bad.spec.ts","a".repeat(97)+".spec.ts","a..b.spec.ts"];
+  const summary=parseE2e({stats:{expected:0,unexpected:4,flaky:1,skipped:0},
+    suites:[{specs:files.map((file,i)=>({file,tests:[{status:i===1?"flaky":"unexpected"}]}))}]});
+  assert.ok(summary);
+  const expected=["checkout_mobile.spec.ts","staging-journey.spec.ts"];
+  assert.deepEqual(summary.files,expected);
+  const clean=sanitizeEvidence({...raw,e2e:{...summary,files:[...summary.files,"../forged.spec.ts"]}},{lane:"main",sha:main});
+  assert.ok(clean?.e2e);
+  assert.deepEqual(clean.e2e.files,expected);
+  assert.equal(clean.green,false);
+});
 
 test("[#374 RD-01] [#374 RD-03] resolve is opt-in and publish paginates, deduplicates and reports failures",()=>{
   const empty=cli("resolve",{DAILY_QA_REVIEW_PR:""});
