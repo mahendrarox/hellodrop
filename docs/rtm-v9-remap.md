@@ -80,12 +80,66 @@ All five criteria run in `tests/unit/inventory-postgres.test.ts` against the can
 | R-1, R-7, R-10, R-20, O-9, T-18, T-73 | [#325 RD-04] gate decisions, audit, approved selection, cancellation and invalidation |
 | §13, N-13 | [#325 RD-05] synthetic rollback and restore. Hosted backup and release approval pending |
 
-### #369 · N-13 · Independent Claude review
-Keep §13 release gates and all existing T-cases. This tooling adds no product
-acceptance case. tests/unit/independent-claude.test.ts maps RD-01 to event and
-owner routing, RD-02 to isolation and complete inputs, RD-03 to exact-revision
-COMMENT publication and RD-04 to activation, ordered backfill and replay.
-Live Claude execution requires the trusted workflow on main.
+## F1b verified decision principals • #344 (isolated candidate)
+
+| Requirements | Acceptance evidence |
+|---|---|
+| R-1, O-9, N-10, T-73 | [#344 RD-01] login-bound restaurant and founder decision APIs, role scope, expiry/revocation, stable principal separation, server-generated audit and rejection of forged actor/channel input |
+| R-1, R-20, T-73 | [#344 RD-02] replay, material-edit/version invalidation, quantity/phone-limit reductions, visibility; native concurrent confirmation and edit/approval race in `tests/unit/inventory-concurrency.ts` |
+| O-9, N-10, T-73 | [#344 RD-03] least-privilege function/table denials; synthetic roles only, no browser or service_role grants |
+
+Implementation: `db/candidates/001_inventory.sql`; executable unit evidence: `tests/unit/inventory-postgres.test.ts`. No hosted acceptance or complete F1b approval is implied. #296 RD-02 ledger, RD-03 full RPC boundary, RD-04 recovery/hosted checks, F2, and independent review remain pending. No archived UC test removed.
+
+## P2a #319 — offline reservation and Checkout review candidate
+
+| Requirements | Isolated evidence mapping |
+|---|---|
+| C-3, C-4, C-6–C-10, O-10, O-13, T-19, T-21, T-40, T-70 | [#319 RD-01] run/phone limits, rate limits, paused/disabled/test-mode controls and server price; mobile line verification and owner-only authorization remain staging integration |
+| C-7–C-9, T-20, T-22 | [#319 RD-02] ledger capacity, same-browser retry and different-browser denial; 50 separate sessions in `reservation-concurrency.ts` (CI only) |
+| C-11, C-12, C-27, N-10, T-22, T-74, T-76 | [#319 RD-03] persisted Stripe test reference, provider-confirmed expiry, crash/retry, scoped functions and mocked-provider SQL integration; paid/ambiguous holds await #320 |
+
+Candidate SQL and TypeScript are offline/unrouted. See `docs/p2a-checkout-candidate.md` for unresolved F2, identity, creator, Stripe test service, webhook, recovery and hosted gates. Do not interpret the local unit evidence as end-to-end staging acceptance.
+
+## P2b #320 — test payment confirmation and private pass candidate
+
+| Requirements | Isolated evidence mapping |
+|---|---|
+| C-13, C-14, C-27, T-22–T-25, T-74 | [#320 RD-01] raw signing, durable enqueue/restart, test-session metadata recovery, duplicate/out-of-order events, isolated history check; native concurrent duplicate race (CI only) |
+| C-15, C-26, X-1, X-2, X-5, X-6, X-11–X-13, X-24–X-27, T-34, T-35, T-39 | [#320 RD-02] opaque single-pass lookup, synthetic browser/verified-phone scope, QR decode, simulated delivery lease/retry/fallback, sample mobile/desktop browser contract |
+| C-16, C-18, C-19, C-24, C-28, T-27–T-29, T-41, T-75 | [#320 RD-03] test refund obligations, held/paid projection, final-count exclusions and idempotent adjustments; actual refunds and timed jobs remain gated |
+
+See `docs/p2b-payment-pass-candidate.md`. No hosted payment/OTP/SMS, real customer
+pass or complete commerce acceptance is implied.
+
+## P2c #321 — restaurant QR redemption and full-refund review candidate
+
+| Requirements | Isolated evidence mapping |
+|---|---|
+| C-29, X-7–X-10, X-19–X-23, T-33, T-78, T-83 | [#321 RD-01] scoped login, code and window, duplicate refusal, offline list/conflict/time audit, native scan/refund race (CI), sample Playwright |
+| C-16, C-21, C-24, T-27, T-31 | [#321 RD-02] fifty reservations, cancelled active checkouts, late payment/no new pass, terminal expiry, exact refund obligations and counts; native cancellation race (CI) |
+| C-21–C-23, C-30–C-31, X-14–X-18, O-3–O-4, R-21, T-30–T-31, T-36–T-37, T-77, T-79 | [#321 RD-03] full refund/reopen, retry leases, sample cashier refusal, typed incidents, scoped admin, pause, closure, no-show/goodwill and synthetic compensation |
+
+See `docs/p2c-redemption-refunds-candidate.md`; real identity, test-provider
+integration, camera hardware, hosted database, messaging and settlements remain gated.
+
+## P2d #322 — reconciliation, restaurant settlement and readiness
+
+| Requirements | Executed scope |
+|---|---|
+| C-18–C-20, C-24, O-7–O-9, O-12, T-28, T-29, T-41 | [#322 RD-01] Run count snapshots, missing pass/refund repair, provider mismatch, simulated admin alerts for scheduled jobs and fault inputs |
+| C-25, C-30–C-31, R-13–R-19, R-21–R-24, O-6, N-3–N-4, T-38, T-80–T-82, T-85 | [#322 RD-02] Commission, full refund blocks, no-show eligibility, original net adjustment, invoice, durable receipt/restart, parallel native PostgreSQL and sample browser checks |
+| O-10–O-16, N-10, N-13, T-40, T-84 | [#322 RD-03] Synthetic identity separation, global/area/run pause, existing-pass access, scoped login denials, rollback and owner-only display model |
+
+See `docs/p2d-readiness.md` for all remaining owner checks. Local test evidence and simulated delivery do not certify production or hosted staging.
+
+## P3 #323 — DropList and consent
+
+| Requirements | Executed scope |
+|---|---|
+| P-6, M-1–M-18, M-20–M-22, M-24, X-25–X-27, T-43–T-51, T-86–T-88 | [#323 RD-01] Synthetic checkout, YES, signed browser, scopes, global STOP and START, time windows, ranking, deduplication, private feedback and sample Playwright |
+| M-5–M-9, M-19, M-23, N-3, N-8, T-43–T-45, T-50, T-86–T-88 | [#323 RD-02] Simulated channel guards, rollback on failed receipt, retries and code expiry. Browser preview demonstrates a failed save. |
+
+See `docs/p3-droplist.md` for scope and provider gates. The legacy signup file is outside this candidate.
 
 ### #352 · N-4, N-13, §16 T-70 (payments off)
 Carry the legacy Drop #1 regression suite while the static pages exist.
@@ -94,3 +148,53 @@ RD-02/RD-03 → uc374-lifecycle raw HTML, hydration, transition and resume.
 RD-05 → original uc194/198/205/218/238/266/270/272/275 assertions on both
 projects, including both serial dependents. Require the full CI report and
 independent review separately. A targeted pass cannot certify the gate.
+
+### #353 · N-4, N-13, L-16, O-13, §16 T-70
+RD-01 → drop-clock and f1a-guards unit cases for the no-store server decision.
+RD-02/RD-03 → uc374-lifecycle skew, stale markup, timeout and resume.
+Carry #186, #192, #248 and #295 by driving the server decision explicitly.
+
+### #354 · N-4, N-13, L-16
+RD-01/RD-03 → uc260-reminder-cutoff tests the card and standalone sheet with
+real isolated API responses and preserves the independent DropList action.
+RD-02/RD-03 → reminder-cutoff unit tests check byte-for-byte storage, crossing,
+validation and duplicates. Carry existing #260/#266 signup coverage.
+
+### #369 · N-13 · Independent Claude review
+Keep §13 release gates and all existing T-cases. This tooling adds no product
+acceptance case. tests/unit/independent-claude.test.ts maps RD-01 to event and
+owner routing, RD-02 to isolation and complete inputs, RD-03 to exact-revision
+COMMENT publication and RD-04 to activation, ordered backfill and replay.
+Live Claude execution requires the trusted workflow on main.
+
+### #361 · N-4, N-13, L-16, O-13, T-70, X-7, T-33, T-34, M-5, R-14
+- RD-01 → uc361-staging-integration and startup.test.ts (keyless staging only).
+- RD-02 → uc361-staging-integration, uc374-lifecycle and uc260-reminder-cutoff.
+  Retain uc306 RD-04 video loop thresholds with 100 ms playback sampling.
+- RD-03 → uc361-staging-integration and uc320–323 (synthetic screens), sample-pass-origin and commerce-rehearsal (single disposable order).
+  See [local rehearsal](staging-rehearsal.md) for the boundary between UI and SQL.
+
+## #324 — creator pilot and earnings
+
+Uses the proposed #342 behavior at fba3029 for the disabled implementation.
+The amended T-55–T-57 and T-63 supersede conflicting seven-day expectations for this candidate only.
+
+| Requirements | Executed scope |
+|---|---|
+| K-1–K-12, K-14–K-20, K-22, A-1–A-10, T-52–T-57, T-60–T-62, T-66, T-89–T-90, T-92, T-106–T-107, T-109–T-110 | [#324 RD-01] Synthetic creator accounts and links, approved asset references, run changes and notice records, hold reservation, 24-hour decision window, verified sessions, cross-metro denial and sample browser flow |
+| A-11–A-14, E-1–E-10, O-5, T-58–T-59, T-63–T-65, T-67, T-91, T-107–T-108, T-111–T-112 | [#324 RD-02] Accepted test payments, concurrent holds, one premium, reconciliation, private reports, manual transfer evidence, suspension, void, clawback and sample browser checks |
+
+T-68 is open for real-device Instagram testing. K-13 and K-21 are deferred in #342.
+See `docs/creator-pilot.md` for unverified integrations. No real payment or delivery is asserted.
+
+### #364 · One staging order from creator arrival to earnings
+
+- RD-01 → K-14 A-1 A-8 C-7 T-52 T-53 T-106 T-107. Staging gate, synthetic referral, hold and paid pass.
+- RD-02 → X-7 E-1 E-5 T-33 T-34 T-63 T-65 T-108. One redemption, provider fixture, reconciled earnings and stored order.
+- RD-03 → M-8 P-6 T-43 T-44 T-59. Cancel, optional YES, wrong code, full refund and fresh buyer.
+- Evidence in staging-journey.test.ts and uc364-staging-journey.spec.ts. See [test steps and limits](staging-rehearsal.md). Real-device Instagram T-68 remains open.
+
+### #368 · Connected mobile food rehearsal
+- RD-01 → D-13 D-22–23 D-45 T-3. uc368-feed-order and feed-order.test cover the selected price, tab, test clock and phone widths. Gold CTA and seconds apply to the requested test treatment.
+- RD-02 → O-10 O-13 T-70. The same suites check server flags, trusted menu lookup, denied entries and the exact cutoff. C-1 uses a separate test checkout page and a return link.
+- RD-03 → X-7 A-8 E-1 T-63. The selected test order goes through QR redemption, duplicate refusal, reconciliation and reload. This is limited evidence for a synthetic single-browser journey. It does not certify hosted authentication, external attribution or payment processing. See [the staging guide](staging-rehearsal.md).

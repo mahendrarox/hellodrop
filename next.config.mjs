@@ -14,13 +14,15 @@ export default {
   async rewrites() {
     // P1a: query-gated fixture preview at the existing root, staging only.
     // Keep the legacy static homepage and deep links intact (S-2/S-3).
+    const area = "/:area(frisco|prosper|mckinney|plano|celina|little-elm|allen|dallas|fort-worth|arlington|austin|round-rock|cedar-park|houston|katy|sugar-land|san-antonio|new-braunfels)";
     const canonical = process.env.HELLODROP_ENV;
     const legacy = process.env.DEALSPRO_ENV;
     const staging = (canonical ?? legacy) === "staging" && (canonical === undefined || legacy === undefined || canonical === legacy);
     return {
-      beforeFiles: staging ? [{ source: "/", has: [{ type: "query", key: "p1a", value: "(?<fixture>taco|thali|biryani|scheduled|sold-out|closed|held|paused|single|area-frisco|area-prosper|area-last|motion|motion-fail|motion-paused|motion-sold|motion-closed|empty|menu-long)" }], destination: "/p1a-preview?fixture=:fixture" },
-        {source:"/:area(frisco|prosper)/:restaurant/:drop",destination:"/p1a-preview?area=:area&restaurant=:restaurant&drop=:drop"},
-        {source:"/:area(frisco|prosper)",destination:"/p1a-preview?area=:area"}] : [],
+      beforeFiles: staging ? [{source:"/nearby",destination:"/p1a-preview?nearby=1"},
+        { source: "/", has: [{ type: "query", key: "p1a", value: "(?<fixture>taco|thali|biryani|scheduled|sold-out|closed|held|paused|single|area-frisco|area-prosper|area-last|motion|motion-fail|motion-paused|motion-sold|motion-closed|empty|menu-long)" }], destination: "/p1a-preview?fixture=:fixture" },
+        {source:area+"/:restaurant/:drop",destination:"/p1a-preview?area=:area&restaurant=:restaurant&drop=:drop"},
+        {source:area,destination:"/p1a-preview?area=:area"}] : [],
       afterFiles: [{ source: "/d/:id", destination: "/d" }],
       fallback: [],
     };

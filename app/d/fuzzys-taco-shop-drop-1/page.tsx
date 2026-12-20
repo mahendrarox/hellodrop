@@ -2,7 +2,6 @@ import { serverNow } from "../../../lib/time/server-clock";
 import { SiteShell } from "../../site-shell";
 import { Calendar } from "../../release";
 import { getDrop1Media } from "../../../lib/drops/drop1-media.server";
-import { RemindMe } from "../../remind-me";
 import "../../home.css";
 import "../../r/[slug]/restaurant.css";
 
@@ -39,8 +38,7 @@ export default function DropPage() {
       </section>
       <section id="release-calendar" data-testid="release-calendar" aria-labelledby="release-calendar-h" className="hd-restaurant-drop">
         <h2 id="release-calendar-h">Claim</h2>
-        <RemindMe />
-        <Calendar serverNow={serverNow()} droplist media={getDrop1Media()} />
+        <Calendar standaloneReminder serverNow={serverNow()} droplist media={getDrop1Media()} />
       </section>
       <section className="hd-restaurant-how">
         <h2>How pickup works</h2>

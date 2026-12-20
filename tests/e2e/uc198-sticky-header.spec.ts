@@ -61,6 +61,7 @@ test("[#198 RD-05] How Drops Work anchor jump leaves the heading below the fixed
 test("[#352 RD-05] [#198 RD-06] mobile at max scroll: footer promise not covered by either bar", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto("/");
+  await expect(page.locator("[data-clock-ready=true]")).toHaveCount(1);
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   await expect(page.locator(".hd-bar")).toBeVisible();
   await page.waitForTimeout(500);
@@ -79,6 +80,7 @@ test("[#198 RD-07] hero headline is not covered by header at initial load", asyn
   for (const vp of [{ width: 1440, height: 900 }, { width: 390, height: 800 }]) {
     await page.setViewportSize(vp);
     await page.goto("/");
+  await expect(page.locator("[data-clock-ready=true]")).toHaveCount(1);
     const h = (await page.getByTestId("hero-title").boundingBox())!;
     const hb = (await header(page).boundingBox())!;
     expect(h.y).toBeGreaterThanOrEqual(hb.y + hb.height);

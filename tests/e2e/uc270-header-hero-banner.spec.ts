@@ -27,6 +27,7 @@ test("[#270 RD-01] 390px header outline pill with bell+hamburger, hero lines and
 test("[#352 RD-05] [#270 RD-02] banner shows truthful future-Drop copy with Join DropList at 390 and still opens the sheet", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await expect(page.locator("[data-clock-ready=true]")).toHaveCount(1);
   const banner = page.getByTestId("droplist-join");
   await expect(banner.getByText("Never miss their next Drop", { exact: true })).toBeVisible();
   await expect(banner.getByText("Discover future Drops. Always free.", { exact: true })).toBeVisible();

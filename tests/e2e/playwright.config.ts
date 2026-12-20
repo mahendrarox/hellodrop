@@ -59,7 +59,7 @@ export default defineConfig({
     // SECONDARY — desktop.
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
   ],
-  webServer: [1, 2, 3, 0].map(offset => {
+  webServer: [...[1, 2, 3, 0].map(offset => {
     const STORE_DIR = mkdtempSync(join(tmpdir(), "hellodrop-e2e-"));
     return {
       cwd: ROOT_DIR,
@@ -87,5 +87,11 @@ export default defineConfig({
         DEALSPRO_PRODUCTION_SUPABASE_REF: "productionprojref",
       },
     };
-  }),
+  }), {
+    // Use the same built app, with a real server clock and no Stripe key.
+    cwd: ROOT_DIR,
+    command: "node scripts/start-keyless-preview.mjs " + (port + 4),
+    url: origin(4) + "/api/version",
+    reuseExistingServer: false,
+  }],
 });
