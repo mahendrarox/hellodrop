@@ -4,6 +4,8 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Current task
 
+- **#387 · C-7 C-9 D-19 N-10** — [Prepare shared Prosper holds](docs/preview-holds.md) on the independently reviewed #385 candidate. Codex builds and Claude reviews. #296 recovery, hosted migration and deployment remain separately gated.
+
 - **#385 · C-7 C-8 C-9 D-19** — Codex builds [direct server checkout](docs/direct-checkout.md) through the first shared hold on isolated PostgreSQL. Claude reviews independently. Hosted data, staging, publishing, payments, SMS and merge remain gated.
 
 - **HelloDrop Rebaseline — Build Spec v9 FINAL (Dec 15, 2026).** v9

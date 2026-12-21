@@ -1,0 +1,23 @@
+.shared-feed{background:#140f0d;color:#fff;position:relative;isolation:isolate;min-height:100dvh;font:17px/1.4 system-ui,sans-serif;max-width:540px;margin:auto;display:flex;flex-direction:column;justify-content:space-between}
+.shared-feed video,.shared-feed:before{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
+.shared-feed:before{content:"";background:linear-gradient(#000b,transparent 27%,#000a 54%,#080504 94%);z-index:-1}
+.shared-feed header,.shared-feed header div,.shared-feed .steps{display:flex;align-items:center;gap:12px;font-weight:750}
+.shared-feed header,.shared-feed .steps{justify-content:space-between;padding:12px 18px}
+.shared-feed header{padding-top:max(12px,env(safe-area-inset-top))}
+.shared-feed section,.shared-feed article{padding:20px 20px max(20px,env(safe-area-inset-bottom))}
+.shared-feed h1,.shared-feed h2{font-size:clamp(30px,8vw,42px);line-height:1.04;letter-spacing:-.04em;margin:14px 0}
+.shared-feed h3,.shared-feed p{margin:12px 0}
+.shared-feed button,.shared-feed input{min-height:48px;min-width:48px;padding:10px 14px;font:inherit;border:1px solid #9998;border-radius:24px;color:inherit;background:transparent}
+.shared-feed button{font-weight:750;cursor:pointer}
+.shared-feed section button{width:100%;border:0}
+.shared-feed button.reserve{background:#f93a25;color:#160f0d;width:100%;min-height:56px;border-radius:32px;margin-top:18px;font-size:18px}
+.shared-feed button:disabled{opacity:.5}
+body:has(.shared-feed dialog[open]){overflow:hidden}
+.shared-feed dialog{width:min(540px,100%);height:100dvh;max-width:100%;max-height:100dvh;padding:0;margin:auto;border:0;background:#fff;color:#211c19;overscroll-behavior:contain}
+.shared-feed dialog::backdrop{background:#000a}
+.shared-feed dialog header{position:sticky;top:0;z-index:1;background:#fff;border-bottom:1px solid #eee}
+.shared-feed dialog img{object-fit:contain}
+.shared-feed input{display:block;width:100%;margin:8px 0;border-radius:12px;border-color:#777}
+.shared-feed small{display:block;font-size:14px;font-weight:600}
+.shared-feed [role=alert]{color:#a52012}
+.shared-feed [role=status]{font-weight:700;margin-top:18px}

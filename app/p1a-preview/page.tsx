@@ -8,6 +8,7 @@ import { notFound,redirect } from "next/navigation";
 import { fixtureKey,readPreview,type PreviewRequest } from "../../lib/feed/fixtures";
 import { wholeDollars } from "../../lib/feed/face";
 import { previewSettings,stagingPreviewAllowed } from "../../lib/feed/preview";
+import { SharedHold } from "./shared-hold";
 import { FixtureFeed } from "./face";
 
 // Internal, staging-only target of the root preview rewrite. Never cached or
@@ -36,7 +37,15 @@ async function getView({searchParams}:Props) {
   if(resolved.kind==="redirect")redirect(resolved.path);
   return {request,view:resolved.view};
 }
+async function selected(props:Props) {
+  if (process.env.HELLODROP_SHARED_HOLDS!=="on" || !stagingPreviewAllowed(process.env)) return false;
+  const q=await props.searchParams;
+  if (q.area!=="prosper") return false;
+  if (q.nearby || q.fixture || q.restaurant || q.drop || q.via) notFound();
+  return true;
+}
 export async function generateMetadata(props:Props):Promise<Metadata> {
+  if(await selected(props))return {title:"Prosper pickup · HelloDrop",robots:{index:false,follow:false}};
   const {view}=await getView(props);
   if("nearby" in await props.searchParams)return {title:"Nearby Drops · HelloDrop",robots:{index:false,follow:false}};
   const slide=view.snapshot.slides[view.index];
@@ -47,6 +56,7 @@ export async function generateMetadata(props:Props):Promise<Metadata> {
   return {title,description,robots:{index:false,follow:false},openGraph:{title,description,images:[{url:run.poster_url.replace(/\.webp$/,"-og.jpg"),width:1200,height:630,alt:run.name}]}};
 }
 export default async function Preview(props:Props) {
+  if(await selected(props))return <SharedHold/>;
   const {request,view}=await getView(props);
   // The browsing market can come from a saved choice or a shared link.
   // Neither tells us where the visitor is standing.
