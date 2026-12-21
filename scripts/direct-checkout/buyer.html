@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Reserve a tray · HelloDrop</title>
+  <link rel="stylesheet" href="/buyer.css">
+  <script src="/buyer.js" defer></script>
+</head>
+<body>
+<main>
+  <header><strong>HelloDrop</strong><small>Preview · No charge or messages</small></header>
+  <details>
+    <summary>Restaurant list</summary>
+    <div class="line"><span data-seller></span><strong data-stock></strong></div>
+  </details>
+  <article>
+    <img src="/tray.webp" alt="Family tray of biryani">
+    <div class="content">
+      <strong data-seller></strong>
+      <h1 data-name>Checking availability…</h1>
+      <p data-time></p>
+      <div class="line"><span data-price></span><strong data-stock aria-live="polite"></strong></div>
+      <button id="open" disabled>Checking availability…</button>
+    </div>
+  </article>
+</main>
+<dialog aria-labelledby="dish">
+  <header><strong>Checkout</strong><button id="close" aria-label="Close checkout">Close ×</button></header>
+  <section>
+    <small>Preview · No charge or messages</small>
+    <h2 id="dish" data-name></h2>
+    <strong data-seller></strong>
+    <p data-time></p>
+    <p id="address"></p>
+    <strong data-stock></strong>
+    <form id="order" autocomplete="off" hidden>
+      <div class="line">Quantity <div id="step">
+        <button type="button" id="less" aria-label="Decrease quantity">−</button>
+        <output id="units">1</output>
+        <button type="button" id="more" aria-label="Increase quantity">+</button>
+      </div><span id="single" hidden>1</span></div>
+      <div class="line"><strong>Total</strong><strong id="total"></strong></div>
+      <small>No HelloDrop service fees.</small>
+      <label for="phone">Mobile number</label>
+      <input id="phone" type="tel" inputmode="tel" required maxlength="24" aria-describedby="help" placeholder="202-555-0100">
+      <small id="help">Fictional numbers only. Use 202-555-0100 through 202-555-0199.</small>
+      <button id="reserve">Hold for 5 minutes</button>
+    </form>
+    <p id="result" role="status"></p>
+    <p id="error" role="alert"></p>
+    <button id="refresh" hidden>Check again</button>
+  </section>
+</dialog>
+</body>
+</html>

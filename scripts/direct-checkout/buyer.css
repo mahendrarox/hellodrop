@@ -1,0 +1,26 @@
+* {box-sizing:border-box}
+body {margin:0;background:#f6f5ef;color:#211d1c;font:17px/1.4 system-ui,sans-serif}
+body:has(dialog[open]) {overflow:hidden}
+main,dialog {width:min(100%,480px);margin:auto}
+header,.line {display:flex;align-items:center;justify-content:space-between;gap:12px}
+header {padding:16px;padding-top:max(16px,env(safe-area-inset-top));background:#f6f5ef}
+summary {padding:12px 16px;cursor:pointer}
+details .line {padding:0 16px 16px}
+article {background:#1e1411;color:white;overflow:hidden;border-radius:22px;margin:0 12px 24px}
+img {display:block;width:100%;height:clamp(180px,42dvh,420px);object-fit:cover}
+.content,section {padding:20px 20px max(24px,env(safe-area-inset-bottom))}
+h1,h2 {font-size:2rem;line-height:1.08;letter-spacing:-.04em;margin:.4em 0}
+.line {margin:16px 0}
+button,input {border:0;font:inherit;padding:12px;border-radius:14px;min-height:48px}
+button {cursor:pointer;background:#ff3b23;color:#190e0a;font-weight:800;width:100%}
+button:disabled {opacity:.6;cursor:default}
+dialog {border:0;padding:0;height:100dvh;max-height:100dvh;max-width:100%;color:inherit}
+dialog::backdrop {background:#0008}
+dialog header {position:sticky;top:0;z-index:1}
+dialog header button,#step button {background:#fff;color:#211d1c;border:1px solid #ccc;min-width:48px;width:auto}
+output {padding:10px;font-weight:bold}
+label {display:block;margin-top:24px;font-weight:bold}
+input {width:100%;border:1px solid #777;margin:6px 0}
+small {display:block;font-size:.875rem}
+form>button {margin-top:22px}
+#error {color:#982711}

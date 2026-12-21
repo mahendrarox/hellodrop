@@ -4,6 +4,8 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Current task
 
+- **#385 · C-7 C-8 C-9 D-19** — Codex builds [direct server checkout](docs/direct-checkout.md) through the first shared hold on isolated PostgreSQL. Claude reviews independently. Hosted data, staging, publishing, payments, SMS and merge remain gated.
+
 - **HelloDrop Rebaseline — Build Spec v9 FINAL (Dec 15, 2026).** v9
   (`docs/build-spec-v9.md`) is the build source of truth, superseding
   V2.60/917 cases (History/reference only). Controlled rebuild in this
