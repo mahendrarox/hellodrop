@@ -1,4 +1,4 @@
-// #385 • the buyer boundary ends at a hold. No worker or payment capabilities.
+// #385 and #391. The isolated feed can opt in to Stripe test checkout.
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
@@ -51,8 +51,11 @@ async function parseInput(req: IncomingMessage) {
 }
 
 // A signed HttpOnly nonce is the only browser identity. It confers no phone ownership.
-// Only the digest crosses the database boundary. No provider or claim references leave it.
-export function buyerApi(store: BuyerStore) {
+// Only the digest crosses the database boundary. Only a Pay or resume POST can return the Stripe redirect.
+export function buyerApi(store: BuyerStore | {
+  read(hash:string):Promise<Offer|null>;
+  pay(hash:string,input?:{units:number;phone:string}):Promise<string>;
+}) {
   const key = randomBytes(32);
   const sign = (nonce: string) => createHmac("sha256", key).update(nonce).digest("hex");
   return async function handle(req: IncomingMessage, res: ServerResponse, origin: string) {
@@ -61,7 +64,8 @@ export function buyerApi(store: BuyerStore) {
       res.end(JSON.stringify(value));
     }
     const read = req.method === "GET" && req.url === "/offer";
-    const reserve = req.method === "POST" && req.url === "/hold";
+    const resume = "pay" in store && req.url === "/resume";
+    const reserve = req.method === "POST" && ("pay" in store ? resume || req.url === "/pay" : req.url === "/hold");
     if (!read && !reserve) return send(404, { error: "missing" });
     if (req.headers.host !== new URL(origin).host || (reserve && req.headers.origin !== origin))
       return send(403, { error: "origin" });
@@ -78,8 +82,10 @@ export function buyerApi(store: BuyerStore) {
     const hash = createHash("sha256").update(nonce).digest("hex");
     try {
       if (reserve) {
+        if ("pay" in store && resume) return send(200,{redirect:await store.pay(hash)});
         const input = await parseInput(req);
         if (!input) return send(400, { error: "input" });
+        if ("pay" in store) return send(200,{redirect:await store.pay(hash,input)});
         // One outstanding request per browser in this single-run server.
         const requestId = createHmac("sha256", key).update("hold:" + nonce).digest("hex").slice(0, 32);
         await store.reserve(hash, input.phone, input.units, requestId);

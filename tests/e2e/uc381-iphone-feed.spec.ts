@@ -82,13 +82,13 @@ test("[#381 RD-02] D-14 D-38 T-3 T-104 enabled checkout controls use logo red, u
   await expect(invite).toHaveCSS("background-color", red);
   await invite.click();
   const action = active(page).getByTestId("p1a-action");
-  await expect(action).toHaveText("Reserve for $32");
+  await expect(action).toHaveText("Claim for $32");
   await expect(action).toBeEnabled();
   await expect(action).toHaveCSS("background-color", red);
   await expect(action).toHaveCSS("color", "rgb(20, 20, 20)");
   await info.attach("prosper-reserve", { body: await page.screenshot(), contentType: "image/png" });
   await active(page).getByTestId("p1a-quiet").click();
-  await expect(details(page).getByTestId("p1b-action")).toHaveText("Reserve for $32");
+  await expect(details(page).getByTestId("p1b-action")).toHaveText("Claim for $32");
   await expect(details(page).getByTestId("p1b-action")).toHaveCSS("background-color", red);
   await details(page).getByTestId("p1b-scroll").evaluate(el => { el.scrollTop = el.scrollHeight; });
   await expect(details(page).getByTestId("p1b-action")).toBeInViewport({ ratio: 0.99 });

@@ -38,7 +38,7 @@ function checkout(sql: Sql, run: string): BuyerStore {
   };
 }
 
-export async function disposableCheckout(prosper = false) {
+export async function disposableCheckout(prosper = false, payment = false) {
   const bin = execFileSync("pg_config", ["--bindir"], { encoding: "utf8" }).trim();
   const root = mkdtempSync("/tmp/hd-direct-");
   const data = join(root, "db");
@@ -87,6 +87,7 @@ export async function disposableCheckout(prosper = false) {
     const quantity = prosper ? 9 : 5;
     await sql("begin; create role anon; create role authenticated; create role service_role bypassrls;\n" +
       ddl + "\n" + fixture + "\n" + readFileSync("scripts/direct-checkout/offer.sql", "utf8") +
+      (payment ? "\n" + readFileSync("scripts/direct-checkout/checkout.sql", "utf8") : "") +
       "\nupdate hd_creator.control set enabled=true; commit;");
     const [run, version] = (await sql("select id,offer_version from hd_inventory.drop_runs where quantity=" + quantity + ";")).split("|");
     const store = checkout(sql, run);
@@ -96,7 +97,7 @@ export async function disposableCheckout(prosper = false) {
     await sql("select hd_inventory.authorize_offer" + args, "test_founder");
     await sql("update hd_inventory.checkout_control set test_enabled=true,paused=false; " +
       "select pg_sleep(greatest(0,extract(epoch from opens_at-clock_timestamp()))) from hd_inventory.drop_runs where quantity=" + quantity + ";");
-    return { store, close, fixtureSql: sql };
+    return { store, run, close, fixtureSql: sql };
   } catch (err) {
     close();
     throw err;

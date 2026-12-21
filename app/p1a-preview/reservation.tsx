@@ -1,7 +1,7 @@
 "use client";
 
 import {createContext, useContext, useEffect, useRef, useState} from "react";
-import type {Offer} from "../../lib/commerce/direct-checkout";
+import type {CheckoutOffer as Offer} from "../../scripts/direct-checkout/commerce";
 import {wholeDollars} from "../../lib/feed/face";
 import type {SlideDrop} from "../../lib/feed/model";
 
@@ -11,7 +11,7 @@ const refusals:Record<string,string>={
   limit:"That exceeds the limit for this number.",
   rate:"Please wait ten minutes before trying again.",
   capacity:"Another buyer held a tray. Check the new quantity.",
-  retry:"Check your previous reservation before trying again."
+  retry:"Checking payment status. Please try again shortly."
 };
 
 export function useReservation(enabled:boolean, open:()=>void) {
@@ -21,22 +21,28 @@ export function useReservation(enabled:boolean, open:()=>void) {
   const [saving,setSaving]=useState(false);
   const flight=useRef<AbortController|null>(null);
   const timer=useRef<number|undefined>(undefined);
-  async function update(order?:{units:number;phone:string}){
+  async function update(order?:{units:number;phone:string}|"resume"){
     if(!enabled||flight.current)return;
     clearTimeout(timer.current);
     const request=new AbortController();
     flight.current=request;
     setBusy(true);
     setSaving(!!order);
-    const timeout=setTimeout(()=>request.abort(),12000);
+    const timeout=setTimeout(()=>request.abort(),22000);
     let delay=10000;
     try{
       const opts={cache:"no-store" as const,signal:request.signal};
-      let response=order?await fetch("/hold",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
+      let response=order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
+      if(order&&response.ok){
+        const target=new URL((await response.json()).redirect);
+        if(target.origin!=="https://checkout.stripe.com"||!target.pathname.startsWith("/c/pay/")||target.username||target.password)throw Error();
+        if(flight.current===request)location.assign(target.href);
+        return;
+      }
       let message="";
       if(order&&!response.ok){
         const {error}=await response.json();
-        message=refusals[error]??"Check the reservation status before trying again.";
+        message=refusals[error]??"Couldn’t start checkout. Please try again.";
         response=await fetch("/offer",opts);
       }
       if(!response.ok)throw Error();
@@ -46,8 +52,8 @@ export function useReservation(enabled:boolean, open:()=>void) {
         data.zone!=="America/Chicago"||!(Date.parse(data.pickupEnd)>Date.parse(data.pickupStart)))throw Error();
       if(flight.current!==request)return;
       setOffer(data);
-      if(order||data.own)setNotice(data.own?"":message);
-      if(data.free&&!data.own)delay=30000;
+      if(order||data.own||data.receipt)setNotice(data.receipt?"":message);
+      delay=data.own?2500:data.free?15000:5000;
     }catch{
       if(flight.current===request){setOffer(undefined);setNotice("Couldn’t confirm availability. Check again.");}
     }finally{
@@ -85,11 +91,11 @@ export function useTray(entry:SlideDrop){
 export function Reserve({details=false}:{details?:boolean}){
   const r=useContext(Reservation)!;
   const {offer}=r;
-  const available=!!(offer?.own||offer?.free);
+  const available=!!(offer?.receipt||offer?.own||offer?.free||offer?.problem);
   return <button type="button" className={(details?"p1b-action":"p1a-button")+" trial-cta"}
-    data-testid={details?"p1b-action":"p1a-action"} disabled={!available&&(r.busy||offer?.soldOut)}
+    data-testid={details?"p1b-action":"p1a-action"} disabled={!available&&(r.busy||offer?.soldOut)||!!(offer?.closed&&!offer.own&&!offer.receipt)}
     onClick={available?r.open:()=>void r.update()}>
-    {offer?.own?"View hold":offer?.free?"Reserve for "+wholeDollars(offer.cents):offer?.soldOut?"Sold out":r.busy?"Checking availability…":"Check again"}
+    {offer?.receipt?"View pass":offer?.problem?"Check payment":offer?.own?"Continue checkout":offer?.closed?"Test ended":offer?.free?"Claim for "+wholeDollars(offer.cents):offer?.soldOut?"Sold out":r.busy?"Checking availability…":"Check again"}
   </button>;
 }
 export function Checkout(){
@@ -99,16 +105,27 @@ export function Checkout(){
   const count=Math.max(1,Math.min(max,units));
   useEffect(()=>{setUnits(count);},[count]);
   const hold=offer?.own;
+  const receipt=offer?.receipt;
+  const money=(n:number)=>"$"+(n/100).toFixed(2);
   return <div className="p1b-details">
     <h2 className="p1b-title">Biryani Family Tray</h2>
-    <p className="p1b-muted">Test only · No charge, messages or real pickup</p>
+    <p className="p1b-muted">Stripe test mode · No real charge or pickup</p>
     {offer&&<dl className="p1b-rows">
       <div><dt>Where</dt><dd>{offer.seller} · Prosper</dd></div>
       <div><dt>Pickup</dt><dd>{pickup} CT</dd></div>
       <div><dt>{wholeDollars(offer.cents)} each</dt><dd>{stock}</dd></div>
     </dl>}
-    {offer&&hold?<p role="status">{hold.pending?"Hold ended. Waiting for confirmation.":hold.units+" held for "+wholeDollars(hold.units*offer.cents)+" until "+
-      new Date(hold.expiresAt).toLocaleTimeString("en-US",{timeZone:offer.zone,timeZoneName:"short"})+"."} No payment taken.</p>:
+    {offer&&receipt?<div className="p1b-details" role="status">
+      <strong>Already paid · {receipt.units} × {wholeDollars(offer.cents)} · {money(offer.cents*receipt.units)}</strong>
+      <span>Restaurant pickup · Show this pass at the counter.</span>
+      <img src={receipt.qr} alt="Pickup QR code" width={240} height={240} style={{alignSelf:"center",maxWidth:"100%",height:"auto"}}/>
+      <strong style={{textAlign:"center"}}>Pass code {receipt.code}</strong>
+    </div>:offer?.problem?<p role="alert">We couldn’t confirm this payment. Please don’t pay again.</p>:
+      offer&&hold?<div className="p1b-details">
+        <strong>{hold.units} × {wholeDollars(offer.cents)} · {money(offer.cents*hold.units)}</strong>
+        <p role="status">Checking your payment…</p>
+        {!hold.pending&&<button type="button" className="p1b-action trial-cta" disabled={busy} onClick={()=>void update("resume")}>Continue to Stripe</button>}
+      </div>:offer?.closed?<p>This test has ended.</p>:
       offer&&max>0?<form className="p1b-details" autoComplete="off" onSubmit={event=>{
         event.preventDefault();
         if(!busy)void update({units:count,phone:String(new FormData(event.currentTarget).get("phone"))});
@@ -120,11 +137,12 @@ export function Checkout(){
           {max>1&&<button type="button" className="p1b-small" aria-label="Add one" disabled={saving||count>=max} onClick={()=>setUnits(count+1)}>+</button>}
         </div>
         <label>Mobile number<input name="phone" type="tel" inputMode="tel" required maxLength={24} disabled={saving}
-          aria-describedby="fictional" placeholder="202-555-0100"
+          aria-describedby="fictional" placeholder="202-555-0100" defaultValue="202-555-0100"
           style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:13,marginTop:6}}/></label>
-        <small id="fictional">Use 202-555-0100 through 202-555-0199 only.</small>
-        <strong>Total {wholeDollars(count*offer.cents)} · No fees</strong>
-        <button className="p1b-action trial-cta" disabled={busy}>{saving?"Holding your tray…":"Hold for 5 minutes"}</button>
+        <small id="fictional">Test numbers only · 202-555-0100 to 0199</small>
+        <strong>Total {money(count*offer.cents)} · No fees</strong>
+        <small>Pay now. Pick up at the restaurant. No refunds for no-shows.</small>
+        <button className="p1b-action trial-cta" disabled={busy}>{saving?"Opening Stripe…":"Pay "+money(count*offer.cents)}</button>
       </form>:<button className="p1b-action trial-cta" disabled={busy} onClick={()=>void update()}>Check again</button>}
     {notice&&<p role="alert">{notice}</p>}
   </div>;

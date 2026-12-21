@@ -4,6 +4,8 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Current task
 
+- **#391 · C-6 C-11 C-13 X-1** — [Claim to test pass](docs/feed-checkout.md) supersedes the hold-only #389 preview. Codex builds, Claude reviews. Test payments only. No hosted migration or production release.
+
 - **#389 · D-19 D-53 C-7 C-8** — Integrate [the isolated reservation](docs/feed-hold.md) from #386 into the original #382 video feed. Codex builds, Claude reviews. Manual iPhone check pending. No Supabase changes or release.
 
 - **HelloDrop Rebaseline — Build Spec v9 FINAL (Dec 15, 2026).** v9

@@ -55,7 +55,7 @@ export default async function Preview(props:Props) {
     startingPlace(null,null,await headers());
   const settings=previewSettings(process.env);
   const {via}=await props.searchParams;
-  if(request.kind!=="fixture" && process.env.HELLODROP_FEED_HOLD==="isolated" &&
+  if(request.kind!=="fixture" && process.env.HELLODROP_FEED_HOLD==="stripe-test" &&
     process.env.LIVE_PAYMENTS==="off" && process.env.HELLODROP_ALLOW_SMS==="false" &&
     process.env.CLAIMS_PAUSED==="off" && !process.env.VERCEL && !process.env.VERCEL_ENV){
     settings.trial="hold";

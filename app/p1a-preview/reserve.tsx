@@ -59,7 +59,7 @@ export function TestAction({ entry, settings, sheet }: Props) {
           : state === "scheduled"
             ? "Coming soon"
             : active
-              ? "Reserve for " + wholeDollars(run.price_cents)
+              ? "Claim for " + wholeDollars(run.price_cents)
               : "Back soon");
   return (
     <>

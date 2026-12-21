@@ -12,11 +12,11 @@ const save = (page: Page) => page.getByRole("link", { name: "Save PNG" });
 const batch = (page: Page) => page.getByRole("region", { name: "Restaurant demand" });
 async function lastOrder(page: Page) {
   await page.goto(origin(4) + "/prosper?via=marco");
-  await button(page, "Reserve for $32").click();
+  await button(page, "Claim for $32").click();
   await button(page, "Simulate 8 sold · leave 1").click({ timeout: 30000 });
   await expect(page.getByText("1 left", { exact: true })).toBeVisible();
   await expect(button(page, "Add one")).toBeDisabled();
-  await button(page, "Reserve for $32.00").click();
+  await button(page, "Claim for $32.00").click();
   await expect(page.getByText("1 held · 0 still available")).toBeVisible();
   await expect(save(page)).toHaveCount(0);
   await page.getByText(/Back to food feed/).click();
