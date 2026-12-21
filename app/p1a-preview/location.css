@@ -4,7 +4,8 @@
   gap:1px 6px; padding:calc(7px + env(safe-area-inset-top,0px)) 14px 0;
   background:linear-gradient(#09060499,#09060440 78%,transparent);
 }
-[data-located=true] .p1a-mark { width:40px; }
+/* Center the 44px tap target in its 40px track. The 2px overhang stays in the gap. */
+[data-located=true] .p1a-mark { justify-self:center; }
 .location-trigger {
   display:flex; align-items:center; gap:5px; color:white;
   background:none; cursor:pointer; border:0; padding:0; min-height:44px; font-family:inherit;
