@@ -4,6 +4,7 @@ import {PNG} from "pngjs";
 import jsQR from "jsqr";
 import {disposableCheckout} from "../../scripts/direct-checkout/database";
 import {commerce} from "../../scripts/direct-checkout/commerce";
+import {assertStripeKeyMode} from "../../lib/env/guards";
 import {transport} from "./stripe-transport";
 const env={HELLODROP_ENV:"staging",LIVE_PAYMENTS:"on",CLAIMS_PAUSED:"off",STRIPE_SECRET_KEY:"sk_test_fixture",NODE_ENV:"test" as const};
 
@@ -56,3 +57,12 @@ if(process.env.GITHUB_ACTIONS==="true"||process.env.INVENTORY_NATIVE_TEST==="1")
     await assert.rejects(service.pay(a,order));
   });
 }
+
+test("[#391 RD-01] C-6 T-26 restricted sandbox key is staging-only and cannot enable ordinary deployments",()=>{
+  const isolated={...env,STRIPE_SECRET_KEY:"rkcs_test_"+"fixture",HELLODROP_FEED_HOLD:"stripe-test",
+    HELLODROP_ALLOW_SMS:"false",NEXT_PUBLIC_SUPABASE_URL:"http://127.0.0.1"};
+  assert.equal(assertStripeKeyMode(isolated),"staging");
+  for(const overrides of [{HELLODROP_ENV:"production"},{VERCEL:"1"},{HELLODROP_FEED_HOLD:""},
+    {NEXT_PUBLIC_SUPABASE_URL:"https://example.invalid"},{HELLODROP_ALLOW_SMS:"true"},{STRIPE_SECRET_KEY:"rkcs_live_fixture"}])
+    assert.throws(()=>assertStripeKeyMode({...isolated,...overrides}));
+});

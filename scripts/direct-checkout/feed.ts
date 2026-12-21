@@ -27,7 +27,7 @@ export async function start(mock?:typeof fetch){
   const safety=assertStartupSafety(env);
   if(safety.environment!=="staging"||safety.supabaseRef!=="local:127.0.0.1"||env.VERCEL||env.VERCEL_ENV||
     env.HELLODROP_FEED_HOLD!=="stripe-test"||env.LIVE_PAYMENTS!=="on"||env.CLAIMS_PAUSED!=="off"||
-    env.HELLODROP_ALLOW_SMS!=="false"||!env.STRIPE_SECRET_KEY?.startsWith("sk_test_"))throw Error("Isolated staging only");
+    env.HELLODROP_ALLOW_SMS!=="false"||!env.STRIPE_SECRET_KEY)throw Error("Isolated staging only");
   const site=new URL(env.SITE!);
   const local=site.protocol==="http:"&&site.hostname==="127.0.0.1"&&!!site.port;
   const port=local?Number(site.port):3000;
@@ -35,7 +35,8 @@ export async function start(mock?:typeof fetch){
   if(local!==!!mock)throw Error("Local tests must use an injected test transport");
   const stopAt=local?Date.now()+3600000:Number(env.PREVIEW_END);
   if(!Number.isSafeInteger(stopAt)||stopAt<Date.now()+420000||stopAt>Date.now()+3600000)throw Error("Missing preview deadline");
-  const providerEnv={HELLODROP_ENV:env.HELLODROP_ENV,STRIPE_SECRET_KEY:env.STRIPE_SECRET_KEY,LIVE_PAYMENTS:env.LIVE_PAYMENTS,CLAIMS_PAUSED:env.CLAIMS_PAUSED};
+  const providerEnv={HELLODROP_FEED_HOLD:env.HELLODROP_FEED_HOLD,NEXT_PUBLIC_SUPABASE_URL:env.NEXT_PUBLIC_SUPABASE_URL,
+    HELLODROP_ALLOW_SMS:env.HELLODROP_ALLOW_SMS,HELLODROP_ENV:env.HELLODROP_ENV,STRIPE_SECRET_KEY:env.STRIPE_SECRET_KEY,LIVE_PAYMENTS:env.LIVE_PAYMENTS,CLAIMS_PAUSED:env.CLAIMS_PAUSED};
   delete env.STRIPE_SECRET_KEY;
   // The Next renderer remains read-only and keyless.
   env.LIVE_PAYMENTS="off";

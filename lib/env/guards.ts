@@ -73,10 +73,14 @@ export function assertStripeKeyMode(env: EnvLike = process.env): DealsProEnv {
   const key = env.STRIPE_SECRET_KEY;
   if (!key) throw new GuardRefusal("stripe", "STRIPE_SECRET_KEY is not set");
 
-  const isTest = key.startsWith("sk_test_");
+  // Temporary Stripe CLI sandboxes issue restricted test credentials. These
+  // are accepted only by the explicit, local-database Claim staging preview.
+  const isolated = env.HELLODROP_FEED_HOLD==="stripe-test" && !env.VERCEL && !env.VERCEL_ENV &&
+    env.NEXT_PUBLIC_SUPABASE_URL==="http://127.0.0.1" && env.HELLODROP_ALLOW_SMS==="false";
+  const isTest = key.startsWith("sk_test_") || (isolated && /^rkcs_test_[a-zA-Z0-9_]+$/.test(key));
   const isLive = key.startsWith("sk_live_");
   if (!isTest && !isLive) {
-    throw new GuardRefusal("stripe", "STRIPE_SECRET_KEY is neither sk_test_ nor sk_live_");
+    throw new GuardRefusal("stripe", "STRIPE_SECRET_KEY has an unsupported key type");
   }
   if (target === "staging" && isLive) {
     throw new GuardRefusal("stripe", "a LIVE Stripe key is present in staging — real money could move");

@@ -48,7 +48,8 @@ export function stripeTestProvider(env:EnvLike,callbackOrigin:string,request:typ
   const api=async(path:string,method:"GET"|"POST",params?:URLSearchParams,key?:string):Promise<unknown>=>{
     // Revalidate each call, including recovery when new claims are disabled.
     assertTestProvider(env);
-    const headers:Record<string,string>={Authorization:`Bearer ${env.STRIPE_SECRET_KEY}`};
+    // Pin the API contract that accepts payment_method_types for card-only sessions.
+    const headers:Record<string,string>={"Stripe-Version":"2025-03-31.basil",Authorization:`Bearer ${env.STRIPE_SECRET_KEY}`};
     if(params)headers["Content-Type"]="application/x-www-form-urlencoded";
     if(key)headers["Idempotency-Key"]=key;
     const response=await request(`https://api.stripe.com/v1/checkout/sessions${path}`,{method,headers,body:params,signal:AbortSignal.timeout(15000),redirect:"error"});

@@ -81,7 +81,7 @@ export async function recoverPaymentEvidence(env:EnvLike,claim:HeldClaim,session
     "created[gte]":String(Math.max(0,Math.floor(Date.parse(claim.createdAt)/1000)-1)),limit:"100"});
   const matches:Evidence[]=[];
   for(let page=0;page<10;page++){
-    const response=await request("https://api.stripe.com/v1/events?"+q,{headers:{Authorization:"Bearer "+env.STRIPE_SECRET_KEY},signal:AbortSignal.timeout(15000),redirect:"error"});
+    const response=await request("https://api.stripe.com/v1/events?"+q,{headers:{"Stripe-Version":"2025-03-31.basil",Authorization:"Bearer "+env.STRIPE_SECRET_KEY},signal:AbortSignal.timeout(15000),redirect:"error"});
     if(!response.ok)throw new Error("Test payment history unavailable");
     const body=object(await response.json());
     if(!Array.isArray(body.data)||typeof body.has_more!=="boolean")throw new Error("Invalid test event history");
@@ -111,7 +111,7 @@ export async function reconcileTestPaymentPage(env:EnvLike,store:PaymentCandidat
   const q=new URLSearchParams({"types[0]":"checkout.session.completed","types[1]":"checkout.session.async_payment_succeeded",
     "types[2]":"charge.refunded","created[gte]":String(createdSince),limit:"100"});
   if(cursor)q.set("starting_after",cursor);
-  const response=await request("https://api.stripe.com/v1/events?"+q,{headers:{Authorization:"Bearer "+env.STRIPE_SECRET_KEY},signal:AbortSignal.timeout(15000),redirect:"error"});
+  const response=await request("https://api.stripe.com/v1/events?"+q,{headers:{"Stripe-Version":"2025-03-31.basil",Authorization:"Bearer "+env.STRIPE_SECRET_KEY},signal:AbortSignal.timeout(15000),redirect:"error"});
   if(!response.ok)throw new Error("Test reconciliation history unavailable");
   const body=object(await response.json());
   if(!Array.isArray(body.data)||typeof body.has_more!=="boolean")throw new Error("Invalid reconciliation history");

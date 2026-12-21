@@ -14,6 +14,7 @@ export function transport(){
   }
   const fetcher:typeof fetch=async(input,init)=>{
     if(config.offline)throw Error("Simulated outage");
+    if(new Headers(init?.headers).get("Stripe-Version")!=="2025-03-31.basil")throw Error("Unpinned provider contract");
     const u=new URL(String(input));
     if(u.host!=="api.stripe.com")throw Error("Unknown provider");
     if(u.pathname==="/v1/events")return Response.json({has_more:false,data:events});
