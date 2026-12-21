@@ -35,7 +35,7 @@ export function useReservation(enabled:boolean, open:()=>void) {
       let response=order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
       if(order&&response.ok){
         const target=new URL((await response.json()).redirect);
-        if(target.origin!=="https://checkout.stripe.com"||!target.pathname.startsWith("/c/pay/")||target.username||target.password)throw Error();
+        if(target.origin!=="https://checkout.stripe.com"||!/^\/[cg]\/pay\/cs_test_[A-Za-z0-9]+$/.test(target.pathname)||target.username||target.password)throw Error();
         if(flight.current===request)location.assign(target.href);
         return;
       }

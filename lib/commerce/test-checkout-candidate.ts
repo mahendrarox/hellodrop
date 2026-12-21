@@ -24,7 +24,7 @@ function assertTestCheckout(env:EnvLike) {
 function checkoutUrl(value:unknown):string {
   if(typeof value!=="string")return fail("Missing Checkout URL");
   const url=new URL(value);
-  if(url.protocol!=="https:"||url.hostname!=="checkout.stripe.com"||url.port||url.username||url.password||!url.pathname.startsWith("/c/pay/"))return fail("Invalid Checkout URL");
+  if(url.protocol!=="https:"||url.hostname!=="checkout.stripe.com"||url.port||url.username||url.password||!/^\/[cg]\/pay\/cs_test_[A-Za-z0-9]+$/.test(url.pathname))return fail("Invalid Checkout URL");
   return url.href;
 }
 function validateSession(raw:unknown,claim:HeldClaim):Session {
@@ -38,6 +38,7 @@ function validateSession(raw:unknown,claim:HeldClaim):Session {
     ||!(["open","complete","expired"] as unknown[]).includes(s.status)
     ||!(["paid","unpaid","no_payment_required"] as unknown[]).includes(s.payment_status))return fail("Stripe session does not match the held claim");
   const url=s.url==null?null:checkoutUrl(s.url);
+  if(url&&new URL(url).pathname.split("/").pop()!==s.id)return fail("Mismatched Checkout URL");
   if(s.status==="open"&&!url)return fail("Open Stripe session has no Checkout URL");
   return {id:s.id,url,status:s.status as Session["status"],paymentStatus:s.payment_status as Session["paymentStatus"]};
 }

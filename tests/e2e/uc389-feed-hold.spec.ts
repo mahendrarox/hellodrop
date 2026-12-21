@@ -49,7 +49,7 @@ test("[#391 RD-01] [#391 RD-02] [#391 RD-03] [#389 RD-01] [#389 RD-02] [#389 RD-
     await expect(dialog).toContainText("Total $128.00");
     await expect(dialog).not.toContainText(/hold for|view hold|reserve for/i);
     await expect(dialog.getByLabel("Mobile number")).toHaveValue("202-555-0100");
-    const stripe="https://checkout.stripe.com/c/pay/**";
+    const stripe="https://checkout.stripe.com/g/pay/**";
     // No paid return is inferred from navigation. Only the child test process
     // can settle the provider double, independently of the page under test.
     await page.route(stripe,r=>r.fulfill({contentType:"text/html",body:"<h1>Hosted checkout</h1>"}));

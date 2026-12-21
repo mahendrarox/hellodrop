@@ -26,7 +26,7 @@ export function transport(){
       if(!sessions.has(id))sessions.set(id,{id,object:"checkout.session",livemode:false,
         mode:"payment",amount_total:Number(f.get("line_items[0][price_data][unit_amount]"))*Number(f.get("line_items[0][quantity]")),
         currency:"usd",metadata:{claim_id:claim},client_reference_id:f.get("client_reference_id"),
-        status:"open",payment_status:"unpaid",url:"https://checkout.stripe.com/c/pay/"+id+"#"+randomBytes(4).toString("hex")});
+        status:"open",payment_status:"unpaid",url:"https://checkout.stripe.com/g/pay/"+id+"#"+randomBytes(4).toString("hex")});
       if(config.loseResponse)throw Error("Connection lost");
       return Response.json(sessions.get(id));
     }
