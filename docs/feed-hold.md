@@ -1,0 +1,9 @@
+# Prosper feed test · #389
+
+Use the #382 video feed with #386’s private reservation service. Only Saffron Table’s Biryani Family Tray is enabled. A new synthetic run has nine available trays at $32. Its pickup window is fictional. The reviewed database, HTTP handler and SQL are reused with a separate fixture selection before approval. No payment, automatic release, real pickup, provider session, referral, messaging, hosted migration or release. Expired holds remain counted until the disposable sandbox ends.
+
+Run npm ci and npm run test:e2e -- uc389-feed-hold on a non-root Linux account with PostgreSQL 17 and Playwright Chromium. The test starts an isolated server against the built Next app. Normal feed behavior is unchanged without the isolated mode. For an owner-approved temporary sandbox, build the same staging app with local database identity, payments off, claims unpaused and messaging false. Run node --import tsx scripts/direct-checkout/feed.ts with HELLODROP_FEED_HOLD set to isolated, SITE set to the exact HTTPS sandbox origin and QA_HASH and PHONE_HASH set to distinct SHA-256 digests of random 24-byte hex tickets. No persistent snapshot. The access page consumes a private fragment, clears it and sets a secure browser cookie. Each ticket selects an independent database. Never post links or secrets in GitHub.
+
+- [#389 RD-01] D-4 D-53 T-8 T-95 T-104. Verify the original video, dish tabs, filters, compact feed mark, full sheet logo and dismissal.
+- [#389 RD-02] C-4 C-7 T-26 T-42. Try both Reserve controls, then 202-555-0100 for four trays. Expect $128 and no charge.
+- [#389 RD-03] C-8 D-19 T-12 T-20 T-21. After refresh, verify five left and View hold. In a second browser the same number gets a wait message. A separate buyer holding one leaves four. Confirm no fallback stock on an outage.

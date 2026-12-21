@@ -55,7 +55,11 @@ export default async function Preview(props:Props) {
     startingPlace(null,null,await headers());
   const settings=previewSettings(process.env);
   const {via}=await props.searchParams;
-  if(request.kind!=="fixture" && feedTestAllowed(process.env)){
+  if(request.kind!=="fixture" && process.env.HELLODROP_FEED_HOLD==="isolated" &&
+    process.env.LIVE_PAYMENTS==="off" && process.env.HELLODROP_ALLOW_SMS==="false" &&
+    process.env.CLAIMS_PAUSED==="off" && !process.env.VERCEL && !process.env.VERCEL_ENV){
+    settings.trial="hold";
+  }else if(request.kind!=="fixture" && feedTestAllowed(process.env)){
     if(via==="marco")settings.trial="marco";
     else if(via===undefined)settings.trial="invite";
   }

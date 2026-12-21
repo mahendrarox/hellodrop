@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo,useEffect,useRef,useState,type CSSProperties,type PointerEvent } from "react";
+import {Reservation,Reserve,useReservation,useTray} from "./reservation";
 import {TestAction,TestStock} from "./reserve";
 import {referral} from "../../lib/rehearsal/offers";
 import { LOGO_RED } from "../logo-icon";
@@ -89,7 +90,8 @@ function SlideMedia({entry,active,next,covered,dimmed,crossfade}:{entry:SlideDro
 function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDetails,onSelect,viewer,browsing,onPrecise}:{onPrecise:(place:Place)=>void;browsing?:string;viewer?:Place;slide:RestaurantSlide;entry:SlideDrop;active:boolean;next:boolean;covered:boolean;now:number;settings:FaceSettings;customer:FaceCustomer;onDetails:()=>void;onSelect:(id:string)=>void}) {
   const face=presentFace(entry.run,now,slide.area.time_zone,settings,customer);
   const summary=previewSummary(entry.run);
-  const when=quietWhen(entry.run,now,slide.area.time_zone);
+  const tray=useTray(entry);
+  const when=tray?.pickup??quietWhen(entry.run,now,slide.area.time_zone);
   const previous=useRef(entry.run.poster_url);
   const [oldPoster,setOldPoster]=useState<string|null>(null);
   useEffect(()=>{
@@ -128,14 +130,14 @@ function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDeta
         <button type="button" onClick={onDetails} className="food-pickup" data-testid="p1a-facts">
           <span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4M16.5 3v4M3 10h18"/></svg>
             Pickup {when}</span>
-          <span className="food-availability" data-testid="p1a-fact">{active&&settings.trial==="marco"?<TestStock key={entry.drop.id} entry={entry} fact={face.fact}/>:face.fact}</span>
+          <span className="food-availability" data-testid="p1a-fact">{tray?tray.stock:active&&settings.trial==="marco"?<TestStock key={entry.drop.id} entry={entry} fact={face.fact}/>:face.fact}</span>
         </button>
       </div>:<>
       <h1 className="p1a-name" data-testid="p1a-name">{entry.run.name}</h1>
       <p className="p1a-facts" data-testid="p1a-facts"><strong data-testid="p1a-price">{face.price}</strong><span key={face.fact} data-testid="p1a-fact">{face.fact}</span></p>
       </>}
-      {summary&&active&&settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings}/>:face.plainStatus?<span className="p1a-plain-status" data-testid="p1a-action">{face.action}</span>:<button type="button" className="p1a-button" data-testid="p1a-action" disabled>{face.action}</button>}
-      <button type="button" className="p1a-quiet" data-testid="p1a-quiet" aria-label={"View details: "+quietWhen(entry.run,now,slide.area.time_zone)+" · "+slide.area.name} onClick={onDetails}>{summary?<span>View details</span>:null}<span className="p1a-up" aria-hidden="true" />{!summary&&<span>{when} · {slide.area.name}</span>}</button>
+      {tray?<Reserve/>:summary&&active&&settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings}/>:face.plainStatus?<span className="p1a-plain-status" data-testid="p1a-action">{face.action}</span>:<button type="button" className="p1a-button" data-testid="p1a-action" disabled>{face.action}</button>}
+      <button type="button" className="p1a-quiet" data-testid="p1a-quiet" aria-label={"View details: "+when+" · "+slide.area.name} onClick={onDetails}>{summary?<span>View details</span>:null}<span className="p1a-up" aria-hidden="true" />{!summary&&<span>{when} · {slide.area.name}</span>}</button>
     </div>
   </section>;
 }
@@ -273,7 +275,7 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
     if(sheet||kind==="details"&&!entry)return;
     setNudge(false);
     setHint(false);
-    const fallback=viewport.current?.querySelector<HTMLElement>(kind==="location"?".location-trigger":kind==="restaurants"?".restaurant-picker":kind==="about"?"[data-testid=p1b-mark]":"[data-active=true] [data-testid=p1a-quiet]");
+    const fallback=viewport.current?.querySelector<HTMLElement>(kind==="checkout"?"[data-active=true] [data-testid=p1a-action]":kind==="location"?".location-trigger":kind==="restaurants"?".restaurant-picker":kind==="about"?"[data-testid=p1b-mark]":"[data-active=true] [data-testid=p1a-quiet]");
     trigger.current=document.activeElement instanceof HTMLElement&&viewport.current?.contains(document.activeElement)?document.activeElement:fallback??null;
     setSheet(kind);
   }
@@ -319,7 +321,11 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
   const city=place?.city??((canonical||showFood)?findCity(area.slug):undefined);
   const mileageOrigin=distanceOrigin(viewer,city);
   const neighbour=fixtureTables.areas.find(a=>a.id!==area.id);
-  return <main className="p1a-shell" data-testid="p1a-shell" style={{"--hd-logo-red":LOGO_RED} as CSSProperties}>
+  const reservation=useReservation(settings.trial==="hold"&&!settings.claimsPaused,()=>{
+    if(sheet==="details")setSheet("checkout");
+    else open("checkout");
+  });
+  return <Reservation.Provider value={reservation}><main className="p1a-shell" data-testid="p1a-shell" style={{"--hd-logo-red":LOGO_RED} as CSSProperties}>
     <div className="p1a-viewport" data-testid="p1a-viewport" ref={viewport}>
       <div inert={!!sheet} aria-hidden={!!sheet} style={{height:"100%"}}>
       <header className="p1a-header" data-located={!!city} data-food={showFood} data-testid="p1a-header">
@@ -369,7 +375,7 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
       {sheet==="location"&&city&&<LocationSheet viewer={viewer} onPrecise={onPrecise} onOrigin={onOrigin} initial={city} place={place} now={snapshot.now} onClose={close}/>}
       {sheet&&sheet!=="location"&&sheet!=="restaurants"&&<FeedSheet kind={sheet} onClose={close} onChange={()=>setSheet(place||(city&&!fixtureTables.areas.some(a=>a.slug===city.slug))?"location":"area")} slide={slide} entry={entry} area={place?initial.area:area} now={snapshot.now} settings={settings} customer={customer}/>}
     </div>
-  </main>;
+  </main></Reservation.Provider>;
 }
 
 type LocationProps={viewer?:Place;onOrigin:(place:Place)=>void;onPrecise:(viewer:Place)=>void};
