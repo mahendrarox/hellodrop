@@ -42,7 +42,7 @@ export async function disposableCheckout() {
   const bin = execFileSync("pg_config", ["--bindir"], { encoding: "utf8" }).trim();
   const root = mkdtempSync("/tmp/hd-direct-");
   const data = join(root, "db");
-  const env = { PATH: process.env.PATH, HOME: root, LC_ALL: "C", PGCONNECT_TIMEOUT: "5" };
+  const env: NodeJS.ProcessEnv = { NODE_ENV: "test", PATH: process.env.PATH, HOME: root, LC_ALL: "C", PGCONNECT_TIMEOUT: "5" };
   const ctl = (...args: string[]) => execFileSync(join(bin, "pg_ctl"), ["-D", data, "-w", ...args], { env });
   const sql: Sql = (query, login = "postgres") => new Promise((resolve, reject) => {
     const command = execFile(join(bin, "psql"), [
