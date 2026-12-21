@@ -56,7 +56,7 @@ test("[#387 RD-03] [#387 RD-02] D-19 C-1 T-12 T-21 T-26 T-42 Prosper feed to sha
         await expect(other.getByRole("dialog")).toContainText("Quantity: 1");
         await other.getByLabel("Mobile number").fill("2025550100");
         await other.getByRole("button",{name:"Hold for 5 minutes"}).click();
-        await expect(other.getByRole("alert")).toContainText("already open");
+        await expect(other.getByRole("dialog").getByRole("alert")).toContainText("already open");
         await other.getByLabel("Mobile number").fill("2025550101");
         await other.getByRole("button",{name:"Hold for 5 minutes"}).click();
         await expect(other.getByRole("dialog")).toContainText("1 held for $25.00");
