@@ -3,7 +3,7 @@
 import { useMemo,useEffect,useRef,useState,type CSSProperties,type PointerEvent } from "react";
 import {TestAction,TestStock} from "./reserve";
 import {referral} from "../../lib/rehearsal/offers";
-import { LogoIcon, LOGO_RED } from "../logo-icon";
+import { LOGO_RED } from "../logo-icon";
 import { anonymous,presentFace,quietWhen,refreshDelay,type FaceCustomer,type FaceSettings } from "../../lib/feed/face";
 import { readPreview,fixtureTables,type PreviewRequest } from "../../lib/feed/fixtures";
 import { MAX_RESTAURANTS_PER_AREA,keepVisitOrder,type FeedSnapshot,type RestaurantSlide,type SlideDrop } from "../../lib/feed/model";
@@ -17,6 +17,20 @@ import {cuisineGroups,mainRestaurants,type CuisineGroup} from "../../lib/feed/cu
 import { LocationButton,LocationSheet,PickupDistance } from "./location";
 import { devicePlace,distanceLabel,distanceOrigin,findCity,metroOf,type Place } from "../../lib/feed/locations";
 import {RestaurantPicker,RestaurantSheet} from "./restaurants";
+
+// D-4/D-5: only the feed's About button uses the compact mark.
+function FeedMark() {
+  return (
+    <svg data-testid="logo-icon" width="34" height="34" viewBox="0 0 64 64"
+      aria-hidden="true" focusable="false" style={{ display: "block", flex: "none" }}>
+      <g transform="rotate(-6 32 28)" fill={LOGO_RED}>
+        <rect x="6" y="6" width="52" height="42" rx="12" />
+        <path d="M36 44 L56 60 L52 44 Z" />
+      </g>
+      <path data-testid="logo-droplet" d="M32 14 C32 14 22 25 22 31 A10 10 0 0 0 42 31 C42 25 32 14 32 14 Z" fill="#fff" />
+    </svg>
+  );
+}
 
 // All can be pressed while a different button identifies the visible restaurant.
 function currentCuisine(menu:HTMLDivElement|null) {
@@ -309,7 +323,7 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
     <div className="p1a-viewport" data-testid="p1a-viewport" ref={viewport}>
       <div inert={!!sheet} aria-hidden={!!sheet} style={{height:"100%"}}>
       <header className="p1a-header" data-located={!!city} data-food={showFood} data-testid="p1a-header">
-        <button type="button" className="p1a-mark" data-testid="p1b-mark" aria-label="About HelloDrop" onClick={()=>open("about")}><LogoIcon size={34}/></button>
+        <button type="button" className="p1a-mark" data-testid="p1b-mark" aria-label="About HelloDrop" onClick={()=>open("about")}><FeedMark/></button>
         {city&&<LocationButton city={city} place={place} onOpen={()=>open("location")}/>}
         {(discovery||snapshot.slides.length>1)&&<div className="p1a-menu" data-testid="p1a-menu" ref={menu} aria-label="Restaurant cuisines" data-filtered={!!filtered}>
           {discovery&&<button type="button" className="p1a-menu-word cuisine-all"

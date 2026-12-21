@@ -212,7 +212,7 @@ test("[#381 RD-03] D-38 D-53 T-8 T-104 return to videos within thumb reach at ev
   }
 });
 
-test("[#381 RD-03] D-4 D-5 D-40 X-24 T-8 one founder logo across feed, sheets, website, icons and Studio", async ({ page, request }, info) => {
+test("[#381 RD-03] D-4 D-5 D-40 X-24 T-8 droplet on the feed button, full logo in sheets, website, icons and Studio", async ({ page, request }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/prosper");
   const logo = await request.get(new URL(officialSrc, page.url()).href);
@@ -220,8 +220,18 @@ test("[#381 RD-03] D-4 D-5 D-40 X-24 T-8 one founder logo across feed, sheets, w
   expect(createHash("sha256").update(await logo.body()).digest("hex")).toBe(
     "08c2a75e238576bf2c98069ca8b075a5196816238055d757bb636a3b271f46a7"
   );
-  await expectOfficialLogo(page.getByTestId("p1b-mark"));
-  await page.getByTestId("p1b-mark").click();
+  const mark = page.getByRole("button", { name: "About HelloDrop", exact: true });
+  await expect(mark).toBeVisible();
+  await expect(mark).toHaveCSS("width", "44px");
+  await expect(mark).toHaveCSS("height", "44px");
+  const iconOnly = mark.getByTestId("logo-icon");
+  await expect(iconOnly).toHaveAttribute("width", "34");
+  await expect(iconOnly.locator("image, img, text")).toHaveCount(0);
+  await expect(iconOnly.locator("rect")).toHaveCSS("fill", "rgb(249, 58, 37)");
+  await expect(iconOnly.getByTestId("logo-droplet")).toBeVisible();
+  await expect(iconOnly.getByTestId("logo-droplet")).toHaveCSS("fill", "rgb(255, 255, 255)");
+  await info.attach("feed-droplet", { body: await mark.screenshot(), contentType: "image/png" });
+  await mark.click();
   const about = page.getByRole("dialog").getByRole("img", { name: "HelloDrop" });
   await expect(about).toHaveAttribute("src", officialSrc);
   await expect(about).toHaveJSProperty("naturalWidth", 1057);
