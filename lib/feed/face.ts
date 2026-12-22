@@ -4,7 +4,7 @@ import { runState, type DropRun, type RunState } from "./model";
 export type Follow = "none" | "pending" | "confirmed";
 export type FaceCustomer = { unitsClaimed: number; hasUnusedPass: boolean; reminder: Follow; follow: Follow; ownerAllowed: boolean };
 export const anonymous: FaceCustomer = {unitsClaimed:0,hasUnusedPass:false,reminder:"none",follow:"none",ownerAllowed:false};
-export type FaceSettings = { trial?: "invite"|"marco"|"hold"; livePayments: LivePayments; claimsPaused: boolean; dropListEnabled: boolean };
+export type FaceSettings = { trial?: "invite"|"marco"|"hold"|"simulate"; livePayments: LivePayments; claimsPaused: boolean; dropListEnabled: boolean };
 export type FacePresentation = { state: Exclude<RunState,"cancelled">; price: string; fact: string; action: string; plainStatus: boolean; dimmed: boolean; row: number };
 export const wholeDollars = (cents: number): string => {
   if (!Number.isSafeInteger(cents) || cents < 500 || cents > 20000 || cents % 100 !== 0) throw Error("v9 price must be whole dollars, 5–200");

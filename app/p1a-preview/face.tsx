@@ -324,10 +324,10 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
   const city=place?.city??((canonical||showFood)?findCity(area.slug):undefined);
   const mileageOrigin=distanceOrigin(viewer,city);
   const neighbour=fixtureTables.areas.find(a=>a.id!==area.id);
-  const reservation=useReservation(settings.trial==="hold"&&!settings.claimsPaused,()=>{
+  const reservation=useReservation((settings.trial==="hold"&&!settings.claimsPaused)||settings.trial==="simulate",()=>{
     if(sheet==="details")setSheet("checkout");
     else open("checkout");
-  });
+  },settings.trial==="simulate");
   return <Reservation.Provider value={reservation}><main className="p1a-shell" data-testid="p1a-shell" style={{"--hd-logo-red":LOGO_RED} as CSSProperties}>
     <div className="p1a-viewport" data-testid="p1a-viewport" ref={viewport}>
       <div inert={!!sheet} aria-hidden={!!sheet} style={{height:"100%"}}>
