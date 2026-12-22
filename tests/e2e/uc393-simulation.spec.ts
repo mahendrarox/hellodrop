@@ -50,9 +50,25 @@ test("[#393 RD-01] [#393 RD-02] [#393 RD-03] C-6 C-11 X-1 X-8 T-26 T-33 T-42 two
     await ipad.goto(origin+"/pickup?enter=1#"+ticket);
     await expect(ipad.getByRole("button",{name:"Scan QR code"})).toBeVisible();
     await expect(ipad).toHaveURL(origin+"/pickup");
-    await ipad.getByLabel("Pass code").fill(code);
-    await ipad.getByRole("button",{name:"Check pass"}).click();
-    await expect(ipad.getByText("2 × Biryani Family Tray")).toBeVisible();
+    // Send the actual buyer PNG through the scanner as a synthetic camera.
+    await ipad.evaluate(async src=>{
+      const image=new Image();
+      image.src=src;
+      await image.decode();
+      const canvas=document.createElement("canvas");
+      canvas.width=canvas.height=480;
+      const ctx=canvas.getContext("2d")!;
+      Object.defineProperty(navigator.mediaDevices,"getUserMedia",{value:async()=>{
+        const stream=canvas.captureStream(10);
+        const timer=window.setInterval(()=>{
+          if(stream.active)ctx.drawImage(image,0,0);
+          else clearInterval(timer);
+        },100);
+        return stream;
+      }});
+    },(await qr.getAttribute("src"))!);
+    await ipad.getByRole("button",{name:"Scan QR code"}).click();
+    await expect(ipad.getByText("2 × Biryani Family Tray")).toBeVisible({timeout:15000});
     await ipad.getByRole("button",{name:"Confirm pickup"}).click();
     await expect(ipad.getByText(/Pickup confirmed/)).toBeVisible();
     await expect(sheet.getByText(/Picked up/)).toBeVisible({timeout:12000});

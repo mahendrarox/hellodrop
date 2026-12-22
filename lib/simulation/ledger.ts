@@ -5,7 +5,7 @@ type Claim = {
   buyer:string; phone:string; units:number; id:string; expires:number;
   paid?:number; code?:string; used?:number;
 };
-export type Run = {start:number; claims:Claim[]; misses:number[]};
+export type Run = {start:number|null; claims:Claim[]; misses:number[]};
 export type Store = {
   load():Promise<{run:Run;etag:string}|null>;
   save(run:Run,etag?:string):Promise<boolean>;
@@ -25,7 +25,8 @@ export async function transact(store:Store,cmd:Command,clock=Date.now){
     const snapshot=await store.load();
     const now=clock();
     const prior=snapshot?.run;
-    const run:Run=prior && now<prior.start+duration ? prior : {start:now,claims:[],misses:[]};
+    const run:Run=prior && (prior.start===null || now<prior.start+duration)
+      ? prior : {start:null,claims:[],misses:prior?.misses??[]};
     const before=JSON.stringify(run);
     const result=decide(run,cmd,now);
     if(before===JSON.stringify(run)||await store.save(run,snapshot?.etag))return result;
@@ -34,10 +35,10 @@ export async function transact(store:Store,cmd:Command,clock=Date.now){
 }
 
 function decide(run:Run,cmd:Command,now:number){
-  const end=run.start+duration;
+  const start=run.start??now,end=start+duration;
   if(cmd.action==="check"||cmd.action==="redeem"){
     if(!cmd.staff)return failure("staff");
-    if(now<run.start||now>=end)return failure("window");
+    if(now<start||now>=end)return failure("window");
     run.misses=run.misses.filter(t=>t>now-minute);
     if(run.misses.length>=5)return failure("rate");
     const code=typeof cmd.code==="string"?cmd.code.trim().toUpperCase():"";
@@ -52,7 +53,7 @@ function decide(run:Run,cmd:Command,now:number){
   }
   run.claims=run.claims.filter(c=>c.paid||c.expires>now);
   let mine=run.claims.find(c=>c.buyer===cmd.buyer);
-  const closed=cmd.paused||now<run.start||now+5*minute>=end;
+  const closed=cmd.paused||now<start||now+5*minute>=end;
   if(cmd.action==="hold"&&!mine){
     if(closed)return failure("paused");
     const phone=fixturePhone(cmd.phone),units=cmd.units;
@@ -62,6 +63,7 @@ function decide(run:Run,cmd:Command,now:number){
     if(quantity(same)+units>4)return failure("limit");
     if(quantity(run.claims)+units>9)return failure("capacity");
     mine={buyer:cmd.buyer,phone,units,id:randomBytes(16).toString("hex"),expires:now+5*minute};
+    run.start=start;
     run.claims.push(mine);
   }
   if(cmd.action==="complete"){
@@ -75,7 +77,7 @@ function decide(run:Run,cmd:Command,now:number){
   }
   return {
     name:"Biryani Family Tray",seller:"Saffron Table",address:"Prosper",zone:"America/Chicago",
-    pickupStart:iso(run.start),pickupEnd:iso(end),limit:4,cents,closed,
+    pickupStart:iso(start),pickupEnd:iso(end),limit:4,cents,closed,
     free:9-quantity(run.claims),soldOut:quantity(run.claims.filter(c=>c.paid))===9,
     own:mine&&!mine.paid?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:false}:null,
     receipt:mine?.paid?{units:mine.units,code:mine.code!,used:mine.used?iso(mine.used):null}:null

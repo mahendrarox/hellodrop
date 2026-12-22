@@ -82,3 +82,15 @@ test("[#393 RD-02] simulation is off outside the selected preview or with provid
     {VERCEL_GIT_COMMIT_REF:"main"},{LIVE_PAYMENTS:"on"},{HELLODROP_ALLOW_SMS:"true"},{HD_REHEARSAL_KEY:""}])
     assert.equal(simulation({...env,...change}),undefined);
 });
+
+test("[#393 RD-01] [#393 RD-03] X-9 T-33 a failed scan cannot start or shorten the pickup window",async()=>{
+  const {send,advance,db}=fixture();
+  const wrong={action:"check" as const,staff:true,code:"bad"};
+  for(let i=0;i<5;i++)assert.deepEqual(await send(wrong),{error:"invalid"});
+  assert.deepEqual(await send(wrong),{error:"rate"});
+  assert.equal((await db.load())?.run.start,null);
+  advance(23*3600000);
+  const hold=await send({});
+  assert.ok("own" in hold&&hold.own);
+  assert.equal(Date.parse(hold.pickupEnd),1000000+47*3600000);
+});

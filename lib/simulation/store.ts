@@ -8,7 +8,8 @@ export const durable:Store={
     if(!file)return null;
     if(file.statusCode!==200||!file.blob.etag)throw Error("Unreadable inventory");
     const run:Run=await new Response(file.stream).json();
-    if(!Number.isSafeInteger(run?.start)||!Array.isArray(run.claims)||!Array.isArray(run.misses))
+    if(!Array.isArray(run?.claims)||!Array.isArray(run.misses)||
+      (run.start===null?run.claims.length>0:!Number.isSafeInteger(run.start)))
       throw Error("Invalid inventory");
     return {run,etag:file.blob.etag};
   },
