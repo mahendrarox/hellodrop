@@ -1,5 +1,14 @@
 /** @type {import('next').NextConfig} */
 export default {
+  async headers() {
+    return [{
+      source: "/",
+      headers: [
+        { key: "Cache-Control", value: "private, no-store, max-age=0" },
+        { key: "Vercel-CDN-Cache-Control", value: "no-store" },
+      ],
+    }];
+  },
   // Legacy Studio deep links keep working under /studio (query strings are preserved).
   async redirects() {
     return [

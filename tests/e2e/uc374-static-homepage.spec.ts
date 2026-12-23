@@ -1,4 +1,4 @@
-import { origin } from "./fixtures/instants";
+import { END, origin } from "./fixtures/instants";
 /** #413 supersedes the static HTML requirement for the homepage. */
 import { test, expect } from "@playwright/test";
 import { createElement } from "react";
@@ -66,4 +66,36 @@ test("[#192 RD-04] header carries the speech-bubble lockup with droplet and tail
   await expect(icon.getByTestId("logo-tail")).toHaveCount(1);
   await expect(l.getByTestId("wordmark")).toHaveCount(0);
   await expect(page.getByRole("banner").locator("circle")).toHaveCount(0);
+});
+
+// The keyless server runs the SAME artifact built at UPCOMING, with its real
+// request-time clock. This archived release ended in December 2026.
+test("[#413 RD-01] [#413 RD-02] [#413 RD-03] D-17 X-7 S-3 T-5 T-26 T-8 stale build and skewed device keep the ended homepage through hydration", async ({page}) => {
+  const site = origin(4);
+  await page.clock.setFixedTime(END - 86400000);
+  const response = await page.goto(site + "/");
+  expect(response?.headers()["cache-control"]).toMatch(/no-store/);
+  expect((await response!.text()).replace(/<!-- -->/g, "")).toContain("DROP #01 · ENDED");
+  const card = page.getByTestId("featured");
+  await expect(page.locator("[data-clock-ready=true]")).toHaveCount(1);
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await expect(card.getByText("This Drop has ended", {exact:true})).toBeVisible();
+  await expect(card.getByRole("button", {name:/Remind me/i})).toHaveCount(0);
+  const phone = "2025550148";
+  const reminders = site + "/api/reminders";
+  const count = async () => (await (await page.request.get(reminders)).json()).count;
+  const before = await count();
+  const late = await page.request.post(reminders, {data:{scope:"drop:fuzzys-taco-shop-drop-1", phone, consent:true}});
+  expect(late.status()).toBe(410);
+  expect(await count()).toBe(before);
+  await card.getByRole("button", {name:/Join DropList/i}).click();
+  const sheet = page.getByTestId("droplist-sheet");
+  await sheet.locator("input[name=phone]").fill(phone);
+  await sheet.locator("input[name=consent]").check();
+  await sheet.getByRole("button", {name:"Join DropList", exact:true}).click();
+  const member = card.getByRole("button", {name:/On the DropList/i});
+  await expect(member).toBeVisible();
+  await member.click();
+  await sheet.getByRole("button", {name:"Leave the DropList"}).click();
+  await expect(card.getByRole("button", {name:/Join DropList/i})).toBeVisible();
 });
