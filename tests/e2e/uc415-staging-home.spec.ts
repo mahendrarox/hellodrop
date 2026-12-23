@@ -10,7 +10,7 @@ test("[#415 RD-01] D-1 D-22 S-3 T-3 staging homepage opens the existing private 
 });
 
 test("[#415 RD-02] A-2 A-8 T-42 T-63 each creator and exact dish keep their destinations and query", async ({request}) => {
-  for (const path of ["/from/maya", "/from/leo", "/prosper/saffron-table/biryani", "/prosper/saffron-table/thali"]) {
+  for (const path of ["/from/maya", "/from/leo", "/prosper/saffron-table/biryani"]) {
     const response = await request.get(path + "?utm_source=creator%20link", {headers: stagingHost, maxRedirects: 0});
     expect(response.status()).toBe(307);
     const next = new URL(response.headers().location);
@@ -31,6 +31,10 @@ test("[#415 RD-03] S-3 X-7 T-3 T-8 only the marketing staging host forwards cust
   const fixture = await request.get("/?p1a=taco", {headers:stagingHost, maxRedirects:0});
   expect(fixture.status()).toBe(200);
   expect(await fixture.text()).toContain('data-testid="p1a-slide"');
+  const namedFixture = await request.get("/prosper/saffron-table/thali", {headers:stagingHost, maxRedirects:0});
+  expect(namedFixture.status()).toBe(200);
+  expect(namedFixture.headers().location).toBeUndefined();
+  expect(await namedFixture.text()).toContain("Thali for Two");
   for (const path of ["/from/unassigned", "/studio", "/r/fuzzys-taco-shop"]) {
     const response = await request.get(path, {headers:stagingHost, maxRedirects:0});
     expect(response.headers().location ?? "").not.toContain(customerSite);

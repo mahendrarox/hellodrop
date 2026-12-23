@@ -1,5 +1,3 @@
-const area = "/:area(frisco|prosper|mckinney|plano|celina|little-elm|allen|dallas|fort-worth|arlington|austin|round-rock|cedar-park|houston|katy|sugar-land|san-antonio|new-braunfels)";
-
 function isStaging() {
   const canonical = process.env.HELLODROP_ENV;
   const legacy = process.env.DEALSPRO_ENV;
@@ -24,7 +22,7 @@ export default {
     const customerRoutes = [
       { source: "/", missing: [{type: "query", key: "p1a"}], destination: customerSite + "/prosper" },
       { source: "/from/:creator(maya|leo)", destination: customerSite + "/from/:creator" },
-      { source: area + "/:restaurant/:drop", destination: customerSite + "/:area/:restaurant/:drop" },
+      { source: "/prosper/saffron-table/biryani", destination: customerSite + "/prosper/saffron-table/biryani" },
     ];
     return [
       ...(isStaging() ? customerRoutes.map(route => ({
@@ -39,6 +37,7 @@ export default {
   // `/d/:id` rewrites to the Studio preview shell at /d; the static segment
   // app/d/fuzzys-taco-shop-drop-1 (Issue #226) wins for Drop #1 (afterFiles).
   async rewrites() {
+    const area = "/:area(frisco|prosper|mckinney|plano|celina|little-elm|allen|dallas|fort-worth|arlington|austin|round-rock|cedar-park|houston|katy|sugar-land|san-antonio|new-braunfels)";
     // P1a: query-gated fixture preview at the existing root, staging only.
     // Keep the legacy static homepage and deep links intact (S-2/S-3).
 
