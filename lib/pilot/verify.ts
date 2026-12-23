@@ -1,8 +1,8 @@
 import {createHmac,randomBytes} from "node:crypto";
 import {assertAuthSmsAllowed,assertStartupSafety,type EnvLike} from "../env/guards";
-import type {Store} from "./run";
-export type Challenge={issued:number;browser:string;sid?:string;attempts:number};
-export type AuthState={sent:number[];challenge?:Challenge};
+import {pickupEnd,type Store} from "./run";
+export type Challenge={owner:string;issued:number;browser:string;sid?:string;attempts:number};
+export type AuthState={sent:number[];challenge?:Challenge;grants?:Record<string,{browser:string;until:number}>};
 
 export function enabled(e:EnvLike){
   try{
@@ -54,7 +54,7 @@ export function recovery(db:Store,e:EnvLike,transport:typeof fetch=fetch,clock=D
       const now=clock();
       s.sent=s.sent.filter(t=>t>now-86400000);
       if(s.sent.length>=5||s.sent.some(t=>t>now-60000))throw Error("Limit");
-      s.sent.push(now);s.challenge={browser,issued:now,attempts:0};
+      s.sent.push(now);s.challenge={owner:sessionId(e,session),browser,issued:now,attempts:0};
     });
     const sid=await call();
     await change(s=>{
@@ -78,8 +78,13 @@ export function recovery(db:Store,e:EnvLike,transport:typeof fetch=fetch,clock=D
       return c.sid!;
     });
     await call(sid,code);
-    await change(s=>{current(s);delete s.challenge;});
     const until=String(clock()+lifetime);
+    await change(s=>{
+      current(s);delete s.challenge;
+      const grants=s.grants??={};
+      for(const [k,v] of Object.entries(grants))if(v.until<=clock())delete grants[k];
+      grants[sessionId(e,session)]={browser,until:Number(until)};
+    });
     return until+"."+digest("verified:"+browser+":"+until);
   }
   async function passes(session:string,key:string,grant:string){
@@ -87,9 +92,28 @@ export function recovery(db:Store,e:EnvLike,transport:typeof fetch=fetch,clock=D
     if(!/^\d{13}$/.test(until)||Number(until)<=clock()||Number(until)>clock()+lifetime||
       grant!==until+"."+digest("verified:"+proof(session,key)+":"+until))throw Error("Verify first");
     const {batch}=await db.load();
-    if(!batch.opened||batch.cancelled||clock()<batch.opened||clock()>=batch.opened+86400000)return [];
+    const record=batch.auth?.grants?.[sessionId(e,session)];
+    if(!record||record.browser!==proof(session,key)||record.until!==Number(until))throw Error("Verify first");
+    const end=pickupEnd(batch);
+    if(!batch.opened||batch.cancelled||clock()<batch.opened||clock()>=end)return [];
     return batch.orders.filter(o=>o.phone==="+12025550197"&&o.paid&&o.code&&!o.used&&!o.refund&&!o.stripe?.refundDue)
-      .map(o=>({code:o.code!,units:o.units,until:batch.opened!+86400000}));
+      .map(o=>({code:o.code!,units:o.units,until:end}));
   }
   return {start,finish,passes};
+}
+function sessionId(e:EnvLike,session:string){
+  return createHmac("sha256",e.HD_REHEARSAL_KEY!).update("verification-session:"+session).digest("hex");
+}
+// Sign-out must work while the SMS provider is disabled or unavailable.
+export async function revoke(db:Store,e:EnvLike,session:string){
+  const id=sessionId(e,session);
+  for(let i=0;i<8;i++){
+    const {batch,revision}=await db.load();
+    const state=batch.auth;
+    if(!state||(!state.grants?.[id]&&state.challenge?.owner!==id))return;
+    if(state.grants)delete state.grants[id];
+    if(state.challenge?.owner===id)delete state.challenge;
+    if(await db.save(batch,revision))return;
+  }
+  throw Error("Busy");
 }

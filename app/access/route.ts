@@ -1,5 +1,7 @@
+import {revoke} from "../../lib/pilot/verify";
+import {pilotStore} from "../../lib/pilot/store";
 import {NextRequest,NextResponse} from "next/server";
-import {access,accepts,cookieName,destination,home,issue,lifetime,permits,privateHeaders,allRoles} from "../../lib/simulation/access";
+import {access,accepts,cookieName,destination,home,issue,lifetime,signedIn,permits,privateHeaders,allRoles} from "../../lib/simulation/access";
 import {loginPage} from "../../lib/simulation/login";
 
 function reject(status:number){return new NextResponse(null,{status,headers:privateHeaders});}
@@ -26,6 +28,12 @@ export async function POST(req:NextRequest){
   const form=new URLSearchParams(text);
   const options={path:"/",secure:!gate.local,httpOnly:true,sameSite:"lax" as const};
   if(form.get("action")==="logout"){
+    const session=req.cookies.get(cookieName(gate,"customer"))?.value;
+    if(session&&process.env.HD_PILOT==="1"&&gate.host==="staging-site.hellodrop.ai"&&signedIn(gate,"customer",session)){
+      try{
+        await revoke(pilotStore(),process.env,session);
+      }catch{return new NextResponse("Sign-out incomplete. Please retry.",{status:503,headers:privateHeaders});}
+    }
     const res=redirect(home(gate));
     for(const role of allRoles)res.cookies.set(cookieName(gate,role),"",{...options,maxAge:0});
     if(!gate.local)for(const name of ["__Host-hd-recovery","__Host-hd-verified"])res.cookies.set(name,"",{...options,maxAge:0});

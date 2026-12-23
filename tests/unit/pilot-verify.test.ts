@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {randomBytes} from "node:crypto";
-import {initial,type Store} from "../../lib/pilot/run";
+import {initial,run,type Store} from "../../lib/pilot/run";
 import {enabled,recovery} from "../../lib/pilot/verify";
 import {simulation} from "../../lib/simulation/config";
 const random=()=>randomBytes(16).toString("hex");
@@ -35,7 +35,7 @@ function setup(){
       service_sid:code==="112233"?"VA"+random():env.HD_VERIFY_SERVICE,sid,
       status:code==="123456"||code==="112233"?"approved":"pending"});
   },()=>now);
-  return {api,calls:()=>calls,advance:(n:number)=>now+=n,read:()=>state.batch};
+  return {api,store,calls:()=>calls,advance:(n:number)=>now+=n,read:()=>state.batch};
 }
 test("[#403 RD-01] M-23 X-25 T-117 only private Verify can start and every attempt is bounded",async()=>{
   assert.ok(enabled(env));assert.equal(simulation(env),"pilot");
@@ -71,4 +71,67 @@ test("[#403 RD-03] T-33 T-117 X-1 X-8 only active passes belonging to the enroll
   assert.deepEqual(rows,[{code:"ABCD",units:2,until:1800086400000}]);
   read().orders[0].used=1800000000010;
   assert.deepEqual(await api.passes("a",k,grant),[]);
+});
+
+test("[#403 RD-01] M-23 T-117 restarting the run preserves the shared verification limit",async()=>{
+  const {api,store,read,advance,calls}=setup();
+  for(let n=0;n<5;n++){await api.start("one",phone);advance(60000);}
+  read().cancelled=1800000300000;
+  await run(store,{role:"studio",buyer:""},{action:"restart",version:read().version},()=>1800000300000);
+  assert.equal(read().history?.length,1);assert.ok(!read().history?.[0].auth);
+  await assert.rejects(api.start("two",phone));assert.equal(calls(),5);
+});
+test("[#403 RD-03] X-8 T-33 recovery follows the exact staff pickup boundary",async()=>{
+  const {api,read,advance,store}=setup();
+  read().pickupUntil=1800000600000;
+  const k=await api.start("a",phone),grant=await api.finish("a",k,"123456");
+  const scan=(now:number)=>run(store,{role:"restaurant",buyer:""},{action:"check",code:"ABCD"},()=>now);
+  advance(599999);
+  assert.equal((await api.passes("a",k,grant))[0].until,1800000600000);
+  assert.ok("units" in await scan(1800000599999));
+  advance(1);
+  assert.deepEqual(await api.passes("a",k,grant),[]);
+  assert.deepEqual(await scan(1800000600000),{error:"window"});
+});
+test("[#403 RD-02] X-13 X-27 T-42 logout revokes saved cookies and route rejects wrong origin and disabled mode",async()=>{
+  const {NextRequest}=await import("next/server");
+  const {POST:verify}=await import("../../app/api/verify-pilot/route");
+  const {POST:access}=await import("../../app/access/route");
+  const {access:gate,issue}=await import("../../lib/simulation/access");
+  const saved={...process.env},transport=globalThis.fetch;
+  const host="staging-site.hellodrop.ai",base="https://"+host;
+  const data=initial();data.opened=Date.now();
+  data.orders.push({buyer:"one",phone:"+12025550197",units:1,paid:Date.now(),expires:Date.now()+1000,id:"one",code:"A1"});
+  let row={batch:data,revision:0};
+  try{
+    Object.assign(process.env,env,{HD_ACCESS_DIGESTS:[1,2,3].map(()=>random()+random()).join(".")});
+    const g=gate(host);if(typeof g==="string")throw Error("gate");
+    const session=issue(g,"customer");
+    globalThis.fetch=async(url,opts)=>{
+      if(String(url).startsWith("https://stagingref.supabase.co/rest/v1/hd_pilot_runs?")){
+        if(opts?.body)row=JSON.parse(String(opts.body));
+        return Response.json([row]);
+      }
+      assert.equal(new URL(String(url)).host,"verify.twilio.com");
+      return Response.json({sid,to:phone,channel:"sms",account_sid:env.TWILIO_ACCOUNT_SID,service_sid:env.HD_VERIFY_SERVICE,
+        status:String(url).endsWith("VerificationCheck")?"approved":"pending"});
+    };
+    let cookie="__Host-hd-stage-customer="+session;
+    const send=(body:object,origin=base)=>verify(new NextRequest(base+"/api/verify-pilot",{method:"POST",
+      headers:{host,origin,cookie,"Content-Type":"application/json"},body:JSON.stringify(body)}));
+    assert.equal((await send({action:"list"},"https://wrong.example")).status,403);
+    process.env.HD_VERIFY_PILOT="0";assert.equal((await send({action:"list"})).status,404);
+    process.env.HD_VERIFY_PILOT="1";process.env.HELLODROP_ALLOW_SMS="true";
+    const start=await send({action:"start",phone,consent:true});assert.equal(start.status,200);
+    cookie+="; __Host-hd-recovery="+start.cookies.get("__Host-hd-recovery")!.value;
+    const check=await send({action:"check",code:"123456"});assert.equal(check.status,200);
+    cookie+="; __Host-hd-verified="+check.cookies.get("__Host-hd-verified")!.value;
+    assert.equal((await (await send({action:"list"})).json()).orders.length,1);
+    process.env.HD_VERIFY_PILOT="0";process.env.HELLODROP_ALLOW_SMS="false";
+    const end=await access(new NextRequest(base+"/access",{method:"POST",
+      headers:{host,origin:base,cookie,"Content-Type":"application/x-www-form-urlencoded"},body:"action=logout"}));
+    assert.equal(end.status,303);assert.equal(end.cookies.get("__Host-hd-verified")?.value,"");
+    process.env.HD_VERIFY_PILOT="1";process.env.HELLODROP_ALLOW_SMS="true";
+    assert.equal((await send({action:"list"})).status,409);
+  }finally{globalThis.fetch=transport;process.env=saved;}
 });

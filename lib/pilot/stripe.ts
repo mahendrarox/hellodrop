@@ -2,7 +2,7 @@ import {enabled} from "./verify";
 import {stripeTestProvider,type HeldClaim} from "../commerce/test-checkout-candidate";
 import {verifyTestWebhook} from "../commerce/payment-pass-candidate";
 import {assertStripeKeyMode,type EnvLike} from "../env/guards";
-import {acceptPayment,type Batch,type Order,type Store} from "./run";
+import {pickupEnd,acceptPayment,type Batch,type Order,type Store} from "./run";
 
 const origin="https://staging-site.hellodrop.ai";
 export function ready(env:EnvLike){
@@ -122,7 +122,7 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
       current.stripe!.intent=e.intentId;current.stripe!.event=e.id;
       // The test provider reports whole seconds. An overlapping deadline
       // second is treated conservatively as a refund, never as a second pass.
-      if(b.cancelled||at+1000>o.expires||at+1000<=o.expires-300000||clock()>=(b.opened??0)+86400000){
+      if(b.cancelled||at+1000>o.expires||at+1000<=o.expires-300000||clock()>=pickupEnd(b)){
         current.paid=at;current.stripe!.refundDue=true;
       }else acceptPayment(b,current,at);
       b.audit.push({at:clock(),role:"stripe-test",action:"payment-confirmed",order:o.id,quantity:b.quantity,version:b.version});

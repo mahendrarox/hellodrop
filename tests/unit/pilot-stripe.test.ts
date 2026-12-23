@@ -167,7 +167,7 @@ test("[#401 RD-03] C-30 T-31 terminal failure needs a deliberate retry with fres
   assert.ok(orders()[0].refund);
   assert.deepEqual(keys,["hd-refund-"+id,"hd-refund-"+id+"-1"]);
 });
-test("[#401 RD-02] A-13 E-1 T-42 only an accepted pass consumes the acquisition premium",async()=>{
+test("[#401 RD-02] [#403 RD-03] A-13 E-1 T-42 only an accepted pass consumes the acquisition premium",async()=>{
   for(const accepted of [false,true]){
     const {api,id,pay,send,db,advance}=await setup();
     await api.sync(id,"a");
