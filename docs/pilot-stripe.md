@@ -13,3 +13,5 @@ New orders persist before creating Checkout. Creation, expiry and refund request
 ## Evidence
 
 pilot-stripe.test.ts uses an injected transport and generated test signatures. Test the configured sandbox with a private Creator link, card success and rejection, return with the browser closed, a missing webhook and redelivery, expiry, pre-pickup refund and a second scan. Never enter real card data. Record sandbox observations separately. Existing simulated login, claim and redemption checks remain in effect with provider settings absent.
+
+A mode mismatch blocks purchases. Staff can still check and redeem valid passes. Studio can record cancellation and refund obligations. Unresolved provider work must be reconciled with the original sandbox before archival. A failed or cancelled refund is displayed in Studio and stops polling. Verify it in the Stripe sandbox before retrying explicitly. Each of at most three retries has a new idempotency key. Escalate further failures for manual reconciliation.

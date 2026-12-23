@@ -38,14 +38,15 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
   async function refund(o:Order){
     const intent=o.stripe?.intent;
     if(!intent||!ready(env))throw Error("Refund pending");
-    const prior=o.stripe?.refundId;
+    if(o.stripe?.failed)return;
+    const prior=o.stripe?.refundId,attempt=o.stripe?.attempt??0;
     if(prior&&!/^re_[a-zA-Z0-9]+$/.test(prior))throw Error("Invalid refund");
     const r=prior?await request("https://api.stripe.com/v1/refunds/"+prior,{
       headers:{Authorization:"Bearer "+env.STRIPE_SECRET_KEY,"Stripe-Version":"2025-03-31.basil"},
       redirect:"error",signal:AbortSignal.timeout(9000)
     }):await request("https://api.stripe.com/v1/refunds",{method:"POST",redirect:"error",
       headers:{Authorization:"Bearer "+env.STRIPE_SECRET_KEY,"Content-Type":"application/x-www-form-urlencoded",
-        "Idempotency-Key":"hd-refund-"+o.id,"Stripe-Version":"2025-03-31.basil"},
+        "Idempotency-Key":"hd-refund-"+o.id+(attempt?"-"+attempt:""),"Stripe-Version":"2025-03-31.basil"},
       body:new URLSearchParams({payment_intent:intent,amount:String(o.units*3200)}),signal:AbortSignal.timeout(9000)});
     if(!r.ok)throw Error("Refund pending");
     const data=await r.json();
@@ -54,7 +55,13 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
       throw Error("Refund pending");
     await update(o.id,(current,b)=>{
       if(current.stripe?.intent!==intent||!current.stripe.refundDue||current.used||current.refund)return;
+      if((current.stripe.attempt??0)!==attempt||current.stripe.failed)return;
       current.stripe.refundId=data.id;
+      if(["failed","canceled","cancelled"].includes(data.status)){
+        current.stripe.failed=true;
+        b.audit.push({at:clock(),role:"stripe-test",action:"refund-failed",version:b.version,quantity:b.quantity,order:o.id});
+        return;
+      }
       if(data.status!=="succeeded")return;
       current.refund=clock();current.stripe.refundDue=false;
       b.audit.push({at:clock(),role:"stripe-test",action:"refund-confirmed",version:b.version,quantity:b.quantity,order:o.id});
@@ -134,7 +141,7 @@ export async function sweep(store:Store,sync:(id:string)=>Promise<unknown>,custo
     const {batch,revision}=await store.load();
     const now=clock();
     if(batch.mode!=="test"||customer&&batch.lastCustomerSweep&&now-batch.lastCustomerSweep<10000)return false;
-    const next=batch.orders.filter(o=>o.stripe&&!o.refund&&
+    const next=batch.orders.filter(o=>o.stripe&&!o.stripe.failed&&!o.refund&&
       (o.stripe.refundDue||!o.paid&&(batch.cancelled||o.expires<=now))&&
       (!o.stripe.checked||now-o.stripe.checked>=30000))
       .sort((a,b)=>(a.stripe!.checked??0)-(b.stripe!.checked??0)).slice(0,3);

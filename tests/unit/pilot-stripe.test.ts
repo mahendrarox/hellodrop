@@ -32,13 +32,14 @@ async function setup(){
     amount_total:6400,mode:"payment",currency:"usd",livemode:false,payment_intent:"pi_Test",
     status:"open",payment_status:"unpaid",url:"https://checkout.stripe.com/c/pay/cs_test_Example"};
   const receipt={object:"refund",id:"re_Test",payment_intent:"pi_Test",amount:6400,currency:"usd",status:"succeeded"};
+  const keys:string[]=[];
   const api=gateway(db,env,async(url,opts)=>{
     const path=new URL(String(url));
     assert.equal(path.origin,"https://api.stripe.com");
     const key=new Headers(opts?.headers).get("Idempotency-Key");
     if(path.pathname==="/v1/refunds/re_Test")return Response.json(receipt);
     if(path.pathname==="/v1/refunds"){
-      assert.equal(key,"hd-refund-"+id);
+      assert.ok(key?.startsWith("hd-refund-"+id));keys.push(key!);
       assert.equal((opts?.body as URLSearchParams).get("amount"),"6400");
       return Response.json(receipt);
     }
@@ -59,7 +60,7 @@ async function setup(){
     const signature=createHmac("sha256",bad?"wrong":env.HD_TEST_WEBHOOK).update(stamp+".").update(body).digest("hex");
     await api.receive(body,"t="+stamp+",v1="+signature);
   };
-  return {send,id,api,session,pay,receipt,advance:(n:number)=>now+=n,orders:()=>state.batch.orders};
+  return {send,id,api,keys,db,session,pay,receipt,advance:(n:number)=>now+=n,orders:()=>state.batch.orders};
 }
 test("[#401 RD-01] S-3 C-6 T-32 T-117 Stripe test is opt-in on one staging branch only",async()=>{
   assert.ok(ready(env));assert.equal(simulation(env),"pilot");
@@ -136,4 +137,33 @@ test("[#401 RD-02] [#401 RD-03] T-26 T-31 busy payment checks rotate past three 
   assert.equal(await tick(false),false);
   now+=20000;assert.ok(await tick(false));
   assert.deepEqual(calls.slice(3),["expired","refund","a","b","c"]);
+});
+test("[#401 RD-01] [#401 RD-03] C-30 T-117 a mode change closes checkout but preserves recovery",async()=>{
+  const {api,id,pay,db,orders}=await setup();
+  await api.sync(id,"a");await pay();
+  const version=(await db.load()).batch.version;
+  const change=(role:Actor["role"],action:string)=>run(db,{role,buyer:"a"},{action,id,version,code:orders()[0]?.code},()=>1800000000000);
+  assert.deepEqual(await change("customer","hold"),{error:"mode"});
+  assert.deepEqual(await change("customer","complete"),{error:"mode"});
+  assert.ok("units" in await change("restaurant","check"));
+  await change("studio","refund");assert.ok(orders()[0].stripe?.refundDue);
+  await change("studio","cancel");await change("studio","restart");
+  assert.equal(orders().length,1);
+  await api.sync(id);assert.ok(orders()[0].refund);
+  await change("studio","restart");assert.equal(orders().length,0);
+});
+test("[#401 RD-03] C-30 T-31 terminal failure needs a deliberate retry with fresh idempotency",async()=>{
+  const {api,id,pay,receipt,send,orders,keys}=await setup();
+  await api.sync(id,"a");await pay();
+  await send("studio","refund",{id});
+  receipt.status="failed";await api.sync(id);await api.sync(id);
+  assert.equal(keys.length,1);
+  const report=await send("studio","report");
+  assert.ok("orders" in report&&Array.isArray(report.orders)&&report.orders[0].failed);
+  await send("studio","retry-refund",{id,previous:"0"});
+  receipt.status="succeeded";receipt.id="re_Retry";
+  await api.sync(id);
+  assert.equal(orders()[0].stripe?.refundId,"re_Retry");
+  assert.ok(orders()[0].refund);
+  assert.deepEqual(keys,["hd-refund-"+id,"hd-refund-"+id+"-1"]);
 });
