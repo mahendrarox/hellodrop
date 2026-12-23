@@ -30,6 +30,9 @@ const iso=(t:number)=>new Date(t).toISOString();
 const fail=(error:string)=>({error});
 const sum=(orders:Order[])=>orders.reduce((s,c)=>s+c.units,0);
 const cents=3200;
+// Leave room for completed orders and pickup even if an operator keeps
+// editing a draft. Archived visits need no replay state after the run closes.
+const maxVisits=96,maxOrders=50,maxAdmin=64,maxArchives=5;
 function earnings(o:Order,now:number,end:number){
   if(o.refund||o.reason==="self"||o.reason==="duplicate"||(!o.used&&now>=end+day))return "void";
   if(o.settled)return "recorded";
@@ -67,11 +70,15 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     if(action==="restart"&&role==="studio"&&b.opened&&(b.cancelled||now>=end)&&
        !b.orders.some(o=>o.used&&o.visit&&["held","cleared"].includes(earnings(o,now,end)))){
       const {history=[],...snapshot}=b;
-      if(history.length>=10)return fail("limit");
+      if(history.length>=maxArchives)return fail("limit");
+      snapshot.visits={};
       Object.assign(b,initial(),{history:[...history,snapshot],version:newId(),confirmed:undefined,opened:undefined,paused:false,cancelled:undefined});
       record();
       return summary(b,now,role);
     }
+    if(role==="studio"&&b.opened&&((action==="pause"&&b.paused)||(action==="resume"&&!b.paused)))return summary(b,now,role);
+    if((action==="draft"||action==="resume")&&
+      b.audit.filter(e=>["draft","pause","resume"].includes(e.action)).length>=maxAdmin)return fail("limit");
     if(role==="restaurant"&&action==="confirm"&&b.quantity&&!b.confirmed&&!b.opened)b.confirmed=now;
     else if(role!=="studio")return fail("access");
     else if(action==="draft"&&!b.opened){
@@ -102,8 +109,9 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     if(!b.opened||now>=end||now<b.opened||b.cancelled)return fail("window");
     b.misses=b.misses.filter(t=>t>now-60000);
     if(b.misses.length>=5)return fail("rate");
-    const o=b.orders.find(o=>o.paid&&!o.refund&&o.code===x.code);
+    const o=b.orders.find(o=>o.paid&&o.code===x.code);
     if(!o){b.misses.push(now);return fail("invalid");}
+    if(o.refund)return fail("refunded");
     if(o.used)return {error:"used",used:iso(o.used)};
     if(action==="redeem"){o.used=now;record(o);}
     return {units:o.units,total:o.units*cents,used:o.used?iso(o.used):null};
@@ -112,7 +120,12 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   const v=b.visits[buyer];
   if(action==="visit"){
     if(!open||!isCreator(x.creator)||!x.ticket)return fail("expired");
-    if(v?.id===x.ticket)return {accepted:true};
+    // The same creator cannot re-arm an earlier visit on reload, even
+    // with a fresh landing ticket. Keep consumed visits as tombstones
+    // until expiry so an older creator can never become eligible again.
+    if(v?.id===x.ticket||v?.creator===x.creator)return {accepted:true};
+    for(const [key,item] of Object.entries(b.visits))if(now>=item.at+day)delete b.visits[key];
+    if(!v&&Object.keys(b.visits).length>=maxVisits)return fail("limit");
     if(Object.values(b.visits).some(other=>other.id===x.ticket)||Number(x.ticket.split(".")[0])<b.opened!)return fail("stale");
     // Ticket timestamps are issued and validated on the server. Never let
     // a replay replace a newer visit, including one already consumed.
@@ -126,6 +139,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   const active=b.orders.filter(o=>!o.refund);
   if(action==="hold"&&(!mine||mine.used)){
     if(closed)return fail("paused");
+    if(b.orders.length>=maxOrders)return fail("limit");
     if(x.version!==b.version||x.previous!==mine?.code)return fail("expired");
     const phone=fixturePhone(x.phone),units=x.units;
     if(!phone||typeof units!=="number"||!Number.isInteger(units)||units<1||units>4)return fail("input");

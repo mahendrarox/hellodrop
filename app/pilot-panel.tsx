@@ -30,7 +30,10 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
     try{
       const res=await fetch("/api/simulation",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({action,id,version:report?.version,quantity:Number(quantity),creator,ticket})});
-      if(!res.ok){setNotice(action==="visit"?"This test link expired or the batch is closed. Reopen the creator link.":"Couldn’t confirm this change. Refresh and check the latest status.");return;}
+      if(!res.ok){
+        const error=await res.json().catch(()=>({}));
+        if(error.error==="limit"){setNotice("This private rehearsal reached its test limit. Contact Studio.");return;}
+        setNotice(action==="visit"?"This test link expired or the batch is closed. Reopen the creator link.":"Couldn’t confirm this change. Refresh and check the latest status.");return;}
       const data=await res.json();
       if(action==="visit"){location.replace("/prosper/saffron-table/biryani");return;}
       if(id==="codes"){setCodes(data);return;}

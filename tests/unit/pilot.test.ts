@@ -98,3 +98,40 @@ test("[#399 RD-01] S-3 T-117 staging-only RLS denies public reads and stale writ
     assert.equal((await attempt()).rows.length,1);assert.equal((await attempt()).rows.length,0);
   }finally{await db.close();}
 });
+test("[#399 RD-02] A-3 T-56 T-107 a new ticket after reload never renews or rearms the same visit",async()=>{
+  const {open,send,b,advance}=fixture();await open();
+  const visit=(t:number)=>send("customer","visit",{creator:"maya",ticket:t+".proof"});
+  await visit(1800000000000);
+  const original=b().visits.a;advance(10000);
+  await visit(1800000010000);assert.deepEqual(b().visits.a,original);
+  const order={phone:"2025550100",units:1};
+  await send("customer","hold",order);await send("customer","complete",{id:b().orders[0].id});
+  const code=b().orders[0].code;await send("restaurant","redeem",{code});
+  advance(1000);await visit(1800000011000);
+  assert.deepEqual(b().visits.a,original);
+  await send("customer","hold",{...order,previous:code});
+  assert.ok(!b().orders[1].visit);
+});
+test("[#399 RD-03] T-78 X-8 C-29 a refunded pass never throttles staff",async()=>{
+  const {open,send,b}=fixture();await open();
+  await send("customer","hold",{units:1,phone:"2025550100"});
+  const id=b().orders[0].id;
+  await send("customer","complete",{id});const code=b().orders[0].code;
+  await send("studio","refund",{id});
+  for(let n=0;n<6;n++)assert.deepEqual(await send("restaurant","check",{code}),{error:"refunded"});
+  assert.equal(b().misses.length,0);
+});
+test("[#399 RD-01] T-117 bounded referral and operator growth preserves pickup capacity",async()=>{
+  const {open,send,b}=fixture();await open();
+  for(let n=0;n<96;n++)await send("customer","visit",{creator:"leo",ticket:"1800000000001."+"a".repeat(98)+n},String(n).padStart(64,"0"));
+  assert.deepEqual(await send("customer","visit",{creator:"leo",ticket:"1800000000002.b"}),{error:"limit"});
+  await send("customer","hold",{phone:"2025550100",units:1});
+  for(let i=0;i<31;i++){await send("studio","pause");await send("studio","resume");}
+  await send("studio","pause");
+  assert.deepEqual(await send("studio","resume"),{error:"limit"});
+  await send("customer","hold",{phone:"2025550100",units:1});
+  await send("customer","complete",{id:b().orders[0].id});
+  await send("restaurant","redeem",{code:b().orders[0].code});
+  assert.ok(b().orders[0].used);
+  assert.ok(Buffer.byteLength(JSON.stringify(b()))<60000);
+});
