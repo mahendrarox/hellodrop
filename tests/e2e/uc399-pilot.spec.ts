@@ -1,10 +1,11 @@
+import {THROTTLED_4G,UC568_CLAIM_INTERACTIVE_BUDGET_MS} from "../../lib/env/budget";
 import {test,expect,type Page} from "@playwright/test";
 import {spawn} from "node:child_process";
 import {createServer} from "node:net";
 import {once} from "node:events";
 import {createHash,randomBytes} from "node:crypto";
 
-test("[#399 RD-01] [#399 RD-02] [#399 RD-03] [#405 RD-02] K-14 K-16 T-33 R-1 A-8 E-1 T-26 T-42 T-63 T-65 private Studio through creator and pickup",async({page,browser})=>{
+test("[#407 RD-01] [#407 RD-02] [#407 RD-03] K-18 A-8 X-7 C-30 [#399 RD-01] [#399 RD-02] [#399 RD-03] [#405 RD-02] K-14 K-16 T-33 R-1 A-8 E-1 T-26 T-42 T-63 T-65 private Studio through creator and pickup",async({page,browser})=>{
   test.setTimeout(90000);
   const probe=createServer().listen(0,"127.0.0.1");
   await once(probe,"listening");
@@ -48,16 +49,51 @@ test("[#399 RD-01] [#399 RD-02] [#399 RD-03] [#405 RD-02] K-14 K-16 T-33 R-1 A-8
     await creator.getByText("Practice sharing").click();
     await expect(creator.getByText(/Ad · Test partnership/)).toBeVisible();
     await expect(creator.getByRole("link",{name:"@maya · Test referral"})).toHaveAttribute("href","https://staging-site.hellodrop.ai/from/maya");
+    let visits=0,documents=0;
+    page.on("request",r=>{
+      if(r.url()===origin+"/api/simulation"&&r.method()==="POST"&&r.postDataJSON().action==="visit")visits++;
+      if(r.resourceType()==="document"&&r.url()===origin+"/prosper/saffron-table/biryani")documents++;
+    });
     await page.goto(origin+"/from/maya");await login(page,0);
-    await click(page,"View this Drop");
+    const client=await page.context().newCDPSession(page);
+    await client.send("Network.enable");
+    await client.send("Network.setCacheDisabled",{cacheDisabled:true});
+    await client.send("Network.emulateNetworkConditions",{offline:false,
+      downloadThroughput:THROTTLED_4G.downloadKbps*1024/8,uploadThroughput:THROTTLED_4G.uploadKbps*1024/8,latency:THROTTLED_4G.latencyMs});
+    const enter=page.getByRole("button",{name:"View this Drop",exact:true});
+    await expect(enter).toBeEnabled();
+    expect(visits).toBe(0);
+    const start=Date.now();
+    await enter.click();
+    const claim=page.getByRole("button",{name:"Claim for $32"});
+    await claim.waitFor({state:"visible",timeout:10000});
+    await expect(claim).toBeEnabled();
+    const elapsed=Date.now()-start;
+    console.log("4G private referral tap to enabled Claim in ms",elapsed);
+    expect(visits).toBe(1);expect(documents).toBe(0);
+    expect(elapsed).toBeLessThanOrEqual(UC568_CLAIM_INTERACTIVE_BUDGET_MS);
+    await client.send("Network.emulateNetworkConditions",{offline:false,downloadThroughput:-1,uploadThroughput:-1,latency:0});
     await click(page,"Claim for $32");await click(page,"Pay $32.00");
     await page.getByRole("button",{name:/Confirm test payment/}).click();
     const code=(await page.getByText(/^Pass code /).innerText()).split(" ").at(-1)!;
     expect((await action(page,"report")).status()).toBe(403);
     expect((await action(creator,"redeem")).status()).toBe(403);
     await ipad.goto(origin+"/pickup");
-    await ipad.getByLabel("Pass code").fill(code);
-    await click(ipad,"Check pass");await click(ipad,"Confirm pickup");
+    const png=await page.getByAltText("Pickup QR code").getAttribute("src");
+    expect(png?.startsWith("data:image/png")).toBeTruthy();
+    await ipad.evaluate(async url=>{
+      const img=new Image();img.src=url;await img.decode();
+      const canvas=document.createElement("canvas");canvas.width=640;canvas.height=480;
+      const ctx=canvas.getContext("2d")!;
+      const redraw=setInterval(()=>ctx.drawImage(img,165,90,310,310),80);setTimeout(()=>clearInterval(redraw),15000);
+      ctx.fillStyle="#eeeeee";ctx.fillRect(0,0,640,480);
+      ctx.drawImage(img,165,90,310,310);
+      Object.defineProperty(navigator.mediaDevices,"getUserMedia",{value:async()=>canvas.captureStream(20)});
+    },png!);
+    await click(ipad,"Scan QR code");
+    await expect(ipad.getByRole("button",{name:"Confirm pickup"})).toBeVisible({timeout:10000});
+    await expect(ipad.getByText("Pass "+code+" · $32.00")).toBeVisible();
+    await click(ipad,"Confirm pickup");
     await expect(ipad.getByText(/Pickup confirmed/)).toBeVisible();
     await click(creator,"Refresh status");
     await expect(creator.getByText("$1.50 · held")).toBeVisible();
@@ -66,6 +102,23 @@ test("[#399 RD-01] [#399 RD-02] [#399 RD-03] [#405 RD-02] K-14 K-16 T-33 R-1 A-8
     await expect(studio.getByText(/@maya · \$1.50 · recorded/)).toBeVisible();
     await creator.reload();await expect(creator.getByText("$1.50 · recorded")).toBeVisible();
     await expect(page.getByRole("button",{name:"Claim again"})).toBeVisible({timeout:12000});
+    await ipad.getByLabel("Pass code").fill(code);
+    await click(ipad,"Check pass");
+    await expect(ipad.getByText(/Already picked up/)).toBeVisible();
+    await click(page,"Claim again");
+    await click(page,"Pay $32.00");await page.getByRole("button",{name:/Confirm test payment/}).click();
+    const code2=(await page.getByText(/^Pass code /).innerText()).split(" ").at(-1)!;
+    expect(code2).not.toEqual(code);
+    await click(studio,"Refresh status");
+    await expect(studio.getByText("Gross $64.00 · Refunds $0.00")).toBeVisible();
+    studio.once("dialog",d=>d.accept());
+    await click(studio,"Refund test order");
+    await expect(studio.getByText("Gross $64.00 · Refunds $32.00")).toBeVisible();
+    await ipad.getByLabel("Pass code").fill(code2);await click(ipad,"Check pass");
+    await expect(ipad.getByText(/Refunded pass/)).toBeVisible();
+    await click(creator,"Refresh status");
+    await expect(creator.getByText(/1 qualifying visits · 1 accepted orders · 1 pickups/)).toBeVisible();
+    await expect(creator.getByText("$1.50 · recorded")).toBeVisible();
   }finally{
     server.kill();await Promise.all([ipad.close(),creator.close(),studio.close()]);
   }

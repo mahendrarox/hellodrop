@@ -15,7 +15,7 @@ export type Access=Gate|"off"|"closed";
 // Unrelated builds do not acquire staging authentication or a working login.
 export function access(host:string,env:EnvLike=process.env):Access {
   const permanent=[site,studio].includes(host.toLowerCase().split(":")[0].replace(/\.$/,""));
-  if(!permanent&&!["delivery/issue-397","delivery/issue-399","delivery/issue-401","delivery/issue-403","delivery/issue-405"].includes(env.VERCEL_GIT_COMMIT_REF??"")&&env.HD_ACCESS_DIGESTS===undefined)return "off";
+  if(!permanent&&!["delivery/issue-397","delivery/issue-399","delivery/issue-401","delivery/issue-403","delivery/issue-405","delivery/issue-407"].includes(env.VERCEL_GIT_COMMIT_REF??"")&&env.HD_ACCESS_DIGESTS===undefined)return "off";
   const mode=simulation(env);
   const local=mode==="loopback"&&/^127\.0\.0\.1:\d+$/.test(host);
   const hosted=(mode==="blob"||mode==="pilot")&&(host===site||host===studio||host===env.VERCEL_URL);

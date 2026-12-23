@@ -4,13 +4,13 @@ import {assertStartupSafety,type EnvLike} from "../env/guards";
 
 export function simulation(env:EnvLike){
   try{
-    const test=["delivery/issue-401","delivery/issue-403","delivery/issue-405"].includes(env.VERCEL_GIT_COMMIT_REF??"")&&ready(env);
+    const test=["delivery/issue-401","delivery/issue-403","delivery/issue-405","delivery/issue-407"].includes(env.VERCEL_GIT_COMMIT_REF??"")&&ready(env);
     if(!test&&(env.HD_STRIPE_TEST!==undefined||env.STRIPE_SECRET_KEY!==undefined||env.HD_TEST_WEBHOOK!==undefined))return;
     if(env.HELLODROP_ENV!=="staging"||(env.HELLODROP_ALLOW_SMS!=="false"&&!enabled(env))||
        (env.LIVE_PAYMENTS??"off")!=="off"||
        !/^[a-f0-9]{64}$/.test(env.HD_REHEARSAL_KEY??""))return;
     const {supabaseRef}=assertStartupSafety(env);
-    if(env.VERCEL_ENV==="preview"&&["delivery/issue-399","delivery/issue-401","delivery/issue-403","delivery/issue-405"].includes(env.VERCEL_GIT_COMMIT_REF??"")&&
+    if(env.VERCEL_ENV==="preview"&&["delivery/issue-399","delivery/issue-401","delivery/issue-403","delivery/issue-405","delivery/issue-407"].includes(env.VERCEL_GIT_COMMIT_REF??"")&&
        env.HD_PILOT==="1"&&/^[a-f0-9]{64}$/.test(env.HD_PILOT_SERVER??"")&&
        env.HD_PILOT_SERVER!==env.HD_REHEARSAL_KEY&&env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY&&
        supabaseRef===env.HELLODROP_STAGING_SUPABASE_REF)return "pilot";

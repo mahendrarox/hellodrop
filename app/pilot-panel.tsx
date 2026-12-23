@@ -1,4 +1,5 @@
 "use client";
+import {useRouter} from "next/navigation";
 import {useState,useEffect} from "react";
 import {LogoLockup} from "./logo-lockup";
 import type {Role} from "../lib/simulation/access";
@@ -39,6 +40,20 @@ function Share({name}:{name:string}){
     <p>Open and claim in the same browser. Switching browsers or devices can lose referral credit.</p></>;
 }
 export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:string}){
+  const router=useRouter();
+  const dish="/prosper/saffron-table/biryani";
+  const [ready,setReady]=useState(false);
+  const [moving,setMoving]=useState(false);
+  useEffect(()=>{
+    // Only the public-facing dish shell. Never prefetch a visit or a claim.
+    if(role==="customer")router.prefetch(dish);
+    setReady(true);
+  },[role,router]);
+  useEffect(()=>{
+    if(!moving)return;
+    const slow=setTimeout(()=>location.replace(dish),9000);
+    return ()=>clearTimeout(slow);
+  },[moving]);
   const [report,setReport]=useState<Report>();
   const [codes,setCodes]=useState<Record<string,string>>();
   const [busy,setBusy]=useState(false);
@@ -55,7 +70,7 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
         if(error.error==="limit"){setNotice("This private rehearsal reached its test limit. Contact Studio.");return;}
         setNotice(action==="visit"?"This test link expired or the batch is closed. Reopen the creator link.":"Couldn’t confirm this change. Refresh and check the latest status.");return;}
       const data=await res.json();
-      if(action==="visit"){location.replace("/prosper/saffron-table/biryani");return;}
+      if(action==="visit"){setMoving(true);router.replace(dish);return;}
       if(id==="codes"){setCodes(data);return;}
       setReport(data);
       if(data.quantity)setQuantity(String(data.quantity));
@@ -71,7 +86,7 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
   },[busy,role]);
   const b=report;
   const button=(text:string,action:string,id?:string)=> <button className={css.primary}
-    disabled={busy} onClick={()=>void send(action,id)}>{text}</button>;
+    disabled={!ready||busy||moving} onClick={()=>void send(action,id)}>{text}</button>;
   const title=role==="studio"?"First Drop":role==="restaurant"?"Confirm offer":role==="customer"?"From @"+creator:"@"+role;
   return <main className={css.page}><div className={css.wrap}>
     <header><LogoLockup size={74}/><h1>{title}</h1></header>
