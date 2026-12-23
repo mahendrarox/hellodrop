@@ -1,0 +1,28 @@
+import {NextRequest,NextResponse} from "next/server";
+import {access,cookieName,destination,home,permits,privateHeaders,roles,signedIn,type Role} from "./lib/simulation/access";
+import {loginPage} from "./lib/simulation/login";
+
+export function proxy(req:NextRequest){
+  const gate=access(req.headers.get("host")??"");
+  if(gate==="off")return NextResponse.next();
+  const deny=(status:number)=>new NextResponse(null,{status,headers:privateHeaders});
+  if(gate==="closed")return deny(503);
+  const path=req.nextUrl.pathname;
+  const read=req.method==="GET"||req.method==="HEAD";
+  const allowed=(role:Role)=>signedIn(gate,role,req.cookies.get(cookieName(gate,role))?.value);
+  const pass=()=>NextResponse.next({headers:privateHeaders});
+  if(path==="/access")return pass();
+  if(path==="/feed-preview/hellodrop.jpg"&&read)return NextResponse.next();
+  if(path==="/")return new NextResponse(null,{status:307,headers:{...privateHeaders,Location:home(gate)}});
+  if(path==="/api/simulation")return allowed("customer")||allowed("restaurant")?pass():deny(401);
+  if(path==="/p1a-preview/area")return allowed("customer")?pass():deny(401);
+  if(!read)return deny(405);
+  if(path.startsWith("/_next/static/")||path==="/icon.svg"||path==="/apple-icon.png")
+    return roles.some(allowed)?NextResponse.next():deny(401);
+  if(/^\/(feed-preview|p1a-fixtures|approved-video)\/[a-zA-Z0-9_.-]+$/.test(path))
+    return allowed("customer")?NextResponse.next():deny(401);
+  if(path==="/api/version")return roles.some(allowed)?pass():deny(401);
+  const role=destination(path);
+  if(!role||!permits(gate,role))return deny(404);
+  return allowed(role)?pass():loginPage(role,path);
+}

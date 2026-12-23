@@ -1,3 +1,4 @@
+import {requireStageRole} from "../../lib/simulation/page-access";
 import {simulation} from "../../lib/simulation/config";
 import {feedTestAllowed} from "../../lib/rehearsal/schema";
 import {startingPlace} from "../../lib/feed/starting-place";
@@ -48,6 +49,7 @@ export async function generateMetadata(props:Props):Promise<Metadata> {
   return {title,description,robots:{index:false,follow:false},openGraph:{title,description,images:[{url:run.poster_url.replace(/\.webp$/,"-og.jpg"),width:1200,height:630,alt:run.name}]}};
 }
 export default async function Preview(props:Props) {
+  await requireStageRole("customer");
   const {request,view}=await getView(props);
   // The browsing market can come from a saved choice or a shared link.
   // Neither tells us where the visitor is standing.

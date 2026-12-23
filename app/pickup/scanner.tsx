@@ -42,7 +42,7 @@ export function Scanner(){
     setCode(code);
     try{
       const data=await send({action,code});
-      if(data.error==="staff")setAccess("Session ended. Reopen the staff link.");
+      if(data.error==="staff")setAccess("Session ended. Reload to sign in.");
       else if(data.error==="used")setMessage("Already picked up · "+time(data.used)+". Do not hand out another order.");
       else if(data.error==="rate")setMessage("Too many incorrect codes. Try again in a minute.");
       else if(data.error==="invalid"||data.error==="window")setMessage("No active pass for this code at Saffron Table.");

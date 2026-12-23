@@ -1,3 +1,4 @@
+import {access,cookieName,signedIn,type Role} from "../../../lib/simulation/access";
 import {NextRequest,NextResponse} from "next/server";
 import {createHmac,randomBytes,timingSafeEqual} from "node:crypto";
 import QRCode from "qrcode";
@@ -25,14 +26,20 @@ export async function POST(req:NextRequest){
   const body=await req.json().catch(()=>null);
   if(!body||!["offer","hold","complete","staff","check","redeem"].includes(body.action))
     return reply({error:"input"},400);
+  const gate=access(host);
+  if(gate==="closed"||(gate==="off"&&!local))return reply({},403);
+  const authenticated=(role:Role)=>gate!=="off"&&signedIn(gate,role,req.cookies.get(cookieName(gate,role))?.value);
+  const staffAction=["staff","check","redeem"].includes(body.action);
+  if(gate!=="off"&&!authenticated(staffAction?"restaurant":"customer"))
+    return reply({error:staffAction?"staff":"access"},403);
   const sign=(v:string)=>createHmac("sha256",process.env.HD_REHEARSAL_KEY!).update(v).digest("hex");
   const cookie={httpOnly:true,secure:!local,path:"/",sameSite:"strict" as const};
   const prefix=local?"hd-":"__Host-hd-";
   const staffKey=prefix+"pickup";
   const staffSession=req.cookies.get(staffKey)?.value?.split(".")??[];
-  const staff=Number(staffSession[0])>Date.now()&&matches(staffSession[1],sign("staff:"+staffSession[0]));
+  const staff=gate!=="off"?authenticated("restaurant"):Number(staffSession[0])>Date.now()&&matches(staffSession[1],sign("staff:"+staffSession[0]));
   if(body.action==="staff"){
-    if(!matches(body.ticket,sign("pickup:saffron-table")))return reply({staff});
+    if(gate!=="off"||!matches(body.ticket,sign("pickup:saffron-table")))return reply({staff});
     const res=reply({staff:true});
     const until=Date.now()+8*3600000;
     res.cookies.set(staffKey,until+"."+sign("staff:"+until),{...cookie,maxAge:28800});

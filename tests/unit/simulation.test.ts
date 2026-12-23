@@ -76,7 +76,7 @@ test("[#393 RD-02] simulation is off outside the selected preview or with provid
   const env={HELLODROP_ENV:"staging",HELLODROP_ALLOW_SMS:"false",VERCEL_ENV:"preview",
     HELLODROP_STAGING_SUPABASE_REF:"previewdb",HELLODROP_PRODUCTION_SUPABASE_REF:"production",
     NEXT_PUBLIC_SUPABASE_URL:"https://previewdb.supabase.co",BLOB_STORE_ID:"test",
-    VERCEL_GIT_COMMIT_REF:"delivery/issue-395",HD_REHEARSAL_KEY:"1".repeat(64)};
+    VERCEL_GIT_COMMIT_REF:"delivery/issue-397",HD_REHEARSAL_KEY:"1".repeat(64)};
   assert.equal(simulation(env),"blob");
   for(const change of [{VERCEL_ENV:"production"},{HELLODROP_ENV:"production"},{STRIPE_SECRET_KEY:"sk_test_fixture"},
     {VERCEL_GIT_COMMIT_REF:"main"},{LIVE_PAYMENTS:"on"},{HELLODROP_ALLOW_SMS:"true"},{HD_REHEARSAL_KEY:""}])

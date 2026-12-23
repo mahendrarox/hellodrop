@@ -275,3 +275,11 @@ share API. Device share sheets and hosted acceptance remain separate.
 - [#395 RD-01] D-15 D-41 RT-8 → T-2 T-88. City and device search, reload and location privacy. See mileage.test.ts, uc336-origin.spec.ts and uc395-radius.spec.ts.
 - [#395 RD-02] D-14 F-18 → T-3 T-16. Match radius, swipe position, restaurants and reachable dish choices. See radius.test.ts and uc395-radius.spec.ts.
 - [#395 RD-03] C-7 C-8 X-8 → T-26 T-33 T-42. After staff pickup, repeat in the same browser while preserving limits, expiry and single redemption. See simulation.test.ts and uc393-simulation.spec.ts. Protected simulation only.
+
+### #397 · Private staging only
+
+- [#397 RD-01] X-13 S-3 → T-117. Fixed 30-day test sessions, expiry, reload, sign-out.
+- [#397 RD-02] X-7 X-8 → T-33 T-42. Independent customer, pickup and Studio access. Role checks on simulated commerce actions.
+- [#397 RD-03] S-3 M-23 → T-117. Closed when misconfigured, separate delivery preview, no live payments or texts.
+
+See staging-access.test.ts and uc397-private.spec.ts. This gate does not implement production consumer identity.
