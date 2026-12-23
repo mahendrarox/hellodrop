@@ -25,7 +25,7 @@ export function HomeSections({ serverNow = 0 }: { serverNow?: number }) {
         <h1 data-testid="hero-title">Great food. <br className="hd-br-wide" />Limited Drops. <br /><span>Gone fast.</span></h1>
         <p data-testid="hero-support">{HERO_SUB}</p>
       </section>
-      <section id="release-calendar" data-testid="release-calendar" aria-label="Upcoming Drop">
+      <section id="release-calendar" data-testid="release-calendar" aria-label="Featured Drop">
         <Calendar serverNow={serverNow} droplist remind media={getDrop1Media()} />
       </section>
       </div>
