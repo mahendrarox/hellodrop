@@ -58,9 +58,12 @@ function summary(b:Batch,now:number,role:Actor["role"]){
 }
 export function acceptPayment(b:Batch,mine:Order,now:number){
   if(mine.paid)return;
-  const same=b.orders.filter(o=>o.phone===mine.phone&&o.paid);
+  // A-13: money received too late never created a pass. A subsequent
+  // refund of an accepted claim, however, cannot restore its premium.
+  const accepted=(o:Order)=>o.phone===mine.phone&&!!o.paid&&!!o.code;
+  const same=b.orders.filter(accepted);
   if(mine.visit){
-    mine.fee=same.length||b.history?.some(p=>p.orders.some(o=>o.phone===mine.phone&&o.paid))?75:150;
+    mine.fee=same.length||b.history?.some(p=>p.orders.some(accepted))?75:150;
     if(same.some(o=>o.visit))mine.reason="duplicate";
     else if(mine.phone===(mine.visit.creator==="maya"?"+12025550198":"+12025550199"))mine.reason="self";
     else if(mine.visit.review)mine.reason="review";
