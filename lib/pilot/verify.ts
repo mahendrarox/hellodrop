@@ -9,7 +9,7 @@ export function enabled(e:EnvLike){
     const to=e.HELLODROP_SMS_ALLOWLIST??"";
     assertAuthSmsAllowed(to,e);
     return e.HD_VERIFY_PILOT==="1"&&e.HD_PILOT==="1"&&e.LIVE_PAYMENTS==="off"&&
-      e.VERCEL_ENV==="preview"&&e.VERCEL_GIT_COMMIT_REF==="delivery/issue-403"&&
+      e.VERCEL_ENV==="preview"&&["delivery/issue-403","delivery/issue-405"].includes(e.VERCEL_GIT_COMMIT_REF??"")&&
       e.HELLODROP_ENV==="staging"&&e.HELLODROP_ALLOW_TRANSACTIONAL_SMS!=="true"&&
       e.HELLODROP_ALLOW_MARKETING_SMS!=="true"&&/^\+1[2-9]\d{9}$/.test(to)&&
       /^AC[a-fA-F0-9]{32}$/.test(e.TWILIO_ACCOUNT_SID??"")&&/^VA[a-fA-F0-9]{32}$/.test(e.HD_VERIFY_SERVICE??"")&&

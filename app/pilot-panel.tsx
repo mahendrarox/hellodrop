@@ -5,18 +5,38 @@ import type {Role} from "../lib/simulation/access";
 import css from "./rehearsal/journey.module.css";
 
 type Order={failed?:boolean;attempt:number;refunding?:boolean;id:string;units:number;used?:number;refund?:number;creator?:string;amount?:number;state?:string;reason?:string};
-type Report={stripe?:boolean;pending?:number;version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;
+type Metrics={status:"pending"|"approved"|"suspended";opens:number;claims:number;pickups:number;refunds:number;first:number;returning:number;recorded:number};
+type Report={stats?:Metrics;creators?:Record<string,Metrics>;stripe?:boolean;pending?:number;version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;
   cancelled?:number;ended?:boolean;gross:number;refunds:number;restaurant:number;orders:Order[];
   active?:boolean;earnings:{state:string;amount:number}[]};
 const money=(c:number)=>"$"+(c/100).toFixed(2);
 const link=(creator:string)=>"https://staging-site.hellodrop.ai/from/"+creator;
+function Results({stats:s}:{stats?:Metrics}){
+  if(!s)return null;
+  return <div>
+    <strong>{s.status}</strong>
+    <p>{s.opens} qualifying visits · {s.claims} accepted orders · {s.pickups} pickups · {s.refunds} refunds</p>
+    <p>{s.first} first orders · {s.returning} returning orders · {money(s.recorded)} recorded</p>
+  </div>;
+}
 function Share({name}:{name:string}){
   const [notice,setNotice]=useState("");
-  return <><a href={link(name)}>@{name} · Test referral</a>
-    <button onClick={async()=>{
-      try{await navigator.clipboard.writeText(link(name));setNotice("Link copied.");}
-      catch{setNotice("Press and hold the link to copy.");}
-    }}>Copy @{name} link</button><small role="status">{notice}</small></>;
+  const message="Ad · Test partnership with HelloDrop. Private rehearsal only. I may earn simulated commission after pickup. Try the Biryani Family Tray in Prosper. "+link(name);
+  const copy=async(text:string)=>{
+    try{await navigator.clipboard.writeText(text);setNotice(text===message?"Message copied.":"Link copied.");}
+    catch{setNotice("Press and hold the text to copy.");}
+  };
+  return <><p>For invited testers only. Keep passwords private. Do not post publicly.</p>
+    <a href={link(name)}>@{name} · Test referral</a>
+    <button onClick={()=>void copy(link(name))}>Copy @{name} link</button>
+    <details><summary>Practice sharing</summary>
+      <p>In the real campaign, use a Story sticker, a bio link, a direct message or a reply to the keyword TRAY. HelloDrop does not send messages for you.</p>
+      <p>Mark paid partnerships and disclose incentives beside the link and in your video. This example is for private testing only.</p>
+      <p style={{overflowWrap:"anywhere"}}>{message}</p>
+      <button onClick={()=>void copy(message)}>Copy test message</button>
+    </details>
+    <small role="status">{notice}</small>
+    <p>Open and claim in the same browser. Switching browsers or devices can lose referral credit.</p></>;
 }
 export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:string}){
   const [report,setReport]=useState<Report>();
@@ -44,6 +64,11 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
   }
   const refresh=()=>void send("report",role);
   useEffect(()=>{if(role!=="customer")refresh();},[]);
+  useEffect(()=>{
+    if(busy||!(role==="maya"||role==="leo"))return;
+    const timer=setInterval(refresh,120000);
+    return ()=>clearInterval(timer);
+  },[busy,role]);
   const b=report;
   const button=(text:string,action:string,id?:string)=> <button className={css.primary}
     disabled={busy} onClick={()=>void send(action,id)}>{text}</button>;
@@ -62,7 +87,8 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
       </>:<button disabled={busy} onClick={refresh}>Refresh status</button>}
       {b&&(role==="maya"||role==="leo")&&<>
         <p>DFW · $1.50 new / $0.75 returning · One earning per buyer per batch. Identity review required after pickup.</p>
-        {b.active?<Share name={role}/>:<p>No open batch</p>}
+        <Results stats={b.stats}/>
+        {b.active?<Share name={role}/>:<p>Sharing unavailable</p>}
         <h2>My test earnings</h2>
         {b.earnings.length===0&&<p>No attributed purchases yet.</p>}
         {b.earnings.map((e,i)=><p key={i}>{money(e.amount)} · {e.state}</p>)}
@@ -93,7 +119,13 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
           <h2>Creators</h2>
           <p>DFW · $1.50 new / $0.75 returning. Test accounts only.</p>
           {["maya","leo"].map(name=><div key={name}>
-            <Share name={name}/>
+            <h3>@{name}</h3>
+            <Results stats={b.creators?.[name]}/>
+            {!!b.opened&&!b.cancelled&&!b.ended&&b.creators?.[name]?.status==="pending"&&button("Approve @"+name,"approve",name)}
+            {!!b.opened&&!b.cancelled&&b.creators?.[name]?.status==="approved"&&
+              <button disabled={busy} onClick={()=>{
+                if(confirm("Disable @"+name+" for this batch and void unrecorded test earnings?"))void send("suspend",name);
+              }}>Suspend @{name}</button>}
             <p><a href={"https://staging-site.hellodrop.ai/creator/"+name}>@{name} dashboard</a></p>
             {codes&&<code style={{overflowWrap:"anywhere"}}>{codes[name]}</code>}
           </div>)}

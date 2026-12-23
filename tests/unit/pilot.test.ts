@@ -19,6 +19,7 @@ function fixture(){
     await send("studio","draft",{quantity:25});
     await send("restaurant","confirm");await send("studio","publish");
     assert.ok(state.batch.opened);
+    for(const id of ["maya","leo"])await send("studio","approve",{id});
   };
   return {send,open,b:()=>state.batch,advance:(n:number)=>now+=n};
 }
@@ -134,4 +135,44 @@ test("[#399 RD-01] T-117 bounded referral and operator growth preserves pickup c
   await send("restaurant","redeem",{code:b().orders[0].code});
   assert.ok(b().orders[0].used);
   assert.ok(Buffer.byteLength(JSON.stringify(b()))<60000);
+});
+test("[#405 RD-01] [#405 RD-03] K-2 A-12 K-20 T-42 T-65 Studio controls, scoped counts and suspension",async()=>{
+  const {send,b,advance}=fixture();
+  await send("studio","draft",{quantity:16});await send("restaurant","confirm");await send("studio","publish");
+  const link={creator:"maya",ticket:"1800000000000.a"};
+  const approve={id:"maya"};
+  for(const who of ["restaurant","customer","maya","leo"] as const)await send(who,"approve",approve);
+  await send("studio","approve",{...approve,version:"stale"});
+  assert.equal(b().distribution,undefined);
+  assert.deepEqual(await send("customer","visit",link),{error:"expired"});
+  advance(10);await send("studio","approve",approve);
+  assert.deepEqual(await send("customer","visit",link),{error:"stale"});
+  const visit={...link,ticket:"1800000000010.b"};
+  await send("customer","visit",visit);await send("customer","visit",visit);
+  await send("customer","hold",{phone:"2025550100",units:1});
+  const id=b().orders[0].id;
+  await send("customer","complete",{id});
+  const code=b().orders[0].code;
+  await send("restaurant","redeem",{code});await send("studio","verify",{id});
+  await send("studio","suspend",approve);await send("studio","record",{id});
+  assert.ok(!b().orders[0].settled);assert.ok(b().orders[0].used);
+  await send("studio","approve",approve);
+  assert.deepEqual(await send("customer","visit",visit),{error:"expired"});
+  const maya=await send("maya","report"),leo=await send("leo","report");
+  assert.ok("stats" in maya&&"stats" in leo);
+  assert.deepEqual(maya.stats,{status:"suspended",opens:1,claims:1,pickups:1,refunds:0,first:1,returning:0,recorded:0});
+  assert.equal(maya.earnings[0].state,"void");assert.equal(leo.stats.claims,0);
+  assert.ok(!JSON.stringify(maya).includes(code!)&&!JSON.stringify(maya).includes("202555"));
+  advance(day);await send("studio","restart");
+  assert.ok(!b().distribution);
+});
+test("[#405 RD-01] K-2 E-1 T-42 suspension between hold and acceptance never blocks the pass",async()=>{
+  const {open,send,b}=fixture();await open();
+  await send("customer","visit",{creator:"leo",ticket:"1800000000000.a"});
+  await send("customer","hold",{phone:"2025550100",units:1});
+  await send("studio","suspend",{id:"leo"});
+  await send("customer","complete",{id:b().orders[0].id});
+  assert.ok(b().orders[0].code);
+  const report=await send("leo","report");
+  assert.ok("earnings" in report&&report.earnings[0].state==="void");
 });

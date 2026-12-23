@@ -24,6 +24,7 @@ async function setup(){
     run(db,{role,buyer:"a",stripe:true},{action,version:state.batch.version,...args},()=>now);
   await send("studio","draft",{quantity:25});
   await send("restaurant","confirm");await send("studio","publish");
+  await send("studio","approve",{id:"maya"});
   await send("customer","visit",{creator:"maya",ticket:now+".proof"});
   await send("customer","hold",{units:2,phone:"2025550100"});
   const id=state.batch.orders[0].id;
@@ -177,7 +178,7 @@ test("[#401 RD-02] [#403 RD-03] A-13 E-1 T-42 only an accepted pass consumes the
     const {batch}=await db.load();
     const prior=batch.orders[0];assert.ok(prior.refund);assert.equal(!!prior.code,accepted);
     for(const archived of [false,true]){
-      const b=initial();
+      const b=initial();b.distribution=batch.distribution;
       if(archived)b.history=[batch];else b.orders.push(prior);
       b.orders.push({id:"new",buyer:"other",phone:prior.phone,units:1,expires:1800000900000,
         visit:{...prior.visit!,id:"new-visit"}});

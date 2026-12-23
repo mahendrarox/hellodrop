@@ -11,12 +11,13 @@ export type Order={
   id:string;buyer:string;phone:string;units:number;expires:number;visit?:Visit;
   stripe?:{failed?:boolean;attempt?:number;checked?:number;session?:string;intent?:string;refundDue?:boolean;event?:string;refundId?:string};
   paid?:number;code?:string;used?:number;refund?:number;fee?:number;
-  reason?:"duplicate"|"self"|"review";verified?:number;settled?:number;
+  reason?:"suspended"|"duplicate"|"self"|"review";verified?:number;settled?:number;
 };
 type Audit={at:number;role:string;action:string;version:string;quantity:number;order?:string};
 export type Batch={
   pickupUntil?:number;lastCustomerSweep?:number;mode?:"test";version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;cancelled?:number;
   auth?:import("./verify").AuthState;
+  distribution?:Partial<Record<Creator,{approved:number;suspended?:number;opens:number}>>;
   history?:Batch[];
   visits:Record<string,Visit>;orders:Order[];misses:number[];audit:Audit[];
 };
@@ -38,11 +39,23 @@ const cents=3200;
 // editing a draft. Archived visits need no replay state after the run closes.
 const maxVisits=96,maxOrders=50,maxAdmin=64,maxArchives=5;
 function earnings(o:Order,now:number,end:number){
-  if(o.stripe?.refundDue||o.refund||o.reason==="self"||o.reason==="duplicate"||(!o.used&&now>=end+day))return "void";
+  if(o.reason==="suspended"||o.stripe?.refundDue||o.refund||o.reason==="self"||o.reason==="duplicate"||(!o.used&&now>=end+day))return "void";
   if(o.settled)return "recorded";
   if(!o.used)return "pending";
   // All identities are fictional. No typed number alone authorizes an earning.
   return !o.verified?"held":"cleared";
+}
+export function sharing(b:Batch,c:Creator,now:number){
+  const d=b.distribution?.[c];
+  return !!d&&!d.suspended&&!!b.opened&&!b.cancelled&&!b.paused&&now>=b.opened&&now+300000<pickupEnd(b);
+}
+function stats(b:Batch,c:Creator){
+  const d=b.distribution?.[c];
+  const claims=b.orders.filter(o=>o.visit?.creator===c&&o.paid&&o.code);
+  return {status:!d?"pending":d.suspended?"suspended":"approved",opens:d?.opens??0,
+    claims:claims.length,pickups:claims.filter(o=>o.used).length,refunds:claims.filter(o=>o.refund).length,
+    first:claims.filter(o=>o.fee===150).length,returning:claims.filter(o=>o.fee===75).length,
+    recorded:claims.reduce((sum,o)=>sum+(o.settled?o.fee??0:0),0)};
 }
 function summary(b:Batch,now:number,role:Actor["role"]){
   const paid=b.orders.filter(o=>o.paid);
@@ -50,12 +63,12 @@ function summary(b:Batch,now:number,role:Actor["role"]){
   const income=(creator:Creator)=>paid.filter(o=>o.visit?.creator===creator).map(o=>({
     amount:o.fee??0,state:earnings(o,now,end)
   }));
-  if(isCreator(role))return {creator:role,earnings:income(role),active:!!b.opened&&!b.cancelled&&now<end};
+  if(isCreator(role))return {creator:role,earnings:income(role),stats:stats(b,role),active:sharing(b,role,now)};
   const info={stripe:!!b.mode,pending:b.orders.filter(o=>o.stripe&&(!o.paid||o.stripe.refundDue)).length,version:b.version,quantity:b.quantity,confirmed:b.confirmed,opened:b.opened,
     paused:b.paused,cancelled:b.cancelled,ended:!!b.opened&&now>=end};
   if(role==="restaurant")return info;
   const gross=sum(paid)*cents,refunds=sum(paid.filter(o=>o.refund))*cents;
-  return {...info,gross,refunds,restaurant:(gross-refunds)*85/100,
+  return {...info,creators:{maya:stats(b,"maya"),leo:stats(b,"leo")},gross,refunds,restaurant:(gross-refunds)*85/100,
     orders:paid.map(o=>({id:o.id,units:o.units,used:o.used,refund:o.refund,refunding:o.stripe?.refundDue,failed:o.stripe?.failed,attempt:o.stripe?.attempt??0,creator:o.visit?.creator,
       amount:o.fee??0,state:o.visit?earnings(o,now,end):undefined,reason:o.reason})),audit:b.audit.length};
 }
@@ -67,7 +80,8 @@ export function acceptPayment(b:Batch,mine:Order,now:number){
   const same=b.orders.filter(accepted);
   if(mine.visit){
     mine.fee=same.length||b.history?.some(p=>p.orders.some(accepted))?75:150;
-    if(same.some(o=>o.visit))mine.reason="duplicate";
+    if(!b.distribution?.[mine.visit.creator]||b.distribution[mine.visit.creator]?.suspended)mine.reason="suspended";
+    else if(same.some(o=>o.visit))mine.reason="duplicate";
     else if(mine.phone===(mine.visit.creator==="maya"?"+12025550198":"+12025550199"))mine.reason="self";
     else if(mine.visit.review)mine.reason="review";
   }
@@ -94,8 +108,21 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
       const {history=[],auth,...snapshot}=b;
       if(history.length>=maxArchives)return fail("limit");
       snapshot.visits={};
-      Object.assign(b,initial(),{history:[...history,snapshot],version:newId(),auth,pickupUntil:undefined,mode:undefined,confirmed:undefined,opened:undefined,paused:false,cancelled:undefined});
+      Object.assign(b,initial(),{history:[...history,snapshot],version:newId(),distribution:undefined,auth,pickupUntil:undefined,mode:undefined,confirmed:undefined,opened:undefined,paused:false,cancelled:undefined});
       record();
+      return summary(b,now,role);
+    }
+    if(role==="studio"&&isCreator(x.id)&&["approve","suspend"].includes(action)){
+      if(!b.opened||b.cancelled)return fail("stale");
+      const roster=b.distribution??={};
+      const profile=roster[x.id];
+      if(action==="approve"&&!profile&&open){
+        roster[x.id]={approved:now,opens:0};
+      }else if(action==="suspend"&&profile&&!profile.suspended){
+        profile.suspended=now;
+        for(const o of b.orders)if(o.visit?.creator===x.id&&!o.settled)o.reason="suspended";
+      }else return fail("stale");
+      b.audit.push({at:now,role,action:action+"-"+x.id,version:b.version,quantity:b.quantity});
       return summary(b,now,role);
     }
     if(role==="studio"&&b.opened&&((action==="pause"&&b.paused)||(action==="resume"&&!b.paused)))return summary(b,now,role);
@@ -152,7 +179,9 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   if(!["offer","hold","complete","visit"].includes(action))return fail("access");
   const v=b.visits[buyer];
   if(action==="visit"){
-    if(!open||!isCreator(x.creator)||!x.ticket)return fail("expired");
+    if(!isCreator(x.creator)||!x.ticket||closed||!sharing(b,x.creator,now))return fail("expired");
+    const profile=b.distribution![x.creator]!;
+    if(Number(x.ticket.split(".")[0])<profile.approved)return fail("stale");
     // The same creator cannot re-arm an earlier visit on reload, even
     // with a fresh landing ticket. Keep consumed visits as tombstones
     // until expiry so an older creator can never become eligible again.
@@ -163,6 +192,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     // Ticket timestamps are issued and validated on the server. Never let
     // a replay replace a newer visit, including one already consumed.
     if(v&&Number(v.id.split(".")[0])>=Number(x.ticket.split(".")[0]))return fail("stale");
+    profile.opens++;
     b.visits[buyer]={id:x.ticket,creator:x.creator,at:now,review:!!v&&
       (v.creator!==x.creator||v.review)&&now-v.at<600000};
     return {accepted:true};
@@ -180,7 +210,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     if(same.some(o=>!o.paid))return fail("wait");
     if(sum(same)+units>4)return fail("limit");
     if(sum(active)+units>b.quantity)return fail("capacity");
-    const visit=v&&now>=v.at&&now<v.at+day&&!b.orders.some(o=>o.visit?.id===v.id)?v:undefined;
+    const visit=v&&sharing(b,v.creator,now)&&now>=v.at&&now<v.at+day&&!b.orders.some(o=>o.visit?.id===v.id)?v:undefined;
     mine={id:randomUUID(),stripe:a.stripe?{}:undefined,buyer,phone,units,expires:now+300000,visit};
     b.orders.push(mine);active.push(mine);
   }

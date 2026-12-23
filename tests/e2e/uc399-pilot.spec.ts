@@ -4,7 +4,7 @@ import {createServer} from "node:net";
 import {once} from "node:events";
 import {createHash,randomBytes} from "node:crypto";
 
-test("[#399 RD-01] [#399 RD-02] [#399 RD-03] R-1 A-8 E-1 T-26 T-42 T-63 T-65 private Studio through creator and pickup",async({page,browser})=>{
+test("[#399 RD-01] [#399 RD-02] [#399 RD-03] [#405 RD-02] K-14 K-16 T-33 R-1 A-8 E-1 T-26 T-42 T-63 T-65 private Studio through creator and pickup",async({page,browser})=>{
   test.setTimeout(90000);
   const probe=createServer().listen(0,"127.0.0.1");
   await once(probe,"listening");
@@ -39,11 +39,15 @@ test("[#399 RD-01] [#399 RD-02] [#399 RD-03] R-1 A-8 E-1 T-26 T-42 T-63 T-65 pri
     await click(studio,"Refresh status");
     await click(studio,"Publish to private staging");
     await expect(studio.getByText("Open for testing")).toBeVisible();
+    await click(studio,"Approve @maya");
     await click(studio,"Show creator test logins");
     await expect(studio.locator("code")).toHaveCount(2);
     codes.push(await studio.locator("code").first().innerText());
     await creator.goto(origin+"/creator/maya");await login(creator,3);
     await expect(creator.getByText("No attributed purchases yet.")).toBeVisible();
+    await creator.getByText("Practice sharing").click();
+    await expect(creator.getByText(/Ad · Test partnership/)).toBeVisible();
+    await expect(creator.getByRole("link",{name:"@maya · Test referral"})).toHaveAttribute("href","https://staging-site.hellodrop.ai/from/maya");
     await page.goto(origin+"/from/maya");await login(page,0);
     await click(page,"View this Drop");
     await click(page,"Claim for $32");await click(page,"Pay $32.00");
