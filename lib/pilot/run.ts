@@ -9,7 +9,7 @@ export const day=86400000;
 type Visit={id:string;at:number;creator:Creator;review:boolean};
 export type Order={
   id:string;buyer:string;phone:string;units:number;expires:number;visit?:Visit;
-  stripe?:{checked?:number;session?:string;intent?:string;refundDue?:boolean;event?:string;refundId?:string};
+  stripe?:{failed?:boolean;attempt?:number;checked?:number;session?:string;intent?:string;refundDue?:boolean;event?:string;refundId?:string};
   paid?:number;code?:string;used?:number;refund?:number;fee?:number;
   reason?:"duplicate"|"self"|"review";verified?:number;settled?:number;
 };
@@ -53,7 +53,7 @@ function summary(b:Batch,now:number,role:Actor["role"]){
   if(role==="restaurant")return info;
   const gross=sum(paid)*cents,refunds=sum(paid.filter(o=>o.refund))*cents;
   return {...info,gross,refunds,restaurant:(gross-refunds)*85/100,
-    orders:paid.map(o=>({id:o.id,units:o.units,used:o.used,refund:o.refund,refunding:o.stripe?.refundDue,creator:o.visit?.creator,
+    orders:paid.map(o=>({id:o.id,units:o.units,used:o.used,refund:o.refund,refunding:o.stripe?.refundDue,failed:o.stripe?.failed,attempt:o.stripe?.attempt??0,creator:o.visit?.creator,
       amount:o.fee??0,state:o.visit?earnings(o,now,end):undefined,reason:o.reason})),audit:b.audit.length};
 }
 export function acceptPayment(b:Batch,mine:Order,now:number){
@@ -72,10 +72,11 @@ export function acceptPayment(b:Batch,mine:Order,now:number){
 function apply(b:Batch,a:Actor,x:Input,now:number){
   const {role,buyer}=a;
   const {action}=x;
-  if(b.quantity&&!!b.mode!==!!a.stripe)return fail("mode");
+  const mismatch=!!b.quantity&&!!b.mode!==!!a.stripe;
+  if(mismatch&&["hold","complete","publish","retry-refund"].includes(action))return fail("mode");
   const end=(b.opened??0)+day;
   const open=!!b.opened&&!b.cancelled&&now>=b.opened&&now+300000<end;
-  const closed=!open||a.paused||b.paused||false;
+  const closed=mismatch||!open||a.paused||b.paused||false;
   const record=(order?:Order)=>b.audit.push({at:now,role,action,version:b.version,quantity:b.quantity,order:order?.id});
   if(action==="report"&&role!=="customer")return summary(b,now,role);
   if(action==="staff"&&role==="restaurant")return {staff:true};
@@ -112,7 +113,11 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     }else{
       const o=b.orders.find(o=>o.id===x.id&&o.paid);
       if(!o||o.refund)return fail("stale");
-      if(action==="refund"&&!o.used){
+      if(action==="retry-refund"&&o.stripe?.failed&&o.stripe.refundDue&&
+        x.previous===String(o.stripe.attempt??0)&&(o.stripe.attempt??0)<3){
+        o.stripe.attempt=(o.stripe.attempt??0)+1;
+        o.stripe.failed=false;delete o.stripe.refundId;delete o.stripe.checked;
+      }else if(action==="refund"&&!o.used&&!o.stripe?.refundDue){
         if(o.stripe)o.stripe.refundDue=true;
         else o.refund=now;
       }
@@ -181,11 +186,11 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     }
   }
   const start=b.opened??now;
-  return {stripe:!!a.stripe,name:"Biryani Family Tray",seller:"Saffron Table",address:"Prosper",zone:"America/Chicago",
+  return {stripe:!!b.mode,name:"Biryani Family Tray",seller:"Saffron Table",address:"Prosper",zone:"America/Chicago",
     pickupStart:iso(start),pickupEnd:iso(start+day),version:b.opened?b.version:undefined,
     limit:4,cents,closed,free:b.opened&&!b.cancelled?b.quantity-sum(active):0,
     soldOut:!!b.opened&&!b.cancelled&&sum(active.filter(o=>o.paid))===b.quantity,
-    own:mine&&!mine.paid?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:!!mine.stripe&&now>=mine.expires}:null,
+    own:mine&&!mine.paid?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:mismatch||!!mine.stripe&&now>=mine.expires}:null,
     receipt:mine?.paid&&!mine.stripe?.refundDue&&(now<end||mine.used)?{units:mine.units,code:mine.code!,used:mine.used?iso(mine.used):null}:null};
 }
 export async function run(store:Store,actor:Actor,input:Input,clock=Date.now){

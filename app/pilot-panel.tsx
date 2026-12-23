@@ -4,7 +4,7 @@ import {LogoLockup} from "./logo-lockup";
 import type {Role} from "../lib/simulation/access";
 import css from "./rehearsal/journey.module.css";
 
-type Order={refunding?:boolean;id:string;units:number;used?:number;refund?:number;creator?:string;amount?:number;state?:string;reason?:string};
+type Order={failed?:boolean;attempt:number;refunding?:boolean;id:string;units:number;used?:number;refund?:number;creator?:string;amount?:number;state?:string;reason?:string};
 type Report={stripe?:boolean;pending?:number;version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;
   cancelled?:number;ended?:boolean;gross:number;refunds:number;restaurant:number;orders:Order[];
   active?:boolean;earnings:{state:string;amount:number}[]};
@@ -29,7 +29,7 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
     setBusy(true);setNotice("");
     try{
       const res=await fetch("/api/simulation",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action,id,version:report?.version,quantity:Number(quantity),creator,ticket})});
+        body:JSON.stringify({action,id,previous:action==="retry-refund"?String(report?.orders.find(row=>row.id===id)?.attempt):undefined,version:report?.version,quantity:Number(quantity),creator,ticket})});
       if(!res.ok){
         const error=await res.json().catch(()=>({}));
         if(error.error==="limit"){setNotice("This private rehearsal reached its test limit. Contact Studio.");return;}
@@ -105,8 +105,9 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
           <small>Simulated only. No transfers. Held earnings need a separate review of the test buyer and referral.</small>
           {b.orders.map((o,i)=><section key={o.id} className={css.body}>
             <strong>Order {i+1} · {o.units} × $32</strong>
-            <p>{o.refunding?"Refund pending":o.refund?"Refunded":o.used?"Picked up":"Awaiting pickup"}</p>
+            <p>{o.failed?"Refund failed · Check Stripe test mode":o.refunding?"Refund pending":o.refund?"Refunded":o.used?"Picked up":"Awaiting pickup"}</p>
             {o.creator&&<p>@{o.creator} · {money(o.amount!)} · {o.state} {o.reason}</p>}
+            {o.failed&&o.attempt<3&&button("Retry failed test refund","retry-refund",o.id)}
             {!o.refunding&&!o.refund&&!o.used&&<button disabled={busy} onClick={()=>{
               if(confirm("Refund this test order and invalidate its pass?"))void send("refund",o.id);
             }}>Refund test order</button>}
