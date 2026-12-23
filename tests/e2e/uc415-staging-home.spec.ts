@@ -21,13 +21,39 @@ test("[#415 RD-02] A-2 A-8 T-42 T-63 each creator and exact dish keep their dest
 });
 
 test("[#415 RD-03] S-3 X-7 T-3 T-8 only the marketing staging host forwards customer routes", async ({request}) => {
-  for (const host of ["www.hellodrop.ai", "staging-site.hellodrop.ai", "stagingXhellodropYai"]) {
+  for (const host of ["www.hellodrop.ai", "stagingXhellodropYai"]) {
     const response = await request.get("/", {headers:{Host:host}, maxRedirects:0});
     expect(response.status()).toBe(200);
     expect(response.headers().location).toBeUndefined();
   }
+  const customer = await request.get("/", {headers:{Host:"staging-site.hellodrop.ai"}, maxRedirects:0});
+  expect(customer.headers().location ?? "").not.toContain(customerSite);
+  const fixture = await request.get("/?p1a=taco", {headers:stagingHost, maxRedirects:0});
+  expect(fixture.status()).toBe(200);
+  expect(await fixture.text()).toContain('data-testid="p1a-slide"');
   for (const path of ["/from/unassigned", "/studio", "/r/fuzzys-taco-shop"]) {
     const response = await request.get(path, {headers:stagingHost, maxRedirects:0});
     expect(response.headers().location ?? "").not.toContain(customerSite);
+  }
+});
+
+// Resolve only the marketing hostname to the actual local Next server. Capture
+// the receiving navigation so CI never needs credentials or an external site.
+test("[#415 RD-03] [#415 RD-02] S-3 X-7 A-8 T-3 T-8 T-42 phone and tablet follow the staging entrance and creator link", async ({playwright, baseURL}) => {
+  const browser = await playwright.chromium.launch({args:["--host-resolver-rules=MAP staging.hellodrop.ai 127.0.0.1"]});
+  try {
+    const port = new URL(baseURL!).port;
+    for (const viewport of [{width:390,height:844}, {width:820,height:1180}]) {
+      const context = await browser.newContext({viewport, hasTouch:true, isMobile:true});
+      const page = await context.newPage();
+      await context.route(customerSite + "/**", route => route.fulfill({status:200, contentType:"text/plain", body:"Customer destination"}));
+      for (const [entry, destination] of [["/", "/prosper"], ["/from/maya?utm_source=test", "/from/maya?utm_source=test"]]) {
+        await page.goto("http://staging.hellodrop.ai:" + port + entry);
+        await expect(page).toHaveURL(customerSite + destination);
+      }
+      await context.close();
+    }
+  } finally {
+    await browser.close();
   }
 });

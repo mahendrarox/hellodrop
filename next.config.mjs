@@ -1,5 +1,11 @@
 const area = "/:area(frisco|prosper|mckinney|plano|celina|little-elm|allen|dallas|fort-worth|arlington|austin|round-rock|cedar-park|houston|katy|sugar-land|san-antonio|new-braunfels)";
 
+function isStaging() {
+  const canonical = process.env.HELLODROP_ENV;
+  const legacy = process.env.DEALSPRO_ENV;
+  return (canonical ?? legacy) === "staging" && (canonical === undefined || legacy === undefined || canonical === legacy);
+}
+
 /** @type {import('next').NextConfig} */
 export default {
   async headers() {
@@ -16,14 +22,14 @@ export default {
     const customerSite = "https://staging-site.hellodrop.ai";
     const stagingHost = [{ type: "host", value: "staging\\.hellodrop\\.ai" }];
     const customerRoutes = [
-      { source: "/", destination: customerSite + "/prosper" },
+      { source: "/", missing: [{type: "query", key: "p1a"}], destination: customerSite + "/prosper" },
       { source: "/from/:creator(maya|leo)", destination: customerSite + "/from/:creator" },
       { source: area + "/:restaurant/:drop", destination: customerSite + "/:area/:restaurant/:drop" },
     ];
     return [
-      ...(process.env.VERCEL_ENV === "production" ? [] : customerRoutes.map(route => ({
+      ...(isStaging() ? customerRoutes.map(route => ({
         ...route, has: stagingHost, permanent: false,
-      }))),
+      })) : []),
       { source: "/discover", destination: "/studio/discover", permanent: true },
       { source: "/drops", destination: "/studio/drops", permanent: true },
       // The confirm route is canonical at /confirm; a studio-prefixed path redirects back (query string preserved).
@@ -35,11 +41,9 @@ export default {
   async rewrites() {
     // P1a: query-gated fixture preview at the existing root, staging only.
     // Keep the legacy static homepage and deep links intact (S-2/S-3).
-    const canonical = process.env.HELLODROP_ENV;
-    const legacy = process.env.DEALSPRO_ENV;
-    const staging = (canonical ?? legacy) === "staging" && (canonical === undefined || legacy === undefined || canonical === legacy);
+
     return {
-      beforeFiles: staging ? [{source:"/nearby",destination:"/p1a-preview?nearby=1"},
+      beforeFiles: isStaging() ? [{source:"/nearby",destination:"/p1a-preview?nearby=1"},
         { source: "/", has: [{ type: "query", key: "p1a", value: "(?<fixture>taco|thali|biryani|scheduled|sold-out|closed|held|paused|single|area-frisco|area-prosper|area-last|motion|motion-fail|motion-paused|motion-sold|motion-closed|empty|menu-long)" }], destination: "/p1a-preview?fixture=:fixture" },
         {source:area+"/:restaurant/:drop",destination:"/p1a-preview?area=:area&restaurant=:restaurant&drop=:drop"},
         {source:area,destination:"/p1a-preview?area=:area"}] : [],
