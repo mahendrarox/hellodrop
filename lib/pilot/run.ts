@@ -9,13 +9,13 @@ export const day=86400000;
 type Visit={id:string;at:number;creator:Creator;review:boolean};
 export type Order={
   id:string;buyer:string;phone:string;units:number;expires:number;visit?:Visit;
-  stripe?:{session?:string;intent?:string;refundDue?:boolean;event?:string;refundId?:string};
+  stripe?:{checked?:number;session?:string;intent?:string;refundDue?:boolean;event?:string;refundId?:string};
   paid?:number;code?:string;used?:number;refund?:number;fee?:number;
   reason?:"duplicate"|"self"|"review";verified?:number;settled?:number;
 };
 type Audit={at:number;role:string;action:string;version:string;quantity:number;order?:string};
 export type Batch={
-  mode?:"test";version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;cancelled?:number;
+  lastCustomerSweep?:number;mode?:"test";version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;cancelled?:number;
   history?:Batch[];
   visits:Record<string,Visit>;orders:Order[];misses:number[];audit:Audit[];
 };

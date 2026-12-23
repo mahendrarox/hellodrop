@@ -2,7 +2,7 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createHmac,randomBytes} from "node:crypto";
 import {initial,run,type Store,type Actor,type Input} from "../../lib/pilot/run";
-import {gateway,ready} from "../../lib/pilot/stripe";
+import {gateway,ready,sweep} from "../../lib/pilot/stripe";
 import {simulation} from "../../lib/simulation/config";
 
 const env={HELLODROP_ENV:"staging",HELLODROP_ALLOW_SMS:"false",LIVE_PAYMENTS:"off",HD_PILOT:"1",
@@ -104,4 +104,36 @@ test("[#401 RD-03] T-27 cancellation and late completion return full payment wit
     await pay();assert.ok(orders()[0].refund);assert.ok(!orders()[0].code);
     assert.deepEqual(await send("restaurant","check"),{error:cancel?"window":"invalid"});
   }
+});
+test("[#401 RD-02] [#401 RD-03] T-26 T-31 busy payment checks rotate past three unresolved orders",async()=>{
+  const batch=initial();
+  batch.mode="test";
+  let now=1800000000000;
+  for(const id of ["a","b","c","expired","refund"]){
+    const refund=id==="refund";
+    batch.orders.push({id,units:1,buyer:id,phone:"2025550100",expires:now-1,
+      paid:refund?now-100:undefined,stripe:{refundDue:refund}});
+  }
+  let state={batch,revision:0};
+  const store:Store={
+    async load(){return structuredClone(state);},
+    async save(b,n){if(n!==state.revision)return false;state={batch:b,revision:n+1};return true;}
+  };
+  const calls:string[]=[];
+  async function check(id:string){
+    calls.push(id);
+    if(id==="expired")state.batch.orders=state.batch.orders.filter(o=>o.id!==id);
+    else if(id==="refund")state.batch.orders.find(o=>o.id===id)!.refund=now;
+    else throw Error("Provider pending");
+  }
+  const tick=(visitor=true)=>sweep(store,check,visitor,()=>now);
+  await Promise.all([tick(),tick(),tick()]);
+  assert.deepEqual(calls,["a","b","c"]);
+  now+=9999;assert.equal(await tick(),false);now++;
+  assert.ok(await tick());
+  assert.ok(!state.batch.orders.some(o=>o.id==="expired"));
+  assert.ok(state.batch.orders.find(o=>o.id==="refund")!.refund);
+  assert.equal(await tick(false),false);
+  now+=20000;assert.ok(await tick(false));
+  assert.deepEqual(calls.slice(3),["expired","refund","a","b","c"]);
 });

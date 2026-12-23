@@ -125,3 +125,24 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
   }
   return {sync,receive};
 }
+
+// Claim up to three checks before network I/O. Oldest first, including
+// failures, with a shared cooldown to avoid retries from simultaneous polls.
+export async function sweep(store:Store,sync:(id:string)=>Promise<unknown>,customer:boolean,clock=Date.now){
+  for(let tries=0;tries<8;tries++){
+    const {batch,revision}=await store.load();
+    const now=clock();
+    if(batch.mode!=="test"||customer&&batch.lastCustomerSweep&&now-batch.lastCustomerSweep<10000)return false;
+    const next=batch.orders.filter(o=>o.stripe&&!o.refund&&
+      (o.stripe.refundDue||!o.paid&&(batch.cancelled||o.expires<=now))&&
+      (!o.stripe.checked||now-o.stripe.checked>=30000))
+      .sort((a,b)=>(a.stripe!.checked??0)-(b.stripe!.checked??0)).slice(0,3);
+    if(!next.length)return false;
+    if(customer)batch.lastCustomerSweep=now;
+    for(const o of next)o.stripe!.checked=now;
+    if(!await store.save(batch,revision))continue;
+    await Promise.allSettled(next.map(o=>sync(o.id)));
+    return true;
+  }
+  return false;
+}

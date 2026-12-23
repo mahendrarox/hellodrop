@@ -1,4 +1,4 @@
-import {gateway,ready} from "./stripe";
+import {gateway,ready,sweep} from "./stripe";
 import {NextRequest,NextResponse} from "next/server";
 import QRCode from "qrcode";
 import {creatorCode,access,cookieName,privateHeaders,signedIn,type Role} from "../simulation/access";
@@ -53,11 +53,7 @@ export async function pilotRequest(req:NextRequest){
         return reply({error:"retry"},409);
       }
       if(input.action==="offer"||role==="studio"){
-        const batch=(await store.load()).batch;
-        const due=batch.orders.filter(o=>o.stripe&&!o.refund&&
-          (o.stripe.refundDue||!o.paid&&(batch.cancelled||o.expires<=Date.now())));
-        if(due.length){
-          await Promise.allSettled(due.slice(0,3).map(o=>provider.sync(o.id)));
+        if(await sweep(store,provider.sync,role==="customer")){
           result=await run(store,actor,role==="studio"?{action:"report"}:{action:"offer"});
           if("error" in result)return reply(result,409);
         }
