@@ -34,7 +34,9 @@ test("[#397 RD-02] X-7 X-8 T-33 T-42 passwords, cookies and destinations cannot 
   assert.ok(!accepts(g,"studio",codes[2]));
   assert.ok(accepts(studio,"studio",codes[2]));
   assert.ok(!accepts(studio,"customer",codes[0]));
-  for(const path of ["//example.com","/access","/api/version","/studio/other","/pickup?unsafe","/prosper/../studio"])
+  assert.equal(destination("/d/llm-test-1"),"studio");
+  assert.equal(destination("/confirm?drop=llm-test-1&v=1234567890abcdef"),"studio");
+  for(const path of ["/confirm?drop=unsafe&v=abc","/d/a/b","//example.com","/access","/api/version","/studio/other","/pickup?unsafe","/prosper/../studio"])
     assert.equal(destination(path),undefined);
 });
 test("[#397 RD-03] S-3 M-23 T-117 reject missing configuration and never activate a production login",()=>{

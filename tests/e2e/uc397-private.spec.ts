@@ -1,3 +1,4 @@
+import {confirmLinkPath} from "../../lib/drops/gates";
 import {test,expect,type Page} from "@playwright/test";
 import {spawn} from "node:child_process";
 import {createServer} from "node:net";
@@ -60,13 +61,28 @@ test("[#397 RD-01] [#397 RD-02] [#397 RD-03] X-7 X-13 S-3 T-33 T-42 T-117 privat
     await expect(ipad.getByLabel("Staging password")).toBeVisible();
     await login(ipad,2);
     await expect(ipad.getByRole("heading",{name:"Discover",exact:true})).toBeVisible();
+    const video=origin+"/approved-video/haleem.webm";
+    expect((await page.request.get(video)).status()).toBe(401);
+    expect((await ipad.request.get(video)).status()).toBe(200);
+    await ipad.goto(origin+"/studio/drops");
+    await ipad.getByTestId("llm-instruction").fill("Make Haleem for Friday");
+    await ipad.getByTestId("llm-create").click();
+    await expect(ipad.getByTestId("drop-card")).toHaveCount(1);
+    const preview=confirmLinkPath(await ipad.evaluate(()=>JSON.parse(localStorage.getItem("hellodrop.drops.v1")!)[0]));
+    await ipad.getByTestId("open-customer").click();
+    await expect(ipad.getByTestId("customer-page")).toContainText("Haleem");
+    await ipad.goto(origin+preview);
+    await expect(ipad.getByTestId("confirm-page")).toContainText("Haleem");
     await ipad.goto(origin+"/access");
     await ipad.getByRole("button",{name:"Sign out"}).click();
-    for(const path of ["/studio","/pickup"]){
+    for(const path of ["/studio","/pickup","/d/test",preview]){
       await ipad.goto(origin+path);
       await expect(ipad.getByLabel("Staging password")).toBeVisible();
     }
     expect((await action(ipad,"check")).status()).toBe(401);
+    await login(ipad,2);
+    await expect(ipad).toHaveURL(origin+preview);
+    await expect(ipad.getByTestId("confirm-page")).toContainText("Haleem");
   }finally{
     server.kill();
     await ipad.close();

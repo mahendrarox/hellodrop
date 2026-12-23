@@ -22,7 +22,7 @@ input{margin:8px 0 16px;background:white;border:1px solid #bdb4ae}button{color:w
 <small>Private staging</small><h1>${logout?"Sign out of staging?":title}</h1>
 <form action="/access" method="post">
 ${logout?'<input type="hidden" name="action" value="logout"><p>Clear all staging sign-ins for this site in this browser.</p><button>Sign out</button>':
-`<input type="hidden" name="next" value="${next}">
+`<input type="hidden" name="next" value="${next.replaceAll("&","&amp;")}">
 <label>Staging password<input type="password" autocomplete="current-password" name="password" required maxlength="100" autocapitalize="none" spellcheck="false"></label>
 ${problem?'<p role="alert">Check the password for this page and try again.</p>':""}
 <button>Sign in</button><p>Stay signed in for 30 days on this device.</p>`}

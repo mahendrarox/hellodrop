@@ -9,6 +9,7 @@ export const metadata = {
 
 /**
  * Studio is the operator surface: kept out of search indexes.
+ * Routing separation is NOT authentication or access control.
  * The private staging gate applies only to the dedicated delivery build.
  * Production Studio authentication remains a separate requirement.
  */

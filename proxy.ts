@@ -19,10 +19,12 @@ export function proxy(req:NextRequest){
   if(!read)return deny(405);
   if(path.startsWith("/_next/static/")||path==="/icon.svg"||path==="/apple-icon.png")
     return roles.some(allowed)?NextResponse.next():deny(401);
-  if(/^\/(feed-preview|p1a-fixtures|approved-video)\/[a-zA-Z0-9_.-]+$/.test(path))
+  if(path==="/approved-video/haleem.webm")return allowed("studio")?pass():deny(401);
+  if(/^\/(feed-preview|p1a-fixtures)\/[a-zA-Z0-9_.-]+$/.test(path))
     return allowed("customer")?NextResponse.next():deny(401);
   if(path==="/api/version")return roles.some(allowed)?pass():deny(401);
-  const role=destination(path);
+  const next=path==="/confirm"?path+req.nextUrl.search:path;
+  const role=destination(next);
   if(!role||!permits(gate,role))return deny(404);
-  return allowed(role)?pass():loginPage(role,path);
+  return allowed(role)?pass():loginPage(role,next);
 }
