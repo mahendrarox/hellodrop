@@ -4,8 +4,8 @@ import {LogoLockup} from "./logo-lockup";
 import type {Role} from "../lib/simulation/access";
 import css from "./rehearsal/journey.module.css";
 
-type Order={id:string;units:number;used?:number;refund?:number;creator?:string;amount?:number;state?:string;reason?:string};
-type Report={version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;
+type Order={refunding?:boolean;id:string;units:number;used?:number;refund?:number;creator?:string;amount?:number;state?:string;reason?:string};
+type Report={stripe?:boolean;pending?:number;version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;
   cancelled?:number;ended?:boolean;gross:number;refunds:number;restaurant:number;orders:Order[];
   active?:boolean;earnings:{state:string;amount:number}[]};
 const money=(c:number)=>"$"+(c/100).toFixed(2);
@@ -50,7 +50,7 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
   const title=role==="studio"?"First Drop":role==="restaurant"?"Confirm offer":role==="customer"?"From @"+creator:"@"+role;
   return <main className={css.page}><div className={css.wrap}>
     <header><LogoLockup size={74}/><h1>{title}</h1></header>
-    <p>Private rehearsal · Simulated payments and earnings only</p>
+    <p>Private rehearsal · No real charges or earnings</p>
     <section className={css.body}>
       <h2>Biryani Family Tray</h2>
       <p>Saffron Table · Prosper · $32 per tray</p>
@@ -99,14 +99,15 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
           </div>)}
           {codes?<button onClick={()=>setCodes(undefined)}>Hide test logins</button>:button("Show creator test logins","report","codes")}
           <h2>Reconciliation</h2>
+          {b.stripe&&<p>Stripe test · {b.pending} pending · Refresh to reconcile</p>}
           <p>Gross {money(b.gross)} · Refunds {money(b.refunds)}</p>
           <p>Restaurant estimate {money(b.restaurant)} · 15% commission</p>
           <small>Simulated only. No transfers. Held earnings need a separate review of the test buyer and referral.</small>
           {b.orders.map((o,i)=><section key={o.id} className={css.body}>
             <strong>Order {i+1} · {o.units} × $32</strong>
-            <p>{o.refund?"Refunded":o.used?"Picked up":"Awaiting pickup"}</p>
+            <p>{o.refunding?"Refund pending":o.refund?"Refunded":o.used?"Picked up":"Awaiting pickup"}</p>
             {o.creator&&<p>@{o.creator} · {money(o.amount!)} · {o.state} {o.reason}</p>}
-            {!o.refund&&!o.used&&<button disabled={busy} onClick={()=>{
+            {!o.refunding&&!o.refund&&!o.used&&<button disabled={busy} onClick={()=>{
               if(confirm("Refund this test order and invalidate its pass?"))void send("refund",o.id);
             }}>Refund test order</button>}
             {o.state==="held"&&button("Confirm test identity and referral","verify",o.id)}

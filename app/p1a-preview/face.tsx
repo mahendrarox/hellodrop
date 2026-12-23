@@ -227,7 +227,7 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
     if(slide&&entry)onDelay(refreshDelay(presentFace(entry.run,snapshot.now,slide.area.time_zone,settings,customer)));
   },[slide,entry,snapshot.now,settings.claimsPaused,settings.livePayments,settings.dropListEnabled,customer,onDelay]);
   useEffect(()=>{
-    if(settings.trial==="hold"&&location.hash==="#checkout"&&entry?.run.id==="run-biryani")open("checkout");
+    if((settings.trial==="hold"||settings.trial==="simulate")&&location.hash==="#checkout"&&entry?.run.id==="run-biryani")open("checkout");
   },[]);
   // Canonical area entry becomes a shareable current-drop address without
   // adding history. The root query fixtures retain their diagnostic URLs.

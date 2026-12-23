@@ -1,3 +1,4 @@
+import {gateway,ready} from "./stripe";
 import {NextRequest,NextResponse} from "next/server";
 import QRCode from "qrcode";
 import {creatorCode,access,cookieName,privateHeaders,signedIn,type Role} from "../simulation/access";
@@ -30,10 +31,38 @@ export async function pilotRequest(req:NextRequest){
   if(role==="customer"&&!visitor&&!["offer","visit"].includes(input.action))return reply({error:"retry"},409);
   const key=visitor??newId()+newId();
   try{
-    const result=await run(pilotStore(),{role,buyer:mac("buyer:"+key),paused:readLaunchSettings(process.env).claimsPaused},input);
+    const store=pilotStore();
+    const buyer=mac("buyer:"+key);
+    const provider=ready(process.env)?gateway(store,process.env):undefined;
+    const actor={role,buyer,paused:readLaunchSettings(process.env).claimsPaused,stripe:!!provider};
+    if(provider&&input.action==="complete"){
+      if(!input.id)return reply({error:"input"},400);
+      const own=(await store.load()).batch.orders.find(o=>o.id===input.id&&o.buyer===buyer&&!o.paid);
+      if(!own)return reply({error:"expired"},409);
+      const redirect=await provider.sync(own.id,buyer);
+      return redirect?reply({redirect}):reply({error:"retry"},409);
+    }
+    let result=await run(store,actor,input);
     if("error" in result)return reply(result,409);
     if(role==="studio"&&input.action==="report"&&input.id==="codes")
       return reply({maya:creatorCode(g.key,"maya"),leo:creatorCode(g.key,"leo")});
+    if(provider){
+      if(input.action==="hold"&&"own" in result&&result.own){
+        const redirect=await provider.sync(result.own.id,buyer);
+        if(redirect)return reply({redirect});
+        return reply({error:"retry"},409);
+      }
+      if(input.action==="offer"||role==="studio"){
+        const batch=(await store.load()).batch;
+        const due=batch.orders.filter(o=>o.stripe&&!o.refund&&
+          (o.stripe.refundDue||!o.paid&&(batch.cancelled||o.expires<=Date.now())));
+        if(due.length){
+          await Promise.allSettled(due.slice(0,3).map(o=>provider.sync(o.id)));
+          result=await run(store,actor,role==="studio"?{action:"report"}:{action:"offer"});
+          if("error" in result)return reply(result,409);
+        }
+      }
+    }
     const receipt="receipt" in result?result.receipt:null;
     const res=reply(receipt?{...result,receipt:{...receipt,qr:receipt.used?"":await QRCode.toDataURL(
       "HD1:"+receipt.code,{width:480,margin:4,errorCorrectionLevel:"M"})}}:result);

@@ -6,7 +6,7 @@ import {wholeDollars} from "../../lib/feed/face";
 import type {SlideDrop} from "../../lib/feed/model";
 
 type Offer=CheckoutOffer & {
-  version?:string;
+  stripe?:boolean;version?:string;
   own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
   receipt?:NonNullable<CheckoutOffer["receipt"]>&{used?:string|null};
 };
@@ -43,7 +43,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify({action,version:offer?.version,...(order==="resume"?{id:offer?.own?.id}:order)})});
       let response=simulated?await simulate(!order?"offer":order==="resume"?"complete":"hold"):order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
-      if(!simulated&&order&&response.ok){
+      if(order&&response.ok&&(!simulated||offer?.stripe&&"redirect" in await response.clone().json())){
         const target=new URL((await response.json()).redirect);
         if(target.origin!=="https://checkout.stripe.com"||!/^\/[cg]\/pay\/cs_test_[A-Za-z0-9]+$/.test(target.pathname)||target.username||target.password)throw Error();
         if(flight.current===request)location.assign(target.href);
@@ -109,7 +109,8 @@ export function Reserve({details=false}:{details?:boolean}){
   </button>;
 }
 export function Checkout(){
-  const {simulated,offer,stock,pickup,busy,saving,notice,update}=useContext(Reservation)!;
+  const {simulated:pilot,offer,stock,pickup,busy,saving,notice,update}=useContext(Reservation)!;
+  const simulated=pilot&&!offer?.stripe;
   const [units,setUnits]=useState(1);
   const max=offer?Math.min(offer.limit,offer.free):0;
   const count=Math.max(1,Math.min(max,units));
@@ -130,7 +131,7 @@ export function Checkout(){
     {offer&&receipt?<div className="p1b-details" role="status">
       <strong>Already paid · {receipt.units} × {wholeDollars(offer.cents)} · {money(offer.cents*receipt.units)}</strong>
       {receipt.used?<><strong>Picked up · {new Date(receipt.used).toLocaleString("en-US",{timeZone:"America/Chicago"})} CT</strong>
-      {simulated&&!offer.closed&&offer.free>0&&<button type="button" className="p1b-action trial-cta"
+      {pilot&&!offer.closed&&offer.free>0&&<button type="button" className="p1b-action trial-cta"
         disabled={busy} onClick={()=>{setUnits(1);setAgain(receipt.code);}}>Claim again</button>}</>:<>
       <span>Restaurant pickup · Show this pass at the counter.</span>
       <img src={receipt.qr} alt="Pickup QR code" width={240} height={240} style={{alignSelf:"center",maxWidth:"100%",height:"auto"}}/>
@@ -156,7 +157,7 @@ export function Checkout(){
           style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:13,marginTop:6}}/></label>
         <small id="fictional">Test numbers only · 202-555-0100 to 0199</small>
         <strong>Total {money(count*offer.cents)} · No fees</strong>
-        <small>{simulated?"Test order only. No payment will be collected.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
+        <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
         <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(count*offer.cents)}</button>
       </form>:<button className="p1b-action trial-cta" disabled={busy} onClick={()=>void update()}>Check again</button>}
     {notice&&<p role="alert">{notice}</p>}

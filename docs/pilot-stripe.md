@@ -1,0 +1,15 @@
+# Private pilot · Stripe test integration
+
+This extends the #399 private staging pilot. No production route, live charges, messaging or bank transfers. Keep the simulator active until the sandbox is configured. No automatic activation or migration, and no real customer information. The staging-only webhook is /api/pilot-stripe on the customer staging domain. Never use a live key, a production webhook or a general platform event stream.
+
+## Activation
+
+Only use a dedicated test sandbox and an empty pilot batch. Never switch providers during a batch. Configure the preview for delivery/issue-401 only with the pilot settings in pilot.md and HD_STRIPE_TEST=1, STRIPE_SECRET_KEY from the test sandbox and HD_TEST_WEBHOOK from the dedicated test event destination. LIVE_PAYMENTS must be explicitly off. Require signed checkout.session.completed events for card payments. Do not allow access to a provider session from the wrong visitor or through a shared redirect link. The success return only reopens the private checkout. It never settles a payment.
+
+## Recovery
+
+New orders persist before creating Checkout. Creation, expiry and refund requests use distinct idempotency keys. A missing creation response is recoverable within the bounded retry window. Redirects end at five minutes. The provider session may remain open longer. Offer polling and Studio refresh actively close expired sessions and check up to three unresolved records per pass. An unconfirmed payment keeps stock reserved. Verified late or cancelled success becomes a refund obligation. Only a matching successful refund frees paid inventory. Check refunds in Studio, refresh to retry, and reconcile any unresolved orders in Stripe test mode. A completed order without a webhook needs event redelivery. Reconciliation is demand driven and requires the test application to be running. An independent scheduled worker, alert delivery and provider-wide reconciliation are required before any live release.
+
+## Evidence
+
+pilot-stripe.test.ts uses an injected transport and generated test signatures. Test the configured sandbox with a private Creator link, card success and rejection, return with the browser closed, a missing webhook and redelivery, expiry, pre-pickup refund and a second scan. Never enter real card data. Record sandbox observations separately. Existing simulated login, claim and redemption checks remain in effect with provider settings absent.

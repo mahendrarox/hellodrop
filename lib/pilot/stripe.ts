@@ -1,0 +1,127 @@
+import {stripeTestProvider,type HeldClaim} from "../commerce/test-checkout-candidate";
+import {verifyTestWebhook} from "../commerce/payment-pass-candidate";
+import {assertStripeKeyMode,type EnvLike} from "../env/guards";
+import {acceptPayment,type Batch,type Order,type Store} from "./run";
+
+const origin="https://staging-site.hellodrop.ai";
+export function ready(env:EnvLike){
+  try{return env.HD_STRIPE_TEST==="1"&&env.HELLODROP_ENV==="staging"&&env.LIVE_PAYMENTS==="off"&&
+    env.HELLODROP_ALLOW_SMS==="false"&&env.HD_PILOT==="1"&&
+    /^whsec_[A-Za-z0-9_]{16,}$/.test(env.HD_TEST_WEBHOOK??"")&&assertStripeKeyMode(env)==="staging";
+  }catch{return false;}
+}
+function claim(o:Order):HeldClaim{
+  return {id:o.id,name:"Biryani Family Tray",unitCents:3200,units:o.units,
+    createdAt:new Date(o.expires-300000).toISOString(),expiresAt:new Date(o.expires).toISOString(),
+    sessionId:o.stripe!.session??null,url:null,
+    referral:o.visit?{visit_id:o.visit.id.split(".")[1],attributed_creator_id:o.visit.creator,
+      attribution_source:"dfw",fee_new:"150",fee_repeat:"75"}:undefined};
+}
+
+// All provider side effects use a stable key. Retry the database transition
+// against fresh state after every network call and every competing write.
+export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Date.now){
+  if(!ready(env))throw Error("Test account unavailable");
+  const provider=stripeTestProvider(env,origin,request);
+  async function update(id:string,change:(o:Order,b:Batch)=>void){
+    for(let n=0;n<12;n++){
+      const {batch,revision}=await db.load();
+      const order=batch.orders.find(o=>o.id===id);
+      if(!order?.stripe||batch.mode!=="test")return;
+      const before=JSON.stringify(batch);
+      change(order,batch);
+      if(before===JSON.stringify(batch)||await db.save(batch,revision))return;
+    }
+    throw Error("Retry");
+  }
+  async function refund(o:Order){
+    const intent=o.stripe?.intent;
+    if(!intent||!ready(env))throw Error("Refund pending");
+    const prior=o.stripe?.refundId;
+    if(prior&&!/^re_[a-zA-Z0-9]+$/.test(prior))throw Error("Invalid refund");
+    const r=prior?await request("https://api.stripe.com/v1/refunds/"+prior,{
+      headers:{Authorization:"Bearer "+env.STRIPE_SECRET_KEY,"Stripe-Version":"2025-03-31.basil"},
+      redirect:"error",signal:AbortSignal.timeout(9000)
+    }):await request("https://api.stripe.com/v1/refunds",{method:"POST",redirect:"error",
+      headers:{Authorization:"Bearer "+env.STRIPE_SECRET_KEY,"Content-Type":"application/x-www-form-urlencoded",
+        "Idempotency-Key":"hd-refund-"+o.id,"Stripe-Version":"2025-03-31.basil"},
+      body:new URLSearchParams({payment_intent:intent,amount:String(o.units*3200)}),signal:AbortSignal.timeout(9000)});
+    if(!r.ok)throw Error("Refund pending");
+    const data=await r.json();
+    if(data.object!=="refund"||data.livemode===true||data.payment_intent!==intent||data.amount!==o.units*3200||
+      data.currency!=="usd"||prior&&prior!==data.id||typeof data.id!=="string"||!/^re_[a-zA-Z0-9]+$/.test(data.id))
+      throw Error("Refund pending");
+    await update(o.id,(current,b)=>{
+      if(current.stripe?.intent!==intent||!current.stripe.refundDue||current.used||current.refund)return;
+      current.stripe.refundId=data.id;
+      if(data.status!=="succeeded")return;
+      current.refund=clock();current.stripe.refundDue=false;
+      b.audit.push({at:clock(),role:"stripe-test",action:"refund-confirmed",version:b.version,quantity:b.quantity,order:o.id});
+    });
+  }
+  async function sync(id:string,visitor?:string):Promise<string|undefined>{
+    const {batch}=await db.load();
+    const o=batch.orders.find(o=>o.id===id);
+    if(!o?.stripe||batch.mode!=="test"||o.refund)return;
+    if(o.stripe.refundDue){await refund(o);return;}
+    if(o.paid)return;
+    // A lost creation response may be retried only within provider key retention.
+    if(!o.stripe.session&&clock()-o.expires>22*3600000)throw Error("Manual reconciliation required");
+    const held=claim(o);
+    if(!held.sessionId){
+      const session=await provider.create(held);
+      await update(id,current=>{
+        if(current.stripe!.session&&current.stripe!.session!==session.id)throw Error("Session mismatch");
+        current.stripe!.session=session.id;
+      });
+      held.sessionId=session.id;
+    }
+    let session=await provider.retrieve(held);
+    const latest=(await db.load()).batch;
+    const current=latest.orders.find(c=>c.id===id);
+    if(!current||current.paid||current.stripe?.session!==session.id)return;
+    if(session.status==="open"&&(latest.cancelled||clock()>=o.expires)){
+      await provider.expire(held);
+      session=await provider.retrieve(held);
+    }
+    if(session.status==="expired"&&session.paymentStatus==="unpaid"){
+      await update(id,(c,b)=>{
+        if(!c.paid&&c.stripe?.session===session.id)b.orders=b.orders.filter(r=>r.id!==id);
+      });
+    }else if(session.status==="open"&&session.paymentStatus==="unpaid"&&session.url&&
+      !latest.cancelled&&clock()<o.expires&&visitor===o.buyer)return session.url;
+    // A successful return URL alone never authorizes a pass.
+  }
+  async function receive(raw:Buffer,signature:string){
+    const e=verifyTestWebhook(env,env.HD_TEST_WEBHOOK!,raw,signature,clock());
+    if(e.kind==="notice")return;
+    if(e.kind!=="paid"||!e.claimId||!e.intentId||!e.completedAt)throw Error("Unmatched payment");
+    const {batch}=await db.load();
+    const o=batch.orders.find(c=>c.id===e.claimId);
+    if(!o?.stripe||batch.mode!=="test"||o.stripe.session!==e.sessionId||e.amountCents!==3200*o.units||
+      e.currency!=="usd")throw Error("Unmatched payment");
+    if(o.paid&&o.stripe.intent===e.intentId){
+      if(o.stripe.refundDue)await refund(o);
+      return;
+    }
+    const session=await provider.retrieve(claim(o));
+    if(session.status!=="complete"||session.paymentStatus!=="paid"||session.intent!==e.intentId)throw Error("Unconfirmed");
+    const at=Date.parse(e.completedAt);
+    await update(o.id,(current,b)=>{
+      if(current.stripe!.session!==session.id||current.stripe!.intent&&current.stripe!.intent!==e.intentId||
+        b.orders.some(c=>c.id!==o.id&&c.stripe?.intent===e.intentId))throw Error("Duplicate payment");
+      if(current.paid)return;
+      current.stripe!.intent=e.intentId;current.stripe!.event=e.id;
+      // The test provider reports whole seconds. An overlapping deadline
+      // second is treated conservatively as a refund, never as a second pass.
+      if(b.cancelled||at+1000>o.expires||at+1000<=o.expires-300000||clock()>=(b.opened??0)+86400000){
+        current.paid=at;current.stripe!.refundDue=true;
+      }else acceptPayment(b,current,at);
+      b.audit.push({at:clock(),role:"stripe-test",action:"payment-confirmed",order:o.id,quantity:b.quantity,version:b.version});
+    });
+    const saved=(await db.load()).batch.orders.find(c=>c.id===o.id);
+    if(!saved?.paid)throw Error("Not recorded");
+    if(saved.stripe?.refundDue)await refund(saved);
+  }
+  return {sync,receive};
+}

@@ -1,0 +1,23 @@
+import {gateway,ready} from "../../../lib/pilot/stripe";
+import {pilotStore} from "../../../lib/pilot/store";
+import {simulation} from "../../../lib/simulation/config";
+export async function POST(req:Request){
+  if(!ready(process.env)||simulation(process.env)!=="pilot"||req.headers.get("host")!=="staging-site.hellodrop.ai")
+    return new Response(null,{status:404});
+  const signature=req.headers.get("stripe-signature");
+  if(!signature||!req.body||Number(req.headers.get("content-length"))>1000000)
+    return new Response(null,{status:400});
+  try{
+    const bytes:Uint8Array[]=[];
+    let size=0;
+    const reader=req.body.getReader();
+    for(;;){
+      const {done,value}=await reader.read();
+      if(done)break;
+      if((size+=value.byteLength)>1000000){await reader.cancel();return new Response(null,{status:413});}
+      bytes.push(value);
+    }
+    await gateway(pilotStore(),process.env).receive(Buffer.concat(bytes),signature);
+    return new Response(null,{status:200});
+  }catch{return new Response(null,{status:400});}
+}

@@ -11,7 +11,7 @@ export interface CheckoutStore {
   attach(id:string,sessionId:string,url:string|null):Promise<HeldClaim>;
   releaseExpired(id:string,sessionId:string):Promise<boolean>;
 }
-type Session = {id:string;url:string|null;status:"open"|"complete"|"expired";paymentStatus:"paid"|"unpaid"|"no_payment_required"};
+type Session = {intent?:string;id:string;url:string|null;status:"open"|"complete"|"expired";paymentStatus:"paid"|"unpaid"|"no_payment_required"};
 const fail = (message:string):never=>{throw new Error(message)};
 function assertTestProvider(env:EnvLike) {
   if(assertStripeKeyMode(env)!=="staging")fail("Test checkout is staging-only");
@@ -40,7 +40,7 @@ function validateSession(raw:unknown,claim:HeldClaim):Session {
   const url=s.url==null?null:checkoutUrl(s.url);
   if(url&&new URL(url).pathname.split("/").pop()!==s.id)return fail("Mismatched Checkout URL");
   if(s.status==="open"&&!url)return fail("Open Stripe session has no Checkout URL");
-  return {id:s.id,url,status:s.status as Session["status"],paymentStatus:s.payment_status as Session["paymentStatus"]};
+  return {...(typeof s.payment_intent==="string"?{intent:s.payment_intent}:{}),id:s.id,url,status:s.status as Session["status"],paymentStatus:s.payment_status as Session["paymentStatus"]};
 }
 export function stripeTestProvider(env:EnvLike,callbackOrigin:string,request:typeof fetch=fetch) {
   assertTestProvider(env);

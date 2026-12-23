@@ -45,6 +45,7 @@ export function Scanner(){
       if(data.error==="staff")setAccess("Session ended. Reload to sign in.");
       else if(data.error==="used")setMessage("Already picked up · "+time(data.used)+". Do not hand out another order.");
       else if(data.error==="refunded")setMessage("Refunded pass. Do not hand out this order.");
+      else if(data.error==="refunding")setMessage("Refund pending. Do not hand out this order.");
       else if(data.error==="rate")setMessage("Too many incorrect codes. Try again in a minute.");
       else if(data.error==="invalid"||data.error==="window")setMessage("No active pass for this code at Saffron Table.");
       else if(data.error||!data.units)throw Error();

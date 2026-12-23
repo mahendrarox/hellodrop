@@ -11,6 +11,8 @@ export function proxy(req:NextRequest){
   const read=req.method==="GET"||req.method==="HEAD";
   const allowed=(role:Role)=>signedIn(gate,role,req.cookies.get(cookieName(gate,role))?.value);
   const pass=()=>NextResponse.next({headers:privateHeaders});
+  if(process.env.HD_STRIPE_TEST==="1"&&gate.host==="staging-site.hellodrop.ai"&&
+     (path==="/api/pilot-stripe"&&req.method==="POST"||path==="/checkout/return"&&read))return pass();
   if(path==="/access")return pass();
   if(path==="/feed-preview/hellodrop.jpg"&&read)return NextResponse.next();
   if(path==="/")return new NextResponse(null,{status:307,headers:{...privateHeaders,Location:home(gate)}});

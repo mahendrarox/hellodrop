@@ -1,0 +1,107 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {createHmac,randomBytes} from "node:crypto";
+import {initial,run,type Store,type Actor,type Input} from "../../lib/pilot/run";
+import {gateway,ready} from "../../lib/pilot/stripe";
+import {simulation} from "../../lib/simulation/config";
+
+const env={HELLODROP_ENV:"staging",HELLODROP_ALLOW_SMS:"false",LIVE_PAYMENTS:"off",HD_PILOT:"1",
+  HD_STRIPE_TEST:"1",STRIPE_SECRET_KEY:"sk_test_"+"mock",HD_TEST_WEBHOOK:"whsec_"+randomBytes(20).toString("hex"),
+  HELLODROP_PRODUCTION_SUPABASE_REF:"productionref",HELLODROP_STAGING_SUPABASE_REF:"stagingref",
+  NEXT_PUBLIC_SUPABASE_URL:"https://stagingref.supabase.co",NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"fixture",
+  VERCEL_ENV:"preview",VERCEL_GIT_COMMIT_REF:"delivery/issue-401",
+  HD_REHEARSAL_KEY:"a".repeat(64),HD_PILOT_SERVER:"b".repeat(64)};
+async function setup(){
+  let state={batch:initial(),revision:0},now=1800000000000;
+  const db:Store={
+    async load(){return structuredClone(state);},
+    async save(batch,revision){
+      if(revision!==state.revision)return false;
+      state=structuredClone({batch,revision:revision+1});return true;
+    }
+  };
+  const send=(role:Actor["role"],action:string,args:Partial<Input>={})=>
+    run(db,{role,buyer:"a",stripe:true},{action,version:state.batch.version,...args},()=>now);
+  await send("studio","draft",{quantity:25});
+  await send("restaurant","confirm");await send("studio","publish");
+  await send("customer","visit",{creator:"maya",ticket:now+".proof"});
+  await send("customer","hold",{units:2,phone:"2025550100"});
+  const id=state.batch.orders[0].id;
+  const session={id:"cs_test_Example",client_reference_id:id,metadata:{claim_id:id,attributed_creator_id:"maya",
+    fee_new:"150",fee_repeat:"75",attribution_source:"dfw",visit_id:"proof"},object:"checkout.session",
+    amount_total:6400,mode:"payment",currency:"usd",livemode:false,payment_intent:"pi_Test",
+    status:"open",payment_status:"unpaid",url:"https://checkout.stripe.com/c/pay/cs_test_Example"};
+  const receipt={object:"refund",id:"re_Test",payment_intent:"pi_Test",amount:6400,currency:"usd",status:"succeeded"};
+  const api=gateway(db,env,async(url,opts)=>{
+    const path=new URL(String(url));
+    assert.equal(path.origin,"https://api.stripe.com");
+    const key=new Headers(opts?.headers).get("Idempotency-Key");
+    if(path.pathname==="/v1/refunds/re_Test")return Response.json(receipt);
+    if(path.pathname==="/v1/refunds"){
+      assert.equal(key,"hd-refund-"+id);
+      assert.equal((opts?.body as URLSearchParams).get("amount"),"6400");
+      return Response.json(receipt);
+    }
+    if(path.pathname==="/v1/checkout/sessions"){
+      assert.equal(key,id);
+      const form=opts?.body as URLSearchParams;
+      assert.equal(form.get("line_items[0][quantity]"),"2");
+      assert.equal(form.get("metadata[attributed_creator_id]"),"maya");
+      assert.equal(form.get("line_items[0][price_data][unit_amount]"),"3200");
+    }else if(path.pathname.endsWith("/expire"))session.status="expired";
+    return Response.json(session);
+  },()=>now);
+  const pay=async(overrides={},bad=false)=>{
+    session.status="complete";session.payment_status="paid";
+    const stamp=Math.floor(now/1000);
+    const body=Buffer.from(JSON.stringify({type:"checkout.session.completed",livemode:false,
+      id:"evt_Test",created:stamp,data:{object:{...session,...overrides}}}));
+    const signature=createHmac("sha256",bad?"wrong":env.HD_TEST_WEBHOOK).update(stamp+".").update(body).digest("hex");
+    await api.receive(body,"t="+stamp+",v1="+signature);
+  };
+  return {send,id,api,session,pay,receipt,advance:(n:number)=>now+=n,orders:()=>state.batch.orders};
+}
+test("[#401 RD-01] S-3 C-6 T-32 T-117 Stripe test is opt-in on one staging branch only",async()=>{
+  assert.ok(ready(env));assert.equal(simulation(env),"pilot");
+  for(const change of [{HELLODROP_ENV:"production"},{VERCEL_ENV:"production"},{LIVE_PAYMENTS:"on"},
+    {HD_TEST_WEBHOOK:""},{HD_STRIPE_TEST:"0"},{STRIPE_SECRET_KEY:"sk_live_"+"mock"},
+    {VERCEL_GIT_COMMIT_REF:"main"},{HELLODROP_ALLOW_SMS:"true"}])assert.equal(simulation({...env,...change}),undefined);
+  const {send,id,api,orders}=await setup();
+  assert.equal(await api.sync(id,"b"),undefined);
+  assert.deepEqual(await send("customer","complete",{id}),{error:"provider"});
+  assert.ok(!orders()[0].paid);
+});
+test("[#401 RD-02] A-8 C-11 T-25 T-42 session and signed notice agree before issuing one pass",async()=>{
+  const {api,id,session,pay,orders}=await setup();
+  assert.equal(await api.sync(id,"a"),session.url);
+  await assert.rejects(pay({},true));await assert.rejects(pay({amount_total:1}));await assert.rejects(pay({payment_intent:"pi_Different"}));
+  assert.ok(!orders()[0].paid);
+  await Promise.all([pay(),pay()]);
+  const code=orders()[0].code;assert.ok(code);assert.equal(orders()[0].fee,150);
+  await pay();assert.equal(orders()[0].code,code);
+});
+test("[#401 RD-02] T-26 only verified expiry recovers the inventory",async()=>{
+  const {api,id,advance,orders,send}=await setup();
+  await api.sync(id,"a");advance(300001);
+  await send("customer","offer");assert.equal(orders().length,1);
+  await api.sync(id);assert.equal(orders().length,0);
+});
+test("[#401 RD-03] C-30 T-31 T-78 refund blocks pickup before provider completion",async()=>{
+  const {api,id,pay,orders,send,receipt}=await setup();
+  await api.sync(id,"a");await pay();const code=orders()[0].code;
+  await send("studio","refund",{id});
+  assert.deepEqual(await send("restaurant","redeem",{code}),{error:"refunding"});
+  receipt.amount=1;await assert.rejects(api.sync(id));assert.ok(!orders()[0].refund);
+  receipt.amount=6400;receipt.status="pending";await api.sync(id);assert.ok(!orders()[0].refund);
+  receipt.status="succeeded";await api.sync(id);
+  assert.ok(orders()[0].refund);assert.deepEqual(await send("restaurant","check",{code}),{error:"refunded"});
+});
+test("[#401 RD-03] T-27 cancellation and late completion return full payment without a pass",async()=>{
+  for(const cancel of [true,false]){
+    const {api,id,pay,orders,send,advance}=await setup();
+    await api.sync(id,"a");
+    if(cancel)await send("studio","cancel");else advance(300000);
+    await pay();assert.ok(orders()[0].refund);assert.ok(!orders()[0].code);
+    assert.deepEqual(await send("restaurant","check"),{error:cancel?"window":"invalid"});
+  }
+});

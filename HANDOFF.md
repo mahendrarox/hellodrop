@@ -4,6 +4,8 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Current task
 
+- **#401 · C-6 C-11 C-30 A-8** — [Stripe test provider](docs/pilot-stripe.md) on #400. Codex builds, Claude reviews. No test credentials or live changes in the tree.
+
 - **#399 · R-1 A-8 E-1 X-7 S-3** — [Private first Drop](docs/pilot.md) on #398. Codex builds and Claude reviews. No merge or production change.
 
 - **#397 · X-13 X-7 S-3** — [Private staging](docs/private-staging.md) on #396. Codex builds, Claude reviews. Isolated customer, restaurant and Studio sign-in. No production release or merge.

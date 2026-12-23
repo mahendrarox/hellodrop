@@ -4,6 +4,7 @@
   "git": {
     "deploymentEnabled": {
       "main": true,
+      "delivery/issue-401": false,
       "delivery/issue-399": false,
       "delivery/issue-397": false,
       "delivery/issue-395": false,

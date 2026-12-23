@@ -1,12 +1,15 @@
+import {ready} from "../pilot/stripe";
 import {assertStartupSafety,type EnvLike} from "../env/guards";
 
 export function simulation(env:EnvLike){
   try{
+    const test=env.VERCEL_GIT_COMMIT_REF==="delivery/issue-401"&&ready(env);
+    if(!test&&(env.HD_STRIPE_TEST!==undefined||env.STRIPE_SECRET_KEY!==undefined||env.HD_TEST_WEBHOOK!==undefined))return;
     if(env.HELLODROP_ENV!=="staging"||env.HELLODROP_ALLOW_SMS!=="false"||
-       (env.LIVE_PAYMENTS??"off")!=="off"||env.STRIPE_SECRET_KEY!==undefined||
+       (env.LIVE_PAYMENTS??"off")!=="off"||
        !/^[a-f0-9]{64}$/.test(env.HD_REHEARSAL_KEY??""))return;
     const {supabaseRef}=assertStartupSafety(env);
-    if(env.VERCEL_ENV==="preview"&&env.VERCEL_GIT_COMMIT_REF==="delivery/issue-399"&&
+    if(env.VERCEL_ENV==="preview"&&["delivery/issue-399","delivery/issue-401"].includes(env.VERCEL_GIT_COMMIT_REF??"")&&
        env.HD_PILOT==="1"&&/^[a-f0-9]{64}$/.test(env.HD_PILOT_SERVER??"")&&
        env.HD_PILOT_SERVER!==env.HD_REHEARSAL_KEY&&env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY&&
        supabaseRef===env.HELLODROP_STAGING_SUPABASE_REF)return "pilot";
