@@ -8,7 +8,7 @@ import type {disposableCheckout} from "./database";
 
 type Cluster=Awaited<ReturnType<typeof disposableCheckout>>;
 type State={claim:HeldClaim|null;pass:PrivatePass|null;status:string};
-export type CheckoutOffer=Offer & {receipt?:{code:string;units:number;qr:string};problem?:boolean;closed?:boolean};
+export type CheckoutOffer=Offer & {claimWindow?:import("../../lib/feed/window").ClaimWindow;receipt?:{code:string;units:number;qr:string};problem?:boolean;closed?:boolean};
 
 // The candidate adapters use a fixed set of SQL templates. Encode all values
 // as hex on stdin, outside psql meta-command syntax, never as shell arguments.
@@ -61,7 +61,7 @@ export function commerce(db:Cluster,env:Record<string,string|undefined>,site:str
     if(!offer)return null;
     const pass=current?.pass;
     if(pass?.available)return {...offer,own:null,receipt:{code:pass.code,units:pass.units,qr:await privatePassQr(site,pass.token)}};
-    return {...offer,closed:closed(),problem:!!current&&current.status!=="held"};
+    return {...offer,claimWindow:{asOf:Date.now(),closesAt:stopAt-420000},closed:closed(),problem:!!current&&current.status!=="held"};
   }
   async function pay(hash:string,input?:{phone:string;units:number}){
     const current=await state(hash);

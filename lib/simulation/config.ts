@@ -10,7 +10,7 @@ export function simulation(env:EnvLike){
        (env.LIVE_PAYMENTS??"off")!=="off"||
        !/^[a-f0-9]{64}$/.test(env.HD_REHEARSAL_KEY??""))return;
     const {supabaseRef}=assertStartupSafety(env);
-    if(env.VERCEL_ENV==="preview"&&["delivery/issue-399","delivery/issue-401","delivery/issue-403","delivery/issue-405","delivery/issue-407"].includes(env.VERCEL_GIT_COMMIT_REF??"")&&
+    if(env.VERCEL_ENV==="preview"&&["delivery/issue-399","delivery/issue-401","delivery/issue-403","delivery/issue-405","delivery/issue-407","delivery/issue-409"].includes(env.VERCEL_GIT_COMMIT_REF??"")&&
        env.HD_PILOT==="1"&&/^[a-f0-9]{64}$/.test(env.HD_PILOT_SERVER??"")&&
        env.HD_PILOT_SERVER!==env.HD_REHEARSAL_KEY&&env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY&&
        supabaseRef===env.HELLODROP_STAGING_SUPABASE_REF)return "pilot";

@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo,useEffect,useRef,useState,type CSSProperties,type PointerEvent } from "react";
+import {DropClock,PreviewClock} from "./drop-clock";
 import {Reservation,Reserve,useReservation,useTray} from "./reservation";
 import {TestAction,TestStock} from "./reserve";
 import {referral} from "../../lib/rehearsal/offers";
@@ -90,6 +91,7 @@ function SlideMedia({entry,active,next,covered,dimmed,crossfade}:{entry:SlideDro
 function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDetails,onSelect,viewer,browsing,onPrecise}:{onPrecise:(place:Place)=>Promise<void>;browsing?:string;viewer?:Place;slide:RestaurantSlide;entry:SlideDrop;active:boolean;next:boolean;covered:boolean;now:number;settings:FaceSettings;customer:FaceCustomer;onDetails:()=>void;onSelect:(id:string)=>void}) {
   const face=presentFace(entry.run,now,slide.area.time_zone,settings,customer);
   const summary=previewSummary(entry.run);
+  const stock=face.fact.split(" · closes in ")[0];
   const tray=useTray(entry);
   const when=tray?.pickup??quietWhen(entry.run,now,slide.area.time_zone);
   const previous=useRef(entry.run.poster_url);
@@ -107,6 +109,8 @@ function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDeta
     <SlideMedia key={entry.drop.id+":"+entry.run.id+":"+entry.run.video_url} entry={entry} active={active} next={next} covered={covered} dimmed={face.dimmed} crossfade={!!oldPoster}/>
     <div className="p1a-top-fade" aria-hidden="true" />
     <div className="p1a-bottom-fade" aria-hidden="true" />
+    <div className="p1a-offer-stack">
+    {active&&!covered&&<DropClock key={entry.run.id} entry={entry} settings={settings}/>}
     <div className="p1a-content" data-testid="p1a-content">
       <p className="p1a-restaurant" data-testid="p1a-restaurant">
         {summary&&<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>}
@@ -130,14 +134,15 @@ function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDeta
         <button type="button" onClick={onDetails} className="food-pickup" data-testid="p1a-facts">
           <span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4M16.5 3v4M3 10h18"/></svg>
             Pickup {when}</span>
-          <span className="food-availability" data-testid="p1a-fact">{tray?tray.stock:active&&settings.trial==="marco"?<TestStock key={entry.drop.id} entry={entry} fact={face.fact}/>:face.fact}</span>
+          <span className="food-availability" data-testid="p1a-fact">{tray?tray.stock:active&&settings.trial==="marco"?<TestStock key={entry.drop.id} entry={entry} fact={stock}/>:stock}</span>
         </button>
       </div>:<>
       <h1 className="p1a-name" data-testid="p1a-name">{entry.run.name}</h1>
-      <p className="p1a-facts" data-testid="p1a-facts"><strong data-testid="p1a-price">{face.price}</strong><span key={face.fact} data-testid="p1a-fact">{face.fact}</span></p>
+      <p className="p1a-facts" data-testid="p1a-facts"><strong data-testid="p1a-price">{face.price}</strong><span key={stock} data-testid="p1a-fact">{stock}</span></p>
       </>}
       {tray?<Reserve/>:summary&&active&&settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings}/>:face.plainStatus?<span className="p1a-plain-status" data-testid="p1a-action">{face.action}</span>:<button type="button" className="p1a-button" data-testid="p1a-action" disabled>{face.action}</button>}
       <button type="button" className="p1a-quiet" data-testid="p1a-quiet" aria-label={"View details: "+when+" · "+slide.area.name} onClick={onDetails}>{summary?<span>View details</span>:null}<span className="p1a-up" aria-hidden="true" />{!summary&&<span>{when} · {slide.area.name}</span>}</button>
+    </div>
     </div>
   </section>;
 }
@@ -437,17 +442,18 @@ function Visit({request,initial,settings,onOrigin,viewer,onPrecise}:FeedProps & 
   const [snapshot,setSnapshot]=useState(initial.snapshot);
   const [delay,setDelay]=useState(30000);
   const origin=useRef<number|null>(null);
+  const previewNow=useMemo(()=>()=>initial.snapshot.now+Math.max(0,Date.now()-(origin.current??Date.now())),[initial.snapshot.now]);
   const liveSettings={...settings,claimsPaused:settings.claimsPaused||initial.paused};
   useEffect(()=>{
     origin.current??=Date.now();
     const sync=()=>{
       if(document.hidden)return;
-      const now=initial.snapshot.now+Math.max(0,Date.now()-origin.current!);
+      const now=previewNow();
       const next=readPreview(request,now,initial.snapshot.slides.map(s=>s.restaurant.id));
       if(next.kind==="view")setSnapshot(old=>keepVisitOrder(old,next.view.snapshot));
     };
     const timer=window.setInterval(sync,delay);window.addEventListener("pageshow",sync);document.addEventListener("visibilitychange",sync);
     return ()=>{clearInterval(timer);window.removeEventListener("pageshow",sync);document.removeEventListener("visibilitychange",sync);};
   },[request,delay,initial.snapshot.now]);
-  return <FeedFace viewer={viewer} onPrecise={onPrecise} onOrigin={onOrigin} place={request.kind==="nearby"?request.place:undefined} snapshot={snapshot} initial={initial} settings={liveSettings} canonical={request.kind==="route"} onDelay={setDelay}/>;
+  return <PreviewClock.Provider value={previewNow}><FeedFace viewer={viewer} onPrecise={onPrecise} onOrigin={onOrigin} place={request.kind==="nearby"?request.place:undefined} snapshot={snapshot} initial={initial} settings={liveSettings} canonical={request.kind==="route"} onDelay={setDelay}/></PreviewClock.Provider>;
 }

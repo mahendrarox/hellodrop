@@ -82,6 +82,7 @@ function decide(run:Run,cmd:Command,now:number){
   }
   return {
     name:"Biryani Family Tray",seller:"Saffron Table",address:"Prosper",zone:"America/Chicago",
+    claimWindow:!closed&&run.start!==null?{asOf:now,closesAt:end-5*minute}:undefined,
     pickupStart:iso(start),pickupEnd:iso(end),limit:4,cents,closed,
     free:9-quantity(run.claims),soldOut:quantity(run.claims.filter(c=>c.paid))===9,
     own:mine&&!mine.paid?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:false}:null,

@@ -95,7 +95,8 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   const mismatch=!!b.quantity&&!!b.mode!==!!a.stripe;
   if(mismatch&&["hold","complete","publish","retry-refund"].includes(action))return fail("mode");
   const end=pickupEnd(b);
-  const open=!!b.opened&&!b.cancelled&&now>=b.opened&&now+300000<end;
+  const closesAt=end-300000;
+  const open=!!b.opened&&!b.cancelled&&now>=b.opened&&now<closesAt;
   const closed=mismatch||!open||a.paused||b.paused||false;
   const record=(order?:Order)=>b.audit.push({at:now,role,action,version:b.version,quantity:b.quantity,order:order?.id});
   if(action==="report"&&role!=="customer")return summary(b,now,role);
@@ -222,7 +223,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     }
   }
   const start=b.opened??now;
-  return {stripe:!!b.mode,name:"Biryani Family Tray",seller:"Saffron Table",address:"Prosper",zone:"America/Chicago",
+  return {claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:"Biryani Family Tray",seller:"Saffron Table",address:"Prosper",zone:"America/Chicago",
     pickupStart:iso(start),pickupEnd:iso(b.opened?end:start+day),version:b.opened?b.version:undefined,
     limit:4,cents,closed,free:b.opened&&!b.cancelled?b.quantity-sum(active):0,
     soldOut:!!b.opened&&!b.cancelled&&sum(active.filter(o=>o.paid))===b.quantity,

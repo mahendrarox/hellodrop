@@ -2,11 +2,12 @@
 
 import {createContext, useContext, useEffect, useRef, useState} from "react";
 import type {CheckoutOffer} from "../../scripts/direct-checkout/commerce";
+import {remaining} from "../../lib/feed/window";
 import {wholeDollars} from "../../lib/feed/face";
 import type {SlideDrop} from "../../lib/feed/model";
 
 type Offer=CheckoutOffer & {
-  stripe?:boolean;version?:string;
+  sampledAt?:number;stripe?:boolean;version?:string;
   own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
   receipt?:NonNullable<CheckoutOffer["receipt"]>&{used?:string|null};
 };
@@ -61,7 +62,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
         data.limit!==4||!Number.isInteger(data.free)||data.free<0||data.free>(data.version?25:9)||
         data.zone!=="America/Chicago"||!(Date.parse(data.pickupEnd)>Date.parse(data.pickupStart)))throw Error();
       if(flight.current!==request)return;
-      setOffer(data);
+      setOffer({...data,sampledAt:performance.now()});
       if(order||data.own||data.receipt&&!data.receipt.used)setNotice(data.receipt&&!data.receipt.used?"":message);
       delay=data.own?2500:simulated&&data.receipt&&!data.receipt.used?4000:data.free?15000:5000;
     }catch{
@@ -87,6 +88,13 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
       document.removeEventListener("visibilitychange",sync);
     };
   },[enabled]);
+  useEffect(()=>{
+    if(!offer?.claimWindow||offer.closed||offer.sampledAt===undefined)return;
+    const ms=remaining(offer.claimWindow,performance.now()-offer.sampledAt);
+    if(!Number.isFinite(ms)||ms>2147483647)return;
+    const timeout=setTimeout(()=>setOffer(current=>current===offer?{...offer,closed:true}:current),Math.max(0,ms));
+    return ()=>clearTimeout(timeout);
+  },[offer]);
   if(!enabled)return null;
   const stock=!offer?(notice?"Unavailable":"Checking…"):offer.free?offer.free+" left":offer.soldOut?"Sold out":"All being claimed";
   const pickup=offer?.closed&&!offer.version&&!offer.receipt?"Back soon":offer?new Intl.DateTimeFormat("en-US",{timeZone:offer.zone,weekday:"short",month:"short",day:"numeric",

@@ -1,0 +1,27 @@
+import {runState,type DropRun} from "./model";
+
+export type ClaimWindow={asOf:number;closesAt:number};
+export type WindowLabel="Opens in"|"Closes in";
+
+export function timeParts(ms:number){
+  if(!Number.isFinite(ms)||ms<=0)return null;
+  const total=Math.ceil(ms/1000);
+  return [Math.floor(total/86400),Math.floor(total/3600)%24,Math.floor(total/60)%60,total%60]
+    .map(n=>String(n).padStart(2,"0"));
+}
+
+export function runWindow(run:DropRun,now:number){
+  const start=Date.parse(run.opens_at),end=Date.parse(run.closes_at);
+  if(!run.approved_at||!run.approved_by||!(start<end)||!Number.isFinite(now)||
+     run.paid_units+run.held_units>=run.quantity)return null;
+  const state=runState(run,now);
+  if(state==="scheduled")return {label:"Opens in" as const,ms:start-now};
+  if(state==="live")return {label:"Closes in" as const,ms:end-now};
+  return null;
+}
+
+// Display only. Never substitute pickupEnd, a buyer's hold expiry or a fixture
+// deadline for missing timing evidence from checkout.
+export function remaining(window:ClaimWindow,elapsed:number){
+  return window.closesAt-window.asOf-Math.max(0,elapsed);
+}

@@ -176,3 +176,23 @@ test("[#405 RD-01] K-2 E-1 T-42 suspension between hold and acceptance never blo
   const report=await send("leo","report");
   assert.ok("earnings" in report&&report.earnings[0].state==="void");
 });
+
+test("[#409 RD-02] N-4 C-6 D-17 T-26 T-5 the public cutoff survives personal holds and ends before pickup",async()=>{
+  const {open,send,b,advance}=fixture();
+  const clock=async()=>{
+    const result=await send("customer","offer");
+    return "claimWindow" in result?result.claimWindow:undefined;
+  };
+  assert.equal(await clock(),undefined);
+  await open();
+  const start=b().opened!,closesAt=start+day-300000;
+  assert.deepEqual(await clock(),{asOf:start,closesAt});
+  advance(11000);
+  await send("customer","hold",{units:1,phone:"2025550100"});
+  assert.ok(b().orders.length);
+  assert.deepEqual(await clock(),{asOf:start+11000,closesAt});
+  await send("studio","pause");assert.equal(await clock(),undefined);
+  await send("studio","resume");advance(closesAt-start-11001);
+  assert.equal((await clock())?.closesAt,closesAt);
+  advance(1);assert.equal(await clock(),undefined);
+});
