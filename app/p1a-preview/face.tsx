@@ -94,6 +94,8 @@ function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDeta
   const stock=face.fact.split(" · closes in ")[0];
   const tray=useTray(entry);
   const when=tray?.pickup??quietWhen(entry.run,now,slide.area.time_zone);
+  const clock=active&&!covered&&<DropClock key={entry.run.id} entry={entry} settings={settings}/>;
+  const details=<button type="button" className="p1a-quiet" data-testid="p1a-quiet" aria-label={"View details: "+when+" · "+slide.area.name} onClick={onDetails}>{summary?<span>View details</span>:null}<span className="p1a-up" aria-hidden="true" />{!summary&&<span>{when} · {slide.area.name}</span>}</button>;
   const previous=useRef(entry.run.poster_url);
   const [oldPoster,setOldPoster]=useState<string|null>(null);
   useEffect(()=>{
@@ -109,8 +111,6 @@ function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDeta
     <SlideMedia key={entry.drop.id+":"+entry.run.id+":"+entry.run.video_url} entry={entry} active={active} next={next} covered={covered} dimmed={face.dimmed} crossfade={!!oldPoster}/>
     <div className="p1a-top-fade" aria-hidden="true" />
     <div className="p1a-bottom-fade" aria-hidden="true" />
-    <div className="p1a-offer-stack">
-    {active&&!covered&&<DropClock key={entry.run.id} entry={entry} settings={settings}/>}
     <div className="p1a-content" data-testid="p1a-content">
       <p className="p1a-restaurant" data-testid="p1a-restaurant">
         {summary&&<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>}
@@ -131,18 +131,21 @@ function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDeta
         </h1>
         <strong className="food-price" data-testid="p1a-price">{face.price}</strong>
         <p className="food-summary">{summary}</p>
-        <button type="button" onClick={onDetails} className="food-pickup" data-testid="p1a-facts">
-          <span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4M16.5 3v4M3 10h18"/></svg>
-            Pickup {when}</span>
-          <span className="food-availability" data-testid="p1a-fact">{tray?tray.stock:active&&settings.trial==="marco"?<TestStock key={entry.drop.id} entry={entry} fact={stock}/>:stock}</span>
-        </button>
+        <div className="food-pickup" data-testid="p1a-facts">
+          <button type="button" onClick={onDetails}>
+            <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7.5 3v4M16.5 3v4M3 10h18"/></svg>
+            <span className="pickup-label">Pickup</span>
+            <span className="pickup-time" data-range={tray?true:undefined}>{when}</span>
+            <span className="food-availability" data-testid="p1a-fact">{tray?tray.stock:active&&settings.trial==="marco"?<TestStock key={entry.drop.id} entry={entry} fact={stock}/>:stock}</span>
+          </button>
+          {clock}
+        </div>
       </div>:<>
       <h1 className="p1a-name" data-testid="p1a-name">{entry.run.name}</h1>
       <p className="p1a-facts" data-testid="p1a-facts"><strong data-testid="p1a-price">{face.price}</strong><span key={stock} data-testid="p1a-fact">{stock}</span></p>
       </>}
       {tray?<Reserve/>:summary&&active&&settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings}/>:face.plainStatus?<span className="p1a-plain-status" data-testid="p1a-action">{face.action}</span>:<button type="button" className="p1a-button" data-testid="p1a-action" disabled>{face.action}</button>}
-      <button type="button" className="p1a-quiet" data-testid="p1a-quiet" aria-label={"View details: "+when+" · "+slide.area.name} onClick={onDetails}>{summary?<span>View details</span>:null}<span className="p1a-up" aria-hidden="true" />{!summary&&<span>{when} · {slide.area.name}</span>}</button>
-    </div>
+      {summary?details:<div className="still-pickup" data-testid="still-pickup">{details}{clock}</div>}
     </div>
   </section>;
 }

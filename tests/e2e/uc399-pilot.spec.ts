@@ -5,7 +5,7 @@ import {createServer} from "node:net";
 import {once} from "node:events";
 import {createHash,randomBytes} from "node:crypto";
 
-test("[#409 RD-02] N-4 C-6 D-17 T-5 [#407 RD-01] [#407 RD-02] [#407 RD-03] K-18 A-8 X-7 C-30 [#399 RD-01] [#399 RD-02] [#399 RD-03] [#405 RD-02] K-14 K-16 T-33 R-1 A-8 E-1 T-26 T-42 T-63 T-65 private Studio through creator and pickup",async({page,browser})=>{
+test("[#409 RD-02] N-4 C-6 D-17 T-5 [#411 RD-02] D-17 [#407 RD-01] [#407 RD-02] [#407 RD-03] K-18 A-8 X-7 C-30 [#399 RD-01] [#399 RD-02] [#399 RD-03] [#405 RD-02] K-14 K-16 T-33 R-1 A-8 E-1 T-26 T-42 T-63 T-65 private Studio through creator and pickup",async({page,browser})=>{
   test.setTimeout(90000);
   const probe=createServer().listen(0,"127.0.0.1");
   await once(probe,"listening");
@@ -73,7 +73,7 @@ test("[#409 RD-02] N-4 C-6 D-17 T-5 [#407 RD-01] [#407 RD-02] [#407 RD-03] K-18 
     expect(visits).toBe(1);expect(documents).toBe(0);
     expect(elapsed).toBeLessThanOrEqual(UC568_CLAIM_INTERACTIVE_BUDGET_MS);
     await client.send("Network.emulateNetworkConditions",{offline:false,downloadThroughput:-1,uploadThroughput:-1,latency:0});
-    await expect(page.getByRole("timer")).toHaveAccessibleName(/^Closes in 0 days 23 hours 5[45] minutes /);
+    await expect(page.locator('[data-active="true"]').getByTestId("p1a-facts").getByRole("timer")).toHaveAccessibleName(/^Closes in 0 days 23 hours 5[45] minutes /);
     await click(page,"Claim for $32");await click(page,"Pay $32.00");
     await page.getByRole("button",{name:/Confirm test payment/}).click();
     const code=(await page.getByText(/^Pass code /).innerText()).split(" ").at(-1)!;

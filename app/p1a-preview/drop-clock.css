@@ -1,5 +1,3 @@
-.p1a-offer-stack {position:absolute;z-index:1;inset:auto 0 0;pointer-events:none}
-.p1a-offer-stack .p1a-content {position:relative;pointer-events:auto}
 .drop-clock {
   display:flex;align-items:stretch;width:fit-content;max-width:100%;
   color:#201e1b;background:#ce261f;border-radius:10px;
@@ -7,7 +5,6 @@
   font:700 12px/1 "DM Sans",system-ui,sans-serif;
   font-variant-numeric:tabular-nums;user-select:none;pointer-events:none;
 }
-.p1a-offer-stack .drop-clock {margin:0 5% 12px}
 .drop-clock-label {display:flex;align-items:center;color:white;padding:0 11px;white-space:nowrap}
 .drop-clock-digits {display:flex;background:#fffdf9;padding:5px 6px 6px}
 .drop-clock-unit {display:grid;justify-items:center;gap:3px;position:relative;min-width:35px}
@@ -22,5 +19,25 @@
   .drop-clock-unit {min-width:31px;gap:2px}
   .drop-clock-unit b {font-size:19px}
   .drop-clock-unit+.drop-clock-unit::before {font-size:14px}
-  .p1a-offer-stack .drop-clock {margin-bottom:6px}
 }
+
+/* Feed only. Keep the existing details-sheet clock. */
+.still-pickup { display:flex; align-items:center; gap:6px; }
+.still-pickup .p1a-quiet { min-width:0; }
+.p1a-slide[data-state=scheduled]:has(.still-pickup > .drop-clock) .p1a-facts > span { display:none; }
+.p1a-content .drop-clock {
+  flex:none; flex-direction:column; align-items:center; gap:3px;
+  color:white; background:none; border-radius:0; box-shadow:none; overflow:visible;
+  font-family:inherit; text-shadow:0 1px 5px #0008;
+}
+.p1a-content .drop-clock-label {
+  padding:0; gap:5px; text-transform:uppercase; letter-spacing:.06em; font-size:clamp(10px,2.9vw,12px);
+}
+.p1a-content .drop-clock-label::before {
+  content:""; width:6px; height:6px; border-radius:50%; background:#ff704e;
+}
+.p1a-content .drop-clock-digits { background:none; padding:0; }
+.p1a-content .drop-clock-unit { min-width:clamp(31px,9.4vw,40px); gap:2px; }
+.p1a-content .drop-clock-unit b { font-family:inherit; font-weight:800; font-size:clamp(16px,4.9vw,21px); }
+.p1a-content .drop-clock-unit+.drop-clock-unit::before { font-size:clamp(13px,4vw,17px); top:1px; }
+.p1a-content .drop-clock-unit small { font-size:clamp(9px,2.4vw,10px); }
