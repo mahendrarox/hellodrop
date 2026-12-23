@@ -16,6 +16,7 @@ export type Order={
 type Audit={at:number;role:string;action:string;version:string;quantity:number;order?:string};
 export type Batch={
   lastCustomerSweep?:number;mode?:"test";version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;cancelled?:number;
+  auth?:import("./verify").AuthState;
   history?:Batch[];
   visits:Record<string,Visit>;orders:Order[];misses:number[];audit:Audit[];
 };
@@ -84,7 +85,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     if(x.version!==b.version)return fail("stale");
     if(action==="restart"&&!b.orders.some(o=>o.stripe&&(!o.paid||o.stripe.refundDue))&&role==="studio"&&b.opened&&(b.cancelled||now>=end)&&
        !b.orders.some(o=>o.used&&o.visit&&["held","cleared"].includes(earnings(o,now,end)))){
-      const {history=[],...snapshot}=b;
+      const {history=[],auth,...snapshot}=b;
       if(history.length>=maxArchives)return fail("limit");
       snapshot.visits={};
       Object.assign(b,initial(),{history:[...history,snapshot],version:newId(),mode:undefined,confirmed:undefined,opened:undefined,paused:false,cancelled:undefined});

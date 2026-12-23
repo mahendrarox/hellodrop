@@ -13,6 +13,7 @@ export function proxy(req:NextRequest){
   const pass=()=>NextResponse.next({headers:privateHeaders});
   if(process.env.HD_STRIPE_TEST==="1"&&gate.host==="staging-site.hellodrop.ai"&&
      (path==="/api/pilot-stripe"&&req.method==="POST"||path==="/checkout/return"&&read))return pass();
+  if(path==="/api/verify-pilot")return allowed("customer")?pass():deny(401);
   if(path==="/access")return pass();
   if(path==="/feed-preview/hellodrop.jpg"&&read)return NextResponse.next();
   if(path==="/")return new NextResponse(null,{status:307,headers:{...privateHeaders,Location:home(gate)}});

@@ -1,3 +1,4 @@
+import {enabled} from "./verify";
 import {stripeTestProvider,type HeldClaim} from "../commerce/test-checkout-candidate";
 import {verifyTestWebhook} from "../commerce/payment-pass-candidate";
 import {assertStripeKeyMode,type EnvLike} from "../env/guards";
@@ -6,7 +7,7 @@ import {acceptPayment,type Batch,type Order,type Store} from "./run";
 const origin="https://staging-site.hellodrop.ai";
 export function ready(env:EnvLike){
   try{return env.HD_STRIPE_TEST==="1"&&env.HELLODROP_ENV==="staging"&&env.LIVE_PAYMENTS==="off"&&
-    env.HELLODROP_ALLOW_SMS==="false"&&env.HD_PILOT==="1"&&
+    (env.HELLODROP_ALLOW_SMS==="false"||enabled(env))&&env.HD_PILOT==="1"&&
     /^whsec_[A-Za-z0-9_]{16,}$/.test(env.HD_TEST_WEBHOOK??"")&&assertStripeKeyMode(env)==="staging";
   }catch{return false;}
 }

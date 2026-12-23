@@ -295,3 +295,9 @@ See staging-access.test.ts and uc397-private.spec.ts. This gate does not impleme
 - RD-01 S-3 C-6 T-32 T-117 · pilot-stripe.test.ts checks branch, account, mode, amount and fulfillment guard.
 - RD-02 C-11 C-13 A-8 T-25 T-26 T-42 · test session binding, signed delivery, replay and confirmed expiry.
 - RD-03 C-30 T-27 T-31 T-78 · refund and cancellation before pickup, blocked scans and late payment. Injected transport only. Real sandbox acceptance remains pending.
+
+### #403 · Test pass recovery on #402
+
+- RD-01 M-23 X-25 T-117 · pilot-verify.test.ts verifies sender scope, fixed destination, the staging-only branch, parallel requests and daily cap.
+- RD-02 X-13 X-27 T-42 · code, session, expiry, replay, service and destination checks. A typed number never opens another browser's receipts.
+- RD-03 X-1 X-8 X-12 T-33 T-117 · only active test passes for the explicit persona, excluding used, refunded and unrelated orders. External delivery and physical phone acceptance not claimed.

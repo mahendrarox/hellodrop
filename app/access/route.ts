@@ -28,6 +28,7 @@ export async function POST(req:NextRequest){
   if(form.get("action")==="logout"){
     const res=redirect(home(gate));
     for(const role of allRoles)res.cookies.set(cookieName(gate,role),"",{...options,maxAge:0});
+    if(!gate.local)for(const name of ["__Host-hd-recovery","__Host-hd-verified"])res.cookies.set(name,"",{...options,maxAge:0});
     res.cookies.set((gate.local?"":"__Host-")+"hd-pilot-buyer","",{...options,maxAge:0});
     res.cookies.set((gate.local?"hd-":"__Host-hd-")+"buyer","",{...options,maxAge:0});
     return res;
