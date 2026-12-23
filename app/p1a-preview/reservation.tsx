@@ -6,6 +6,7 @@ import {wholeDollars} from "../../lib/feed/face";
 import type {SlideDrop} from "../../lib/feed/model";
 
 type Offer=CheckoutOffer & {
+  version?:string;
   own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
   receipt?:NonNullable<CheckoutOffer["receipt"]>&{used?:string|null};
 };
@@ -40,7 +41,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
       const opts={cache:"no-store" as const,signal:request.signal};
       const simulate=(action:string)=>fetch("/api/simulation",{...opts,method:"POST",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action,...(order==="resume"?{id:offer?.own?.id}:order)})});
+        body:JSON.stringify({action,version:offer?.version,...(order==="resume"?{id:offer?.own?.id}:order)})});
       let response=simulated?await simulate(!order?"offer":order==="resume"?"complete":"hold"):order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
       if(!simulated&&order&&response.ok){
         const target=new URL((await response.json()).redirect);
@@ -57,7 +58,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
       if(!response.ok)throw Error();
       const data:Offer=await response.json();
       if(data.name!=="Biryani Family Tray"||data.seller!=="Saffron Table"||data.cents!==3200||
-        data.limit!==4||!Number.isInteger(data.free)||data.free<0||data.free>9||
+        data.limit!==4||!Number.isInteger(data.free)||data.free<0||data.free>(data.version?25:9)||
         data.zone!=="America/Chicago"||!(Date.parse(data.pickupEnd)>Date.parse(data.pickupStart)))throw Error();
       if(flight.current!==request)return;
       setOffer(data);
@@ -88,7 +89,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
   },[enabled]);
   if(!enabled)return null;
   const stock=!offer?(notice?"Unavailable":"Checking…"):offer.free?offer.free+" left":offer.soldOut?"Sold out":"All being claimed";
-  const pickup=offer?new Intl.DateTimeFormat("en-US",{timeZone:offer.zone,weekday:"short",month:"short",day:"numeric",
+  const pickup=offer?.closed&&!offer.version&&!offer.receipt?"Back soon":offer?new Intl.DateTimeFormat("en-US",{timeZone:offer.zone,weekday:"short",month:"short",day:"numeric",
     hour:"numeric",minute:"2-digit"}).formatRange(new Date(offer.pickupStart),new Date(offer.pickupEnd)):"—";
   return {simulated,offer,stock,pickup,busy,saving,notice,update,open:()=>{setNotice("");open();void update();}};
 }

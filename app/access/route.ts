@@ -1,5 +1,5 @@
 import {NextRequest,NextResponse} from "next/server";
-import {access,accepts,cookieName,destination,home,issue,lifetime,permits,privateHeaders,roles} from "../../lib/simulation/access";
+import {access,accepts,cookieName,destination,home,issue,lifetime,permits,privateHeaders,allRoles} from "../../lib/simulation/access";
 import {loginPage} from "../../lib/simulation/login";
 
 function reject(status:number){return new NextResponse(null,{status,headers:privateHeaders});}
@@ -27,7 +27,8 @@ export async function POST(req:NextRequest){
   const options={path:"/",secure:!gate.local,httpOnly:true,sameSite:"lax" as const};
   if(form.get("action")==="logout"){
     const res=redirect(home(gate));
-    for(const role of roles)res.cookies.set(cookieName(gate,role),"",{...options,maxAge:0});
+    for(const role of allRoles)res.cookies.set(cookieName(gate,role),"",{...options,maxAge:0});
+    res.cookies.set((gate.local?"":"__Host-")+"hd-pilot-buyer","",{...options,maxAge:0});
     res.cookies.set((gate.local?"hd-":"__Host-hd-")+"buyer","",{...options,maxAge:0});
     return res;
   }

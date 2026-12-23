@@ -1,3 +1,4 @@
+import {pilotRequest} from "../../../lib/pilot/route";
 import {access,cookieName,signedIn,type Role} from "../../../lib/simulation/access";
 import {NextRequest,NextResponse} from "next/server";
 import {createHmac,randomBytes,timingSafeEqual} from "node:crypto";
@@ -17,6 +18,7 @@ function matches(value:unknown,expected:string){
 export async function POST(req:NextRequest){
   const mode=simulation(process.env);
   if(!mode)return reply({},404);
+  if(mode==="pilot"||process.env.HD_PILOT==="1")return pilotRequest(req);
   const local=mode==="loopback";
   const host=req.headers.get("host");
   if(!host||(local&&!/^127\.0\.0\.1:\d+$/.test(host))||

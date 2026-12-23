@@ -283,3 +283,9 @@ share API. Device share sheets and hosted acceptance remain separate.
 - [#397 RD-03] S-3 M-23 → T-117. Closed when misconfigured, separate delivery preview, no live payments or texts.
 
 See staging-access.test.ts and uc397-private.spec.ts. This gate does not implement production consumer identity.
+
+### #399 · Private first Drop on #398
+
+- RD-01 R-1 R-20 S-3 O-9 T-73 T-117 · pilot.test.ts and uc399-pilot.spec.ts cover versioned staging approvals and isolated storage.
+- RD-02 K-1 A-2 A-8 E-1 C-6 X-7 T-26 T-42 T-55 T-59 T-63 T-65 · synthetic referrals, pending earnings, one pickup and a creator-scoped statement.
+- RD-03 C-30 R-13 O-10 T-20 T-27 T-78 T-80 · contention and simulated cancellations, refunds, restaurant share and payout records. Partial coverage only. Hosted Stripe, messaging, real identity and public launch remain separately gated.

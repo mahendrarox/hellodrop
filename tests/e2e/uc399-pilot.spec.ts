@@ -1,0 +1,68 @@
+import {test,expect,type Page} from "@playwright/test";
+import {spawn} from "node:child_process";
+import {createServer} from "node:net";
+import {once} from "node:events";
+import {createHash,randomBytes} from "node:crypto";
+
+test("[#399 RD-01] [#399 RD-02] [#399 RD-03] R-1 A-8 E-1 T-26 T-42 T-63 T-65 private Studio through creator and pickup",async({page,browser})=>{
+  test.setTimeout(90000);
+  const probe=createServer().listen(0,"127.0.0.1");
+  await once(probe,"listening");
+  const address=probe.address();
+  if(!address||typeof address==="string")throw Error();
+  await new Promise<void>(resolve=>probe.close(()=>resolve()));
+  const origin="http://127.0.0.1:"+address.port;
+  const codes=Array.from({length:3},()=>randomBytes(20).toString("base64url"));
+  const server=spawn(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(address.port)],{
+    stdio:"inherit",env:{PATH:process.env.PATH,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
+      HELLODROP_ENV:"staging",LIVE_PAYMENTS:"off",HELLODROP_ALLOW_SMS:"false",HD_PILOT:"1",HD_LOOPBACK_TEST:"1",
+      HD_ACCESS_DIGESTS:codes.map(code=>createHash("sha256").update(code).digest("hex")).join("."),
+      HD_REHEARSAL_KEY:randomBytes(32).toString("hex"),NEXT_PUBLIC_SUPABASE_URL:"http://127.0.0.1",HELLODROP_PRODUCTION_SUPABASE_REF:"productionref"}
+  });
+  const ipad=await browser.newPage({viewport:{width:820,height:1180},hasTouch:true});
+  const login=async(p:Page,i:number)=>{
+    await p.getByLabel("Staging password").fill(codes[i]);
+    await p.getByRole("button",{name:"Sign in"}).click();
+  };
+  const action=async(p:Page,action:string)=>p.request.post(origin+"/api/simulation",{headers:{Origin:origin},data:{action}});
+  const studio=await browser.newPage();
+  const creator=await browser.newPage();
+  try{
+    await expect.poll(()=>fetch(origin+"/prosper").then(r=>r.status).catch(()=>0),{timeout:40000}).toBe(200);
+    const click=(p:Page,name:string)=>p.getByRole("button",{name,exact:true}).click();
+    await studio.goto(origin+"/studio/pilot");await login(studio,2);
+    await click(studio,"Save test batch");
+    await expect(studio.getByText("Awaiting restaurant")).toBeVisible();
+    await ipad.goto(origin+"/pickup/offer");await login(ipad,1);
+    await click(ipad,"Confirm this offer");
+    await expect(ipad.getByText("Restaurant confirmed")).toBeVisible();
+    await click(studio,"Refresh status");
+    await click(studio,"Publish to private staging");
+    await expect(studio.getByText("Open for testing")).toBeVisible();
+    await click(studio,"Show creator test logins");
+    await expect(studio.locator("code")).toHaveCount(2);
+    codes.push(await studio.locator("code").first().innerText());
+    await creator.goto(origin+"/creator/maya");await login(creator,3);
+    await expect(creator.getByText("No attributed purchases yet.")).toBeVisible();
+    await page.goto(origin+"/from/maya");await login(page,0);
+    await click(page,"View this Drop");
+    await click(page,"Claim for $32");await click(page,"Pay $32.00");
+    await page.getByRole("button",{name:/Confirm test payment/}).click();
+    const code=(await page.getByText(/^Pass code /).innerText()).split(" ").at(-1)!;
+    expect((await action(page,"report")).status()).toBe(403);
+    expect((await action(creator,"redeem")).status()).toBe(403);
+    await ipad.goto(origin+"/pickup");
+    await ipad.getByLabel("Pass code").fill(code);
+    await click(ipad,"Check pass");await click(ipad,"Confirm pickup");
+    await expect(ipad.getByText(/Pickup confirmed/)).toBeVisible();
+    await click(creator,"Refresh status");
+    await expect(creator.getByText("$1.50 · held")).toBeVisible();
+    await click(studio,"Refresh status");await click(studio,"Confirm test identity and referral");
+    await click(studio,"Record simulated payout");
+    await expect(studio.getByText(/@maya · \$1.50 · recorded/)).toBeVisible();
+    await creator.reload();await expect(creator.getByText("$1.50 · recorded")).toBeVisible();
+    await expect(page.getByRole("button",{name:"Claim again"})).toBeVisible({timeout:12000});
+  }finally{
+    server.kill();await Promise.all([ipad.close(),creator.close(),studio.close()]);
+  }
+});

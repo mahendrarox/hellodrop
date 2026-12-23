@@ -6,6 +6,10 @@ export function simulation(env:EnvLike){
        (env.LIVE_PAYMENTS??"off")!=="off"||env.STRIPE_SECRET_KEY!==undefined||
        !/^[a-f0-9]{64}$/.test(env.HD_REHEARSAL_KEY??""))return;
     const {supabaseRef}=assertStartupSafety(env);
+    if(env.VERCEL_ENV==="preview"&&env.VERCEL_GIT_COMMIT_REF==="delivery/issue-399"&&
+       env.HD_PILOT==="1"&&/^[a-f0-9]{64}$/.test(env.HD_PILOT_SERVER??"")&&
+       env.HD_PILOT_SERVER!==env.HD_REHEARSAL_KEY&&env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY&&
+       supabaseRef===env.HELLODROP_STAGING_SUPABASE_REF)return "pilot";
     if(env.VERCEL_ENV==="preview"&&env.VERCEL_GIT_COMMIT_REF==="delivery/issue-397"&&
        env.BLOB_STORE_ID&&supabaseRef===env.HELLODROP_STAGING_SUPABASE_REF)return "blob";
     if(!env.VERCEL&&!env.VERCEL_ENV&&!env.VERCEL_URL&&env.HD_LOOPBACK_TEST==="1"&&

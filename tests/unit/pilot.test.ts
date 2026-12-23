@@ -1,0 +1,100 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {PGlite} from "@electric-sql/pglite";
+import {day,initial,run,type Actor,type Input,type Store} from "../../lib/pilot/run";
+
+function fixture(){
+  let state={batch:initial(),revision:0},now=1800000000000;
+  const db:Store={
+    async load(){return structuredClone(state);},
+    async save(batch,revision){
+      if(revision!==state.revision)return false;
+      state=structuredClone({batch,revision:revision+1});return true;
+    }
+  };
+  const send=(role:Actor["role"],action:string,args:Partial<Input>={},buyer="a")=>
+    run(db,{role,buyer},{action,version:state.batch.version,...args},()=>now);
+  const open=async()=>{
+    await send("studio","draft",{quantity:25});
+    await send("restaurant","confirm");await send("studio","publish");
+    assert.ok(state.batch.opened);
+  };
+  return {send,open,b:()=>state.batch,advance:(n:number)=>now+=n};
+}
+test("[#399 RD-01] R-1 R-20 T-73 exact version and two approvals in order",async()=>{
+  const {send,b}=fixture();
+  await send("studio","draft",{quantity:20});
+  const version=b().version;
+  await send("studio","confirm");await send("studio","publish");
+  assert.ok(!b().opened&&!b().confirmed);
+  await send("restaurant","confirm");assert.ok(b().confirmed);
+  await send("studio","draft",{quantity:17});
+  await send("restaurant","confirm",{version});await send("studio","publish");
+  assert.ok(!b().opened&&!b().confirmed);
+  await send("restaurant","confirm");await send("studio","publish");
+  assert.ok(b().opened);
+  await send("customer","cancel");assert.ok(!b().cancelled);
+});
+test("[#399 RD-02] A-2 A-8 E-1 T-55 T-59 T-63 T-65 latest referral consumed once, redemption and scoped statements",async()=>{
+  const {open,send,b,advance}=fixture();await open();
+  const first={creator:"maya",ticket:"1800000000000.a"};
+  await send("customer","visit",first);advance(50);
+  await send("customer","visit",{creator:"leo",ticket:"1800000000050.b"});
+  await send("customer","visit",first);
+  const order={units:1,phone:"2025550100"};
+  await send("customer","hold",order);
+  const id=b().orders[0].id;
+  await send("customer","complete",{id},"other");assert.ok(!b().orders[0].paid);
+  await Promise.all([send("customer","complete",{id}),send("customer","complete",{id})]);
+  const {code,fee,visit}=b().orders[0];assert.equal(fee,150);assert.equal(visit?.creator,"leo");
+  const summary=JSON.stringify(await send("leo","report"));
+  assert.ok(summary.includes("pending")&&!summary.includes("202555")&&!summary.includes(code!));
+  assert.ok(!JSON.stringify(await send("maya","report")).includes("pending"));
+  await send("leo","redeem",{code});assert.ok(!b().orders[0].used);
+  await send("studio","pause");
+  const results=await Promise.all([send("restaurant","redeem",{code}),send("restaurant","redeem",{code})]);
+  assert.equal(results.filter(r=>"error" in r).length,1);
+  await send("studio","record",{id});assert.ok(!b().orders[0].settled);
+  await send("studio","verify",{id});await send("studio","record",{id});
+  assert.ok(b().orders[0].settled);
+  await send("studio","resume");await send("customer","hold",{...order,previous:code});
+  assert.ok(!b().orders[1].visit);
+  await send("customer","complete",{id:b().orders[1].id});
+  advance(day);await send("studio","restart");await open();
+  await send("customer","visit",{creator:"maya",ticket:"1800086400050.c"});
+  await send("customer","hold",order);await send("customer","complete",{id:b().orders[0].id});
+  assert.equal(b().orders[0].fee,75);
+});
+test("[#399 RD-03] T-20 T-27 T-78 T-80 50 orders, expiry, refund and cancellation",async()=>{
+  const {send,open,b,advance}=fixture();await open();
+  await Promise.all(Array.from({length:50},(_,n)=>send("customer","hold",{units:1,phone:"20255501"+String(n).padStart(2,"0")},String(n))));
+  assert.equal(b().orders.length,25);
+  advance(300000);await send("customer","offer");assert.equal(b().orders.length,0);
+  await send("customer","hold",{units:2,phone:"2025550101"});
+  const id=b().orders[0].id;
+  await send("customer","complete",{id});
+  const code=b().orders[0].code;
+  const report=await send("studio","report");
+  assert.ok("restaurant" in report&&report.restaurant===5440);
+  await Promise.all([send("studio","refund",{id}),send("restaurant","redeem",{code})]);
+  assert.ok(b().orders[0].refund&&!b().orders[0].used);
+  await send("customer","hold",{units:1,phone:"2025550101"});
+  const next=b().orders[1].id;await send("studio","cancel");
+  await send("customer","complete",{id:next});assert.equal(b().orders.length,1);
+});
+test("[#399 RD-01] S-3 T-117 staging-only RLS denies public reads and stale writes",async()=>{
+  const db=new PGlite();
+  try{
+    const sql=readFileSync("db/staging/399_pilot.sql","utf8");
+    await db.exec("create role anon; create role authenticated; create role service_role;begin;"+sql+"commit;");
+    await db.exec("insert into public.hd_pilot_runs(id,capability_hash,batch) values(1,encode(sha256(convert_to('internal test','UTF8')),'hex'),'{}');set role anon;");
+    const count=async()=> (await db.query("select id,revision,batch from public.hd_pilot_runs")).rows.length;
+    assert.equal(await count(),0);
+    await assert.rejects(db.query("select capability_hash from public.hd_pilot_runs"));
+    await db.exec(`set request.headers='{"x-hd-pilot":"internal test"}'`);
+    assert.equal(await count(),1);
+    const attempt=()=>db.query("update public.hd_pilot_runs set revision=1 where id=1 and revision=0 returning revision");
+    assert.equal((await attempt()).rows.length,1);assert.equal((await attempt()).rows.length,0);
+  }finally{await db.close();}
+});

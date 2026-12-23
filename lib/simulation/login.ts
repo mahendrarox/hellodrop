@@ -4,7 +4,7 @@ import {artwork,outlinePath} from "../../app/brand-art";
 
 // The only interpolated destination comes from the strict route allow-list.
 export function loginPage(role:Role,next:string,problem=false,logout=false){
-  const title={customer:"Customer",restaurant:"Restaurant pickup",studio:"Studio"}[role];
+  const title={customer:"Customer",restaurant:"Restaurant pickup",studio:"Studio",maya:"Creator · Maya",leo:"Creator · Leo"}[role];
   const html=`<!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HelloDrop · Private staging</title>

@@ -1,0 +1,171 @@
+// One private, synthetic DFW run. No production grants, SMS or real money.
+import {randomBytes} from "node:crypto";
+import {fixturePhone} from "../commerce/direct-checkout";
+export const creators=["maya","leo"] as const;
+export type Creator=typeof creators[number];
+export const isCreator=(v:unknown):v is Creator=>creators.some(x=>x===v);
+export const newId=()=>randomBytes(16).toString("hex");
+export const day=86400000;
+type Visit={id:string;at:number;creator:Creator;review:boolean};
+export type Order={
+  id:string;buyer:string;phone:string;units:number;expires:number;visit?:Visit;
+  paid?:number;code?:string;used?:number;refund?:number;fee?:number;
+  reason?:"duplicate"|"self"|"review";verified?:number;settled?:number;
+};
+type Audit={at:number;role:string;action:string;version:string;quantity:number;order?:string};
+export type Batch={
+  version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;cancelled?:number;
+  history?:Batch[];
+  visits:Record<string,Visit>;orders:Order[];misses:number[];audit:Audit[];
+};
+export type Store={load():Promise<{batch:Batch;revision:number}>;
+  save(batch:Batch,revision:number):Promise<boolean>};
+export function initial():Batch{
+  return {version:"empty",quantity:0,visits:{},orders:[],misses:[],audit:[]};
+}
+export type Input={action:string;version?:string;quantity?:unknown;units?:unknown;phone?:unknown;
+  id?:string;previous?:string;code?:string;creator?:unknown;ticket?:string};
+export type Actor={role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean};
+const iso=(t:number)=>new Date(t).toISOString();
+const fail=(error:string)=>({error});
+const sum=(orders:Order[])=>orders.reduce((s,c)=>s+c.units,0);
+const cents=3200;
+function earnings(o:Order,now:number,end:number){
+  if(o.refund||o.reason==="self"||o.reason==="duplicate"||(!o.used&&now>=end+day))return "void";
+  if(o.settled)return "recorded";
+  if(!o.used)return "pending";
+  // All identities are fictional. No typed number alone authorizes an earning.
+  return !o.verified?"held":"cleared";
+}
+function summary(b:Batch,now:number,role:Actor["role"]){
+  const paid=b.orders.filter(o=>o.paid);
+  const end=(b.opened??0)+day;
+  const income=(creator:Creator)=>paid.filter(o=>o.visit?.creator===creator).map(o=>({
+    amount:o.fee!,state:earnings(o,now,end)
+  }));
+  if(isCreator(role))return {creator:role,earnings:income(role),active:!!b.opened&&!b.cancelled&&now<end};
+  const info={version:b.version,quantity:b.quantity,confirmed:b.confirmed,opened:b.opened,
+    paused:b.paused,cancelled:b.cancelled,ended:!!b.opened&&now>=end};
+  if(role==="restaurant")return info;
+  const gross=sum(paid)*cents,refunds=sum(paid.filter(o=>o.refund))*cents;
+  return {...info,gross,refunds,restaurant:(gross-refunds)*85/100,
+    orders:paid.map(o=>({id:o.id,units:o.units,used:o.used,refund:o.refund,creator:o.visit?.creator,
+      amount:o.fee,state:o.visit?earnings(o,now,end):undefined,reason:o.reason})),audit:b.audit.length};
+}
+function apply(b:Batch,a:Actor,x:Input,now:number){
+  const {role,buyer}=a;
+  const {action}=x;
+  const end=(b.opened??0)+day;
+  const open=!!b.opened&&!b.cancelled&&now>=b.opened&&now+300000<end;
+  const closed=!open||a.paused||b.paused||false;
+  const record=(order?:Order)=>b.audit.push({at:now,role,action,version:b.version,quantity:b.quantity,order:order?.id});
+  if(action==="report"&&role!=="customer")return summary(b,now,role);
+  if(action==="staff"&&role==="restaurant")return {staff:true};
+  if(isCreator(role))return fail("access");
+  if(role==="studio"||action==="confirm"){
+    if(x.version!==b.version)return fail("stale");
+    if(action==="restart"&&role==="studio"&&b.opened&&(b.cancelled||now>=end)&&
+       !b.orders.some(o=>o.used&&o.visit&&["held","cleared"].includes(earnings(o,now,end)))){
+      const {history=[],...snapshot}=b;
+      if(history.length>=10)return fail("limit");
+      Object.assign(b,initial(),{history:[...history,snapshot],version:newId(),confirmed:undefined,opened:undefined,paused:false,cancelled:undefined});
+      record();
+      return summary(b,now,role);
+    }
+    if(role==="restaurant"&&action==="confirm"&&b.quantity&&!b.confirmed&&!b.opened)b.confirmed=now;
+    else if(role!=="studio")return fail("access");
+    else if(action==="draft"&&!b.opened){
+      const q=x.quantity;
+      if(typeof q!=="number"||!Number.isInteger(q)||q<11||q>25)return fail("input");
+      b.quantity=q;b.confirmed=undefined;b.version=newId();
+    }else if(action==="publish"&&b.confirmed&&!b.opened)b.opened=now;
+    else if((action==="pause"||action==="resume")&&b.opened&&!b.cancelled)b.paused=action==="pause";
+    else if(action==="cancel"&&b.opened&&!b.cancelled&&!b.orders.some(o=>o.used)){
+      b.cancelled=now;
+      b.orders=b.orders.filter(o=>o.paid);
+      for(const o of b.orders)o.refund??=now;
+    }else{
+      const o=b.orders.find(o=>o.id===x.id&&o.paid);
+      if(!o||o.refund)return fail("stale");
+      if(action==="refund"&&!o.used)o.refund=now;
+      else if(action==="verify"&&o.visit&&earnings(o,now,end)==="held")o.verified=now;
+      else if(action==="record"&&o.visit&&earnings(o,now,end)==="cleared")o.settled=now;
+      else return fail("stale");
+      record(o);
+      return summary(b,now,role);
+    }
+    record();
+    return summary(b,now,role);
+  }
+  if(role==="restaurant"){
+    if(action!=="check"&&action!=="redeem")return fail("access");
+    if(!b.opened||now>=end||now<b.opened||b.cancelled)return fail("window");
+    b.misses=b.misses.filter(t=>t>now-60000);
+    if(b.misses.length>=5)return fail("rate");
+    const o=b.orders.find(o=>o.paid&&!o.refund&&o.code===x.code);
+    if(!o){b.misses.push(now);return fail("invalid");}
+    if(o.used)return {error:"used",used:iso(o.used)};
+    if(action==="redeem"){o.used=now;record(o);}
+    return {units:o.units,total:o.units*cents,used:o.used?iso(o.used):null};
+  }
+  if(!["offer","hold","complete","visit"].includes(action))return fail("access");
+  const v=b.visits[buyer];
+  if(action==="visit"){
+    if(!open||!isCreator(x.creator)||!x.ticket)return fail("expired");
+    if(v?.id===x.ticket)return {accepted:true};
+    if(Object.values(b.visits).some(other=>other.id===x.ticket)||Number(x.ticket.split(".")[0])<b.opened!)return fail("stale");
+    // Ticket timestamps are issued and validated on the server. Never let
+    // a replay replace a newer visit, including one already consumed.
+    if(v&&Number(v.id.split(".")[0])>=Number(x.ticket.split(".")[0]))return fail("stale");
+    b.visits[buyer]={id:x.ticket,creator:x.creator,at:now,review:!!v&&
+      (v.creator!==x.creator||v.review)&&now-v.at<600000};
+    return {accepted:true};
+  }
+  b.orders=b.orders.filter(o=>o.paid||o.expires>now);
+  let mine=b.orders.slice().reverse().find(o=>o.buyer===buyer&&!o.refund);
+  const active=b.orders.filter(o=>!o.refund);
+  if(action==="hold"&&(!mine||mine.used)){
+    if(closed)return fail("paused");
+    if(x.version!==b.version||x.previous!==mine?.code)return fail("expired");
+    const phone=fixturePhone(x.phone),units=x.units;
+    if(!phone||typeof units!=="number"||!Number.isInteger(units)||units<1||units>4)return fail("input");
+    const same=active.filter(o=>o.phone===phone);
+    if(same.some(o=>!o.paid))return fail("wait");
+    if(sum(same)+units>4)return fail("limit");
+    if(sum(active)+units>b.quantity)return fail("capacity");
+    const visit=v&&now>=v.at&&now<v.at+day&&!b.orders.some(o=>o.visit?.id===v.id)?v:undefined;
+    mine={id:newId(),buyer,phone,units,expires:now+300000,visit};
+    b.orders.push(mine);active.push(mine);
+  }
+  if(action==="complete"){
+    if(!mine||mine.id!==x.id||b.cancelled)return fail("expired");
+    if(!mine.paid){
+      const same=b.orders.filter(o=>o.phone===mine!.phone&&o.paid);
+      if(mine.visit){
+        mine.fee=same.length||b.history?.some(p=>p.orders.some(o=>o.phone===mine!.phone&&o.paid))?75:150;
+        if(same.some(o=>o.visit))mine.reason="duplicate";
+        else if(mine.phone===(mine.visit.creator==="maya"?"+12025550198":"+12025550199"))mine.reason="self";
+        else if(mine.visit.review)mine.reason="review";
+      }
+      do{mine.code=randomBytes(6).toString("hex").toUpperCase();}
+      while(b.orders.some(o=>o!==mine&&o.code===mine!.code));
+      mine.paid=now;record(mine);
+    }
+  }
+  const start=b.opened??now;
+  return {name:"Biryani Family Tray",seller:"Saffron Table",address:"Prosper",zone:"America/Chicago",
+    pickupStart:iso(start),pickupEnd:iso(start+day),version:b.opened?b.version:undefined,
+    limit:4,cents,closed,free:b.opened&&!b.cancelled?b.quantity-sum(active):0,
+    soldOut:!!b.opened&&!b.cancelled&&sum(active.filter(o=>o.paid))===b.quantity,
+    own:mine&&!mine.paid?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:false}:null,
+    receipt:mine?.paid&&(now<end||mine.used)?{units:mine.units,code:mine.code!,used:mine.used?iso(mine.used):null}:null};
+}
+export async function run(store:Store,actor:Actor,input:Input,clock=Date.now){
+  for(let attempt=0;attempt<32;attempt++){
+    const {batch,revision}=await store.load();
+    const before=JSON.stringify(batch);
+    const result=apply(batch,actor,input,clock());
+    if(before===JSON.stringify(batch)||await store.save(batch,revision))return result;
+  }
+  throw Error("Busy");
+}
