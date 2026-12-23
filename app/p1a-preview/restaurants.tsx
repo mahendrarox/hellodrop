@@ -21,11 +21,11 @@ export function RestaurantPicker({group,current,selection,now,onOpen}: Choices &
   const position=restaurants.findIndex(s=>s.restaurant.id===current)+1;
   return <div className="restaurant-bar">
     <button className="restaurant-picker" type="button" aria-haspopup="dialog"
-      aria-label={restaurants.length+" "+cuisine.label+" restaurants"} onClick={onOpen}>
+      aria-label={restaurants.length+(cuisine.label==="All"?"":" "+cuisine.label)+" restaurants"} onClick={onOpen}>
       <span className="restaurant-stack" aria-hidden="true">
         {restaurants.slice(0,3).map(s=><img key={s.restaurant.id} src={selectedEntry(s,selection,now).run.poster_url} alt=""/>)}
       </span>
-      {restaurants.length} restaurants
+      {position}/{restaurants.length} restaurants
       <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="m3 6 5 5 5-5"/></svg>
     </button>
     <span className="restaurant-position" aria-live="polite" aria-atomic="true">{position} / {restaurants.length}</span>

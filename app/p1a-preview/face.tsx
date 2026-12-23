@@ -15,7 +15,7 @@ import {previewSummary} from "../../lib/feed/preview-food";
 import "./face.css";
 import "./food.css";
 import {cuisineGroups,mainRestaurants,type CuisineGroup} from "../../lib/feed/cuisines";
-import { LocationButton,LocationSheet,PickupDistance } from "./location";
+import { LocationButton,LocationSheet,PickupDistance,saveSearch } from "./location";
 import { devicePlace,distanceLabel,distanceOrigin,findCity,metroOf,type Place } from "../../lib/feed/locations";
 import {RestaurantPicker,RestaurantSheet} from "./restaurants";
 
@@ -87,7 +87,7 @@ function SlideMedia({entry,active,next,covered,dimmed,crossfade}:{entry:SlideDro
     {active&&mounted&&ready&&<button type="button" className="p1c-video-toggle" aria-label={audible?"Mute video":"Unmute video"} onClick={toggleSound}/>}
   </div>;
 }
-function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDetails,onSelect,viewer,browsing,onPrecise}:{onPrecise:(place:Place)=>void;browsing?:string;viewer?:Place;slide:RestaurantSlide;entry:SlideDrop;active:boolean;next:boolean;covered:boolean;now:number;settings:FaceSettings;customer:FaceCustomer;onDetails:()=>void;onSelect:(id:string)=>void}) {
+function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDetails,onSelect,viewer,browsing,onPrecise}:{onPrecise:(place:Place)=>Promise<void>;browsing?:string;viewer?:Place;slide:RestaurantSlide;entry:SlideDrop;active:boolean;next:boolean;covered:boolean;now:number;settings:FaceSettings;customer:FaceCustomer;onDetails:()=>void;onSelect:(id:string)=>void}) {
   const face=presentFace(entry.run,now,slide.area.time_zone,settings,customer);
   const summary=previewSummary(entry.run);
   const tray=useTray(entry);
@@ -385,7 +385,7 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
   </main></Reservation.Provider>;
 }
 
-type LocationProps={viewer?:Place;onOrigin:(place:Place)=>void;onPrecise:(viewer:Place)=>void};
+type LocationProps={viewer?:Place;onOrigin:(place:Place)=>void;onPrecise:(viewer:Place)=>Promise<void>};
 type FeedProps={viewer?:Place;request:PreviewRequest;initial:View;settings:FaceSettings};
 export function FixtureFeed(props:FeedProps){
   const [refined,setRefined]=useState<FeedProps>();
@@ -423,9 +423,12 @@ export function FixtureFeed(props:FeedProps){
   },[props,refined,precise]);
   const [revision,setRevision]=useState(0);
   return <Visit key={revision+"-"+(refined?JSON.stringify(refined.request):"initial")} {...(refined??props)}
-    viewer={precise??props.viewer} onPrecise={fix=>{
+    viewer={precise??props.viewer} onPrecise={async fix=>{
+      if((refined??props).request.kind==="nearby"){
+        await saveSearch(fix.range);
+        applyOrigin(fix);
+      }
       setPrecise(fix);
-      if((refined??props).request.kind==="nearby")applyOrigin(fix);
     }}
     onOrigin={place=>{if(place.source==="device")setPrecise(place);applyOrigin(place);setRevision(n=>n+1);}}/>;
 }

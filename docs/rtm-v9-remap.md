@@ -269,3 +269,9 @@ revoked. No hosted schema, public share endpoint or ranking is enabled.
 See `tests/unit/feed-demand.test.ts` and `tests/e2e/uc372-feed-demand.spec.ts`.
 The standalone #366 checks still cover the full 25-unit fixture and simulated
 share API. Device share sheets and hosted acceptance remain separate.
+
+### #395 · Search results and repeat pickup
+
+- [#395 RD-01] D-15 D-41 RT-8 → T-2 T-88. City and device search, reload and location privacy. See mileage.test.ts, uc336-origin.spec.ts and uc395-radius.spec.ts.
+- [#395 RD-02] D-14 F-18 → T-3 T-16. Match radius, swipe position, restaurants and reachable dish choices. See radius.test.ts and uc395-radius.spec.ts.
+- [#395 RD-03] C-7 C-8 X-8 → T-26 T-33 T-42. After staff pickup, repeat in the same browser while preserving limits, expiry and single redemption. See simulation.test.ts and uc393-simulation.spec.ts. Protected simulation only.

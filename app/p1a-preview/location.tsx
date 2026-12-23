@@ -31,9 +31,19 @@ function requestLocation(radius:Range,success:(place:Place)=>void,fail:()=>void)
   }catch{fail();}
 }
 
-export function PickupDistance({label,viewer,onPrecise}:{label:string;viewer:Place;onPrecise:(place:Place)=>void}){
+// Both explicit entry points save only the range and optional city.
+export async function saveSearch(range:Range,city?:City){
+  const body=new URLSearchParams({mode:city?"browse":"follow",range});
+  if(city)body.set("area",city.slug);
+  const response=await fetch("/p1a-preview/area",{method:"POST",body});
+  if(response.status!==204)throw Error();
+}
+
+export function PickupDistance({label,viewer,onPrecise}:{label:string;viewer:Place;onPrecise:(place:Place)=>Promise<void>}){
   const [status,setStatus]=useState<"idle"|"finding"|"failed">("idle");
   const pending=status==="finding";
+  const alive=useRef(false);
+  useEffect(()=>{alive.current=true;return ()=>{alive.current=false;};},[]);
   useEffect(()=>{
     if(status!=="failed")return;
     const timer=setTimeout(()=>setStatus("idle"),4000);
@@ -42,9 +52,12 @@ export function PickupDistance({label,viewer,onPrecise}:{label:string;viewer:Pla
   function refine(){
     if(pending)return;
     setStatus("finding");
-    requestLocation(viewer.range,place=>{
-      setStatus("idle");
-      onPrecise(place);
+    requestLocation(viewer.range,async place=>{
+      if(!alive.current)return;
+      try{
+        await onPrecise(place);
+        setStatus("idle");
+      }catch{setStatus("failed");}
     },()=>setStatus("failed"));
   }
   return <>
@@ -104,10 +117,7 @@ export function LocationSheet({initial,place,now,onClose,onOrigin,viewer:initial
     const id=++attempt.current;
     setBusy(true);
     try{
-      const body=new URLSearchParams({mode:originPlace?"follow":"browse",range});
-      if(!originPlace)body.set("area",city.slug);
-      const response=await fetch("/p1a-preview/area",{method:"POST",body});
-      if(response.status!==204)throw Error();
+      await saveSearch(range,originPlace?undefined:city);
       if(id===attempt.current)onOrigin({...choice,range});
     }catch{
       if(id===attempt.current){setBusy(false);setMessage("Couldn't save this range. Try again.");}

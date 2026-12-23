@@ -96,7 +96,7 @@ test("[#336 RD-02] D-15 RT-8 T-3 saved radius and mileage use the chosen city ac
   await page.reload();
   await expect(where(page)).toHaveAccessibleName("Change location, Prosper, 10 miles");
   await expect(saffron(page)).toContainText("~0.5 mi from central Prosper");
-  await button(page,"7 All restaurants").click();
+  await button(page,"7 restaurants").click();
   await expect(button(page,/Saffron Table/)).toContainText("~0.5 mi");
   await button(page,"Close restaurants").click();
   await browse(page,"Frisco");
