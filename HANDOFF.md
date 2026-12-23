@@ -4,6 +4,8 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Current task
 
+- **#409 · D-13 D-45 T-5 T-72** — The founder’s December 23 countdown reference supersedes the last-day-only text format on private staging. In the feed and details, show Opens in before a known release and Closes in until the new-claim cutoff. At 42 minutes remaining, the four DAY / HR / MIN / SEC groups read 00 / 00 / 42 / 00. Keep pickup and individual hold expiry separate. Unpublished, paused, cancelled, fully held, sold-out and ended offers have no running timer. Covered by the drop-window, pilot and uc409 tests. Stacked on #408 with production unchanged.
+
 - **#403 · X-12 X-13 X-25 M-23** — [Test pass recovery](docs/pilot-verify.md) on #402. Codex builds and Claude reviews. Disabled by default. No messages sent.
 
 - **#401 · C-6 C-11 C-30 A-8** — [Stripe test provider](docs/pilot-stripe.md) on #400. Codex builds, Claude reviews. No test credentials or live changes in the tree.

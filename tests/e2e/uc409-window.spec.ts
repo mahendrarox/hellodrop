@@ -28,3 +28,23 @@ test("[#409 RD-01] D-13 D-45 T-5 T-72 scheduled and unavailable states",async({p
     await expect(page.getByRole("timer")).toHaveCount(0);
   }
 });
+
+test("[#409 RD-03] D-22 D-45 T-72 Advance through a complete open and close on the same dish",async({page})=>{
+  await page.clock.install();
+  await page.goto("/prosper/brick-ember/pizza");
+  const clock=page.getByRole("timer");
+  const action=page.locator('[data-active="true"]').getByTestId("p1a-action");
+  await expect(clock).toHaveAccessibleName(/^Opens in /);
+  const y=(await action.boundingBox())!.y;
+  await page.clock.fastForward(2*86400000+1000);
+  await page.evaluate(()=>window.dispatchEvent(new Event("pageshow")));
+  await expect(clock).toHaveAccessibleName(/^Closes in /);
+  await expect(clock).toHaveAccessibleName(/^Closes in 1 day /);
+  await expect(page.locator('[data-active="true"]')).toHaveAttribute("data-state","live");
+  expect((await action.boundingBox())!.y).toBe(y);
+  await page.clock.fastForward(28*3600000);
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  await expect(clock).toHaveCount(0);
+  await expect(page.locator('[data-active="true"]')).toHaveAttribute("data-state","closed");
+  await expect(action).toBeDisabled();
+});

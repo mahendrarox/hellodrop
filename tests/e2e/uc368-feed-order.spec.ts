@@ -12,7 +12,7 @@ test("[#368 RD-01] [#368 RD-02] D-15 D-16 D-22 T-3 changing dish keeps the refer
   const slide = active(page);
   await expect(slide.getByTestId("p1a-price")).toHaveCSS("color", "rgb(255, 218, 117)");
   const timer = slide.getByRole("timer");
-  await expect(timer).toHaveAccessibleName(/^Closes in 02 days /);
+  await expect(timer).toHaveAccessibleName(/^Closes in 2 days /);
   const time = await timer.getAttribute("aria-label");
   await expect(timer).not.toHaveAccessibleName(time!);
   await button(page, "Thali").click();

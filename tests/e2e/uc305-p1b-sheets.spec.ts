@@ -41,7 +41,8 @@ test("[#305 RD-01] exact v9 details for taco and thali, tap, key and vertical ge
     await expect(sheet.getByTestId("p1b-allergens").locator("li")).toHaveText([...allergens]);
     await expect(sheet.getByTestId("p1b-allergens")).toContainText("Ask the restaurant about other allergies");
     await expect(sheet.locator("dt")).toHaveText(["Where","How","When","Price"]);await expect(sheet.locator("dd")).toHaveText([...facts]);
-    expect(await sheet.getByTestId("p1b-details-content").locator(":scope > *").evaluateAll(els=>els.map(e=>e.getAttribute("data-testid")??e.className))).toEqual(["p1b-name","p1b-description","p1b-includes","p1b-allergens","p1b-facts","p1b-share","p1b-action"]);
+    await expect(sheet.getByRole("timer")).toHaveAccessibleName(/^Closes in /);
+    expect(await sheet.getByTestId("p1b-details-content").locator(":scope > *").evaluateAll(els=>els.map(e=>e.getAttribute("data-testid")??e.className))).toEqual(["p1b-name","drop-clock","p1b-description","p1b-includes","p1b-allergens","p1b-facts","p1b-share","p1b-action"]);
     await expect(sheet.getByRole("button",{name:"Back soon"})).toBeDisabled();
     await expect(sheet).not.toContainText(/DropList|Shared by|Your pass|early access/i);
     await expect(sheet.locator("a,input")).toHaveCount(0);

@@ -11,6 +11,7 @@ import "./drop-clock.css";
 
 export const PreviewClock=createContext<()=>number>(()=>NaN);
 const units=["DAY","HR","MIN","SEC"];
+const spoken=["day","hour","minute","second"];
 type Reading={label:WindowLabel;ms:number};
 
 export function DropClock({entry,settings}:{entry:SlideDrop;settings:FaceSettings}){
@@ -54,9 +55,9 @@ export function DropClock({entry,settings}:{entry:SlideDrop;settings:FaceSetting
   },[entry,settings.claimsPaused,settings.trial,managed,offer,previewNow]);
   const values=reading&&timeParts(reading.ms);
   if(!reading||!values)return null;
-  const [days,hours,minutes,seconds]=values;
+  const duration=values.map((v,i)=>Number(v)+" "+spoken[i]+(Number(v)===1?"":"s")).join(" ");
   return <div role="timer" className="drop-clock" data-testid="drop-clock" aria-live="off"
-    aria-label={reading.label+" "+days+" days "+hours+" hours "+minutes+" minutes "+seconds+" seconds"}>
+    aria-label={reading.label+" "+duration}>
     <span className="drop-clock-label">{reading.label}</span>
     <span className="drop-clock-digits" aria-hidden="true">
       {values.map((v,i)=><span className="drop-clock-unit" key={units[i]}>
