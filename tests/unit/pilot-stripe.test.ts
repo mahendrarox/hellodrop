@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createHmac,randomBytes} from "node:crypto";
-import {initial,run,type Store,type Actor,type Input} from "../../lib/pilot/run";
+import {acceptPayment,initial,run,type Store,type Actor,type Input} from "../../lib/pilot/run";
 import {gateway,ready,sweep} from "../../lib/pilot/stripe";
 import {simulation} from "../../lib/simulation/config";
 
@@ -166,4 +166,25 @@ test("[#401 RD-03] C-30 T-31 terminal failure needs a deliberate retry with fres
   assert.equal(orders()[0].stripe?.refundId,"re_Retry");
   assert.ok(orders()[0].refund);
   assert.deepEqual(keys,["hd-refund-"+id,"hd-refund-"+id+"-1"]);
+});
+test("[#401 RD-02] A-13 E-1 T-42 only an accepted pass consumes the acquisition premium",async()=>{
+  for(const accepted of [false,true]){
+    const {api,id,pay,send,db,advance}=await setup();
+    await api.sync(id,"a");
+    if(!accepted)advance(300000);
+    await pay();
+    if(accepted){await send("studio","refund",{id});await api.sync(id);}
+    const {batch}=await db.load();
+    const prior=batch.orders[0];assert.ok(prior.refund);assert.equal(!!prior.code,accepted);
+    for(const archived of [false,true]){
+      const b=initial();
+      if(archived)b.history=[batch];else b.orders.push(prior);
+      b.orders.push({id:"new",buyer:"other",phone:prior.phone,units:1,expires:1800000900000,
+        visit:{...prior.visit!,id:"new-visit"}});
+      const next=b.orders.at(-1)!;
+      acceptPayment(b,next,1800000500000);
+      assert.equal(next.fee,accepted?75:150);assert.ok(next.code);
+      assert.equal(next.reason,accepted&&!archived?"duplicate":undefined);
+    }
+  }
 });
