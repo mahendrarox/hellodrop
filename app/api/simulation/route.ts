@@ -46,7 +46,7 @@ export async function POST(req:NextRequest){
   try{
     const result=await transact(local?loopback:durable,{
       buyer:sign("buyer:"+session),staff,paused:readLaunchSettings(process.env).claimsPaused,
-      action:body.action,phone:body.phone,units:body.units,id:body.id,code:body.code
+      action:body.action,phone:body.phone,units:body.units,id:body.id,previous:body.previous,code:body.code
     });
     if("error" in result)return reply(result,result.error==="staff"?403:409);
     const receipt="receipt" in result?result.receipt:null;

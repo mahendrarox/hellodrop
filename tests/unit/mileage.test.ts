@@ -33,3 +33,14 @@ test("[#340 RD-03] D-22 F-18 T-16 T-70 only the default reference follows the br
   assert.equal(distanceOrigin(area,prosper),area);
   assert.match(distanceLabel(casa,area),/mi from your area$/);
 });
+
+test("[#395 RD-01] D-15 D-41 RT-8 T-2 T-88 selected search overrides unrelated estimates and late device fixes",()=>{
+  const city=findCity("prosper")!;
+  const away={...fallback,city:findCity("austin")!,source:"estimate" as const,point:{lat:30.27,lng:-97.74}};
+  assert.equal(distanceOrigin(away,city)?.city,city);
+  assert.equal(distanceOrigin(away,city)?.point,undefined);
+  const search=startingPlace("prosper","5",new Headers());
+  const device=devicePlace({latitude:33.21,longitude:-96.8,accuracy:20},"10")!;
+  assert.equal(distanceOrigin(device,city,search),search);
+  assert.equal(distanceOrigin(away,city,device),device);
+});

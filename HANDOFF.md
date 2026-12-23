@@ -4,6 +4,8 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Current task
 
+- **#395 · D-15 F-18 C-7 X-8** — [Consistent location results and repeat checkout](docs/simulated-pickup.md) on #394. Codex builds, Claude reviews. Protected staging only. Manual iPhone and iPad acceptance pending.
+
 - **#393 · C-6 C-11 X-1 X-8** — [Durable simulated checkout through pickup](docs/simulated-pickup.md) for private staging. Separate restaurant scanner, synthetic numbers only. No hosted database changes, live payments, SMS or merge.
 
 - **#391 · C-6 C-11 C-13 X-1** — [Claim to test pass](docs/feed-checkout.md) supersedes the hold-only #389 preview. Codex builds, Claude reviews. Test payments only. No hosted migration or production release.

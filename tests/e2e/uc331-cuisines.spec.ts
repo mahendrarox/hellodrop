@@ -52,6 +52,7 @@ test("[#331 RD-01] F-1 F-4 F-5 F-6 T-95 Indian scopes swipes and preserves the c
 test("[#331 RD-02] D-22 D-24 T-3 T-7 compare four offers and remember each restaurant's dish",async({page},info)=>{
   await page.setViewportSize({width:320,height:568});
   await page.goto("/prosper/saffron-table/thali");
+  await button(page,"Indian").click();
   await picker(page).click();
   const dialog=sheet(page);
   await expect(dialog.locator(".restaurant-list button")).toHaveCount(4);

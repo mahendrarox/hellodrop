@@ -27,7 +27,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
   const [saving,setSaving]=useState(false);
   const flight=useRef<AbortController|null>(null);
   const timer=useRef<number|undefined>(undefined);
-  async function update(order?:{units:number;phone:string}|"resume"){
+  async function update(order?:{units:number;phone:string;previous?:string}|"resume"){
     if(!enabled||flight.current)return;
     clearTimeout(timer.current);
     const request=new AbortController();
@@ -61,7 +61,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
         data.zone!=="America/Chicago"||!(Date.parse(data.pickupEnd)>Date.parse(data.pickupStart)))throw Error();
       if(flight.current!==request)return;
       setOffer(data);
-      if(order||data.own||data.receipt)setNotice(data.receipt?"":message);
+      if(order||data.own||data.receipt&&!data.receipt.used)setNotice(data.receipt&&!data.receipt.used?"":message);
       delay=data.own?2500:simulated&&data.receipt&&!data.receipt.used?4000:data.free?15000:5000;
     }catch{
       if(flight.current===request){setOffer(undefined);setNotice("Couldn’t confirm availability. Check again.");}
@@ -114,7 +114,9 @@ export function Checkout(){
   const count=Math.max(1,Math.min(max,units));
   useEffect(()=>{setUnits(count);},[count]);
   const hold=offer?.own;
-  const receipt=offer?.receipt;
+  const [again,setAgain]=useState<string>();
+  const repeating=!!again&&offer?.receipt?.used&&offer.receipt.code===again;
+  const receipt=repeating?undefined:offer?.receipt;
   const money=(n:number)=>"$"+(n/100).toFixed(2);
   return <div className="p1b-details">
     <h2 className="p1b-title">Biryani Family Tray</h2>
@@ -126,7 +128,9 @@ export function Checkout(){
     </dl>}
     {offer&&receipt?<div className="p1b-details" role="status">
       <strong>Already paid · {receipt.units} × {wholeDollars(offer.cents)} · {money(offer.cents*receipt.units)}</strong>
-      {receipt.used?<strong>Picked up · {new Date(receipt.used).toLocaleString("en-US",{timeZone:"America/Chicago"})} CT</strong>:<>
+      {receipt.used?<><strong>Picked up · {new Date(receipt.used).toLocaleString("en-US",{timeZone:"America/Chicago"})} CT</strong>
+      {simulated&&!offer.closed&&offer.free>0&&<button type="button" className="p1b-action trial-cta"
+        disabled={busy} onClick={()=>{setUnits(1);setAgain(receipt.code);}}>Claim again</button>}</>:<>
       <span>Restaurant pickup · Show this pass at the counter.</span>
       <img src={receipt.qr} alt="Pickup QR code" width={240} height={240} style={{alignSelf:"center",maxWidth:"100%",height:"auto"}}/>
       <strong style={{textAlign:"center"}}>Pass code {receipt.code}</strong></>}
@@ -138,7 +142,7 @@ export function Checkout(){
       </div>:offer?.closed?<p>{simulated?"Claims are paused.":"This test has ended."}</p>:
       offer&&max>0?<form className="p1b-details" autoComplete="off" onSubmit={event=>{
         event.preventDefault();
-        if(!busy)void update({units:count,phone:String(new FormData(event.currentTarget).get("phone"))});
+        if(!busy)void update({units:count,previous:repeating?again:undefined,phone:String(new FormData(event.currentTarget).get("phone"))});
       }}>
         <div style={{display:"flex",alignItems:"center",gap:14}}>
           <strong style={{marginRight:"auto"}}>Quantity</strong>

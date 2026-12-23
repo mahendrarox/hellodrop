@@ -63,7 +63,8 @@ export function PickupDistance({label,viewer,onPrecise}:{label:string;viewer:Pla
   </>;
 }
 
-export function LocationSheet({initial,place,now,onClose,onOrigin,viewer,onPrecise}:{viewer?:Place;onPrecise:(viewer:Place)=>void;onOrigin:(place:Place)=>void;initial:City;place?:Place;now:number;onClose:()=>void}){
+export function LocationSheet({initial,place,now,onClose,onOrigin,viewer:initialViewer}:{viewer?:Place;onOrigin:(place:Place)=>void;initial:City;place?:Place;now:number;onClose:()=>void}){
+  const [viewer,setViewer]=useState(initialViewer);
   const [city,setSelected]=useState(initial);
   const [originPlace,setOriginPlace]=useState(place?.source==="saved"||place?.source==="default"?undefined:place);
   const [message,setMessage]=useState("");
@@ -81,8 +82,7 @@ export function LocationSheet({initial,place,now,onClose,onOrigin,viewer,onPreci
     }
     requestLocation(radius,result=>{
       if(attempt.current!==id)return;
-      onPrecise(result);
-      if(originPlace){setSelected(result.city);setOriginPlace(result);}
+      setViewer(result);setSelected(result.city);setOriginPlace(result);
       setMessage("");setBusy(false);
     },fail);
   }
@@ -91,7 +91,8 @@ export function LocationSheet({initial,place,now,onClose,onOrigin,viewer,onPreci
   const state=states.find(s=>s.id===metro.state)!;
   const inventory=browseSlides(now);
   const choice:Place=originPlace?{...originPlace,range:radius}:{city,range:radius,source:"saved"};
-  const count=nearby(inventory,choice).reduce((n,s)=>n+s.drops.length,0);
+  const matches=nearby(inventory,choice);
+  const count=matches.reduce((n,s)=>n+s.drops.length,0);
   const origin=metro.id===initial.metro?initial:cities.find(c=>c.slug===metro.hub)!;
   const options=cities.filter(c=>c.metro===metro.id).sort((a,b)=>miles(origin,a)-miles(origin,b));
   const hint=viewer?.source==="device"?"Device location":viewer?.source==="estimate"?
@@ -150,7 +151,9 @@ export function LocationSheet({initial,place,now,onClose,onOrigin,viewer,onPreci
           {r==="metro"?"Whole metro":r+" miles"}
         </button>)}
       </div>
-      <p className="location-note" aria-live="polite">{!count?"No Drops within "+radius+" miles. ":null}
+      <p className="location-note" aria-live="polite">
+        {count>0&&matches.length+" restaurant"+(matches.length===1?"":"s")+" · "}
+        {!count?"No Drops within "+radius+" miles. ":null}
         {radius==="metro"?"All pickup cities in "+metro.name+".":originPlace?.source==="device"?"Straight-line distance from your location.":originPlace?.point?"Straight-line distance from your estimated area.":"Search within "+radius+" miles of central "+city.name+"."}</p>
       <div className="location-footer">
         <button type="submit" className="location-apply" disabled={busy}>

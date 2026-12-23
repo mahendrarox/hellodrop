@@ -1,7 +1,7 @@
 import {get,put,BlobPreconditionFailedError} from "@vercel/blob";
 import type {Store,Run} from "./ledger";
 
-const path="checkout-simulation/v1/saffron-table.json";
+const path="checkout-simulation/v2/saffron-table.json";
 export const durable:Store={
   async load(){
     const file=await get(path,{access:"private",useCache:false});

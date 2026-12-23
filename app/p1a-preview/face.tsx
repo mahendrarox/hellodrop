@@ -157,11 +157,14 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
   const filtered=discovery?groups.find(g=>g.cuisine.id===filter):undefined;
   const snapshot=useMemo(()=>({
     now:inventory.now,
-    slides:filtered?.restaurants??(discovery?mainRestaurants(inventory.slides,pin):inventory.slides),
-  }),[inventory,discovery,filtered,pin]);
+    slides:filtered?.restaurants??(discovery&&!place?mainRestaurants(inventory.slides,pin):inventory.slides),
+  }),[inventory,discovery,filtered,pin,place]);
   const index=Math.max(0,snapshot.slides.findIndex(s=>s.restaurant.id===activeId));
   const slide=snapshot.slides[index];
-  const group=groups.find(g=>g.cuisine.id===slide?.cuisine.id);
+  // The picker, position and swipe track refer to the same restaurants.
+  const group=filtered??(slide&&(discovery||place)?{
+    cuisine:{...slide.cuisine,label:"All"},restaurants:[...snapshot.slides]
+  }:undefined);
   const entry=slide?selectedEntry(slide,selection,snapshot.now):undefined;
   const showFood=!!entry&&!!previewSummary(entry.run);
   const [sheet,setSheet]=useState<SheetKind|null>(null);
@@ -229,14 +232,15 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
   // Canonical area entry becomes a shareable current-drop address without
   // adding history. The root query fixtures retain their diagnostic URLs.
   useEffect(()=>{
-    if(slide&&entry&&((canonical&&location.pathname.split("/").filter(Boolean).length===1)||slide.restaurant.id!==activeId))
+    if(!place&&slide&&entry&&((canonical&&location.pathname.split("/").filter(Boolean).length===1)||slide.restaurant.id!==activeId))
       window.history.replaceState(window.history.state,"",dropPath(slide,entry)+(settings.trial==="marco"?referral:""));
-  },[canonical,slide,entry,activeId]);
+  },[canonical,slide,entry,activeId,place]);
 
   useEffect(()=>{
     if(slide&&entry)document.title=entry.run.name+" at "+slide.restaurant.name;
   },[slide,entry]);
   function address(s:RestaurantSlide,d:SlideDrop){
+    if(place)return; // Keep the saved radius on refresh. Sharing uses the dish permalink.
     const path=dropPath(s,d)+(settings.trial==="marco"?referral:"");
     if(location.pathname!==path||location.search)window.history.replaceState(window.history.state,"",path);
   }
@@ -322,7 +326,7 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
   function cancel(){start.current=null;setDrag(0);setDragging(false);}
   const area=slide?.area??initial.area;
   const city=place?.city??((canonical||showFood)?findCity(area.slug):undefined);
-  const mileageOrigin=distanceOrigin(viewer,city);
+  const mileageOrigin=distanceOrigin(viewer,city,place);
   const neighbour=fixtureTables.areas.find(a=>a.id!==area.id);
   const reservation=useReservation((settings.trial==="hold"&&!settings.claimsPaused)||settings.trial==="simulate",()=>{
     if(sheet==="details")setSheet("checkout");
@@ -374,8 +378,8 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
       </div>
       {sheet==="restaurants"&&group&&<RestaurantSheet viewer={mileageOrigin} group={group} current={slide.restaurant.id}
         selection={selection} now={snapshot.now} settings={settings} customer={customer} onClose={close}
-        onPick={picked=>{changeCuisine(group,picked);close();}}/>}
-      {sheet==="location"&&city&&<LocationSheet viewer={viewer} onPrecise={onPrecise} onOrigin={onOrigin} initial={city} place={place} now={snapshot.now} onClose={close}/>}
+        onPick={picked=>{changeCuisine(filtered,picked);close();}}/>}
+      {sheet==="location"&&city&&<LocationSheet viewer={viewer} onOrigin={onOrigin} initial={city} place={place} now={snapshot.now} onClose={close}/>}
       {sheet&&sheet!=="location"&&sheet!=="restaurants"&&<FeedSheet kind={sheet} onClose={close} onChange={()=>setSheet(place||(city&&!fixtureTables.areas.some(a=>a.slug===city.slug))?"location":"area")} slide={slide} entry={entry} area={place?initial.area:area} now={snapshot.now} settings={settings} customer={customer}/>}
     </div>
   </main></Reservation.Provider>;
@@ -418,9 +422,12 @@ export function FixtureFeed(props:FeedProps){
     return ()=>{cancelled=true;clearTimeout(limit);window.removeEventListener("pointerdown",stop);window.removeEventListener("keydown",stop);};
   },[props,refined,precise]);
   const [revision,setRevision]=useState(0);
-  return <Visit key={revision+(refined?"-refined":"")} {...(refined??props)}
-    viewer={precise??props.viewer} onPrecise={setPrecise}
-    onOrigin={place=>{applyOrigin(place);setRevision(n=>n+1);}}/>;
+  return <Visit key={revision+"-"+(refined?JSON.stringify(refined.request):"initial")} {...(refined??props)}
+    viewer={precise??props.viewer} onPrecise={fix=>{
+      setPrecise(fix);
+      if((refined??props).request.kind==="nearby")applyOrigin(fix);
+    }}
+    onOrigin={place=>{if(place.source==="device")setPrecise(place);applyOrigin(place);setRevision(n=>n+1);}}/>;
 }
 
 function Visit({request,initial,settings,onOrigin,viewer,onPrecise}:FeedProps & LocationProps){

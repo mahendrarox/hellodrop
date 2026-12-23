@@ -11,7 +11,7 @@ export type Store = {
   save(run:Run,etag?:string):Promise<boolean>;
 };
 export type Action = "offer"|"hold"|"complete"|"check"|"redeem";
-export type Command = {action:Action;buyer:string;staff:boolean;paused:boolean;units?:unknown;phone?:unknown;id?:unknown;code?:unknown};
+export type Command = {action:Action;buyer:string;staff:boolean;paused:boolean;units?:unknown;phone?:unknown;id?:unknown;previous?:unknown;code?:unknown};
 const minute=60000, duration=1440*minute;
 const iso=(time:number)=>new Date(time).toISOString();
 const cents=3200;
@@ -52,9 +52,14 @@ function decide(run:Run,cmd:Command,now:number){
     return {units:pass.units,total:pass.units*cents,used:pass.used?iso(pass.used):null};
   }
   run.claims=run.claims.filter(c=>c.paid||c.expires>now);
-  let mine=run.claims.find(c=>c.buyer===cmd.buyer);
+  // Claims are appended in order. Keep all paid rows for replay protection,
+  // inventory and per-phone limits, but restore only the latest checkout.
+  let mine=run.claims.slice().reverse().find(c=>c.buyer===cmd.buyer);
   const closed=cmd.paused||now<start||now+5*minute>=end;
-  if(cmd.action==="hold"&&!mine){
+  if(cmd.action==="hold"&&(!mine||mine.used)){
+    // Bind the new intent to the redeemed receipt the buyer actually saw.
+    // An old form cannot silently open another checkout after pickup or rollover.
+    if(cmd.previous!==mine?.code)return failure("expired");
     if(closed)return failure("paused");
     const phone=fixturePhone(cmd.phone),units=cmd.units;
     if(!phone||typeof units!=="number"||!Number.isInteger(units)||units<1||units>4)return failure("input");

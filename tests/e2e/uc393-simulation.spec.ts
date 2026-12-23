@@ -6,7 +6,7 @@ import {createHmac,randomBytes} from "node:crypto";
 import {PNG} from "pngjs";
 import jsQR from "jsqr";
 
-test("[#393 RD-01] [#393 RD-02] [#393 RD-03] C-6 C-11 X-1 X-8 T-26 T-33 T-42 two devices from Claim to confirmed pickup",async({page,browser})=>{
+test("[#395 RD-03] [#393 RD-01] [#393 RD-02] [#393 RD-03] C-6 C-11 X-1 X-8 T-26 T-33 T-42 two devices from Claim to confirmed pickup",async({page,browser})=>{
   test.setTimeout(100000);
   const probe=createServer().listen(0,"127.0.0.1");
   await once(probe,"listening");
@@ -76,6 +76,56 @@ test("[#393 RD-01] [#393 RD-02] [#393 RD-03] C-6 C-11 X-1 X-8 T-26 T-33 T-42 two
     await ipad.getByLabel("Pass code").fill(code);
     await ipad.getByRole("button",{name:"Check pass"}).click();
     await expect(ipad.getByText(/Already picked up/)).toBeVisible();
+    // A fresh session may start another order. The first pass must stay
+    // redeemed, retain no QR, and never select the second order for pickup.
+    await page.reload();
+    await active.getByRole("button",{name:"View pass"}).click();
+    await expect(sheet.getByText(/Picked up/)).toBeVisible();
+    await expect(qr).toHaveCount(0);
+    await sheet.getByRole("button",{name:"Claim again"}).click();
+    await sheet.getByRole("button",{name:"Pay $32.00"}).click();
+    await sheet.getByRole("button",{name:/Confirm test payment/}).click();
+    await expect(qr).toBeVisible();
+    const repeat=(await sheet.getByText(/^Pass code /).innerText()).split(" ").at(-1)!;
+    expect(repeat).not.toBe(code);
+    await page.reload();
+    await active.getByRole("button",{name:"View pass"}).click();
+    await expect(sheet).toContainText(repeat);
+    await expect(sheet).toContainText("6 left");
+    await ipad.getByLabel("Pass code").fill(code);
+    await ipad.getByRole("button",{name:"Check pass"}).click();
+    await expect(ipad.getByText(/Already picked up/)).toBeVisible();
+    await ipad.getByLabel("Pass code").fill(repeat);
+    await ipad.getByRole("button",{name:"Check pass"}).click();
+    await expect(ipad.getByText("1 × Biryani Family Tray")).toBeVisible();
+    await ipad.getByRole("button",{name:"Confirm pickup"}).click();
+    await expect(sheet.getByText(/Picked up/)).toBeVisible({timeout:12000});
+    const second=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+    try {
+      await second.goto(origin+"/prosper");
+      await second.getByRole("button",{name:"Claim for $32"}).click();
+      const secondSheet=second.getByRole("dialog");
+      await secondSheet.getByLabel("Mobile number").fill("202-555-0101");
+      await secondSheet.getByRole("button",{name:"Pay $32.00"}).click();
+      await secondSheet.getByRole("button",{name:/Confirm test payment/}).click();
+      const secondPass=secondSheet.getByText(/^Pass code /);
+      await expect(secondPass).toBeVisible();
+      const nextCode=(await secondPass.innerText()).split(" ").at(-1)!;
+      expect(nextCode).toMatch(/^[A-F0-9]{12}$/);
+      expect(nextCode).not.toBe(code);
+      await expect(secondSheet).toContainText("5 left");
+      await ipad.getByLabel("Pass code").fill(code);
+      await ipad.getByRole("button",{name:"Check pass"}).click();
+      await expect(ipad.getByText(/Already picked up/)).toBeVisible();
+      await ipad.getByLabel("Pass code").fill(nextCode);
+      await ipad.getByRole("button",{name:"Check pass"}).click();
+      await expect(ipad.getByText("1 × Biryani Family Tray")).toBeVisible();
+      await ipad.getByRole("button",{name:"Confirm pickup"}).click();
+      await expect(secondSheet.getByText(/Picked up/)).toBeVisible({timeout:12000});
+      await expect(sheet.getByText(/Picked up/)).toBeVisible();
+    } finally {
+      await second.close();
+    }
   }finally{
     server.kill();
     await ipad.close();

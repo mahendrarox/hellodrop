@@ -76,7 +76,7 @@ test("[#393 RD-02] simulation is off outside the selected preview or with provid
   const env={HELLODROP_ENV:"staging",HELLODROP_ALLOW_SMS:"false",VERCEL_ENV:"preview",
     HELLODROP_STAGING_SUPABASE_REF:"previewdb",HELLODROP_PRODUCTION_SUPABASE_REF:"production",
     NEXT_PUBLIC_SUPABASE_URL:"https://previewdb.supabase.co",BLOB_STORE_ID:"test",
-    VERCEL_GIT_COMMIT_REF:"delivery/issue-393",HD_REHEARSAL_KEY:"1".repeat(64)};
+    VERCEL_GIT_COMMIT_REF:"delivery/issue-395",HD_REHEARSAL_KEY:"1".repeat(64)};
   assert.equal(simulation(env),"blob");
   for(const change of [{VERCEL_ENV:"production"},{HELLODROP_ENV:"production"},{STRIPE_SECRET_KEY:"sk_test_fixture"},
     {VERCEL_GIT_COMMIT_REF:"main"},{LIVE_PAYMENTS:"on"},{HELLODROP_ALLOW_SMS:"true"},{HD_REHEARSAL_KEY:""}])
@@ -93,4 +93,39 @@ test("[#393 RD-01] [#393 RD-03] X-9 T-33 a failed scan cannot start or shorten t
   const hold=await send({});
   assert.ok("own" in hold&&hold.own);
   assert.equal(Date.parse(hold.pickupEnd),1000000+47*3600000);
+});
+
+test("[#395 RD-03] C-7 C-8 X-8 T-26 T-33 T-42 repeat requires pickup, preserves limits and rejects stale attempts",async()=>{
+  const {send,advance,db}=fixture();
+  const first=await send({units:2});
+  assert.ok("own" in first&&first.own);
+  const pay={action:"complete" as const,id:first.own.id};
+  const paid=await send(pay);
+  assert.ok("receipt" in paid&&paid.receipt);
+  const previous=paid.receipt.code;
+  const again={previous,units:2};
+  assert.deepEqual(await send(again),paid);
+  const redeem={action:"redeem" as const,staff:true,code:previous};
+  await send(redeem);
+  assert.deepEqual(await send({units:1}),{error:"expired"});
+  assert.deepEqual(await send({...again,units:3}),{error:"limit"});
+  const [hold,retry]=await Promise.all([send(again),send(again)]);
+  assert.deepEqual(hold,retry);
+  assert.ok("own" in hold&&hold.own&&hold.free===5);
+  assert.deepEqual(await send(pay),{error:"expired"});
+  advance(300000);
+  const restored=await send({action:"offer"});
+  assert.ok("receipt" in restored&&restored.receipt?.used&&restored.free===7);
+  assert.deepEqual(await send({action:"complete",id:hold.own.id}),{error:"expired"});
+  const fresh=await send(again);
+  assert.ok("own" in fresh&&fresh.own);
+  const next=await send({action:"complete",id:fresh.own.id});
+  assert.ok("receipt" in next&&next.receipt&&next.receipt.code!==previous);
+  assert.equal((await send(redeem) as {error:string}).error,"used");
+  await send({...redeem,code:next.receipt.code});
+  assert.deepEqual(await send(again),{error:"expired"});
+  assert.deepEqual(await send({previous:next.receipt.code,units:1}),{error:"limit"});
+  assert.equal((await db.load())?.run.claims.length,2);
+  advance(86400000);
+  assert.deepEqual(await send(again),{error:"expired"});
 });
