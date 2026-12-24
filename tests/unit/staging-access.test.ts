@@ -57,7 +57,7 @@ test("[#426 RD-01] [#426 RD-03] S-3 T-34 only build identity is anonymously read
   const previous=process.env;
   const sha="b".repeat(40);
   try {
-    process.env={...env,VERCEL_GIT_COMMIT_SHA:sha};
+    process.env={...env,NODE_ENV:"test",VERCEL_GIT_COMMIT_SHA:sha};
     const invoke=(path:string,method="GET")=>proxy(new NextRequest("https://"+host+path,{method,headers:{host}}));
     for(const method of ["GET","HEAD"]){
       const result=invoke("/api/version",method);
