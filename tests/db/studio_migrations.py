@@ -29,6 +29,9 @@ with psycopg.connect(autocommit=True) as db:
     assert db.execute(sql, (a,one,0,'{}')).fetchone() == (1,)
     assert db.execute(sql, (b,two,0,'{}')).fetchone() == (1,)
     assert db.execute(sql, (a,one,1,'{"title":"Taco"}')).fetchone() == (2,)
+    db.execute("SELECT hd_studio.confirm_draft(%s,%s,2,%s)", (a,one,uuid4()))
+    assert db.execute("SELECT restaurant_confirmed FROM hd_studio.read_draft(%s,%s)", (a,one)).fetchone() == (True,)
+    assert db.execute("SELECT * FROM hd_studio.read_draft(%s,%s)", (b,one)).fetchall() == []
     for scope in (a,b):
         try:
             db.execute(sql, (scope,one,1 if scope==a else 2,'{}'))

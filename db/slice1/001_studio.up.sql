@@ -63,3 +63,24 @@ END $$;
 REVOKE ALL ON FUNCTION hd_studio.save_draft(uuid,uuid,integer,jsonb) FROM PUBLIC;
 GRANT USAGE ON SCHEMA hd_studio TO service_role;
 GRANT EXECUTE ON FUNCTION hd_studio.save_draft(uuid,uuid,integer,jsonb) TO service_role;
+
+CREATE FUNCTION hd_studio.read_draft(scope uuid, target uuid)
+RETURNS TABLE(revision integer, terms jsonb, restaurant_confirmed boolean)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+  SELECT d.revision, v.terms, c.drop_id IS NOT NULL
+    FROM hd_studio.drop_draft d
+    JOIN hd_studio.drop_version v ON (v.drop_id,v.revision) = (d.id,d.revision)
+    LEFT JOIN hd_studio.restaurant_confirmation c ON (c.drop_id,c.revision) = (d.id,d.revision)
+   WHERE d.id = target AND d.restaurant_id = scope;
+$$;
+CREATE FUNCTION hd_studio.confirm_draft(scope uuid, target uuid, expected integer, actor uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM 1 FROM hd_studio.drop_draft
+   WHERE id = target AND restaurant_id = scope AND revision = expected FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'This Drop changed. Reload.'; END IF;
+  INSERT INTO hd_studio.restaurant_confirmation VALUES (target,expected,actor,now())
+    ON CONFLICT (drop_id,revision) DO NOTHING;
+END $$;
+REVOKE ALL ON FUNCTION hd_studio.read_draft(uuid,uuid), hd_studio.confirm_draft(uuid,uuid,integer,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION hd_studio.read_draft(uuid,uuid), hd_studio.confirm_draft(uuid,uuid,integer,uuid) TO service_role;
