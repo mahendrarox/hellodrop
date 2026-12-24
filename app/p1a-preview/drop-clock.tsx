@@ -3,7 +3,7 @@
 import {createContext,useEffect,useState} from "react";
 import type {SlideDrop} from "../../lib/feed/model";
 import type {FaceSettings} from "../../lib/feed/face";
-import {remaining,runWindow} from "../../lib/feed/window";
+import {remaining,runWindow,localClaimDeadline} from "../../lib/feed/window";
 import {FIXTURE_NOW} from "../../lib/feed/fixtures";
 import {available,receiptKey,testNow} from "../../lib/rehearsal/offers";
 import {stockFact} from "../../lib/rehearsal/stock";
@@ -20,7 +20,7 @@ export function showClaimClock(action:string,managed:boolean,trialAction:boolean
   return managed||trialAction||action!=="Back soon";
 }
 
-export function DropClock({entry,settings}:{entry:SlideDrop;settings:FaceSettings}){
+export function DropClock({entry,settings,zone}:{entry:SlideDrop;settings:FaceSettings;zone:string}){
   const tray=useTray(entry);
   const managed=!!tray,offer=tray?.offer;
   const [reading,setReading]=useState<Reading|null>(null);
@@ -63,7 +63,7 @@ export function DropClock({entry,settings}:{entry:SlideDrop;settings:FaceSetting
   if(!reading||!Number.isFinite(reading.ms)||reading.ms<=0)return null;
   const live=<span className="drop-live">LIVE</span>;
   if(reading.ms>=horizon){
-    const close=new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",weekday:"short",hour:"numeric",minute:new Date(reading.end).getUTCMinutes()?"2-digit":undefined}).format(reading.end).replace(",","");
+    const close=localClaimDeadline(reading.end,offer?.zone??zone);
     return <div className="drop-clock" role="status" aria-label={"Live. Closes "+close}><span className="drop-clock-label">{live}</span><strong>Closes {close}</strong></div>;
   }
   const seconds=Math.min(48*3600-1,Math.ceil(reading.ms/1000));

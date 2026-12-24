@@ -25,3 +25,8 @@ export function runWindow(run:DropRun,now:number){
 export function remaining(window:ClaimWindow,elapsed:number){
   return window.closesAt-window.asOf-Math.max(0,elapsed);
 }
+
+export function localClaimDeadline(end:number,zone:string){
+  return new Intl.DateTimeFormat("en-US",{timeZone:zone,weekday:"short",hour:"numeric",minute:"2-digit"})
+    .format(end).replace(",","").replace(/:00(?=\s)/,"").replace(/[\u202f\u00a0]/g," ");
+}

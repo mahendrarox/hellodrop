@@ -26,6 +26,7 @@ test("[#409 RD-01] D-13 D-45 T-5 T-72 scheduled and unavailable states",async({p
     await page.goto("/?p1a="+key);
     await expect(page.locator('[data-active="true"]').getByTestId("p1a-action")).toBeVisible();
     await expect(page.getByRole("timer")).toHaveCount(0);
+    await expect(page.locator(".drop-live")).toHaveCount(0);
   }
 });
 

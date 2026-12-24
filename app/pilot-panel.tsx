@@ -68,6 +68,8 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
         body:JSON.stringify({action,id,previous:action==="retry-refund"?String(report?.orders.find(row=>row.id===id)?.attempt):undefined,version:report?.version,quantity:Number(quantity),...(action==="draft"?{leadMinutes:Number(leadMinutes)}:{}),creator,ticket})});
       if(!res.ok){
         const error=await res.json().catch(()=>({}));
+        if(error.error==="lead"){setNotice("Allow at least 75 minutes for preparation and final count. Enter a whole number of minutes.");return;}
+        if(error.error==="cutoff"){setNotice("The selected cutoff has already passed. Adjust the lead time or schedule a later pickup before publishing.");return;}
         if(error.error==="limit"){setNotice("This private rehearsal reached its test limit. Contact Studio.");return;}
         setNotice(action==="visit"?"This test link expired or the batch is closed. Reopen the creator link.":"Couldn’t confirm this change. Refresh and check the latest status.");return;}
       const data=await res.json();
@@ -123,7 +125,7 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
           {!b.opened&&<>
             <label>Trays for this batch (11–25)<input type="number" min={11} max={25}
               value={quantity} onChange={e=>setQuantity(e.target.value)}/></label>
-            <label>Close claims before pickup (minutes)<input type="number" min={1} max={10080} value={leadMinutes} onChange={e=>setLeadMinutes(e.target.value)}/></label>
+            <label>Close claims before pickup (minutes)<input type="number" min={75} max={10080} value={leadMinutes} onChange={e=>setLeadMinutes(e.target.value)}/></label>
             {button(b.quantity?"Replace draft and clear approval":"Save test batch","draft")}
             <a href="https://staging-site.hellodrop.ai/pickup/offer">Restaurant review</a>
             {!!b.confirmed&&button("Publish to private staging","publish")}

@@ -214,8 +214,25 @@ test("[#423 RD-03] D-17 T-8 Studio lead controls the exact server cutoff",async(
   await send("restaurant","confirm");await send("studio","publish");
   const start=b().opened!;
   const offer=await send("customer","offer");assert.ok("claimWindow" in offer);
+  assert.ok(offer.pickupStart);
   const cutoff=Date.parse(offer.pickupStart)-90*60000;
   assert.equal(offer.claimWindow?.closesAt,cutoff);
   advance(cutoff-start);
   assert.deepEqual(await send("customer","hold",{units:1,phone:"2025550100"}),{error:"paused"});
+});
+
+test("[#423 RD-03] D-17 T-8 C-20 preparation, confirmation and shared deadline",async()=>{
+  const {send,b}=fixture();
+  for(const leadMinutes of [1,74,75.5,10081])
+    assert.deepEqual(await send("studio","draft",{quantity:25,leadMinutes}),{error:"lead"});
+  assert.deepEqual(await send("studio","draft",{quantity:25,leadMinutes:1320}),{error:"cutoff"});
+  await send("studio","draft",{quantity:25,leadMinutes:90});await send("restaurant","confirm");
+  await send("studio","draft",{quantity:25,leadMinutes:120});assert.equal(b().confirmed,undefined);
+  await send("restaurant","confirm");
+  b().pickupSlot={start:1800000060000,end:1800003600000};
+  assert.deepEqual(await send("studio","publish"),{error:"cutoff"});
+  b().pickupSlot={start:1800086400000,end:1800093600000};await send("studio","publish");
+  const report=await send("studio","report"),offer=await send("customer","offer");
+  assert.ok("closesAt" in report&&"claimWindow" in offer);
+  assert.equal(report.closesAt,offer.claimWindow?.closesAt);
 });

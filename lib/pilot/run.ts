@@ -140,11 +140,12 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
       const q=x.quantity;
       if(typeof q!=="number"||!Number.isInteger(q)||q<11||q>25)return fail("input");
       const lead=x.leadMinutes===undefined?240:x.leadMinutes;
-      if(typeof lead!=="number"||!Number.isInteger(lead)||lead<1||lead>10080)return fail("input");
+      if(typeof lead!=="number"||!Number.isInteger(lead)||lead<75||lead>10080)return fail("lead"); // Biryani: 60 minutes prep plus 15 minutes for final count.
+      if(claimCutoff({...b,opened:now,leadMinutes:lead})<=now)return fail("cutoff");
       b.leadMinutes=lead;
       b.mode=a.stripe?"test":undefined;b.quantity=q;b.confirmed=undefined;b.version=newId();
     }else if(action==="publish"&&b.confirmed&&!b.opened){
-      if(claimCutoff({...b,opened:now})<=now)return fail("window");
+      if(claimCutoff({...b,opened:now})<=now)return fail("cutoff");
       b.opened=now;
     }
     else if((action==="pause"||action==="resume")&&b.opened&&!b.cancelled)b.paused=action==="pause";

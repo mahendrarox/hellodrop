@@ -48,4 +48,4 @@
 @keyframes drop-live-light { 50% { opacity:.55; } }
 .p1b-details .drop-clock {background:#171717;color:white;}
 .p1b-details .drop-clock-digits {background:transparent;}
-.p1a-content button.p1a-button.trial-cta:not(:disabled) {background:#f93a25;color:#fff;font-weight:800;font-size:max(19px,1.2rem);}
+.p1a-content button.p1a-button.trial-cta:not(:disabled) {background:#f93a25;color:#fff;-webkit-text-fill-color:#fff;font-weight:800;font-size:max(19px,1.2rem);}
