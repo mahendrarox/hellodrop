@@ -38,6 +38,6 @@
 }
 .p1a-content .drop-clock-digits { background:none; padding:0; }
 .p1a-content .drop-clock-unit { min-width:clamp(31px,9.4vw,40px); gap:2px; }
-.p1a-content .drop-clock-unit b { font-family:inherit; font-weight:800; font-size:clamp(16px,4.9vw,21px); }
+.p1a-content .drop-clock-unit b { color:#a8e8ff; font-family:inherit; font-weight:800; font-size:clamp(16px,4.9vw,21px); }
 .p1a-content .drop-clock-unit+.drop-clock-unit::before { font-size:clamp(13px,4vw,17px); top:1px; }
 .p1a-content .drop-clock-unit small { font-size:clamp(9px,2.4vw,10px); }

@@ -35,7 +35,7 @@ test("[#411 RD-01] [#411 RD-03] D-13 D-38 D-45 T-5 T-7 T-8 pickup and opening cl
   await expect(page.getByRole("dialog")).toContainText("Two Pies + Knots");
 });
 
-test("[#411 RD-02] D-17 D-22 D-45 T-3 T-26 T-72 five hours left keeps pickup, live stock and all four digit groups",async({page})=>{
+test("[#421 RD-01] [#421 RD-02] [#421 RD-03] D-17 D-45 D-38 T-3 T-5 T-8 [#411 RD-02] D-17 D-22 D-45 T-3 T-26 T-72 five hours left keeps pickup, live stock and only useful digit groups",async({page})=>{
   // The Taco fixture starts with 27 hours remaining. Freeze the browser clock
   // before mounting so an exact hour boundary does not depend on CPU speed.
   const instant=new Date("2026-12-16T16:00:00Z");
@@ -47,15 +47,22 @@ test("[#411 RD-02] D-17 D-22 D-45 T-3 T-26 T-72 five hours left keeps pickup, li
   await expect(timer).toHaveAccessibleName(/^Claims close in /);
   await page.clock.fastForward(22*3600000);
   await page.evaluate(()=>window.dispatchEvent(new Event("pageshow")));
-  await expect(timer.locator("b")).toHaveText(["00","05","00","00"]);
+  await expect(timer.locator("b")).toHaveText(["05","00","00"]);
   await expect(row.getByTestId("p1a-fact")).toBeVisible();
   await expect(row.getByTestId("p1a-fact")).toHaveText("18 left");
   await expect(row).toContainText("Thu, 5–8 PM");
   const before=await timer.boundingBox();
   await page.clock.fastForward(1000);
-  await expect(timer.locator("b")).toHaveText(["00","04","59","59"]);
+  await expect(timer.locator("b")).toHaveText(["04","59","59"]);
   expect(await timer.boundingBox()).toEqual(before);
-  await page.clock.fastForward(5*3600000-1000);
+  await expect(timer.locator("b").first()).toHaveCSS("color","rgb(168, 232, 255)");
+  await page.clock.fastForward(4*3600000);
+  await expect(timer.locator("small")).toHaveText(["MIN","SEC"]);
+  await expect(timer).toHaveAccessibleName("Claims close in 59 minutes 59 seconds");
+  await page.clock.fastForward(59*60000);
+  await expect(timer.locator("small")).toHaveText(["SEC"]);
+  await expect(timer).toHaveAccessibleName("Claims close in 59 seconds");
+  await page.clock.fastForward(59000);
   await expect(page.getByRole("timer")).toHaveCount(0);
 });
 

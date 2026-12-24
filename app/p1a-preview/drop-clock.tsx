@@ -63,13 +63,17 @@ export function DropClock({entry,settings}:{entry:SlideDrop;settings:FaceSetting
   const values=reading&&timeParts(reading.ms);
   if(!reading||!values)return null;
   const label=reading.label==="Opens in"?"Claims open in":"Claims close in";
-  const duration=values.map((v,i)=>Number(v)+" "+spoken[i]+(Number(v)===1?"":"s")).join(" ");
+  const first=values.findIndex(value=>Number(value)>0);
+  const visible=values.slice(first).map((value,index)=>({
+    value,unit:units[first+index],name:spoken[first+index]
+  }));
+  const duration=visible.map(({value,name})=>Number(value)+" "+name+(Number(value)===1?"":"s")).join(" ");
   return <div role="timer" className="drop-clock" data-testid="drop-clock" aria-live="off"
     aria-label={label+" "+duration}>
     <span className="drop-clock-label">{label}</span>
     <span className="drop-clock-digits" aria-hidden="true">
-      {values.map((v,i)=><span className="drop-clock-unit" key={units[i]}>
-        <b>{v}</b><small>{units[i]}</small>
+      {visible.map(({value,unit})=><span className="drop-clock-unit" key={unit}>
+        <b>{value}</b><small>{unit}</small>
       </span>)}
     </span>
   </div>;

@@ -79,7 +79,7 @@ test("[#419 RD-01] [#419 RD-02] [#419 RD-03] D-17 D-45 D-38 T-3 T-5 T-8 [#409 RD
     expect(visits).toBe(1);expect(documents).toBe(0);
     expect(elapsed).toBeLessThanOrEqual(UC568_CLAIM_INTERACTIVE_BUDGET_MS);
     await client.send("Network.emulateNetworkConditions",{offline:false,downloadThroughput:-1,uploadThroughput:-1,latency:0});
-    await expect(page.locator('[data-active="true"]').getByTestId("p1a-facts").getByRole("timer")).toHaveAccessibleName(/^Claims close in 0 days 23 hours 5[45] minutes /);
+    await expect(page.locator('[data-active="true"]').getByTestId("p1a-facts").getByRole("timer")).toHaveAccessibleName(/^Claims close in 23 hours 5[45] minutes /);
     const pickupRow=page.locator('[data-active="true"]').getByTestId("p1a-facts");
     for(const width of [390,820]){
       await page.setViewportSize({width,height:900});
