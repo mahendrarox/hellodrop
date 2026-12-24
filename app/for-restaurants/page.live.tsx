@@ -7,12 +7,12 @@ import "../r/[slug]/restaurant.css";
 export const metadata = {
   title: "HelloDrop for Restaurants — Know What to Sell Before You Cook",
   description:
-    "HelloDrop is the AI partner that fills a restaurant's slow hours with prepaid customers — exclusive, limited bundle Drops at real menu prices, never discounts.",
+    "How HelloDrop plans limited food Drops with local restaurants.",
   alternates: { canonical: "https://www.hellodrop.ai/for-restaurants" },
   openGraph: {
     title: "HelloDrop for Restaurants — Know What to Sell Before You Cook",
     description:
-      "HelloDrop is the AI partner that fills a restaurant's slow hours with prepaid customers — exclusive, limited bundle Drops at real menu prices, never discounts.",
+      "How HelloDrop plans limited food Drops with local restaurants.",
     url: "https://www.hellodrop.ai/for-restaurants",
     siteName: "HelloDrop",
     type: "website",
@@ -20,10 +20,10 @@ export const metadata = {
 };
 
 const STEPS = [
-  ["1. We propose a Drop", "Our Hunter studies your menu and neighborhood demand, then proposes a limited bundle — dish, price, quantity and pickup window — with the evidence behind it."],
+  ["1. We propose a Drop", "We work with you on the dish, price, quantity and pickup window."],
   ["2. You approve it", "Nothing publishes without you. You set the quantity cap and the window, so your kitchen only ever cooks what it can handle."],
-  ["3. Customers prepay", "The Drop sells as a limited release. Every order is prepaid before pickup — no no-show risk on the meals you prepared."],
-  ["4. They pick up, you get paid", "Customers give their name and phone number at the counter. You keep the customer relationship; we bring you orders you would not otherwise have received."],
+  ["3. Customers prepay", "Once a Drop opens, customers will be able to pay ahead for pickup."],
+  ["4. They pick up, you get paid", "Your staff will confirm each pickup using the customer’s pass."],
 ] as const;
 
 export default function ForRestaurantsPage() {
@@ -33,10 +33,7 @@ export default function ForRestaurantsPage() {
         <p className="hd-restaurant-kicker">For restaurants</p>
         <h1>Know what to sell before you cook.</h1>
         <p className="hd-restaurant-address" style={{ maxWidth: "62ch", lineHeight: 1.6 }}>
-          HelloDrop is your AI partner: we market for you, bring you new
-          customers, and bring AI capabilities to your restaurant. A Drop is
-          an exclusive, limited bundle at real menu prices — never a
-          discount, never cheap stuff.
+          We are preparing our first local food Drops. Each participating restaurant will confirm its offer and pickup window before customers can order.
         </p>
       </section>
       <section className="hd-restaurant-how" aria-labelledby="how-drop-h">
@@ -46,11 +43,7 @@ export default function ForRestaurantsPage() {
             <strong style={{ color: "#fff" }}>{title}.</strong> {body}
           </p>
         ))}
-        <p style={{ marginTop: 24 }}>
-          No upfront cost to run your first Drop. We earn a simple fee on
-          Drop sales, agreed with you before anything launches — if the
-          Drop does not sell, you do not pay for marketing that did not work.
-        </p>
+
       </section>
     </SiteShell>
   );

@@ -8,9 +8,8 @@ export default function TermsPage() {
     <SiteShell>
       <article className="hd-legal" data-testid="terms-page">
         <h1>Terms of Use</h1>
-        <p>HelloDrop shows limited, prepaid food Drops from local restaurants. By using this site you agree to these terms.</p>
-        <h2>Drops and orders</h2>
-        <p>Drops are limited in quantity. Orders are prepaid and picked up at the restaurant during the stated window. Each restaurant is responsible for its food and its pickup.</p>
+        <p>Updated December 24, 2026</p>
+        <p>This site introduces HelloDrop and its planned restaurant pickup service. Ordering is not open.</p>
         <h2>Acceptable use</h2>
         <p>Use this site to learn about HelloDrop. Do not interfere with the site or its availability.</p>
         <h2>Changes</h2>

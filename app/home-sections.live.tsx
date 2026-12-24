@@ -5,7 +5,7 @@ export const HERO_SUPPORT = HERO_SUB;
 export const STEPS = [
   { title: "Choose a Drop", body: "Pick a limited Food Drop from a local restaurant.", icon: "M3 9V6h18v3a3 3 0 0 0 0 6v3H3v-3a3 3 0 0 0 0-6zM14 6v12" },
   { title: "Prepay online", body: "Pay ahead, so the restaurant can cook for the confirmed demand.", icon: "M3 6h18v12H3zM3 10h18M7 15h3" },
-  { title: "Pick up at the counter", body: "Give your name and phone number at the restaurant.", icon: "M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2" },
+  { title: "Pick up at the counter", body: "Bring your pickup pass during the restaurant’s pickup window.", icon: "M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2" },
 ] as const;
 export const RESTAURANT_HEADING = "For restaurants";
 export const RESTAURANT_COPY = "Run limited Drops, fill orders fast, and reach more local customers.";
@@ -27,7 +27,7 @@ export function HomeSections({ serverNow = 0 }: { serverNow?: number }) {
       </section>
       </div>
       <section id="how-drops-work" data-testid="how-drops-work" aria-labelledby="how-h">
-        <h2 id="how-h">How Drops work</h2>
+        <h2 id="how-h">How Drops will work</h2>
         <ol>
           {STEPS.map((s) => (
             <li key={s.title} data-testid="step">
@@ -43,7 +43,7 @@ export function HomeSections({ serverNow = 0 }: { serverNow?: number }) {
           <div className="hd-twin-card" data-testid="for-restaurants-card">
             <h2 id="rest-h" className="hd-twin-h">{RESTAURANT_HEADING}</h2>
             <p data-testid="restaurant-copy">{RESTAURANT_COPY}</p>
-            <a className="hd-twin-link" href="/for-restaurants">Partner with us →</a>
+            <a className="hd-twin-link" href="/for-restaurants">How it works for restaurants →</a>
           </div>
           <div className="hd-twin-card" data-testid="for-creators-card">
             <h2 className="hd-twin-h">{CREATOR_HEADING}</h2>
