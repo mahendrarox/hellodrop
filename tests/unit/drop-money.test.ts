@@ -151,6 +151,7 @@ test('[#430 RD-03] won dispute, separate provider charges and late settlement re
   check('new late payment',amended,[9742,4871,3825,0,342,1500,371,-1167]);
   assert.deepEqual(amended.snapshot.allocations,settled.snapshot.allocations);
   assert.throws(()=>restateDrop(single,[late],settled.snapshot));
+  assert.throws(()=>restateDrop(single,[order],amended.snapshot));
   assert.throws(()=>restateDrop(single,[order,{...late,outcome:'pickedUp'}],settled.snapshot));
   const payer: Terms = {...single,restaurantRefundDisputePayer:'restaurant'};
   const refund = calculateDrop(payer,[{...order,outcome:'restaurantRefund',additionalDisputeFees:[200]}]);
