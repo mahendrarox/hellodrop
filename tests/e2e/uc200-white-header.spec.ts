@@ -1,8 +1,9 @@
+import { expectOfficialLogo } from "./fixtures/official-logo";
 /** Issue #200 - white scrolled header + larger logo. Tests carry [#200 RD-NN]. */
 import { test, expect, type Page } from "@playwright/test";
 
 const header = (p: Page) => p.getByRole("banner");
-const firstLink = (p: Page) => header(p).getByTestId("logo-bubble");
+const firstLink = (p: Page) => header(p).getByTestId("logo-lockup");
 async function scrollTo(p: Page, y: number) {
   await p.evaluate((n) => window.scrollTo(0, n), y);
   await p.waitForFunction((n) => Math.abs(window.scrollY - n) < 2, y);
@@ -19,8 +20,7 @@ test("[#200 RD-01] desktop scrolled 800px: header pinned, white .92, red bubble 
   const [r, g, bl, a = 1] = rgb(await header(page).evaluate((e) => getComputedStyle(e).backgroundColor));
   expect(Math.min(r, g, bl)).toBeGreaterThanOrEqual(245);
   expect(a).toBeGreaterThanOrEqual(0.9);
-  const [cr, cg, cb] = rgb(await firstLink(page).evaluate((e) => getComputedStyle(e).fill));
-  expect(cr).toBeGreaterThan(200); expect(Math.max(cg, cb)).toBeLessThan(90);
+  await expectOfficialLogo(firstLink(page));
 });
 
 test("[#200 RD-02] at scrollY 0 header is transparent and bubble red (#218)", async ({ page }) => {
@@ -29,8 +29,7 @@ test("[#200 RD-02] at scrollY 0 header is transparent and bubble red (#218)", as
   await scrollTo(page, 0);
   const [r, g, bl, a = 1] = rgb(await header(page).evaluate((e) => getComputedStyle(e).backgroundColor));
   expect(a === 0 || Math.max(r, g, bl) < 100).toBe(true);
-  const [cr, cg, cb] = rgb(await firstLink(page).evaluate((e) => getComputedStyle(e).fill));
-  expect(cr).toBeGreaterThan(200);
+  await expectOfficialLogo(firstLink(page));
 });
 
 test("[#200 RD-03] mobile 390px scrolled 800px: pinned, white, logo visible", async ({ page }) => {

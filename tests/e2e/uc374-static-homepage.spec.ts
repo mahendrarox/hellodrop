@@ -1,3 +1,4 @@
+import { expectOfficialLogo } from "./fixtures/official-logo";
 /** Issue #192 - homepage must be static. Tests carry [#192 RD-NN]. */
 import { test, expect } from "@playwright/test";
 import { createElement } from "react";
@@ -38,8 +39,7 @@ test("[#192 RD-04] header carries the speech-bubble lockup with droplet and tail
   await page.goto("/");
   const l = page.getByRole("banner").getByRole("link", { name: "HelloDrop", exact: true });
   const icon = l.getByTestId("logo-lockup");
-  await expect(icon.getByTestId("logo-droplet")).toHaveCount(1);
-  await expect(icon.getByTestId("logo-tail")).toHaveCount(1);
+  await expectOfficialLogo(icon);
   await expect(l.getByTestId("wordmark")).toHaveCount(0);
   await expect(page.getByRole("banner").locator("circle")).toHaveCount(0);
 });

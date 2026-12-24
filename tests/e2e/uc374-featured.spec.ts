@@ -1,3 +1,4 @@
+import { expectOfficialLogo } from "./fixtures/official-logo";
 import { test, expect, type Page } from "@playwright/test";
 import { createElement } from "react";
 import { Release, Calendar } from "../../app/release";
@@ -140,7 +141,7 @@ test("[#186 RD-17] palette and contrast",async({page})=>{
   expect(await shell.evaluate(e=>getComputedStyle(e).fontFamily.split(",")[0].replace(/"/g,""))).toBe("DM Sans");
   // #248: the disabled Opening soon pill is now an outline pill (red border and text on white).
   await expect(card(page).getByRole("button",{name:"Remind me about this Drop"})).toHaveCSS("border-top-color","rgb(249, 58, 37)"); // #275
-  await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill","rgb(249, 58, 37)");
+  await expectOfficialLogo(page.getByTestId("logo-lockup"));
   const gray=await page.locator("footer").evaluate(e=>getComputedStyle(e).color);
   expect(gray).toBe("rgb(179, 179, 179)");
   expect((Math.pow((Number(gray.slice(4,7))/255+.055)/1.055,2.4)+.05)/.05).toBeGreaterThanOrEqual(4.5);

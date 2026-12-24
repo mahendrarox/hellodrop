@@ -1,3 +1,4 @@
+import { expectOfficialLogo } from "./fixtures/official-logo";
 /** Issue #184 - logo adoption: header lockup, favicon, app icon. Tests carry [#184 RD-NN]. */
 import { test, expect, type Page } from "@playwright/test";
 
@@ -9,24 +10,23 @@ test("[#184 RD-01] header shows the SVG icon beside the wordmark as the home lin
   const l = link(page);
   await expect(l).toHaveCount(1);
   await expect(l).toHaveAttribute("href", "/");
-  await expect(l.locator("svg rect")).toHaveCount(1);
+  await expectOfficialLogo(l);
   await expect(l.getByTestId("logo-lockup")).toBeVisible();
   await expect(l.getByTestId("wordmark")).toHaveCount(0);
 });
 
-test("[#184 RD-02] the logo is inline vector geometry with no img element or data:image", async ({ page }) => {
+test("[#184 RD-02] the supplied hello DROP artwork replaces the drawn mark", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator("img, picture")).toHaveCount(0);
   const html = await page.content();
   expect(html).not.toContain("data:image");
   await expect(page.getByTestId("logo-lockup")).toBeVisible();
-  await expect(page.getByTestId("logo-lockup").locator("rect")).toHaveCount(1);
+  await expect(page.getByTestId("logo-lockup").locator("image")).toHaveCount(1);
 });
 
-test("[#184 RD-03] icon circle and Drop are #F93A25, Hello is white", async ({ page }) => {
+test("[#184 RD-03] the supplied hello DROP artwork replaces the drawn mark", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
-  await expect(page.getByTestId("logo-hello")).toHaveCSS("fill", "rgb(255, 255, 255)");
+  await expectOfficialLogo(page.getByTestId("logo-lockup"));
   await expect(page.getByRole("banner").locator("xpath=..")).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });
 

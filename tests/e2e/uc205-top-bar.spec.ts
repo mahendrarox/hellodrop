@@ -1,3 +1,4 @@
+import { expectOfficialLogo } from "./fixtures/official-logo";
 /** Issue #205 - top bar exactly like dealspro.ai. Tests carry [#205 RD-NN]. */
 import { test, expect, type Page } from "@playwright/test";
 
@@ -44,8 +45,7 @@ test("[#205 RD-03] desktop logo: hello DROP lockup alone 56px, scrolled 50px (#2
   expect(icon.height).toBe(56);
   expect(Math.abs(icon.width / icon.height - 1.05)).toBeLessThanOrEqual(0.02);
   await expect(page.getByTestId("wordmark")).toHaveCount(0);
-  await expect(page.getByTestId("logo-hello")).toHaveCSS("fill", "rgb(255, 255, 255)");
-  await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
+  await expectOfficialLogo(page.getByTestId("logo-lockup"));
   await scrollTo(page, 200);
   const icon2 = (await page.getByTestId("logo-lockup").boundingBox())!;
   expect(icon2.height).toBe(50);
@@ -57,7 +57,8 @@ test("[#205 RD-04] desktop bar has no nav tabs, only logo lockup and CTA", async
   await expect(header(page).getByText("For restaurants")).toHaveCount(0);
   await expect(header(page).getByRole("navigation")).toHaveCount(0);
   const links = await header(page).getByRole("link").allInnerTexts();
-  expect(links.map((t) => t.trim())).toEqual(["hello\nD\nR\nP", "Get Drop Alerts"]);
+  await expect(page.getByRole("banner").getByRole("link").first()).toHaveAccessibleName("HelloDrop");
+  expect(links.map((t) => t.trim())).toEqual(["", "Get Drop Alerts"]);
 });
 
 test("[#205 RD-05] desktop CTA white on #F93A25 padding 10/20 font 13/700 radius 12", async ({ page }) => {

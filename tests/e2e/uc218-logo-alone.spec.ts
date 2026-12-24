@@ -1,3 +1,4 @@
+import { expectOfficialLogo } from "./fixtures/official-logo";
 /** Issue #218 - hello DROP lockup alone in the top bar. Tests carry [#218 RD-NN]. */
 import { test, expect, type Page } from "@playwright/test";
 const header = (p: Page) => p.getByRole("banner");
@@ -20,27 +21,18 @@ test("[#218 RD-01] desktop bar: only lockup and CTA, no tabs, no duplicate wordm
   await expect(header(page).getByText("For restaurants")).toHaveCount(0);
   await expect(header(page).getByRole("navigation")).toHaveCount(0);
   const links = await header(page).getByRole("link").allInnerTexts();
-  expect(links.map((t) => t.trim())).toEqual(["hello\nD\nR\nP", "Get Drop Alerts"]);
+  await expect(page.getByRole("banner").getByRole("link").first()).toHaveAccessibleName("HelloDrop");
+  expect(links.map((t) => t.trim())).toEqual(["", "Get Drop Alerts"]);
 });
 
-test("[#218 RD-02] desktop lockup 56px exact 105/100, hello 80% of DROP, droplet O, tail bottom-right", async ({ page }) => {
+test("[#218 RD-02] desktop 56px lockup preserves the supplied letters, droplet and tail", async ({ page }) => {
   await page.setViewportSize(D); await page.goto("/"); await scrollTo(page, 0);
   const b = (await page.getByTestId("logo-lockup").boundingBox())!;
   expect(b.height).toBe(56);
   expect(Math.abs(b.width / b.height - 1.05)).toBeLessThanOrEqual(0.02);
   await expect(page.getByTestId("logo-lockup")).toHaveAttribute("viewBox", "0 0 105 100");
   await expect(page.getByTestId("logo-lockup")).toHaveAttribute("preserveAspectRatio", "xMidYMid meet");
-  const sizes = await page.evaluate(() => {
-    const f = (id: string) => Number(document.querySelector(`[data-testid=${id}]`)!.getAttribute("font-size"));
-    return { hello: f("logo-hello"), drop: f("logo-d") };
-  });
-  expect(sizes.hello / sizes.drop).toBeCloseTo(0.8, 2);
-  await expect(page.getByTestId("logo-hello")).toHaveText("hello");
-  await expect(page.getByTestId("logo-droplet")).toHaveCount(1);
-  await expect(page.getByTestId("logo-o")).toHaveCount(1);
-  const tail = (await page.getByTestId("logo-tail").boundingBox())!;
-  expect(tail.x).toBeGreaterThan(b.x + b.width / 2);
-  expect(tail.y).toBeGreaterThan(b.y + b.height / 2);
+  await expectOfficialLogo(page.getByTestId("logo-lockup"));
 });
 
 test("[#218 RD-03] mobile 390 lockup 56px readable, CTA visible, no tabs/hamburger/overflow", async ({ page }) => {
