@@ -14,7 +14,8 @@
       "delivery/issue-366": false,
       "delivery/issue-372": false,
       "delivery/issue-368": false,
-      "delivery/issue-376": false
+      "delivery/issue-376": false,
+      "audit-only/426-smoke-events": false
     }
   }
 }
