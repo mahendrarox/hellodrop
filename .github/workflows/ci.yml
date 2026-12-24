@@ -61,17 +61,17 @@ jobs:
       # tests prove register() throws; this proves Next calls it.
       - name: Prove startup guards refuse unsafe config (built server)
         run: |
+          cp instrumentation.ts instrumentation.live.ts
           npm run build
+          git restore instrumentation.live.ts
           node scripts/verify-startup-refusal.mjs
+          rm -rf .next
+          npm run build
 
       - name: Verify production pages, static bundles and screenshots
         env:
           EXPECTED_COMMIT: ${{ github.sha }}
           VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
-          DEALSPRO_ENV: staging
-          STRIPE_SECRET_KEY: sk_test_ci_placeholder
-          NEXT_PUBLIC_SUPABASE_URL: https://stagingprojectref.supabase.co
-          DEALSPRO_PRODUCTION_SUPABASE_REF: prodprojectrefxx
         run: |
           npm run start -- --hostname 127.0.0.1 --port 3143 > /tmp/public-release-server.log 2>&1 &
           trap 'kill $!' EXIT
