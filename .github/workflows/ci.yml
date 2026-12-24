@@ -66,6 +66,8 @@ jobs:
 
       - name: Verify production pages, static bundles and screenshots
         env:
+          EXPECTED_COMMIT: ${{ github.sha }}
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
           DEALSPRO_ENV: staging
           STRIPE_SECRET_KEY: sk_test_ci_placeholder
           NEXT_PUBLIC_SUPABASE_URL: https://stagingprojectref.supabase.co
