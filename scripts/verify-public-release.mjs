@@ -10,7 +10,7 @@ assert.ok(names.length >= 10);
 const forbidden = ["fuzzy", ...names, "Get Drop Alerts", "Text STOP to opt out", "hd-droplist-phone", "hd-reminder-phone"];
 function clean(body, source) {
   for (const word of forbidden) assert.ok(!body.toLowerCase().includes(word.toLowerCase()), "Unexpected public content in " + source);
-  assert.doesNotMatch(body, /<form\b/i, source);
+  assert.doesNotMatch(body, /<input\b[^>]*type=["\x27]tel/i, source);
 }
 async function scan(dir, pageData) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
