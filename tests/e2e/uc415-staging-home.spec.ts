@@ -50,14 +50,29 @@ test("[#415 RD-03] [#415 RD-02] S-3 X-7 A-8 T-3 T-8 T-42 phone and tablet follow
     for (const viewport of [{width:390,height:844}, {width:820,height:1180}]) {
       const context = await browser.newContext({viewport, hasTouch:true, isMobile:true});
       const page = await context.newPage();
-      // Send the initial navigation to the real local Next server with the staging
-      // Host header. The browser still follows the redirect returned by Next.
-      await context.route("http://staging.hellodrop.ai:" + port + "/**", async route => {
-        const url = new URL(route.request().url());
-        const response = await request.get(url.pathname + url.search, {headers: stagingHost, maxRedirects: 0});
-        await route.fulfill({response});
+      // Intercept both navigation hops, including the browser-followed redirect.
+      const session = await context.newCDPSession(page);
+      const entrance = "http://staging.hellodrop.ai:" + port;
+      await session.send("Fetch.enable", {patterns: [
+        {urlPattern: entrance + "/*"}, {urlPattern: customerSite + "/*"},
+      ]});
+      session.on("Fetch.requestPaused", async ({requestId, request: navigation}) => {
+        const url = new URL(navigation.url);
+        if (url.origin === entrance) {
+          const response = await request.get(url.pathname + url.search, {
+            headers: stagingHost, maxRedirects: 0,
+          });
+          await session.send("Fetch.fulfillRequest", {
+            requestId, responseCode: response.status(), responseHeaders: response.headersArray(),
+            body: (await response.body()).toString("base64"),
+          });
+          return;
+        }
+        await session.send("Fetch.fulfillRequest", {
+          requestId, responseCode: 200, responseHeaders: [{name: "Content-Type", value: "text/plain"}],
+          body: Buffer.from("Customer destination").toString("base64"),
+        });
       });
-      await context.route(customerSite + "/**", route => route.fulfill({status:200, contentType:"text/plain", body:"Customer destination"}));
       for (const [entry, destination] of [["/", "/prosper"], ["/from/maya?utm_source=test", "/from/maya?utm_source=test"]]) {
         await page.goto("http://staging.hellodrop.ai:" + port + entry);
         await expect(page).toHaveURL(customerSite + destination);

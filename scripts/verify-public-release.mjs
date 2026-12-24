@@ -20,6 +20,7 @@ async function scan(dir) {
     else clean(await readFile(path, "utf8"), path);
   }
 }
+await scan("public");
 await scan(".next/static");
 await scan(".next/server");
 const routes = JSON.parse(await readFile(".next/server/app-paths-manifest.json", "utf8"));
@@ -58,6 +59,25 @@ try {
     await page.goto(origin + path);
     assert.equal(await page.locator("form").count(), 0);
     if (path === "/") await page.getByRole("heading", { name: "First Drops coming soon" }).waitFor();
+    const headings = { "/": /Great food.*Limited Drops.*Gone fast/i, "/terms": "Terms of Use",
+      "/privacy": "Privacy Policy", "/for-restaurants": "Know what to sell before you cook." };
+    await page.getByRole("heading", {level: 1, name: headings[path]}).waitFor();
+    assert.equal(new URL(await page.locator('link[rel="canonical"]').getAttribute("href")).href, "https://www.hellodrop.ai" + path);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, path);
+    const footer = page.getByRole("navigation", {name: "Footer"}).getByRole("link");
+    assert.deepEqual(await footer.evaluateAll(links => links.map(link => link.pathname)), ["/for-restaurants", "/terms", "/privacy"]);
+    for (const link of await footer.all()) {
+      const box = await link.boundingBox();
+      assert.ok(box && box.width >= 44 && box.height >= 44, "Footer tap target on " + path);
+    }
+    const reachable = new Set();
+    for (let i = 0; i < await page.locator("a[href]").count() + 2; i++) {
+      await page.keyboard.press("Tab");
+      reachable.add(await page.evaluate(() => document.activeElement?.closest("footer a")?.getAttribute("href")));
+    }
+    for (const href of ["/for-restaurants", "/terms", "/privacy"]) assert.ok(reachable.has(href), "Keyboard link " + href + " on " + path);
+    if (path === "/") assert.deepEqual(await page.getByTestId("step-title").allTextContents(),
+      ["Choose a Drop", "Prepay online", "Pick up at the counter"]);
     await page.screenshot({ path: "public-release-evidence/" + file + ".png", fullPage: true });
   }
 } finally { await browser.close(); }
