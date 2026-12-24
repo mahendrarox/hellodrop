@@ -7,7 +7,7 @@ const origin = new URL(process.argv[2] ?? "http://127.0.0.1:3143").origin;
 const shortlist = await readFile("data/scout/frisco-indian-shortlist.md", "utf8");
 const names = [...shortlist.matchAll(/^\| \d+ \| ([^|]+) \|/gm)].map(m => m[1].trim());
 assert.equal(names.length, 10);
-const forbidden = ["fuzzy", ...names, "Get Drop Alerts", "Text STOP to opt out", "Reply STOP", "Msg & data rates", "hd-droplist-phone", "hd-reminder-phone"];
+const forbidden = ["sk_live_", "STRIPE_SECRET_KEY", "supabase.co", "api.stripe.com", "twilio", "fuzzy's", "fuzzys-taco", ...names, "Get Drop Alerts", "Text STOP to opt out", "Reply STOP", "Msg & data rates", "hd-droplist-phone", "hd-reminder-phone"];
 function clean(body, source) {
   body = body.replaceAll("&amp;", "&").replace(/&(?:apos|#39|#x27);/gi, "'").replaceAll("’", "'");
   for (const word of forbidden) assert.ok(!body.toLowerCase().includes(word.toLowerCase()), "Unexpected public content in " + source);
