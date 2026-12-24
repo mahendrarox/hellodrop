@@ -1,4 +1,52 @@
-# DEPLOY — environments (staging vs production)
+# HelloDrop deployment map
+
+## Slice 0 baseline, December 23, 2026 (Central)
+
+Authenticated Vercel alias/deployment inventory; this snapshot is evidence, not authority to move an alias.
+
+| Host | Vercel project | Git source | Commit | Deployment |
+| --- | --- | --- | --- | --- |
+| staging.hellodrop.ai | hellodrop-studio | delivery/issue-415 | 6461e2320eb05b9a406af4248e1c103b0ffcee8b | dpl_6ufUKTzULMGyXB6JrAE9h49Cet3x |
+| staging-site.hellodrop.ai | hellodrop-staging | delivery/issue-423 | cfeb740d8fcb0611c9bdb3f2c1d4688a28706a5b | dpl_5SprgijEe5PN1LfEqT2LuJ2WrzHF |
+| staging-studio.hellodrop.ai | hellodrop-staging | delivery/issue-423 | cfeb740d8fcb0611c9bdb3f2c1d4688a28706a5b | dpl_5SprgijEe5PN1LfEqT2LuJ2WrzHF |
+| www.hellodrop.ai | hellodrop-studio | main | e166b455ccf2c0264a6ea25a05c552fac07a4a61 | dpl_9ef2xjdcvcgRJmwvAbvV1HKnaDrc |
+| studio.hellodrop.ai | hellodrop-studio | main | e166b455ccf2c0264a6ea25a05c552fac07a4a61 | dpl_9ef2xjdcvcgRJmwvAbvV1HKnaDrc |
+
+All five resolved to preview-target deployments at inspection. In particular, the two public hosts are production regardless of Vercel target. Refresh this snapshot immediately before requesting any merge or deployment. Preserve both production assignments. The connected project metadata did not expose Git auto-deploy settings; verify them independently before any merge. Never assume a main push is harmless. Database pins and environment scopes still require cross-checking before the gate migration.
+
+Customer/pilot #424 is 42 commits ahead of main; marketing #416 is five ahead with the same merge base. Files modified in both relative to main are `vercel.json` and `tests/e2e/uc374-static-homepage.spec.ts`. Preserve deployment exclusions and both route-specific behaviors. #386/#388 remain open until their unique hold/expiry/race coverage is mapped and retained.
+
+### Source inventory before changing gates
+
+Tracked TypeScript import paths (including type imports). Current application surfaces transitively importing pilot/verification/access/provider gates:
+
+- `app/access/route.ts`
+- `app/api/pilot-stripe/route.ts`
+- `app/api/simulation/route.ts`
+- `app/api/verify-pilot/route.ts`
+- `app/checkout/return/route.ts`
+- `app/creator/[creator]/page.tsx`
+- `app/from/[creator]/page.tsx`
+- `app/p1a-preview/page.tsx`
+- `app/passes/page.tsx`
+- `app/pickup/offer/page.tsx`
+- `app/pickup/page.tsx`
+- `app/pilot-panel.tsx`
+- `app/studio/layout.tsx`
+- `app/studio/pilot/page.tsx`
+- `proxy.ts`
+
+Server modules: `lib/pilot/page.ts`, `lib/pilot/route.ts`, `lib/pilot/run.ts`, `lib/pilot/store.ts`, `lib/pilot/stripe.ts`, `lib/pilot/ticket.ts`, `lib/pilot/verify.ts`, `lib/simulation/access.ts`, `lib/simulation/config.ts`, `lib/simulation/login.ts`, `lib/simulation/page-access.ts`.
+Tests asserting old branch behavior: `tests/unit/pilot-stripe.test.ts`, `tests/unit/pilot-verify.test.ts`, `tests/unit/staging-access.test.ts`, `tests/unit/simulation.test.ts`.
+
+### Version preflight
+
+After a separately authorized deployment, check the exact expected deployment SHA using `EXPECTED_COMMIT=<full-sha> node --import tsx scripts/smoke.ts --versions`. The read-only check requires all three staging hosts to answer directly. An unverified build can return null identity fields for local readiness, but cannot pass verification. The private proxy still denies access for a misconfigured gate. Checking build identity does not prove user authentication, provider mode, or a successful customer journey.
+
+The existing staging-smoke workflow still resolves main HEAD. Its status is advisory until Slice 0 replaces both its success and failure publishers. For trigger history, obtain GitHub deployment and workflow records; an empty history alone is not a causal diagnosis.
+
+## Historical deployment notes (not a current host or configuration inventory)
+
 
 Two Vercel projects. `vercel.json` (this repo) configures the Studio project; Vercel
 JSON cannot carry per-environment env vars, so the variable mapping lives in the

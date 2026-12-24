@@ -27,7 +27,9 @@ test("[#141 RD-01] smoke passes when pages load and commit equals main HEAD; run
 
 test("[#141 RD-01] /api/version returns the deployed commit", async () => {
   process.env.VERCEL_GIT_COMMIT_SHA = SHA;
-  assert.deepEqual(await GET().json(), { commit: SHA });
+  const identity = await GET().json();
+  assert.equal(identity.commit, SHA);
+  assert.deepEqual(Object.keys(identity).sort(), ["commit", "environment"]);
 });
 
 test("[#141 RD-02] a failing smoke (page down or wrong commit) is red, and the workflows alert and gate on it", async () => {

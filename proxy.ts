@@ -25,7 +25,7 @@ export function proxy(req:NextRequest){
   if(path==="/approved-video/haleem.webm")return allowed("studio")?pass():deny(401);
   if(/^\/(feed-preview|p1a-fixtures)\/[a-zA-Z0-9_.-]+$/.test(path))
     return allowed("customer")?NextResponse.next():deny(401);
-  if(path==="/api/version")return allRoles.some(allowed)?pass():deny(401);
+  if(path==="/api/version")return pass(); // Read-only, two allowlisted build identity fields.
   const next=path==="/confirm"?path+req.nextUrl.search:path;
   const role=destination(next);
   if(!role||!permits(gate,role))return deny(404);
