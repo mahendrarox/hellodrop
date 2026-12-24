@@ -1,0 +1,11 @@
+name: Delivery PR event
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, closed, edited, ready_for_review]
+permissions: {}
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Notify default-branch reconciliation through workflow completion
+        run: echo 'PR lifecycle event received'

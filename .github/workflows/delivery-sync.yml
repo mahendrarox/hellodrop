@@ -13,10 +13,8 @@ on:
     types: [opened, edited, labeled, unlabeled, closed, reopened]
   issue_comment:
     types: [created, edited, deleted]
-  pull_request_target:
-    types: [opened, reopened, synchronize, closed, edited, ready_for_review]
   workflow_run:
-    workflows: ["CI", "AIDLC - Claude task", "Staging smoke", "Daily drift check", "Promote to production", "Delivery acceptance"]
+    workflows: ["Delivery PR event", "CI", "AIDLC - Claude task", "Staging smoke", "Daily drift check", "Promote to production", "Delivery acceptance"]
     types: [completed]
   deployment_status:
 
