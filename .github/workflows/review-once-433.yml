@@ -24,7 +24,7 @@ jobs:
               req=urllib.request.Request("https://api.github.com/repos/mahendrarox/hellodrop/"+path,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":accept})
               with urllib.request.urlopen(req,timeout=30) as response:
                   return response.read().decode()
-          sha="4ec7e8654ffd8735c88ed94488e71b8dfe759096"
+          sha="c7e299910c5f8e587aa4571017de8595298dc8cd"
           for attempt in range(100):
               pr=json.loads(get("pulls/433"))
               assert pr["head"]["sha"]==sha and pr["state"]=="open"
@@ -40,7 +40,7 @@ jobs:
           diff=get("pulls/433","application/vnd.github.diff")
           assert diff.startswith("diff --git ") and len(diff)<750000
           assert json.loads(get("pulls/433"))["head"]["sha"]==sha
-          pathlib.Path(os.environ["RUNNER_TEMP"],"packet.json").write_text(json.dumps({"head":sha,"scope":"Review complete PR against the production privacy, listing removal, legal copy, test and two-host release requirements. All local fixture code must be absent from public builds.","body":pr["body"],"diff":diff}))
+          pathlib.Path(os.environ["RUNNER_TEMP"],"packet.json").write_text(json.dumps({"head":sha,"scope":"Review complete PR against the production privacy, listing removal, legal copy, test and two-host release requirements. Mahendra has approved the page wording, Terms and Privacy. All local fixture code must be absent from public builds.","body":pr["body"],"diff":diff}))
       - name: Verify pinned Linux Claude Code before supplying credential
         shell: bash
         working-directory: ${{ runner.temp }}
@@ -77,6 +77,6 @@ jobs:
           if re.search(r"(?i)bearer\s|https?://|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:api[_-]?key|password|secret|token)\s*[:=]\s*\S+",body):
               raise SystemExit("Response withheld by privacy checks")
           report, end=json.JSONDecoder().raw_decode(body.removeprefix(chr(96)*3+"json").lstrip())
-          assert report["head"]=="4ec7e8654ffd8735c88ed94488e71b8dfe759096" and report["verdict"] in ["PASS","REQUEST_CHANGES","INCOMPLETE"]
+          assert report["head"]=="c7e299910c5f8e587aa4571017de8595298dc8cd" and report["verdict"] in ["PASS","REQUEST_CHANGES","INCOMPLETE"]
           assert isinstance(report["findings"],list) and (report["verdict"]!="PASS" or not report["findings"])
           print("CLAUDE_REVIEW",json.dumps(report,ensure_ascii=True))
