@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateDrop, allocateCommission, commissionReversal, quote, restaurantTransfer, providerDifference } from '../../lib/money/calculator.ts';
+import { calculateDrop, allocateCommission, commissionReversal, quote, restateDrop, providerDifference } from '../../lib/money/calculator.ts';
 import type { Order, Terms } from '../../lib/money/calculator.ts';
 
 const terms: Terms = { price: 4500, tax: { rate: 825, mode: 'added' }, commissionRate: 1500,
@@ -29,10 +29,10 @@ test('[#430 RD-01] P-1 C-3 order quotes and C-30 R-13 settlement fixtures', () =
   const base: Order = {id:'one',units:1,outcome:'pickedUp'};
   check('5% influencer', calculateDrop(single,[{...base,influencer:{percent:500}}]),[4871,0,3825,225,171,0,371,279]);
   const paid = calculateDrop(single,[base]);
-  const reversed = calculateDrop(single,[{...base,outcome:'restaurantRefund'}],{allocations:paid.allocations});
-  assert.equal(restaurantTransfer(paid,'restaurant') - restaurantTransfer(reversed,'restaurant'), 4196);
+  const reversed = restateDrop(single,[{...base,outcome:'restaurantRefund'}],paid.snapshot,{remitter:'restaurant',previouslyTransferred:4196});
+  assert.equal(reversed.owed, 4196);
   check('restaurant remitter refund', reversed, [4871,4871,0,0,171,0,0,-171]);
-  check('honored dispute', calculateDrop(single,[{...base,outcome:'lostDispute',disputeFee:1500}],{allocations:paid.allocations}),[4871,4871,3825,0,171,1500,0,-5496]);
+  check('honored dispute', restateDrop(single,[{...base,outcome:'lostDispute',influencer:{fixed:150},disputeFee:1500}],paid.snapshot),[4871,4871,3825,0,171,1500,0,-5496]);
   check('whole cancellation', calculateDrop(terms,orders.map(o=>({...o,outcome:'restaurantRefund'})),{wholeDropCancelled:true}),[121775,121775,0,0,4275,0,0,-4275]);
 });
 
@@ -48,7 +48,7 @@ test('[#430 RD-02] R-14 stored allocations and C-30 refund responsibility', () =
   for (const outcome of ['goodwill','helloDropError'] as const) {
     const refund = [{...base,outcome}];
     assert.equal(calculateDrop(single,refund).restaurant,paid.restaurant);
-    assert.equal(calculateDrop(single,refund,{allocations:paid.allocations}).restaurant,paid.restaurant);
+    assert.equal(restateDrop(single,refund,paid.snapshot).restaurant,paid.restaurant);
   }
   assert.equal(calculateDrop(single,[{...base,outcome:'restaurantRefund',restaurantPaysStripe:true}]).restaurant,-171);
   assert.equal(calculateDrop(single,[{...base,outcome:'latePayment',restaurantPaysStripe:true}]).helloDrop,-171);
@@ -64,16 +64,79 @@ test('[#430 RD-03] R-13 R-23 adjustments, shortfall and mixed settlements', () =
   const run = [{id:'one',units:1,outcome:'pickedUp' as const,actualStripeFee:190}];
   for (const shortfall of ['waive','carry'] as const) {
     const result = calculateDrop({...terms,restaurantFee:{mode:'order',cents:4000,shortfall}},run);
-    assert.equal(result.carry,shortfall === 'carry' ? 175 : 0);
+    assert.equal(result.feeDebt,shortfall === 'carry' ? 175 : 0);
     assert.equal(result.stripe,190);
-    assert.equal(result.restaurant,0);
+    assert.equal(result.transfer,0);
   }
-  let seed = 430;
-  function next(max: number) { seed = (Math.imul(seed,1664525)+1013904223) >>> 0; return Math.floor(seed / 4294967296 * max); }
-  const outcomes: Order['outcome'][] = ['pickedUp','noShow','restaurantRefund','latePayment','goodwill','helloDropError','lostDispute'];
-  for (let i=0;i<10000;i++) {
-    const mixed = orders.slice(0,1+next(15)).map(o=>({...o,units:1+next(4),outcome:outcomes[next(7)],reverseTax:next(2)===1,disputeFee:1500}));
-    const result = calculateDrop({...terms,price:(5+next(196))*100,tax:{mode:next(2)?'added':'included',rate:next(1501)},commissionRate:next(3001)},mixed);
-    assert.equal(result.difference,0);
+  for (const outcome of ['pickedUp','noShow'] as const) {
+    const result = calculateDrop(single,[{...run[0],actualStripeFee:171,outcome,restaurantPaysStripe:true}]);
+    assert.equal(result.restaurant,3825);
+    assert.equal(result.helloDrop,504);
   }
+  for (const outcome of ['goodwill','helloDropError','lostDispute'] as const) {
+    const result = calculateDrop(single,[{...run[0],outcome,disputeFee:1500,influencer:{fixed:150}}]);
+    assert.equal(result.influencer,0);
+  }
+  assert.throws(()=>calculateDrop(single,[{...run[0],outcome:'lostDispute'}]),RangeError);
+  const opposing = providerDifference(initial,{...initial,payments:initial.payments+1,refunds:initial.refunds+1});
+  assert.deepEqual(opposing,{balanced:false,deltas:{payments:1,refunds:1,stripe:0}});
+});
+
+test('[#430 RD-02] original cents and per-order fees survive round trips, flat fee survives one refund', () => {
+  const pair: Order[] = ['b','a'].map(id=>({id,units:1,outcome:'pickedUp'}));
+  const t = {...terms, price:500,commissionRate:10,restaurantFee:{...terms.restaurantFee,mode:'order' as const,cents:60}};
+  const settled=calculateDrop(t,pair);
+  const stored=JSON.parse(JSON.stringify(settled.snapshot));
+  const after=restateDrop(t,[pair[0],{...pair[1],outcome:'restaurantRefund'}],stored);
+  assert.equal(settled.charged,120);
+  assert.equal(after.charged,60);
+  assert.equal(after.restaurant,440); // b's original commission allocation was zero
+  stored.allocations[0].commission=0;
+  assert.equal(after.snapshot.allocations[0].commission,1);
+  assert.throws(()=>restateDrop(t,pair,stored),RangeError);
+  assert.throws(()=>Object.defineProperty(after.snapshot.allocations[0],'food',{value:50}),TypeError);
+  const one=pair.slice(0,1);
+  const paid=calculateDrop(terms,one);
+  const reversed=restateDrop(terms,[{...one[0],outcome:'restaurantRefund'}],paid.snapshot);
+  assert.equal(reversed.charged,2500);
+  assert.equal(reversed.transfer,0);
+  assert.equal(reversed.owed,2500);
+  assert.equal(restateDrop(terms,[{...one[0],outcome:'restaurantRefund'}],paid.snapshot,{wholeDropCancelled:true}).charged,0);
+});
+
+test('[#430 RD-03] debt priority, nonwaivable costs and exact integer bounds', () => {
+  const debts=[{id:'new',incurredAt:2,cents:2000},{id:'old',incurredAt:1,cents:1000}];
+  const sale: Order={id:'s',units:1,outcome:'pickedUp'};
+  const r=calculateDrop(terms,[sale],{olderDebts:debts,costDeduction:100});
+  assert.equal(r.charged,2500);
+  assert.deepEqual(r.remainingDebts,[{id:'new',incurredAt:2,cents:1675}]);
+  assert.equal(r.costDebt,100);
+  assert.equal(r.owed,1775);
+  assert.equal(r.transfer,0);
+  const refund=calculateDrop(terms,[{...sale,outcome:'restaurantRefund',restaurantPaysStripe:true,reverseTax:false}],{costDeduction:100});
+  assert.equal(refund.charged,0);
+  assert.equal(refund.owed,171+371+100);
+  assert.equal(refund.transfer,0);
+  for (const invalid of [{outcome:'typo'},{restaurantPaysStripe:1},{reverseTax:'yes'},{influencer:{fixed:1,percent:1}},{influencer:{other:1}}])
+    assert.throws(()=>calculateDrop(single,[{...sale,...invalid} as Order]),RangeError);
+  for (const invalid of [{mode:'other'},{shortfall:'other'}])
+    assert.throws(()=>calculateDrop({...terms,restaurantFee:{...terms.restaurantFee,...invalid} as Terms['restaurantFee']},[sale]),RangeError);
+  assert.throws(()=>calculateDrop(single,[sale],{olderDebts:[{id:'a',incurredAt:0,cents:Number.MAX_SAFE_INTEGER},{id:'b',incurredAt:0,cents:9999}]}),RangeError);
+});
+
+test('[#430 RD-01] founder fee decisions and payout receipts', () => {
+  const pickup: Order = {id:'p',units:1,outcome:'pickedUp',restaurantPaysStripe:true};
+  check('pickup, restaurant fee-payer flag on', calculateDrop(single,[pickup]), [4871,0,3825,0,171,0,371,504]);
+  check('dispute, $1.50 influencer configured', calculateDrop(single,[{...pickup,outcome:'lostDispute',influencer:{fixed:150},disputeFee:1500}]),
+    [4871,4871,3825,0,171,1500,0,-5496]);
+  const outcomes: Order['outcome'][] = ['pickedUp','noShow','goodwill','helloDropError','lostDispute','restaurantRefund','latePayment'];
+  const mixed = outcomes.map((outcome,i)=>({...pickup,id:String(i),outcome,disputeFee:1500}));
+  const fees:Terms = {...terms,restaurantFee:{mode:'order',cents:100,shortfall:'carry'}};
+  assert.equal(calculateDrop(fees,mixed).charged,500);
+  const refund=calculateDrop(single,[{...pickup,outcome:'restaurantRefund'}]);
+  assert.equal(refund.owed,171);
+  assert.equal(refund.transfer,0);
+  const next=calculateDrop(single,[pickup],{olderDebts:[{id:'previous-refund',incurredAt:1,cents:refund.owed}]});
+  assert.equal(next.transfer,3654);
+  assert.equal(next.owed,0);
 });

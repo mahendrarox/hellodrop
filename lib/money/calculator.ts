@@ -4,7 +4,7 @@ export type Pay = { fixed: number } | { percent: number };
 export type Outcome = 'pickedUp' | 'noShow' | 'restaurantRefund' | 'latePayment' | 'goodwill' | 'helloDropError' | 'lostDispute';
 export type Order = {
   id: string; units: number; outcome: Outcome;
-  influencer?: Pay; honored?: boolean; actualStripeFee?: number; disputeFee?: number;
+  influencer?: Pay; actualStripeFee?: number; disputeFee?: number;
   reverseTax?: boolean; restaurantPaysStripe?: boolean;
 };
 export type Terms = {
@@ -12,7 +12,7 @@ export type Terms = {
   stripeRate: number; stripeFlat: number;
   restaurantFee: { mode: 'none' | 'drop' | 'order'; cents: number; shortfall: 'waive' | 'carry' };
 };
-export type Allocation = { id: string; food: number; commission: number };
+export type Allocation = Readonly<{ id: string; food: number; commission: number }>;
 
 function integer(value: number, name: string, max = Number.MAX_SAFE_INTEGER) {
   if (!Number.isSafeInteger(value) || value < 0 || value > max) throw new RangeError(name);
@@ -42,92 +42,215 @@ export function quote(price: number, units: number, tax: Tax) {
 }
 
 // Call once on eligible orders at settlement. Store the returned immutable rows.
-export function allocateCommission(orders: ReadonlyArray<{ id: string; food: number }>, bps: number): Allocation[] {
+export function allocateCommission(orders: ReadonlyArray<{ id: string; food: number }>, bps: number): readonly Allocation[] {
   rate(bps);
   const ids = new Set<string>();
   const rows = orders.map(({ id, food }) => {
-    if (!id || ids.has(id)) throw new RangeError('missing or duplicate order ID');
+    if (typeof id !== 'string' || !id.trim() || ids.has(id)) throw new RangeError('missing or duplicate order ID');
     ids.add(id);
     const product = BigInt(integer(food, 'food')) * BigInt(bps);
     return { id, food, commission: amount(product / 10000n), remainder: Number(product % 10000n) };
   });
-  const target = rounded(rows.reduce((sum, r) => sum + r.food, 0), bps);
-  const extra = target - rows.reduce((sum, r) => sum + r.commission, 0);
+  const totalFood = rows.reduce((sum, r) => sum + BigInt(r.food), 0n);
+  const target = (totalFood * BigInt(bps) + 5000n) / 10000n;
+  const extra = amount(target - rows.reduce((sum, r) => sum + BigInt(r.commission), 0n));
   rows.sort((a, b) => b.remainder - a.remainder || (a.id < b.id ? -1 : 1));
-  return rows.map(({ id, food, commission }, i) => ({ id, food, commission: commission + Number(i < extra) }));
+  return Object.freeze(rows.map(({ id, food, commission }, i) => Object.freeze({ id, food, commission: commission + Number(i < extra) })));
 }
 
 export function commissionReversal(row: Allocation, outcome: Outcome) {
   return outcome === 'restaurantRefund' && row.commission > 0 ? -row.commission : 0;
 }
 
-// A pure calculation on a single run. After settlement always supply its original
-// allocations; later refunds cannot move a rounding cent to a different order.
-export function calculateDrop(terms: Terms, orders: readonly Order[], options: {
-  allocations?: readonly Allocation[]; wholeDropCancelled?: boolean;
-  restaurantCredit?: number; costDeduction?: number;
-} = {}) {
-  const rows = orders.map(o => {
-    const q = quote(terms.price, o.units, terms.tax);
-    const entitled = o.outcome !== 'restaurantRefund' && o.outcome !== 'latePayment';
-    const refunded = o.outcome !== 'pickedUp' && o.outcome !== 'noShow';
-    return { o, q, entitled, refunded };
-  });
-  if (new Set(orders.map(o => o.id)).size !== orders.length || orders.some(o => !o.id)) throw new RangeError('order ID');
-  const allocations = options.allocations ?? allocateCommission(rows.filter(r => r.entitled).map(r => ({ id: r.o.id, food: r.q.food })), terms.commissionRate);
-  const byId = new Map(allocations.map(r => [r.id, r]));
-  if (byId.size !== allocations.length) throw new RangeError('duplicate allocation');
-  const credit = integer(options.restaurantCredit ?? 0, 'credit');
-  const deduction = integer(options.costDeduction ?? 0, 'deduction');
-  let payments = 0, refunds = 0, restaurant = 0, influencer = 0, stripe = 0, dispute = 0, tax = 0;
-  let commission = 0, platformStripe = 0, platformRefundCost = 0, eligibleOrders = 0;
-  for (const { o, q, entitled, refunded } of rows) {
-    const row = byId.get(o.id);
-    if ((entitled && !row) || (row && row.food !== q.food)) throw new Error('allocation mismatch');
-    const share = entitled && row ? integer(row.commission, 'commission', q.food) : 0;
-    const fee = o.actualStripeFee === undefined
-      ? rounded(q.total, rate(terms.stripeRate)) + integer(terms.stripeFlat, 'flat fee')
-      : integer(o.actualStripeFee, 'actual processing fee');
-    const merchantFee = o.restaurantPaysStripe && (o.outcome === 'restaurantRefund' || !refunded) ? fee : 0;
-    payments += q.total;
-    refunds += refunded ? q.total : 0;
-    stripe += fee;
-    platformStripe += fee - merchantFee;
-    commission += share;
-    restaurant += (entitled ? q.food - share : 0) - merchantFee;
-    eligibleOrders += Number(entitled);
-    if (entitled && refunded) platformRefundCost += q.food;
-    if (!refunded || o.reverseTax === false) tax += q.tax;
-    if (refunded && o.reverseTax === false) {
-      if (o.outcome === 'restaurantRefund') restaurant -= q.tax;
-      else platformRefundCost += q.tax;
+const outcomes: readonly Outcome[] = ['pickedUp', 'noShow', 'goodwill', 'helloDropError', 'lostDispute', 'restaurantRefund', 'latePayment'];
+
+function choice<T extends string>(value: T, valid: readonly T[], field: string) {
+  if (!valid.includes(value)) throw new RangeError(field);
+}
+function optionalFlag(value: unknown, field: string) {
+  if (value !== undefined && typeof value !== 'boolean') throw new RangeError(field);
+}
+function id(value: string) {
+  if (typeof value !== 'string' || !value.trim()) throw new RangeError('invalid ID');
+}
+function validate(terms: Terms, orders: readonly Order[]) {
+  quote(terms.price, 1, terms.tax);
+  rate(terms.commissionRate);
+  rate(terms.stripeRate);
+  integer(terms.stripeFlat, 'fixed processing fee');
+  choice(terms.restaurantFee.mode, ['none', 'drop', 'order'], 'restaurant fee mode');
+  choice(terms.restaurantFee.shortfall, ['waive', 'carry'], 'fee shortfall');
+  integer(terms.restaurantFee.cents, 'restaurant fee');
+  const ids = new Set<string>();
+  for (const order of orders) {
+    id(order.id);
+    if (ids.has(order.id)) throw new RangeError('duplicate order');
+    ids.add(order.id);
+    choice(order.outcome, outcomes, 'order outcome');
+    optionalFlag(order.reverseTax, 'reverseTax');
+    optionalFlag(order.restaurantPaysStripe, 'restaurantPaysStripe');
+    if (order.actualStripeFee !== undefined) integer(order.actualStripeFee, 'actual processing fee');
+    if (order.disputeFee !== undefined || order.outcome === 'lostDispute') integer(order.disputeFee!, 'dispute fee');
+    const pay = order.influencer;
+    if (pay !== undefined) {
+      if (!pay || typeof pay !== 'object' || Object.keys(pay).length !== 1) throw new RangeError('influencer terms');
+      if ('fixed' in pay) integer(pay.fixed, 'fixed influencer pay');
+      else if ('percent' in pay) rate(pay.percent);
+      else throw new RangeError('influencer terms');
     }
-    if (o.outcome === 'lostDispute') dispute += integer(o.disputeFee ?? 0, 'dispute fee');
-    if (o.influencer && (o.outcome === 'pickedUp' || (entitled && refunded && (o.honored || o.outcome === 'lostDispute')))) influencer += 'fixed' in o.influencer
-      ? integer(o.influencer.fixed, 'influencer fee') : rounded(q.food, rate(o.influencer.percent));
   }
+}
+
+export type Debt = Readonly<{ id: string; incurredAt: number; cents: number }>;
+type Options = {
+  wholeDropCancelled?: boolean; restaurantCredit?: number; costDeduction?: number;
+  olderDebts?: readonly Debt[]; previouslyTransferred?: number; remitter?: 'restaurant' | 'helloDrop';
+};
+type FeeRow = Readonly<{id: string; cents: number}>;
+export type Settlement = Readonly<{
+  allocations: readonly Allocation[]; orderIds: readonly string[];
+  perOrderFees: readonly FeeRow[]; flatFee: number; termsKey: string; cancelled: boolean;
+}>;
+
+function termsKey(t: Terms) {
+  return JSON.stringify([t.price,t.tax.mode,t.tax.rate,t.commissionRate,t.stripeRate,t.stripeFlat,
+    t.restaurantFee.mode,t.restaurantFee.cents,t.restaurantFee.shortfall]);
+}
+
+function allocateFees(terms: Terms, allocations: readonly Allocation[], cancelled: boolean) {
   const rule = terms.restaurantFee;
-  const requested = options.wholeDropCancelled || rule.mode === 'none' ? 0 :
-    integer(rule.cents, 'restaurant fee') * (rule.mode === 'order' ? eligibleOrders : 1);
-  const charged = Math.min(requested, Math.max(0, restaurant));
-  const carry = rule.shortfall === 'carry' ? requested - charged : 0;
-  restaurant += credit - deduction - charged;
-  const helloDrop = commission + charged - influencer - platformStripe - dispute - platformRefundCost - credit + deduction;
-  const difference = payments - refunds - restaurant - influencer - stripe - dispute - tax - helloDrop;
-  const totals = { payments, refunds, restaurant, influencer, stripe, dispute, tax, helloDrop, difference };
-  if (Object.values(totals).some(v => !Number.isSafeInteger(v))) throw new RangeError('unsafe total');
-  return { ...totals, allocations, charged, carry };
+  let available = allocations.reduce((sum, r) => sum + BigInt(r.food - r.commission), 0n);
+  function assess() {
+    const nominal = BigInt(rule.cents);
+    const fee = rule.shortfall === 'carry' || available >= nominal ? nominal : available;
+    available = available > fee ? available - fee : 0n;
+    return amount(fee);
+  }
+  // Stable order also fixes which order owns a partially waived fee.
+  const ids = allocations.map(r => r.id).sort();
+  const perOrderFees = !cancelled && rule.mode === 'order' ? ids.map(id => ({id, cents: assess()})) : [];
+  const flatFee = !cancelled && rule.mode === 'drop' ? assess() : 0;
+  return {flatFee, perOrderFees};
+}
+function freezeSnapshot(snapshot: Settlement): Settlement {
+  return Object.freeze({
+    ...snapshot, orderIds: Object.freeze([...snapshot.orderIds]),
+    allocations: Object.freeze(snapshot.allocations.map(r => Object.freeze({...r}))),
+    perOrderFees: Object.freeze(snapshot.perOrderFees.map(r => Object.freeze({...r})))
+  });
+}
+function retainsFood(outcome: Outcome) { return outcome !== 'restaurantRefund' && outcome !== 'latePayment'; }
+
+function validateSnapshot(t: Terms, orders: readonly Order[], s: Settlement) {
+  if (!s || s.termsKey !== termsKey(t)) throw new RangeError('settlement terms mismatch');
+  const all = new Map(orders.map(o => [o.id,o]));
+  if (new Set(s.orderIds).size !== all.size || s.orderIds.length !== all.size ||
+    s.orderIds.some(key => !all.has(key))) throw new RangeError('settled order set changed');
+  // Validate original shares against original food only. Never apportion using updated outcomes.
+  const expected = new Map(allocateCommission(s.allocations, t.commissionRate).map(r => [r.id,r.commission]));
+  for (const r of s.allocations) {
+    const o = all.get(r.id);
+    if (!o || r.food !== quote(t.price,o.units,t.tax).food || expected.get(r.id) !== r.commission)
+      throw new RangeError('invalid stored commission allocation');
+  }
+  if (orders.some(o => retainsFood(o.outcome) && !expected.has(o.id))) throw new RangeError('missing original allocation');
+  if (typeof s.cancelled !== 'boolean') throw new RangeError('invalid settlement state');
+  const normal = allocateFees(t,s.allocations,s.cancelled);
+  if (s.flatFee !== normal.flatFee || s.perOrderFees.length !== normal.perOrderFees.length ||
+    normal.perOrderFees.some((row,i) => row.id !== s.perOrderFees[i].id || row.cents !== s.perOrderFees[i].cents))
+    throw new RangeError('invalid original fee allocation');
 }
 
-// Remitted tax travels with the restaurant transfer but remains separate in reports.
-export function restaurantTransfer(result: { restaurant: number; tax: number }, remitter: 'restaurant' | 'helloDrop') {
-  return result.restaurant + (remitter === 'restaurant' ? result.tax : 0);
+function payout(available: bigint, currentFee: bigint, currentCosts: bigint, debts: readonly Debt[]) {
+  const ids = new Set<string>();
+  for (const d of debts) {
+    id(d.id);
+    if (ids.has(d.id)) throw new RangeError('duplicate debt');
+    ids.add(d.id);
+    integer(d.incurredAt,'debt date');
+    integer(d.cents,'debt amount');
+  }
+  let cash = available > 0n ? available : 0n;
+  function collect(due: bigint) {
+    const paid = cash < due ? cash : due;
+    cash -= paid;
+    return due - paid;
+  }
+  const feeDebt = collect(currentFee);
+  const older = [...debts].sort((a,b) => a.incurredAt - b.incurredAt || (a.id < b.id ? -1 : 1));
+  const remainingDebts = older.map(d => ({...d,cents:amount(collect(BigInt(d.cents)))})).filter(d => d.cents > 0);
+  const costDebt = collect(currentCosts + (available < 0n ? -available : 0n));
+  const owed = remainingDebts.reduce((sum,d) => sum + BigInt(d.cents),feeDebt + costDebt);
+  return {transfer:amount(cash), owed:amount(owed), feeDebt:amount(feeDebt), costDebt:amount(costDebt), remainingDebts};
 }
 
-export function providerDifference(result: { payments: number; refunds: number; stripe: number },
-  observed: { payments: number; refunds: number; stripe: number }) {
-  // Check components individually so opposing variances cannot mask each other.
-  const deltas = { payments: observed.payments - result.payments, refunds: observed.refunds - result.refunds,
-    stripe: observed.stripe - result.stripe };
-  return { deltas, balanced: Object.values(deltas).every(v => v === 0) };
+// Preview / first settlement. Persist the returned snapshot for future restatements.
+export function calculateDrop(t: Terms, orders: readonly Order[], options: Options = {}) {
+  validate(t,orders);
+  const eligible = orders.filter(o => retainsFood(o.outcome)).map(o => ({id:o.id,food:quote(t.price,o.units,t.tax).food}));
+  const allocations = allocateCommission(eligible,t.commissionRate);
+  const cancelled = options.wholeDropCancelled ?? false;
+  const fees = allocateFees(t,allocations,cancelled);
+  const snapshot = freezeSnapshot({termsKey:termsKey(t),orderIds:orders.map(o=>o.id),allocations,cancelled,...fees});
+  return summarize(t,orders,options,snapshot);
+}
+
+// Post-settlement entry point requires the original snapshot, including fees.
+export function restateDrop(t: Terms, orders: readonly Order[], original: Settlement, options: Options = {}) {
+  validate(t,orders);
+  validateSnapshot(t,orders,original);
+  return summarize(t,orders,options,freezeSnapshot(original));
+}
+function summarize(t: Terms, orders: readonly Order[], options: Options, snapshot: Settlement) {
+  optionalFlag(options.wholeDropCancelled,'whole Drop cancellation');
+  const remitter = options.remitter ?? 'helloDrop';
+  choice(remitter,['restaurant','helloDrop'],'tax remitter');
+  const credit = BigInt(integer(options.restaurantCredit ?? 0,'credit'));
+  const deduction = BigInt(integer(options.costDeduction ?? 0,'deduction'));
+  const transferred = BigInt(integer(options.previouslyTransferred ?? 0,'previously transferred'));
+  const shares = new Map(snapshot.allocations.map(r => [r.id,BigInt(r.commission)]));
+  const fees = new Map(snapshot.perOrderFees.map(r => [r.id,BigInt(r.cents)]));
+  let payments=0n, refunds=0n, foodPay=0n, influencer=0n, stripe=0n, dispute=0n, tax=0n;
+  let commission=0n, merchantCosts=deduction, merchantStripe=0n, platformRefund=0n, assessed=BigInt(snapshot.flatFee);
+  for (const o of orders) {
+    const q=quote(t.price,o.units,t.tax);
+    const fee=o.actualStripeFee === undefined ? BigInt(rounded(q.total,t.stripeRate)) + BigInt(t.stripeFlat) : BigInt(o.actualStripeFee);
+    payments += BigInt(q.total);
+    stripe += fee;
+    if (retainsFood(o.outcome)) {
+      const share=shares.get(o.id)!;
+      commission += share;
+      foodPay += BigInt(q.food)-share;
+      assessed += fees.get(o.id) ?? 0n;
+    }
+    if (o.outcome === 'pickedUp' || o.outcome === 'noShow') tax += BigInt(q.tax);
+    else {
+      refunds += BigInt(q.total);
+      if (retainsFood(o.outcome)) platformRefund += BigInt(q.food);
+      if (o.reverseTax === false) {
+        tax += BigInt(q.tax);
+        if (o.outcome === 'restaurantRefund') merchantCosts += BigInt(q.tax);
+        else platformRefund += BigInt(q.tax);
+      }
+    }
+    if (o.restaurantPaysStripe && o.outcome === 'restaurantRefund') { merchantCosts += fee; merchantStripe += fee; }
+    if (o.outcome === 'lostDispute') dispute += BigInt(o.disputeFee!);
+    if (o.outcome === 'pickedUp' && o.influencer)
+      influencer += BigInt('fixed' in o.influencer ? o.influencer.fixed : rounded(q.food,o.influencer.percent));
+  }
+  if (options.wholeDropCancelled) assessed=0n;
+  const restaurant=foodPay+credit-merchantCosts-assessed;
+  const helloDrop=commission+assessed-influencer-(stripe-merchantStripe)-dispute-platformRefund-credit+deduction;
+  const difference=payments-refunds-restaurant-influencer-stripe-dispute-tax-helloDrop;
+  const cash=payout(foodPay+credit+(remitter==='restaurant'?tax:0n)-transferred,assessed,merchantCosts,options.olderDebts??[]);
+  return {payments:amount(payments),refunds:amount(refunds),restaurant:amount(restaurant),influencer:amount(influencer),
+    stripe:amount(stripe),dispute:amount(dispute),tax:amount(tax),helloDrop:amount(helloDrop),difference:amount(difference),
+    charged:amount(assessed),snapshot,...cash};
+}
+export function providerDifference(result: {payments:number; refunds:number; stripe:number}, observed: typeof result) {
+  function delta(key: keyof typeof result) {
+    return amount(BigInt(integer(observed[key],key))-BigInt(integer(result[key],key)));
+  }
+  const deltas={payments:delta('payments'),refunds:delta('refunds'),stripe:delta('stripe')};
+  return {deltas,balanced:Object.values(deltas).every(v=>v===0)};
 }
