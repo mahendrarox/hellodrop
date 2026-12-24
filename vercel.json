@@ -3,7 +3,9 @@
   "framework": "nextjs",
   "git": {
     "deploymentEnabled": {
-      "main": true
+      "main": true,
+      "audit-base/live-e166b45": false,
+      "audit/live-signup-closure": false
     }
   }
 }
