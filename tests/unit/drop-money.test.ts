@@ -79,7 +79,7 @@ test('[#430 RD-03] R-13 R-23 adjustments, shortfall and mixed settlements', () =
   }
   assert.throws(()=>calculateDrop(single,[{...run[0],outcome:'lostDispute'}]),RangeError);
   const opposing = providerDifference(initial,{...initial,payments:initial.payments+1,refunds:initial.refunds+1});
-  assert.deepEqual(opposing,{balanced:false,deltas:{payments:1,refunds:1,stripe:0}});
+  assert.deepEqual(opposing,{balanced:false,deltas:{payments:1,refunds:1,stripe:0,dispute:0}});
 });
 
 test('[#430 RD-02] original cents and per-order fees survive round trips, flat fee survives one refund', () => {
@@ -139,4 +139,21 @@ test('[#430 RD-01] founder fee decisions and payout receipts', () => {
   const next=calculateDrop(single,[pickup],{olderDebts:[{id:'previous-refund',incurredAt:1,cents:refund.owed}]});
   assert.equal(next.transfer,3654);
   assert.equal(next.owed,0);
+});
+
+test('[#430 RD-03] won dispute, separate provider charges and late settlement receipts', () => {
+  const order: Order = {id:'one', units:1, outcome:'pickedUp', disputeFee:1500};
+  const settled = calculateDrop(single,[order]);
+  check('won dispute',settled,[4871,0,3825,0,171,1500,371,-996]);
+  assert.equal(providerDifference(settled,{...settled,dispute:1499}).balanced,false);
+  const late: Order = {id:'late',units:1,outcome:'latePayment'};
+  const amended = restateDrop(single,[order,late],settled.snapshot);
+  check('new late payment',amended,[9742,4871,3825,0,342,1500,371,-1167]);
+  assert.deepEqual(amended.snapshot.allocations,settled.snapshot.allocations);
+  assert.throws(()=>restateDrop(single,[late],settled.snapshot));
+  assert.throws(()=>restateDrop(single,[order,{...late,outcome:'pickedUp'}],settled.snapshot));
+  const payer: Terms = {...single,restaurantRefundDisputePayer:'restaurant'};
+  const refund = calculateDrop(payer,[{...order,outcome:'restaurantRefund',additionalDisputeFees:[200]}]);
+  check('restaurant pays both dispute charges',refund,[4871,4871,-1700,0,171,1700,0,-171]);
+  assert.equal(refund.owed,1700);
 });

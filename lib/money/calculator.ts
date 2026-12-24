@@ -4,10 +4,11 @@ export type Pay = { fixed: number } | { percent: number };
 export type Outcome = 'pickedUp' | 'noShow' | 'restaurantRefund' | 'latePayment' | 'goodwill' | 'helloDropError' | 'lostDispute';
 export type Order = {
   id: string; units: number; outcome: Outcome;
-  influencer?: Pay; actualStripeFee?: number; disputeFee?: number;
+  influencer?: Pay; actualStripeFee?: number; disputeFee?: number; additionalDisputeFees?: readonly number[];
   reverseTax?: boolean; restaurantPaysStripe?: boolean;
 };
 export type Terms = {
+  restaurantRefundDisputePayer?: 'helloDrop' | 'restaurant';
   price: number; tax: Tax; commissionRate: number;
   stripeRate: number; stripeFlat: number;
   restaurantFee: { mode: 'none' | 'drop' | 'order'; cents: number; shortfall: 'waive' | 'carry' };
@@ -75,6 +76,7 @@ function id(value: string) {
 }
 function validate(terms: Terms, orders: readonly Order[]) {
   quote(terms.price, 1, terms.tax);
+  choice(terms.restaurantRefundDisputePayer ?? 'helloDrop', ['helloDrop', 'restaurant'], 'dispute payer');
   rate(terms.commissionRate);
   rate(terms.stripeRate);
   integer(terms.stripeFlat, 'fixed processing fee');
@@ -91,6 +93,10 @@ function validate(terms: Terms, orders: readonly Order[]) {
     optionalFlag(order.restaurantPaysStripe, 'restaurantPaysStripe');
     if (order.actualStripeFee !== undefined) integer(order.actualStripeFee, 'actual processing fee');
     if (order.disputeFee !== undefined || order.outcome === 'lostDispute') integer(order.disputeFee!, 'dispute fee');
+    if (order.additionalDisputeFees !== undefined) {
+      if (!Array.isArray(order.additionalDisputeFees) || order.disputeFee === undefined) throw new RangeError('additional dispute fees');
+      for (const charge of order.additionalDisputeFees) integer(charge, 'additional dispute fee');
+    }
     const pay = order.influencer;
     if (pay !== undefined) {
       if (!pay || typeof pay !== 'object' || Object.keys(pay).length !== 1) throw new RangeError('influencer terms');
@@ -114,7 +120,8 @@ export type Settlement = Readonly<{
 
 function termsKey(t: Terms) {
   return JSON.stringify([t.price,t.tax.mode,t.tax.rate,t.commissionRate,t.stripeRate,t.stripeFlat,
-    t.restaurantFee.mode,t.restaurantFee.cents,t.restaurantFee.shortfall]);
+    t.restaurantFee.mode,t.restaurantFee.cents,t.restaurantFee.shortfall,
+    ...(t.restaurantRefundDisputePayer === 'restaurant' ? ['restaurant'] : [])]);
 }
 
 function allocateFees(terms: Terms, allocations: readonly Allocation[], cancelled: boolean) {
@@ -144,7 +151,9 @@ function retainsFood(outcome: Outcome) { return outcome !== 'restaurantRefund' &
 function validateSnapshot(t: Terms, orders: readonly Order[], s: Settlement) {
   if (!s || s.termsKey !== termsKey(t)) throw new RangeError('settlement terms mismatch');
   const all = new Map(orders.map(o => [o.id,o]));
-  if (new Set(s.orderIds).size !== all.size || s.orderIds.length !== all.size ||
+  const originalIds = new Set(s.orderIds);
+  if (originalIds.size !== s.orderIds.length ||
+    orders.some(o => !originalIds.has(o.id) && o.outcome !== 'latePayment') ||
     s.orderIds.some(key => !all.has(key))) throw new RangeError('settled order set changed');
   // Validate original shares against original food only. Never apportion using updated outcomes.
   const expected = new Map(allocateCommission(s.allocations, t.commissionRate).map(r => [r.id,r.commission]));
@@ -211,7 +220,7 @@ function summarize(t: Terms, orders: readonly Order[], options: Options, snapsho
   const shares = new Map(snapshot.allocations.map(r => [r.id,BigInt(r.commission)]));
   const fees = new Map(snapshot.perOrderFees.map(r => [r.id,BigInt(r.cents)]));
   let payments=0n, refunds=0n, foodPay=0n, influencer=0n, stripe=0n, dispute=0n, tax=0n;
-  let commission=0n, merchantCosts=deduction, merchantStripe=0n, platformRefund=0n, assessed=BigInt(snapshot.flatFee);
+  let commission=0n, merchantCosts=deduction, merchantStripe=0n, merchantDispute=0n, platformRefund=0n, assessed=BigInt(snapshot.flatFee);
   for (const o of orders) {
     const q=quote(t.price,o.units,t.tax);
     const fee=o.actualStripeFee === undefined ? BigInt(rounded(q.total,t.stripeRate)) + BigInt(t.stripeFlat) : BigInt(o.actualStripeFee);
@@ -234,23 +243,28 @@ function summarize(t: Terms, orders: readonly Order[], options: Options, snapsho
       }
     }
     if (o.restaurantPaysStripe && o.outcome === 'restaurantRefund') { merchantCosts += fee; merchantStripe += fee; }
-    if (o.outcome === 'lostDispute') dispute += BigInt(o.disputeFee!);
+    const disputeCharges = (o.additionalDisputeFees ?? []).reduce((sum, charge) => sum + BigInt(charge), BigInt(o.disputeFee ?? 0));
+    dispute += disputeCharges;
+    if (o.outcome === 'restaurantRefund' && t.restaurantRefundDisputePayer === 'restaurant') {
+      merchantCosts += disputeCharges;
+      merchantDispute += disputeCharges;
+    }
     if (o.outcome === 'pickedUp' && o.influencer)
       influencer += BigInt('fixed' in o.influencer ? o.influencer.fixed : rounded(q.food,o.influencer.percent));
   }
   if (options.wholeDropCancelled) assessed=0n;
   const restaurant=foodPay+credit-merchantCosts-assessed;
-  const helloDrop=commission+assessed-influencer-(stripe-merchantStripe)-dispute-platformRefund-credit+deduction;
+  const helloDrop=commission+assessed-influencer-(stripe-merchantStripe)-dispute+merchantDispute-platformRefund-credit+deduction;
   const difference=payments-refunds-restaurant-influencer-stripe-dispute-tax-helloDrop;
   const cash=payout(foodPay+credit+(remitter==='restaurant'?tax:0n)-transferred,assessed,merchantCosts,options.olderDebts??[]);
   return {payments:amount(payments),refunds:amount(refunds),restaurant:amount(restaurant),influencer:amount(influencer),
     stripe:amount(stripe),dispute:amount(dispute),tax:amount(tax),helloDrop:amount(helloDrop),difference:amount(difference),
     charged:amount(assessed),snapshot,...cash};
 }
-export function providerDifference(result: {payments:number; refunds:number; stripe:number}, observed: typeof result) {
+export function providerDifference(result: {payments:number; refunds:number; stripe:number; dispute:number}, observed: typeof result) {
   function delta(key: keyof typeof result) {
     return amount(BigInt(integer(observed[key],key))-BigInt(integer(result[key],key)));
   }
-  const deltas={payments:delta('payments'),refunds:delta('refunds'),stripe:delta('stripe')};
+  const deltas={payments:delta('payments'),refunds:delta('refunds'),stripe:delta('stripe'),dispute:delta('dispute')};
   return {deltas,balanced:Object.values(deltas).every(v=>v===0)};
 }
