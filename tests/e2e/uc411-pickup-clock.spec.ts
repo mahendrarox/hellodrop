@@ -4,10 +4,10 @@ test.use({reducedMotion:"reduce"});
 const active=(page:Page)=>page.locator('[data-testid="p1a-slide"][data-active=true]');
 
 test("[#411 RD-01] [#411 RD-03] D-13 D-38 D-45 T-5 T-7 T-8 pickup and opening clock share one row on phones and tablets",async({page})=>{
-  await page.goto("/prosper/brick-ember/pizza");
+  await page.goto("/prosper/brick-ember/pizza?via=marco");
   const slide=active(page),row=slide.getByTestId("p1a-facts");
   const timer=row.getByRole("timer");
-  await expect(timer).toHaveAccessibleName(/^Opens in /);
+  await expect(timer).toHaveAccessibleName(/^Claims open in /);
   await expect(timer.locator("small")).toHaveText(["DAY","HR","MIN","SEC"]);
   await expect(timer).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
   await expect(timer.locator(".drop-clock-digits")).toHaveCSS("background-color","rgba(0, 0, 0, 0)");
@@ -28,7 +28,7 @@ test("[#411 RD-01] [#411 RD-03] D-13 D-38 D-45 T-5 T-7 T-8 pickup and opening cl
   // Tapping either side of the row still opens the same sheet.
   const bounds=(await timer.boundingBox())!;
   await page.mouse.click(bounds.x+bounds.width/2,bounds.y+bounds.height/2);
-  await expect(page.getByRole("dialog").getByRole("timer")).toHaveAccessibleName(/^Opens in /);
+  await expect(page.getByRole("dialog").getByRole("timer")).toHaveAccessibleName(/^Claims open in /);
   await expect(page.getByRole("timer")).toHaveCount(1);
   await page.keyboard.press("Escape");
   await row.getByRole("button").click();
@@ -41,10 +41,10 @@ test("[#411 RD-02] D-17 D-22 D-45 T-3 T-26 T-72 five hours left keeps pickup, li
   const instant=new Date("2026-12-16T16:00:00Z");
   await page.clock.install({time:instant});
   await page.clock.pauseAt(new Date(instant.getTime()+10000));
-  await page.goto("/frisco/casa-lumbre/taco");
+  await page.goto("/frisco/casa-lumbre/taco?via=marco");
   const row=active(page).getByTestId("p1a-facts");
   const timer=row.getByRole("timer");
-  await expect(timer).toHaveAccessibleName(/^Closes in /);
+  await expect(timer).toHaveAccessibleName(/^Claims close in /);
   await page.clock.fastForward(22*3600000);
   await page.evaluate(()=>window.dispatchEvent(new Event("pageshow")));
   await expect(timer.locator("b")).toHaveText(["00","05","00","00"]);
@@ -60,12 +60,12 @@ test("[#411 RD-02] D-17 D-22 D-45 T-3 T-26 T-72 five hours left keeps pickup, li
 });
 
 test("[#411 RD-03] D-38 D-47 T-7 T-8 switching dishes moves both stock and timer together",async({page})=>{
-  await page.goto("/prosper/saffron-table/thali");
+  await page.goto("/prosper/saffron-table/thali?via=marco");
   const row=active(page).getByTestId("p1a-facts");
-  await expect(row.getByRole("timer")).toHaveAccessibleName(/^Closes in 18 days /);
+  await expect(row.getByRole("timer")).toHaveAccessibleName(/^Claims close in 18 days /);
   await expect(row.getByTestId("p1a-fact")).toHaveText("6 left");
   await active(page).getByRole("button",{name:"Biryani",exact:true}).click();
-  await expect(row.getByRole("timer")).toHaveAccessibleName(/^Closes in 2 days /);
+  await expect(row.getByRole("timer")).toHaveAccessibleName(/^Claims close in 2 days /);
   await expect(row.getByTestId("p1a-fact")).toHaveText("9 left");
   await expect(page.getByRole("timer")).toHaveCount(1);
 });

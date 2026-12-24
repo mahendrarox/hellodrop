@@ -77,7 +77,7 @@ function Details({slide,entry,now,settings,customer}:{slide:RestaurantSlide;entr
   const face=presentFace(entry.run,now,slide.area.time_zone,settings,customer);
   return <div className="p1b-details" data-testid="p1b-details-content">
     <h2 className="p1b-title" data-testid="p1b-name">{entry.run.name}</h2>
-    <DropClock key={entry.run.id} entry={entry} settings={settings}/>
+    {(tray||settings.trial==="marco"||settings.trial==="invite"&&face.state==="live"||face.action!=="Back soon")&&<DropClock key={entry.run.id} entry={entry} settings={settings}/>}
     <p className="p1b-muted" data-testid="p1b-description">{entry.run.description}</p>
     <section data-testid="p1b-includes"><h3>What you get</h3><ul>{entry.run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul></section>
     <section data-testid="p1b-allergens"><h3>Contains</h3><ul>{entry.run.allergens.map(s=><li key={s}>{s}</li>)}</ul><p className="p1b-muted">Ask the restaurant about other allergies</p></section>

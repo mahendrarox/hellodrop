@@ -4,7 +4,8 @@ import {createContext,useContext,useEffect,useState} from "react";
 import type {SlideDrop} from "../../lib/feed/model";
 import type {FaceSettings} from "../../lib/feed/face";
 import {remaining,runWindow,timeParts,type WindowLabel} from "../../lib/feed/window";
-import {receiptKey,testNow} from "../../lib/rehearsal/offers";
+import {FIXTURE_NOW} from "../../lib/feed/fixtures";
+import {available,receiptKey,testNow} from "../../lib/rehearsal/offers";
 import {stockFact} from "../../lib/rehearsal/stock";
 import {useTray} from "./reservation";
 import "./drop-clock.css";
@@ -23,7 +24,7 @@ export function DropClock({entry,settings}:{entry:SlideDrop;settings:FaceSetting
     const read=():Reading|null=>{
       if(settings.claimsPaused)return null;
       if(managed){
-        if(!offer?.claimWindow||offer.closed||offer.soldOut||!offer.free||offer.sampledAt===undefined)return null;
+        if(!offer?.claimWindow||offer.closed||offer.own||offer.receipt||offer.problem||offer.soldOut||!offer.free||offer.sampledAt===undefined)return null;
         return {label:"Closes in",ms:remaining(offer.claimWindow,performance.now()-offer.sampledAt)};
       }
       if(settings.trial==="marco"){
@@ -31,7 +32,9 @@ export function DropClock({entry,settings}:{entry:SlideDrop;settings:FaceSetting
           const receipt=localStorage.getItem(receiptKey(entry.drop.id))??"";
           const max=entry.run.quantity-entry.run.paid_units-entry.run.held_units;
           if(!stockFact(receipt,max,"available").match(/^(available|\d+ left)$/))return null;
-          return runWindow(entry.run,testNow());
+          const window=runWindow(entry.run,testNow());
+          if(window?.label==="Closes in"&&!available(entry.run,FIXTURE_NOW))return null;
+          return window;
         }catch{return null;}
       }
       return runWindow(entry.run,previewNow());
@@ -55,10 +58,11 @@ export function DropClock({entry,settings}:{entry:SlideDrop;settings:FaceSetting
   },[entry,settings.claimsPaused,settings.trial,managed,offer,previewNow]);
   const values=reading&&timeParts(reading.ms);
   if(!reading||!values)return null;
+  const label=reading.label==="Opens in"?"Claims open in":"Claims close in";
   const duration=values.map((v,i)=>Number(v)+" "+spoken[i]+(Number(v)===1?"":"s")).join(" ");
   return <div role="timer" className="drop-clock" data-testid="drop-clock" aria-live="off"
-    aria-label={reading.label+" "+duration}>
-    <span className="drop-clock-label">{reading.label}</span>
+    aria-label={label+" "+duration}>
+    <span className="drop-clock-label">{label}</span>
     <span className="drop-clock-digits" aria-hidden="true">
       {values.map((v,i)=><span className="drop-clock-unit" key={units[i]}>
         <b>{v}</b><small>{units[i]}</small>
