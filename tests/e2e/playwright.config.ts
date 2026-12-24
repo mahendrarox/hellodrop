@@ -54,7 +54,9 @@ export default defineConfig({
     { name: "desktop-chromium", use: { ...devices["Desktop Chrome"] } },
   ],
   webServer: {
-    command: "npm run build && npm run start",
+    // These historical fixtures exercise the development-only Studio and signup flows.
+    // The release artifact is tested independently by verify-public-release.mjs.
+    command: "npm run dev -- --hostname 127.0.0.1",
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
