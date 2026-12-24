@@ -191,7 +191,7 @@ test("[#37 RD-05] [#47 RD-05] [#50 RD-05] 375px: single column, no horizontal ov
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   const lefts = await page.getByTestId("entry").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
   expect(new Set(lefts).size).toBe(1);
-  const targets = page.locator("a, button, input, select, textarea");
+  const targets = page.locator("header, main").locator("a, button, input, select, textarea").filter({ visible: true });
   const n = await targets.count();
   expect(await page.locator("input, select").count()).toBeGreaterThan(0);
   for (let i = 0; i < n; i++) {

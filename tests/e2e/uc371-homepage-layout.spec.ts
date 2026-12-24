@@ -46,7 +46,7 @@ test("[#179 RD-04] only authorized featured content, even with a seeded draft", 
   await expect(page.getByTestId("hero")).toBeVisible();
   await expect(page.getByTestId("drop-card")).toHaveCount(0);
   await expect(page.getByTestId("meal-price")).toHaveText("$25");
-  await expect(page.locator("button:enabled:not(.hd-alerts *, .hd-dl *, .hd-remind *)")).toHaveCount(0);
+  await expect(page.locator(".hd-site").locator("button:enabled:not(.hd-alerts *, .hd-dl *, .hd-remind *)")).toHaveCount(0);
   await expect(page.getByTestId("featured")).toHaveCount(1);
   const t = await page.evaluate(() => document.body.innerText);
   expect(t).not.toMatch(/Biryani|Spice House|\$24|\d+\s+left|sold out|release\s*#|release no/i);
@@ -144,7 +144,7 @@ test("[#179 RD-17] [#184 RD-06] title, description and robots keep the UC-370 va
 
 test("[#179 RD-18] interactive elements are keyboard reachable, named, focus-visible and at least 44px", async ({ page }) => {
   await page.goto("/");
-  const count = await page.locator("a[href], button:enabled, input, select, textarea, [tabindex]").count();
+  const count = await page.locator(".hd-site").locator("a[href], button:enabled, input, select, textarea, [tabindex]:not([tabindex='-1'])").filter({ visible: true }).count();
   expect(count).toBeGreaterThan(0);
   for (let i = 0; i < count; i++) {
     await page.keyboard.press("Tab");

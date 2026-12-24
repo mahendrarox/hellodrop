@@ -27,6 +27,8 @@ test("[#272 RD-01] 390px card shows calendar icon, Thu Dec 17 5-8 PM, $25, outli
 test("[#272 RD-02] 390px alerts panel sits directly below the card with mockup copy, consent unchecked, signup still works", async ({ page, request }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
+  await expect(page.getByRole("button", { name: "Remind me about this Drop" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const card = (await page.getByTestId("featured").boundingBox())!;
   const panelBox = page.getByTestId("alerts-panel");
   const b = (await panelBox.boundingBox())!;

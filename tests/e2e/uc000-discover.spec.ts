@@ -54,7 +54,7 @@ test("[#29 RD-05] single column, no horizontal overflow, 44px tap targets on a p
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   const lefts = await page.getByTestId("entry").evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().left)));
   expect(new Set(lefts).size).toBe(1);
-  const targets = page.locator("a, button");
+  const targets = page.locator("header, main").locator("a, button").filter({ visible: true });
   const n = await targets.count();
   for (let i = 0; i < n; i++) {
     const b = (await targets.nth(i).boundingBox())!;

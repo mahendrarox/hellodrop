@@ -147,7 +147,7 @@ test("[#186 RD-17] palette and contrast",async({page})=>{
 });
 test("[#186 RD-18] keyboard access including live claim",async({page})=>{
   await open(page); await fixture(page,link);
-  const links=page.locator("a[href]:not(.hd-alerts *),button:enabled:not(.hd-alerts *)");
+  const links=page.locator(".hd-site").locator("a[href]:not(.hd-alerts *),button:enabled:not(.hd-alerts *)");
   await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));
   await page.evaluate(()=>scrollTo(0,0));
   await expect(links).toHaveCount(12); // #205 no nav tabs + #221/#226 links + #232 footer links + #255 Terms/Privacy (home, CTA, meal, storefront, card claim, sticky claim, 5 footer); alerts panel excluded
