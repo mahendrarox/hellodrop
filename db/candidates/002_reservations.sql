@@ -35,7 +35,7 @@ create table hd_inventory.claims (
   check (test_session_id is not null or checkout_url is null),
   check ((state='paid')=(provider_paid_at is not null)),
   check (state<>'paid' or test_session_id is not null),
-  check (checkout_url is null or checkout_url like 'https://checkout.stripe.com/c/pay/%'),
+  check (checkout_url is null or checkout_url ~ '^https://checkout[.]stripe[.]com/[cg]/pay/cs_test_[A-Za-z0-9]+([?#].*)?$'),
   check (hold_expires_at > created_at)
 );
 create unique index one_active_phone_checkout on hd_inventory.claims(run_id,phone) where state='held';
@@ -166,7 +166,7 @@ begin
   select * into c from hd_inventory.claims where id=claim_id for update;
   if not found or c.state<>'held' then raise exception 'Claim not held'; end if;
   if session_ref is null or session_ref !~ '^cs_test_[A-Za-z0-9]+$'
-    or (url is not null and url not like 'https://checkout.stripe.com/c/pay/%') then raise exception 'Invalid test session'; end if;
+    or (url is not null and url !~ '^https://checkout[.]stripe[.]com/[cg]/pay/cs_test_[A-Za-z0-9]+([?#].*)?$') then raise exception 'Invalid test session'; end if;
   if c.test_session_id is not null and (c.test_session_id<>session_ref
     or (c.checkout_url is not null and url is not null and c.checkout_url<>url)) then
     raise exception 'Claim already has a different session';

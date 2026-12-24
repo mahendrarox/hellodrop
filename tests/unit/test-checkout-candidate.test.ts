@@ -60,3 +60,16 @@ test("[#319 RD-03] T-74 provider session mismatches and pruned-key risk fail clo
   s.live(false);await assert.rejects(recoverTestCheckout(env,s.held,s.store,provider,now+24*60*60000),/reconciliation/);
   s.terminal("expired","unpaid");assert.equal(await recoverTestCheckout(env,s.held,s.store,provider,now+5*60000),"expired");assert.equal(s.held.sessionId,"cs_test_fixture");assert.equal(s.held.url,null);assert.equal(s.releaseCount,1);
 });
+
+test("[#391 RD-01] C-6 T-26 accept both Stripe hosted routes only for this exact test session",async()=>{
+  const s=setup();
+  for(const path of ["c/pay/cs_test_fixture","g/pay/cs_test_fixture","g/pay/cs_test_other","x/pay/cs_test_fixture","g/pay/cs_live_fixture"]){
+    const mock:typeof fetch=async(...args)=>{
+      const session=await (await s.fetchMock(...args)).json();
+      return Response.json({...session,url:"https://checkout.stripe.com/"+path+"#provider"});
+    };
+    const result=stripeTestProvider(env,"https://staging.example",mock).create(s.held);
+    if(["c/pay/cs_test_fixture","g/pay/cs_test_fixture"].includes(path))assert.equal((await result).url,"https://checkout.stripe.com/"+path+"#provider");
+    else await assert.rejects(result,/Checkout URL/);
+  }
+});

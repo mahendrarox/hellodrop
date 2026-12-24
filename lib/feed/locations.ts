@@ -62,10 +62,14 @@ export function devicePlace(coords:Pick<GeolocationCoordinates,"latitude"|"longi
   if(city)return {city,range,source:"device",point:{lat,lng}};
 }
 
-// No network signal: use the browsing city only as a named reference.
-// A detected area or device position always wins over a browsing choice.
-export function distanceOrigin(viewer:Place|undefined,browsing?:City):Place|undefined {
-  return viewer?.source==="default"&&browsing?{...viewer,city:browsing}:viewer;
+// A radius and every mileage label in that result must share one origin.
+// On a shared dish without a radius, ignore unrelated network markets.
+export function distanceOrigin(viewer:Place|undefined,browsing?:City,search?:Place):Place|undefined {
+  if(search)return search;
+  if(viewer&&browsing&&(viewer.source==="default"||
+     viewer.source==="estimate"&&viewer.city.metro!==browsing.metro))
+    return {source:"default",range:viewer.range,city:browsing};
+  return viewer;
 }
 
 export function distanceLabel(slide:RestaurantSlide,viewer:Place,compact=false) {

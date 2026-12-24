@@ -44,12 +44,15 @@ test("[#331 RD-01] F-1 F-4 F-5 F-6 T-95 Indian scopes swipes and preserves the c
   await expect(active(page).getByTestId("p1a-name")).toHaveText("Two Pies + Knots");
   await expect(page.locator(".restaurant-picker")).toHaveCount(0);
   await button(page,"Pizza").click();
-  await expect(button(page,"All")).toHaveCount(0);
+  await expect(button(page,"All")).toHaveAttribute("aria-pressed","true");
+  await expect(button(page,"Indian")).toHaveAttribute("aria-pressed","false");
+  await expect(button(page,"Pizza")).toHaveAttribute("aria-pressed","false");
 });
 
 test("[#331 RD-02] D-22 D-24 T-3 T-7 compare four offers and remember each restaurant's dish",async({page},info)=>{
   await page.setViewportSize({width:320,height:568});
   await page.goto("/prosper/saffron-table/thali");
+  await button(page,"Indian").click();
   await picker(page).click();
   const dialog=sheet(page);
   await expect(dialog.locator(".restaurant-list button")).toHaveCount(4);
@@ -86,7 +89,9 @@ test("[#331 RD-03] F-7 F-18 D-30 T-70 shared links, reduced motion, focus and ar
   await expect(page).toHaveURL(/\/prosper\/curry-leaf\/paneer-pulav$/);
   await page.reload();
   await expect(active(page).getByTestId("p1a-name")).toHaveText("Paneer Pulav");
-  await expect(button(page,"All")).toHaveCount(0);
+  await expect(button(page,"All")).toHaveAttribute("aria-pressed","true");
+  await expect(button(page,"Indian")).toHaveAttribute("aria-pressed","false");
+  await expect(button(page,"Pizza")).toHaveAttribute("aria-pressed","false");
   await expect(active(page).locator("video")).toHaveCount(0);
   await expect(active(page).locator(".p1a-poster")).toHaveAttribute("src","/feed-preview/paneer-pulav.webp");
   await button(page,"Indian").click();

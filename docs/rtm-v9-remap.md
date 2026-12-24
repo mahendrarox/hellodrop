@@ -269,3 +269,35 @@ revoked. No hosted schema, public share endpoint or ranking is enabled.
 See `tests/unit/feed-demand.test.ts` and `tests/e2e/uc372-feed-demand.spec.ts`.
 The standalone #366 checks still cover the full 25-unit fixture and simulated
 share API. Device share sheets and hosted acceptance remain separate.
+
+### #395 · Search results and repeat pickup
+
+- [#395 RD-01] D-15 D-41 RT-8 → T-2 T-88. City and device search, reload and location privacy. See mileage.test.ts, uc336-origin.spec.ts and uc395-radius.spec.ts.
+- [#395 RD-02] D-14 F-18 → T-3 T-16. Match radius, swipe position, restaurants and reachable dish choices. See radius.test.ts and uc395-radius.spec.ts.
+- [#395 RD-03] C-7 C-8 X-8 → T-26 T-33 T-42. After staff pickup, repeat in the same browser while preserving limits, expiry and single redemption. See simulation.test.ts and uc393-simulation.spec.ts. Protected simulation only.
+
+### #397 · Private staging only
+
+- [#397 RD-01] X-13 S-3 → T-117. Fixed 30-day test sessions, expiry, reload, sign-out.
+- [#397 RD-02] X-7 X-8 → T-33 T-42. Independent customer, pickup and Studio access. Role checks on simulated commerce actions.
+- [#397 RD-03] S-3 M-23 → T-117. Closed when misconfigured, separate delivery preview, no live payments or texts.
+
+See staging-access.test.ts and uc397-private.spec.ts. This gate does not implement production consumer identity.
+
+### #399 · Private first Drop on #398
+
+- RD-01 R-1 R-20 S-3 O-9 T-73 T-117 · pilot.test.ts and uc399-pilot.spec.ts cover versioned staging approvals and isolated storage.
+- RD-02 K-1 A-2 A-8 E-1 C-6 X-7 T-26 T-42 T-55 T-59 T-63 T-65 · synthetic referrals, pending earnings, one pickup and a creator-scoped statement.
+- RD-03 C-30 R-13 O-10 T-20 T-27 T-78 T-80 · contention and simulated cancellations, refunds, restaurant share and payout records. Partial coverage only. Hosted Stripe, messaging, real identity and public launch remain separately gated.
+
+### #401 · Stripe test pilot on #400
+
+- RD-01 S-3 C-6 T-32 T-117 · pilot-stripe.test.ts checks branch, account, mode, amount and fulfillment guard.
+- RD-02 C-11 C-13 A-8 T-25 T-26 T-42 · test session binding, signed delivery, replay and confirmed expiry.
+- RD-03 C-30 T-27 T-31 T-78 · refund and cancellation before pickup, blocked scans and late payment. Injected transport only. Real sandbox acceptance remains pending.
+
+### #403 · Test pass recovery on #402
+
+- RD-01 M-23 X-25 T-117 · pilot-verify.test.ts verifies sender scope, fixed destination, the staging-only branch, parallel requests and daily cap.
+- RD-02 X-13 X-27 T-42 · code, session, expiry, replay, service and destination checks. A typed number never opens another browser's receipts.
+- RD-03 X-1 X-8 X-12 T-33 T-117 · only active test passes for the explicit persona, excluding used, refunded and unrelated orders. External delivery and physical phone acceptance not claimed.

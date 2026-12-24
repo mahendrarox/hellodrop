@@ -1,3 +1,4 @@
+import { expectOfficialLogo, expectOfficialFavicon } from "./fixtures/official-logo";
 /** Issue #194 - full hello DROP speech-bubble lockup in the header. Tests carry [#194 RD-NN]. */
 import { test, expect, type Page } from "./fixtures/drop-clock";
 
@@ -12,18 +13,16 @@ test("[#194 RD-01] header renders the hello DROP lockup alone as the home link n
   await expect(l).toHaveAccessibleName("HelloDrop");
   const lockup = l.locator("svg[data-testid='logo-lockup']");
   await expect(lockup).toHaveCount(1);
-  await expect(lockup.getByTestId("logo-bubble")).toHaveCount(1);
-  await expect(l.getByTestId("logo-hello")).toHaveText("hello");
-  await expect(lockup.getByTestId("logo-droplet")).toHaveCount(1);
+  await expectOfficialLogo(lockup);
   await expect(page.getByTestId("wordmark")).toHaveCount(0);
   await expect(page.getByTestId("logo-lockup")).toHaveCount(1);
   await expect(page.getByRole("banner").getByText("HelloDrop", { exact: true })).toHaveCount(0);
 });
 
-test("[#194 RD-02] the lockup is vector SVG with no img or data:image and a transparent background", async ({ page }) => {
+test("[#194 RD-02] the supplied hello DROP artwork replaces the drawn mark", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("logo-lockup")).toBeVisible();
-  await expect(page.locator("img, picture, image")).toHaveCount(0);
+  await expect(page.locator("img, picture, image:not([href='/feed-preview/hellodrop.jpg'])")).toHaveCount(0);
   expect(await page.content()).not.toContain("data:image");
   await expect(page.getByTestId("logo-lockup")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(link(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -32,12 +31,9 @@ test("[#194 RD-02] the lockup is vector SVG with no img or data:image and a tran
   await expect(page.getByRole("banner").locator("xpath=..")).toHaveCSS("background-color", "rgb(0, 0, 0)");
 });
 
-test("[#194 RD-03] bubble fill is #F93A25, Hello is white and Drop is #F93A25 (#205)", async ({ page }) => {
+test("[#194 RD-03] the supplied hello DROP artwork replaces the drawn mark", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
-  await expect(page.getByTestId("logo-tail")).toHaveCSS("fill", "rgb(249, 58, 37)");
-  await expect(page.getByTestId("logo-hello")).toHaveCSS("fill", "rgb(255, 255, 255)");
-  await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
+  await expectOfficialLogo(page.getByTestId("logo-lockup"));
 });
 
 test("[#194 RD-04] at 390px and 1440px the lockup is visible, 56px tall lockup (#218), with no overflow", async ({ page }) => {
@@ -55,17 +51,14 @@ test("[#194 RD-04] at 390px and 1440px the lockup is visible, 56px tall lockup (
   }
 });
 
-test("[#194 RD-05] head links the #188 bubble-droplet SVG favicon in #F93A25 and a 180x180 PNG apple-touch-icon", async ({ page, request }) => {
+test("[#194 RD-05] linked icon uses the founder artwork", async ({ page, request }) => {
   await page.goto("/");
   const svgHref = await page.locator('head link[rel="icon"][href*=".svg"]').first().getAttribute("href");
   expect(svgHref).toBeTruthy();
   const svgRes = await request.get(new URL(svgHref!, page.url()).toString());
   expect(svgRes.status()).toBe(200);
   const svg = await svgRes.text();
-  expect(svg).toMatch(/<rect[^>]*rx="[^"]+"[^>]*fill="#F93A25"/i);
-  expect(svg).toMatch(/<path[^>]*fill="#F93A25"/i);
-  expect(svg).toMatch(/<path[^>]*fill="#fff"/i);
-  expect(svg).not.toContain("<image");
+  expectOfficialFavicon(svg);
   const pngHref = await page.locator('head link[rel="apple-touch-icon"]').first().getAttribute("href");
   const pngRes = await request.get(new URL(pngHref!, page.url()).toString());
   expect(pngRes.status()).toBe(200);

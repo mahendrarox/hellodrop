@@ -106,6 +106,22 @@ jobs:
           npm run build
           node scripts/verify-startup-refusal.mjs
 
+      - name: Verify production pages, static bundles and screenshots
+        env:
+          DEALSPRO_ENV: staging
+          STRIPE_SECRET_KEY: sk_test_ci_placeholder
+          NEXT_PUBLIC_SUPABASE_URL: https://stagingprojectref.supabase.co
+          DEALSPRO_PRODUCTION_SUPABASE_REF: prodprojectrefxx
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3143 > /tmp/public-release-server.log 2>&1 &
+          trap 'kill $!' EXIT
+          curl --retry 30 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3143/ -o /dev/null
+          node scripts/verify-public-release.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-release-screenshots
+          path: public-release-evidence/
       - name: Run E2E
         run: npm run test:e2e
         env:

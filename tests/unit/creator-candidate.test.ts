@@ -298,7 +298,7 @@ test("[#324 RD-02] A-11 A-14 E-1 T-58 T-59 T-108 self, duplicate, ambiguous iden
       currency: "usd",
       payment_status: "unpaid",
       status: "open",
-      url: "https://checkout.stripe.com/c/pay/example",
+      url: "https://checkout.stripe.com/c/pay/cs_test_meta01",
       metadata: { claim_id: pending.id, ...pending.referral },
       client_reference_id: pending.id,
     });

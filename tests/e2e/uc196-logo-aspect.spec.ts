@@ -1,3 +1,4 @@
+import { expectOfficialLogo } from "./fixtures/official-logo";
 /** Issue #196 - header logo restored to the original lockup aspect ratio. Tests carry [#196 RD-NN]. */
 import { test, expect } from "@playwright/test";
 
@@ -39,13 +40,10 @@ test("[#196 RD-04] logo has no textLength or lengthAdjust attribute", async ({ p
   await expect(svg.locator("[textLength], [lengthAdjust]")).toHaveCount(0);
 });
 
-test("[#196 RD-05] logo background is transparent, bubble is #F93A25, Hello white, Drop red (#205)", async ({ page }) => {
+test("[#196 RD-05] the supplied hello DROP artwork replaces the drawn mark", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("logo-lockup")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(page.getByTestId("logo-bubble")).toHaveAttribute("fill", "#F93A25");
-  await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
-  await expect(page.getByTestId("logo-hello")).toHaveCSS("fill", "rgb(255, 255, 255)");
-  await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
+  await expectOfficialLogo(page.getByTestId("logo-lockup"));
 });
 
 test("[#196 RD-06] hero, Drop #1 card, bar labels and footer promise keep exact copy (#205)", async ({ page }) => {
@@ -54,5 +52,6 @@ test("[#196 RD-06] hero, Drop #1 card, bar labels and footer promise keep exact 
   await expect(page.getByText("Regular Taco Family Meal").first()).toBeVisible();
   await expect(page.getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");
   const labels = await page.getByRole("banner").getByRole("link").allInnerTexts();
-  expect(labels.map((t) => t.trim())).toEqual(["hello\nD\nR\nP", "Get Drop Alerts"]);
+  await expect(page.getByRole("banner").getByRole("link").first()).toHaveAccessibleName("HelloDrop");
+  expect(labels.map((t) => t.trim())).toEqual(["", "Get Drop Alerts"]);
 });

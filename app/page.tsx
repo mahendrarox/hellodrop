@@ -1,4 +1,7 @@
 import { serverNow } from "../lib/time/server-clock";
+// Evaluate the release cutoff for this request, including the first HTML paint.
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "HelloDrop — Limited Food Drops Near You",
   description: "Discover limited-batch food drops from local restaurants. Prepaid orders. Fresh pickup.",

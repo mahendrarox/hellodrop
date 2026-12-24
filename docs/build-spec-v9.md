@@ -256,7 +256,7 @@ D-14. Keep one wide, rounded primary action. The live action reads “Claim for 
 
 D-15. Centre the persistent “View details” control with its upward chevron below the main action. The whole row responds to a tap, click or upward swipe. Keep it available when claiming is disabled.
 
-D-16. Keep the video visible around these controls. No additional navigation, promotional badges or automatic switching.
+D-16. Keep the video visible around these controls. No additional navigation, promotional badges or automatic switching. LIVE is an availability status, shown only for an open, claimable Drop with free stock. Use a red recording dot and LIVE text. Only the dot pulses gently, and it stays still under Reduce Motion.
 
 D-48. Each thumbnail uses the corresponding video’s poster with a short label underneath, for example Chicken, Goat, Paneer or Egg. Use the restaurant name to distinguish duplicate variants. Give the active image a white outline and announce the selected state, full dish, restaurant, city and price. Keep tap areas at least 44 × 44 px. On very short screens retain labelled choices if images cannot fit.
 
@@ -273,7 +273,7 @@ Take the first row that matches, from the top. A customer who can still buy alwa
 | Order | Situation | Status fact | Button |
 |---|---|---|---|
 | 1 | Claims paused, or live payments off | as for the run's state | Back soon (not tappable) |
-| 2 | Live, units free, and this customer can still buy at least 1 | {n} left, with the countdown in the last 24 hours | Claim for ${price} |
+| 2 | Live, units free, and this customer can still buy at least 1 | {n} left, with LIVE and the D-45 claim deadline | Claim for ${price} |
 | 3 | Live, and this customer is at the run's limit | {n} left | Show my pass |
 | 4 | Live, every remaining unit held, customer has a pass | All being claimed | Show my pass |
 | 5 | Live, every remaining unit held, customer has no pass | All being claimed | Check again |
@@ -299,7 +299,7 @@ D-43. Being on the DropList, or following the restaurant, never replaces the cla
 
 D-44. A customer who owns a pass and can still buy sees the claim button. Their pass is one tap away: a "Your pass" row at the top of the details sheet, and My passes in the about sheet.
 
-D-45. The countdown reads "closes in 3h 12m" above one hour, "closes in 42m" below it and "closes in under 1m" in the last minute.
+D-45. Show LIVE beside pickup while claims are available. At 48 hours or more show the closing weekday and local time without ticking. Below 48 hours show CLOSES IN and total HR : MIN : SEC, omitting empty leading units. Stop at the exact cutoff. Keep digits white and price gold. The restaurant sets the per-run cutoff before pickup in Studio; default four hours before pickup. The card and new claims use the same deadline.
 
 D-46. The face never shows the batch size, a percentage or a progress bar. The details sheet may show "Batch of {quantity}".
 
@@ -1035,7 +1035,7 @@ T-3. Given two live Drops from one restaurant in a dish group, tap the second th
 
 T-4. After choosing the second Drop, swipe away and back. That restaurant still shows the chosen Drop.
 
-T-5. Given 6 units free closing in 30 hours, then "6 left". Closing in 3 hours 12 minutes, then "6 left · closes in 3h 12m".
+T-5. With 6 units free show 6 left. At 48 hours show LIVE and the local closing weekday and time. At 47:59:59 show LIVE · CLOSES IN and 47 HR, 59 MIN, 59 SEC.
 
 T-6. Given a run that opened at 10:00 and sold its last unit at 13:05, then "Sold out in 3 hours" and "Tell me next time".
 
@@ -1079,7 +1079,7 @@ T-70. Given live payments are off, then the button place shows "Back soon" and i
 
 T-71. Given an admin creates a restaurant, then cuisine is chosen from the fixed list and cannot be typed.
 
-T-72. Given a run closing in 42 minutes, then the line reads "closes in 42m". In its last minute, "closes in under 1m".
+T-72. With 42 minutes left show LIVE · CLOSES IN and 42 MIN, 00 SEC. In the last minute show seconds alone and remove LIVE at the exact close.
 
 T-73. Given an approved scheduled run, when its price is edited, then approval is cleared, the run is not shown, and it does not open at its opening time until approved again. Given only its quantity is lowered, then approval stands.
 

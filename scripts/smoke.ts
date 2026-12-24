@@ -1,9 +1,15 @@
 /** CLI (async main, so it also runs when tsx treats this file as CommonJS): STAGING_URL and EXPECTED_COMMIT in env. Exit 1 = red (blocks promotion). */
+import { verifyStagingVersions } from "../lib/release/version.ts";
 import { runSmoke } from "../lib/release/smoke.ts";
 
 async function main(): Promise<void> {
   const baseUrl = process.env.STAGING_URL ?? "";
   const expectedCommit = process.env.EXPECTED_COMMIT ?? "";
+  if (process.argv.includes("--versions")) {
+    await verifyStagingVersions(expectedCommit);
+    console.log("All three staging hosts serve " + expectedCommit);
+    return;
+  }
   if (!baseUrl) {
     console.error("STAGING_URL is not set");
     process.exit(1);

@@ -1,4 +1,4 @@
-import { LOGO_RED, TAIL_PATH, DROPLET_PATH } from "../../logo-icon";
+import { artwork, outlinePath } from "../../brand-art";
 import { cardFacts, type Demand } from "../../../lib/demand/report";
 
 // Render once. The preview, native share and download all use these same pixels.
@@ -28,18 +28,14 @@ export async function renderDemoCard(report: Demand) {
   }
   box(0, 0, 1080, 1920, 0, red);
   box(52, 95, 976, 1730, 48, cream);
+  const logo = new Image();
+  logo.src = artwork.src;
+  await logo.decode();
   c.save();
-  c.translate(300, 175);
-  c.scale(1.9, 1.9);
-  c.rotate(-0.1);
-  box(6, 6, 52, 42, 12, LOGO_RED);
-  c.fill(new Path2D(TAIL_PATH));
-  c.fillStyle = cream;
-  c.fill(new Path2D(DROPLET_PATH));
-  c.restore();
-  c.save();
-  c.translate(68, 0);
-  text("HelloDrop", 252, 74, ink);
+  c.translate(424, 116);
+  c.scale(0.24, 0.24);
+  c.clip(new Path2D(outlinePath));
+  c.drawImage(logo, 0, 0);
   c.restore();
   text(facts.restaurant, 410, 96, ink);
   text(facts.area + "   /   " + facts.dish, 488, 49, ink, 810, 600);

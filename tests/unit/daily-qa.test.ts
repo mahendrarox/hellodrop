@@ -94,7 +94,7 @@ test("[#374 RD-04] artifact text cannot inject report content, candidates stay d
   const report=formatReport({day:"2026-12-19",targets:[{lane:"main",sha:main}],note:"No designated review.",evidence:{main:malicious},probes:{},runId:"1"});
   assert.doesNotMatch(report,/@everyone|evil\.test/);
   assert.match(report,/NOT GREEN/);assert.match(report,/NOT TESTED/);
-  assert.equal(JSON.parse(readFileSync("vercel.json","utf8")).git.deploymentEnabled["delivery/issue-374"],false);
+  assert.equal(JSON.parse(readFileSync("vercel.json","utf8")).git.deploymentEnabled,false);
 });
 
 test("[#374 RD-03] prior bot evidence has conservative deltas; missing evidence cannot clear a prior failure",()=>{

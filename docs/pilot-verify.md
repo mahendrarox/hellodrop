@@ -1,0 +1,11 @@
+# Test pass recovery · #403
+
+Private, opt-in recovery for the single staging tester associated with the synthetic checkout number 202-555-0197. This persona is shared test data only. Never map it to an actual buyer or multiple testers. The enrolled recipient can view all of that persona's eligible passes, including test orders placed from a different browser. Use a dedicated private test window. No general customer account linking, DropList enrollment, automatic pass text, marketing, production traffic or time-based jobs.
+
+To test after account and recipient approval, enroll one owner-controlled US number in HELLODROP_SMS_ALLOWLIST. Use a staging-only Twilio account with a dedicated Verify service. Configure the account SID, auth token and HD_VERIFY_SERVICE only on the dedicated staging preview branch for this change. Require HD_VERIFY_PILOT=1, explicit master and auth SMS flags, test checkout settings and live payments off. Transactional and marketing SMS must remain disabled. Leave the flags off until the owner has approved the recipient and potential message fees.
+
+On the customer site, sign in to private staging. Purchase using the fictional number above. On a second browser visit /passes, enter the enrolled number in international format, consent to one sign-in text and enter its code. The code challenge is browser-bound, valid for five minutes, throttled before dispatch and limited to five code attempts. One send per minute and five per day across all browsers. The private verification cookie expires after 30 days or when the customer staging session ends. Visit /access to sign out. The restaurant must always verify the pass at pickup. A screenshot cannot establish current validity.
+
+Only an injected transport runs during testing. Deployment does not enable a sender. Never put actual recipient numbers, codes, service credentials or session data in GitHub.
+
+The verification grant must also exist on the server. Logout revokes it and cancels a pending challenge even when delivery is disabled. Retry a failed sign-out. Restarting a batch preserves active authentication and daily counters outside the archived snapshot. Pickup and recovery share the same end time. The A-13 and E-1 premium decision was implemented in the parent payment change #402. The recovery suite also checks that regular earnings behavior is preserved.

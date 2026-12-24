@@ -1,0 +1,172 @@
+"use client";
+
+import {createContext, useContext, useEffect, useRef, useState} from "react";
+import type {CheckoutOffer} from "../../scripts/direct-checkout/commerce";
+import {remaining} from "../../lib/feed/window";
+import {pickupSlotText,wholeDollars} from "../../lib/feed/face";
+import type {SlideDrop} from "../../lib/feed/model";
+
+type Offer=CheckoutOffer & {
+  sampledAt?:number;stripe?:boolean;version?:string;
+  own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
+  receipt?:NonNullable<CheckoutOffer["receipt"]>&{used?:string|null};
+};
+const refusals:Record<string,string>={
+  expired:"Checkout expired. Start a new claim.",
+  paused:"Claims are paused.",
+  input:"Enter a fictional number in the range shown.",
+  wait:"A checkout is already open for this number. Finish it in the original browser.",
+  limit:"That exceeds the limit for this number.",
+  rate:"Please wait ten minutes before trying again.",
+  capacity:"Another buyer held a tray. Check the new quantity.",
+  retry:"Checking payment status. Please try again shortly."
+};
+
+export function useReservation(enabled:boolean, open:()=>void, simulated=false) {
+  const [offer,setOffer]=useState<Offer>();
+  const [notice,setNotice]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [saving,setSaving]=useState(false);
+  const flight=useRef<AbortController|null>(null);
+  const timer=useRef<number|undefined>(undefined);
+  async function update(order?:{units:number;phone:string;previous?:string}|"resume"){
+    if(!enabled||flight.current)return;
+    clearTimeout(timer.current);
+    const request=new AbortController();
+    flight.current=request;
+    setBusy(true);
+    setSaving(!!order);
+    const timeout=setTimeout(()=>request.abort(),22000);
+    let delay=10000;
+    try{
+      const opts={cache:"no-store" as const,signal:request.signal};
+      const simulate=(action:string)=>fetch("/api/simulation",{...opts,method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({action,version:offer?.version,...(order==="resume"?{id:offer?.own?.id}:order)})});
+      let response=simulated?await simulate(!order?"offer":order==="resume"?"complete":"hold"):order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
+      if(order&&response.ok&&(!simulated||offer?.stripe&&"redirect" in await response.clone().json())){
+        const target=new URL((await response.json()).redirect);
+        if(target.origin!=="https://checkout.stripe.com"||!/^\/[cg]\/pay\/cs_test_[A-Za-z0-9]+$/.test(target.pathname)||target.username||target.password)throw Error();
+        if(flight.current===request)location.assign(target.href);
+        return;
+      }
+      let message="";
+      if(order&&!response.ok){
+        const {error}=await response.json();
+        message=refusals[error]??"Couldn’t start checkout. Please try again.";
+        response=simulated?await simulate("offer"):await fetch("/offer",opts);
+      }
+      if(!response.ok)throw Error();
+      const data:Offer=await response.json();
+      if(data.name!=="Biryani Family Tray"||data.seller!=="Saffron Table"||data.cents!==3200||
+        data.limit!==4||!Number.isInteger(data.free)||data.free<0||data.free>(data.version?25:9)||
+        data.zone!=="America/Chicago"||!(Date.parse(data.pickupEnd)>Date.parse(data.pickupStart)))throw Error();
+      if(flight.current!==request)return;
+      setOffer({...data,sampledAt:performance.now()});
+      if(order||data.own||data.receipt&&!data.receipt.used)setNotice(data.receipt&&!data.receipt.used?"":message);
+      delay=data.own?2500:simulated&&data.receipt&&!data.receipt.used?4000:data.free?15000:5000;
+    }catch{
+      if(flight.current===request){setOffer(undefined);setNotice("Couldn’t confirm availability. Check again.");}
+    }finally{
+      clearTimeout(timeout);
+      if(flight.current===request){
+        flight.current=null;setBusy(false);setSaving(false);
+        timer.current=window.setTimeout(()=>void update(),delay);
+      }
+    }
+  }
+  useEffect(()=>{
+    if(!enabled)return;
+    const sync=()=>{if(!document.hidden)void update();};
+    sync();
+    window.addEventListener("pageshow",sync);
+    document.addEventListener("visibilitychange",sync);
+    return ()=>{
+      clearTimeout(timer.current);
+      flight.current?.abort();flight.current=null;
+      window.removeEventListener("pageshow",sync);
+      document.removeEventListener("visibilitychange",sync);
+    };
+  },[enabled]);
+  useEffect(()=>{
+    if(!offer?.claimWindow||offer.closed||offer.sampledAt===undefined)return;
+    const ms=remaining(offer.claimWindow,performance.now()-offer.sampledAt);
+    if(!Number.isFinite(ms)||ms>2147483647)return;
+    const timeout=setTimeout(()=>setOffer(current=>current===offer?{...offer,closed:true}:current),Math.max(0,ms));
+    return ()=>clearTimeout(timeout);
+  },[offer]);
+  if(!enabled)return null;
+  const stock=!offer?(notice?"Unavailable":"Checking…"):offer.free?offer.free+" left":offer.soldOut?"Sold out":"All being claimed";
+  const pickup=offer?.closed&&!offer.version&&!offer.receipt?"Back soon":offer?pickupSlotText(Date.parse(offer.pickupStart),Date.parse(offer.pickupEnd),offer.zone):"—";
+  return {simulated,offer,stock,pickup,busy,saving,notice,update,open:()=>{setNotice("");open();void update();}};
+}
+export const Reservation=createContext<ReturnType<typeof useReservation>>(null);
+export function useTray(entry:SlideDrop){
+  const value=useContext(Reservation);
+  return entry.drop.id==="biryani"&&entry.drop.restaurant_id==="saffron-table"&&entry.run.id==="run-biryani"?value:null;
+}
+export function Reserve({details=false}:{details?:boolean}){
+  const r=useContext(Reservation)!;
+  const {offer}=r;
+  const available=!!(offer?.receipt||offer?.own||offer?.free||offer?.problem);
+  return <button type="button" className={(details?"p1b-action":"p1a-button")+" trial-cta"}
+    data-testid={details?"p1b-action":"p1a-action"} disabled={!available&&(r.busy||offer?.soldOut)||!!(offer?.closed&&!offer.own&&!offer.receipt)}
+    onClick={available?r.open:()=>void r.update()}>
+    {offer?.receipt?"View pass":offer?.problem?"Check payment":offer?.own?"Continue checkout":offer?.closed?"Back soon":offer?.free?"Claim for "+wholeDollars(offer.cents):offer?.soldOut?"Sold out":r.busy?"Checking availability…":"Check again"}
+  </button>;
+}
+export function Checkout(){
+  const {simulated:pilot,offer,stock,pickup,busy,saving,notice,update}=useContext(Reservation)!;
+  const simulated=pilot&&!offer?.stripe;
+  const [units,setUnits]=useState(1);
+  const max=offer?Math.min(offer.limit,offer.free):0;
+  const count=Math.max(1,Math.min(max,units));
+  useEffect(()=>{setUnits(count);},[count]);
+  const hold=offer?.own;
+  const [again,setAgain]=useState<string>();
+  const repeating=!!again&&offer?.receipt?.used&&offer.receipt.code===again;
+  const receipt=repeating?undefined:offer?.receipt;
+  const money=(n:number)=>"$"+(n/100).toFixed(2);
+  return <div className="p1b-details">
+    <h2 className="p1b-title">Biryani Family Tray</h2>
+    <p className="p1b-muted">{simulated?"Simulated payment":"Stripe test mode"} · No real charge or pickup</p>
+    {offer&&<dl className="p1b-rows">
+      <div><dt>Where</dt><dd>{offer.seller} · Prosper</dd></div>
+      <div><dt>Pickup</dt><dd>{pickup} CT</dd></div>
+      <div><dt>{wholeDollars(offer.cents)} each</dt><dd>{stock}</dd></div>
+    </dl>}
+    {offer&&receipt?<div className="p1b-details" role="status">
+      <strong>Already paid · {receipt.units} × {wholeDollars(offer.cents)} · {money(offer.cents*receipt.units)}</strong>
+      {receipt.used?<><strong>Picked up · {new Date(receipt.used).toLocaleString("en-US",{timeZone:"America/Chicago"})} CT</strong>
+      {pilot&&!offer.closed&&offer.free>0&&<button type="button" className="p1b-action trial-cta"
+        disabled={busy} onClick={()=>{setUnits(1);setAgain(receipt.code);}}>Claim again</button>}</>:<>
+      <span>Restaurant pickup · Show this pass at the counter.</span>
+      <img src={receipt.qr} alt="Pickup QR code" width={240} height={240} style={{alignSelf:"center",maxWidth:"100%",height:"auto"}}/>
+      <strong style={{textAlign:"center"}}>Pass code {receipt.code}</strong></>}
+    </div>:offer?.problem?<p role="alert">We couldn’t confirm this payment. Please don’t pay again.</p>:
+      offer&&hold?<div className="p1b-details">
+        <strong>{hold.units} × {wholeDollars(offer.cents)} · {money(offer.cents*hold.units)}</strong>
+        <p role="status">{simulated?"Simulated payment · No card needed":"Checking your payment…"}</p>
+        {!hold.pending&&<button type="button" className="p1b-action trial-cta" disabled={busy} onClick={()=>void update("resume")}>{simulated?"Confirm test payment · "+money(hold.units*offer.cents):"Continue to Stripe"}</button>}
+      </div>:offer?.closed?<p>{simulated?"Claims are paused.":"This test has ended."}</p>:
+      offer&&max>0?<form className="p1b-details" autoComplete="off" onSubmit={event=>{
+        event.preventDefault();
+        if(!busy)void update({units:count,previous:repeating?again:undefined,phone:String(new FormData(event.currentTarget).get("phone"))});
+      }}>
+        <div style={{display:"flex",alignItems:"center",gap:14}}>
+          <strong style={{marginRight:"auto"}}>Quantity</strong>
+          {max>1&&<button type="button" className="p1b-small" aria-label="Remove one" disabled={saving||count<=1} onClick={()=>setUnits(count-1)}>−</button>}
+          <output>{count}</output>
+          {max>1&&<button type="button" className="p1b-small" aria-label="Add one" disabled={saving||count>=max} onClick={()=>setUnits(count+1)}>+</button>}
+        </div>
+        <label>Mobile number<input name="phone" type="tel" inputMode="tel" required maxLength={24} disabled={saving}
+          aria-describedby="fictional" placeholder="202-555-0100" defaultValue="202-555-0100"
+          style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:13,marginTop:6}}/></label>
+        <small id="fictional">Test numbers only · 202-555-0100 to 0199</small>
+        <strong>Total {money(count*offer.cents)} · No fees</strong>
+        <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
+        <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(count*offer.cents)}</button>
+      </form>:<button className="p1b-action trial-cta" disabled={busy} onClick={()=>void update()}>Check again</button>}
+    {notice&&<p role="alert">{notice}</p>}
+  </div>;
+}

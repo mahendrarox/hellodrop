@@ -80,7 +80,8 @@ test("[#333 RD-03] D-15 D-22 T-3 T-70 top selector, remembered choice, reset and
   await show(page).click();
   await expect(locationButton(page)).toHaveAccessibleName("Change location, Prosper, 5 miles");
   await button(page,"Thali").click();
-  await expect(page).toHaveURL(/\/prosper\/saffron-table\/thali$/);
+  await expect(page).toHaveURL(/\/nearby$/);
+  await expect(current(page)).toContainText("Thali for Two");
   await expect(current(page).getByTestId("p1a-action")).toBeDisabled();
   await page.setExtraHTTPHeaders({...auto,"x-vercel-ip-city":"Houston"});
   await page.goto("/nearby");
