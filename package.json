@@ -30,7 +30,7 @@
     "react-dom": "^19.2.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.3.14",
+    "@electric-sql/pglite": "^0.3.14",
     "@playwright/test": "^1.51.1",
     "@types/node": "22.10.2",
     "@types/pngjs": "6.0.5",
