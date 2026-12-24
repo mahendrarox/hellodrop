@@ -62,7 +62,7 @@ try {
     const headings = { "/": /Great food.*Limited Drops.*Gone fast/i, "/terms": "Terms of Use",
       "/privacy": "Privacy Policy", "/for-restaurants": "Know what to sell before you cook." };
     await page.getByRole("heading", {level: 1, name: headings[path]}).waitFor();
-    assert.equal(await page.locator('link[rel="canonical"]').getAttribute("href"), "https://www.hellodrop.ai" + path);
+    assert.equal(new URL(await page.locator('link[rel="canonical"]').getAttribute("href")).href, "https://www.hellodrop.ai" + path);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, path);
     const footer = page.getByRole("navigation", {name: "Footer"}).getByRole("link");
     assert.deepEqual(await footer.evaluateAll(links => links.map(link => link.pathname)), ["/for-restaurants", "/terms", "/privacy"]);
