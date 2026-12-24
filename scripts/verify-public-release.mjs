@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFile, readdir, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
@@ -51,12 +52,18 @@ for (const [status, paths] of [[200, ["/", "/for-restaurants", "/terms", "/priva
     clean(await res.text(), path);
   }
 }
+const logoPath = "/feed-preview/hellodrop.jpg";
+const logo = await fetch(origin + logoPath);
+assert.equal(logo.status, 200);
+assert.equal(createHash("sha256").update(Buffer.from(await logo.arrayBuffer())).digest("hex"),
+  "08c2a75e238576bf2c98069ca8b075a5196816238055d757bb636a3b271f46a7");
 await mkdir("public-release-evidence", { recursive: true });
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   for (const [path, file] of [["/", "homepage"], ["/for-restaurants", "for-restaurants"], ["/terms","terms"], ["/privacy","privacy"]]) {
     await page.goto(origin + path);
+    assert.equal(await page.locator("header svg image").getAttribute("href"), logoPath);
     assert.equal(await page.locator("form").count(), 0);
     if (path === "/") await page.getByRole("heading", { name: "First Drops coming soon" }).waitFor();
     const headings = { "/": /Great food.*Limited Drops.*Gone fast/i, "/terms": "Terms of Use",
