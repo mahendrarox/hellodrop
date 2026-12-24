@@ -28,7 +28,7 @@ const STEPS = [
 
 export default function ForRestaurantsPage() {
   return (
-    <SiteShell ctaHref="/#never-miss">
+    <SiteShell>
       <section className="hd-restaurant" data-testid="for-restaurants">
         <p className="hd-restaurant-kicker">For restaurants</p>
         <h1>Know what to sell before you cook.</h1>
@@ -38,10 +38,6 @@ export default function ForRestaurantsPage() {
           an exclusive, limited bundle at real menu prices — never a
           discount, never cheap stuff.
         </p>
-        <div className="hd-restaurant-actions">
-          <a href="/d/fuzzys-taco-shop-drop-1">See a live Drop</a>
-          <a href="/r/fuzzys-taco-shop">See a restaurant storefront</a>
-        </div>
       </section>
       <section className="hd-restaurant-how" aria-labelledby="how-drop-h">
         <h2 id="how-drop-h">How a Drop works</h2>

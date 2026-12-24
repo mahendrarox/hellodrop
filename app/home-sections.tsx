@@ -1,5 +1,3 @@
-import { Calendar } from "./release";
-import { AlertsPanel } from "./alerts-panel";
 import "./home.css";
 
 export const HERO_SUB = "Local meals. Prepaid pickup. No app.";
@@ -25,10 +23,9 @@ export function HomeSections({ serverNow = 0 }: { serverNow?: number }) {
         <p data-testid="hero-support">{HERO_SUB}</p>
       </section>
       <section id="release-calendar" data-testid="release-calendar" aria-label="Upcoming Drop">
-        <Calendar serverNow={serverNow} droplist remind />
+        <h2>First Drops coming soon</h2>
       </section>
       </div>
-      <AlertsPanel />
       <section id="how-drops-work" data-testid="how-drops-work" aria-labelledby="how-h">
         <h2 id="how-h">How Drops work</h2>
         <ol>
@@ -40,7 +37,6 @@ export function HomeSections({ serverNow = 0 }: { serverNow?: number }) {
             </li>
           ))}
         </ol>
-        <div className="hd-strip" data-testid="upcoming-strip"><strong>Upcoming Drops</strong><span>New dates coming soon</span></div>
       </section>
       <section id="restaurants" data-testid="restaurants" aria-labelledby="rest-h">
         <div className="hd-twin">
