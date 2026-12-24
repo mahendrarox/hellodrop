@@ -1,0 +1,27 @@
+name: Read-only staging event inventory
+on:
+  push:
+    branches: ['audit-only/426-smoke-events']
+permissions: {}
+jobs:
+  evidence:
+    if: github.event.before == 'ef3cee9c423ce1c4ef4b2c5c0dfbf2b6b9111642' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      deployments: read
+    steps:
+      - name: Count workflow runs and GitHub Deployments for the hosted staging tips
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import json,os,urllib.request
+          def read(path):
+              req=urllib.request.Request("https://api.github.com/repos/mahendrarox/hellodrop/"+path,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"]})
+              with urllib.request.urlopen(req,timeout=20) as r:return json.load(r)
+          out={"registered":read("actions/workflows/staging-smoke.yml")["state"],"smokeRuns":read("actions/workflows/staging-smoke.yml/runs?per_page=1")["total_count"],"recentDeploymentCountCapped100":len(read("deployments?per_page=100"))}
+          for key,sha in [("customer","cfeb740d8fcb0611c9bdb3f2c1d4688a28706a5b"),("marketing","6461e2320eb05b9a406af4248e1c103b0ffcee8b")]:
+              deps=read("deployments?sha="+sha+"&per_page=100")
+              out[key]={"deployments":len(deps),"successStatuses":sum(s["state"]=="success" for d in deps for s in read("deployments/"+str(d["id"])+"/statuses?per_page=100"))}
+          print("EVENT_EVIDENCE "+json.dumps(out))
