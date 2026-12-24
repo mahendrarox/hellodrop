@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 
 /** POST: validate, then persist. Refusals persist nothing. GET: signup count only (never phone numbers). */
 export async function POST(req: Request) {
+  if (process.env.NODE_ENV === "production") return new Response(null, { status: 404 });
   let body: unknown;
   try { body = await req.json(); } catch { body = {}; }
   const v = validateAlert((body ?? {}) as Record<string, unknown>);
@@ -13,5 +14,6 @@ export async function POST(req: Request) {
 }
 
 export async function GET() {
+  if (process.env.NODE_ENV === "production") return new Response(null, { status: 404 });
   return Response.json({ count: countAlerts() });
 }

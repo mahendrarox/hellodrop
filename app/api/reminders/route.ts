@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 
 /** POST: validate, then persist. Refusals persist nothing. Duplicate is idempotent. */
 export async function POST(req: Request) {
+  if (process.env.NODE_ENV === "production") return new Response(null, { status: 404 });
   let body: unknown;
   try { body = await req.json(); } catch { body = {}; }
   const v = validateReminder((body ?? {}) as Record<string, unknown>);
@@ -14,5 +15,6 @@ export async function POST(req: Request) {
 
 /** GET: reminder count only (never phone numbers). */
 export async function GET() {
+  if (process.env.NODE_ENV === "production") return new Response(null, { status: 404 });
   return Response.json({ count: countReminders() });
 }

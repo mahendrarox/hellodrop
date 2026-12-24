@@ -6,7 +6,12 @@ const KEY = "hd-reminder-phone";
 
 /** Issue #260: Remind me on the Drop page. Confirmed only after server success.
  *  Reminder interest only: no text message is sent until a messaging backend exists. */
-export function RemindMe({ home = false }: { home?: boolean }) {
+export function RemindMe(props: { home?: boolean }) {
+  if (process.env.NODE_ENV === "production") return null;
+  return <RemindMeForm {...props} />;
+}
+
+function RemindMeForm({ home = false }: { home?: boolean }) {
   const [saved, setSaved] = useState(false);
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState("");

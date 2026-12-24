@@ -1,3 +1,4 @@
+import { notFound } from "next/navigation";
 import { CustomerPage } from "./customer-page";
 
 /**
@@ -6,5 +7,6 @@ import { CustomerPage } from "./customer-page";
  * Being static, it is served without starting a server function, so it cannot 500 when the function refuses to boot.
  */
 export default function Page() {
+  if (process.env.NODE_ENV === "production") notFound();
   return <CustomerPage />;
 }

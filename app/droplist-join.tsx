@@ -8,6 +8,11 @@ const NAME = "Fuzzy's Taco Shop";
 
 /** Issue #258: heart Join DropList banner + signup sheet. "On the DropList" only after server success. */
 export function DropListJoin() {
+  if (process.env.NODE_ENV === "production") return null;
+  return <DropListJoinForm />;
+}
+
+function DropListJoinForm() {
   const [joinedPhone, setJoinedPhone] = useState("");
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState("");

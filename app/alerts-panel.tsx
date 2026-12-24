@@ -5,6 +5,11 @@ const CONSENT_TEXT = "I agree to receive text alerts about new HelloDrop Drops i
 
 /** Issue #255: "Never miss a Drop" signup. Confirmed state shows only after the API succeeds. */
 export function AlertsPanel() {
+  if (process.env.NODE_ENV === "production") return null;
+  return <AlertsPanelForm />;
+}
+
+function AlertsPanelForm() {
   const [area, setArea] = useState("Prosper");
   const [phone, setPhone] = useState("");
   const [consent, setConsent] = useState(false);
