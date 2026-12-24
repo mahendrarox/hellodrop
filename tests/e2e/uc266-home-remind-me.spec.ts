@@ -17,6 +17,9 @@ async function open(page: Page) {
   return page.getByTestId("remind-sheet");
 }
 
+// Exercise the upcoming test Drop independently of today’s date.
+test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date("2026-12-13T15:00:00Z")); });
+
 test("[#266 RD-01] Remind me renders at 390 with no overflow and opens sheet with unchecked consent", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
   await page.goto(PATH);

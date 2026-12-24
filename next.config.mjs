@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const publicBuild = process.env.NODE_ENV === "production";
 export default {
+  devIndicators: false,
   // Only explicitly public entry points are compiled into the release.
   pageExtensions: publicBuild ? ["live.tsx", "live.ts"] : ["tsx", "ts", "jsx", "js"],
   // Legacy Studio deep links keep working under /studio (query strings are preserved).

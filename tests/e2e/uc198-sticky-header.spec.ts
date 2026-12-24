@@ -7,6 +7,9 @@ async function scrollBy(p: Page, y: number) {
   await p.waitForFunction((n) => window.scrollY >= n - 1, y);
 }
 
+// Exercise the upcoming test Drop independently of today’s date.
+test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date("2026-12-13T15:00:00Z")); });
+
 test("[#198 RD-01] desktop header stays pinned at viewport top after 800px scroll", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 600 });
   await page.goto("/");

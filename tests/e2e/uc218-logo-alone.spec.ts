@@ -9,6 +9,9 @@ async function scrollTo(p: Page, y: number) {
   await p.waitForTimeout(500);
 }
 
+// Exercise the upcoming test Drop independently of today’s date.
+test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date("2026-12-13T15:00:00Z")); });
+
 test("[#218 RD-01] desktop bar: only lockup and CTA, no tabs, no duplicate wordmark", async ({ page }) => {
   await page.setViewportSize(D); await page.goto("/");
   await expect(page.getByTestId("logo-lockup")).toBeVisible();

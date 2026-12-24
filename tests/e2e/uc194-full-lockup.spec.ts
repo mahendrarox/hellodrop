@@ -4,6 +4,9 @@ import { test, expect, type Page } from "@playwright/test";
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const link = (page: Page) => page.getByRole("banner").getByRole("link", { name: "HelloDrop", exact: true });
 
+// Exercise the upcoming test Drop independently of today’s date.
+test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date("2026-12-13T15:00:00Z")); });
+
 test("[#194 RD-01] header renders the hello DROP lockup alone as the home link named HelloDrop (#218)", async ({ page }) => {
   await page.goto("/");
   const l = link(page);

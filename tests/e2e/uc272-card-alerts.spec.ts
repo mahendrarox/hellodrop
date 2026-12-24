@@ -4,6 +4,9 @@ import { mkdirSync } from "node:fs";
 
 const overflow = (page: import("@playwright/test").Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
+// Exercise the upcoming test Drop independently of today’s date.
+test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date("2026-12-13T15:00:00Z")); });
+
 test("[#272 RD-01] 390px card shows calendar icon, Thu Dec 17 5-8 PM, $25, outline Remind me about this Drop, One-time reminder only., no overflow", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");

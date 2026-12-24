@@ -3,7 +3,10 @@ import { test, expect } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
 for (const [w, h] of [[390, 844], [1440, 900]]) {
-  test(`[#275 RD-01] alerts panel uses full width at ${w}px, no wrap squeeze, no overflow`, async ({ page }) => {
+  // Exercise the upcoming test Drop independently of today’s date.
+test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date("2026-12-13T15:00:00Z")); });
+
+test(`[#275 RD-01] alerts panel uses full width at ${w}px, no wrap squeeze, no overflow`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await page.goto("/");
     const panel = page.getByTestId("alerts-panel");

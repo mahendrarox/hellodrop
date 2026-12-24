@@ -196,6 +196,7 @@ test("[#44 RD-01] [#42 RD-02] red-flag content renders in full (text, count, ord
   expect(flagCounts).toEqual([0, 3, 1]); // the fixture really has nonempty red flags
   // Render the real list component with the fixture, parsed by the real parser; no production data involved.
   const data = parseShortlist(readFileSync(FIXTURE, "utf8"));
+  await page.goto("about:blank");
   await page.setContent(`<!doctype html><html><body>${renderToStaticMarkup(createElement(DiscoverList, { entries: data.entries }))}</body></html>`);
   await expectFullContent(page, fx);
   const flagged = page.getByTestId("entry").nth(1);

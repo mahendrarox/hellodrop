@@ -14,6 +14,9 @@ async function open(page: Page, width: number, path = "/") {
   await page.goto(path);
 }
 
+// Exercise the upcoming test Drop independently of today’s date.
+test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date("2026-12-13T15:00:00Z")); });
+
 test("[#238 RD-01] hero eyebrow, headline lines and sub at 390 and 1440", async ({ page }) => {
   for (const w of [390, 1440]) {
     await open(page, w);
@@ -30,6 +33,7 @@ test("[#238 RD-01] hero eyebrow, headline lines and sub at 390 and 1440", async 
 test("[#238 RD-02] drop card hierarchy, pill, disabled CTA, no wrapper or DropList text", async ({ page }) => {
   await open(page, 390);
   const card = page.getByTestId("featured");
+  await expect(card).toContainText("UPCOMING");
   const text = (await card.innerText()).replace(/\s+/g, " ");
   const order = ["DROP #01 · UPCOMING", "Fuzzy's Taco Shop", "Farmers Branch, TX", "Regular Taco Family Meal", "Serves 4–6 · 25 meals total", "Thu, Dec 17 · 5–8 PM pickup", "$25", "Remind me about this Drop"];
   let at = -1;

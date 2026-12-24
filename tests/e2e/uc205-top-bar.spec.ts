@@ -13,6 +13,9 @@ async function scrollTo(p: Page, y: number) {
 const css = (p: Page, sel: string, prop: string) =>
   p.locator(sel).first().evaluate((e, k) => getComputedStyle(e).getPropertyValue(k), prop);
 
+// Exercise the upcoming test Drop independently of today’s date.
+test.beforeEach(async ({ page }) => { await page.clock.setFixedTime(new Date("2026-12-13T15:00:00Z")); });
+
 test("[#205 RD-01] desktop top: fixed 64px bar, inner max 1120 centered, padding 20, transparent", async ({ page }) => {
   await page.setViewportSize(D); await page.goto("/"); await scrollTo(page, 0);
   expect(await css(page, "header", "position")).toBe("fixed");
