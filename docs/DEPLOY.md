@@ -43,7 +43,7 @@ Tests asserting old branch behavior: `tests/unit/pilot-stripe.test.ts`, `tests/u
 
 After a separately authorized deployment, check the exact expected deployment SHA using `EXPECTED_COMMIT=<full-sha> node --import tsx scripts/smoke.ts --versions`. The read-only check requires all three staging hosts to answer directly. An unverified build can return null identity fields for local readiness, but cannot pass verification. The private proxy still denies access for a misconfigured gate. Checking build identity does not prove user authentication, provider mode, or a successful customer journey.
 
-The existing staging-smoke workflow still resolves main HEAD. Its status is advisory until Slice 0 replaces both its success and failure publishers. For trigger history, obtain GitHub deployment and workflow records; an empty history alone is not a causal diagnosis.
+The existing staging-smoke workflow still resolves main HEAD. Its status is advisory until Slice 0 replaces both its success and failure publishers. A read-only GitHub Actions audit (run 51517391267) found an active workflow with zero runs and zero GitHub Deployments, including both staging tips. No successful deployment_status event is recorded for either tip to start the workflow. The provider-side reason was not established.
 
 ## Historical deployment notes (not a current host or configuration inventory)
 

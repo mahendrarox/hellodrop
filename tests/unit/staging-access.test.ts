@@ -49,3 +49,28 @@ test("[#397 RD-03] S-3 M-23 T-117 reject missing configuration and never activat
   assert.equal(access(host,{}),"closed");
   assert.equal(access("other.invalid",env),"closed");
 });
+
+test("[#426 RD-01] [#426 RD-03] S-3 T-34 only build identity is anonymously readable on a private staging host", async()=>{
+  const {NextRequest}=await import("next/server");
+  const {proxy}=await import("../../proxy");
+  const {GET}=await import("../../app/api/version/route");
+  const previous=process.env;
+  const sha="b".repeat(40);
+  try {
+    process.env={...env,VERCEL_GIT_COMMIT_SHA:sha};
+    const invoke=(path:string,method="GET")=>proxy(new NextRequest("https://"+host+path,{method,headers:{host}}));
+    for(const method of ["GET","HEAD"]){
+      const result=invoke("/api/version",method);
+      assert.equal(result.headers.get("x-middleware-next"),"1");
+      assert.match(result.headers.get("cache-control")??"",/no-store/);
+    }
+    const response=GET();
+    assert.deepEqual(await response.json(),{environment:"staging",commit:sha});
+    assert.match(response.headers.get("cache-control")??"",/no-store/);
+    assert.equal(invoke("/api/version","POST").status,405);
+    assert.equal(invoke("/api/simulation","POST").status,401);
+    assert.equal(invoke("/api/verify-pilot").status,401);
+    delete process.env.HD_ACCESS_DIGESTS;
+    assert.equal(invoke("/api/version").status,503);
+  }finally{process.env=previous;}
+});
