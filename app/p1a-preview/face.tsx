@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo,useEffect,useRef,useState,type CSSProperties,type PointerEvent } from "react";
-import {DropClock,PreviewClock} from "./drop-clock";
+import {showClaimClock,DropClock,PreviewClock} from "./drop-clock";
 import {Reservation,Reserve,useReservation,useTray} from "./reservation";
 import {TestAction,TestStock} from "./reserve";
 import {referral} from "../../lib/rehearsal/offers";
@@ -94,7 +94,7 @@ function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDeta
   const stock=face.fact.split(" · closes in ")[0];
   const tray=useTray(entry);
   const when=tray?.pickup??quietWhen(entry.run,now,slide.area.time_zone);
-  const clock=active&&!covered&&(tray||summary&&settings.trial==="marco"||face.action!=="Back soon")&&<DropClock key={entry.run.id} entry={entry} settings={settings}/>;
+  const clock=active&&!covered&&showClaimClock(face.action,!!tray,!!summary&&settings.trial==="marco")&&<DropClock key={entry.run.id} entry={entry} settings={settings}/>;
   const details=<button type="button" className="p1a-quiet" data-testid="p1a-quiet" aria-label={"View details: "+when+" · "+slide.area.name} onClick={onDetails}>{summary?<span>View details</span>:null}<span className="p1a-up" aria-hidden="true" />{!summary&&<span>{when} · {slide.area.name}</span>}</button>;
   const previous=useRef(entry.run.poster_url);
   const [oldPoster,setOldPoster]=useState<string|null>(null);

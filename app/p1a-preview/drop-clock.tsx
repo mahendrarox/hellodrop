@@ -15,6 +15,10 @@ const units=["DAY","HR","MIN","SEC"];
 const spoken=["day","hour","minute","second"];
 type Reading={label:WindowLabel;ms:number};
 
+export function showClaimClock(action:string,managed:boolean,trialAction:boolean){
+  return managed||trialAction||action!=="Back soon";
+}
+
 export function DropClock({entry,settings}:{entry:SlideDrop;settings:FaceSettings}){
   const previewNow=useContext(PreviewClock);
   const tray=useTray(entry);

@@ -73,7 +73,7 @@ test("[#409 RD-02] N-4 C-6 D-17 T-5 [#411 RD-02] D-17 [#407 RD-01] [#407 RD-02] 
     expect(visits).toBe(1);expect(documents).toBe(0);
     expect(elapsed).toBeLessThanOrEqual(UC568_CLAIM_INTERACTIVE_BUDGET_MS);
     await client.send("Network.emulateNetworkConditions",{offline:false,downloadThroughput:-1,uploadThroughput:-1,latency:0});
-    await expect(page.locator('[data-active="true"]').getByTestId("p1a-facts").getByRole("timer")).toHaveAccessibleName(/^Closes in 0 days 23 hours 5[45] minutes /);
+    await expect(page.locator('[data-active="true"]').getByTestId("p1a-facts").getByRole("timer")).toHaveAccessibleName(/^Claims close in 0 days 23 hours 5[45] minutes /);
     await click(page,"Claim for $32");await click(page,"Pay $32.00");
     await page.getByRole("button",{name:/Confirm test payment/}).click();
     const code=(await page.getByText(/^Pass code /).innerText()).split(" ").at(-1)!;
