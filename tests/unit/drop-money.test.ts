@@ -158,3 +158,28 @@ test('[#430 RD-03] won dispute, separate provider charges and late settlement re
   check('restaurant pays both dispute charges',refund,[4871,4871,-1700,0,171,1700,0,-171]);
   assert.equal(refund.owed,1700);
 });
+
+test('[#430 RD-02] restatements retain the waiver and frozen Drop terms', () => {
+  const sale: Order={id:'one',units:1,outcome:'pickedUp'};
+  const refund: Order={...sale,outcome:'restaurantRefund'};
+  for(const shortfall of ['waive','carry'] as const) {
+    const rules:Terms={...single,restaurantFee:{mode:'drop',cents:500,shortfall}};
+    const initial=calculateDrop(rules,[sale]);
+    assert.equal(restateDrop(rules,[refund],initial.snapshot).charged,500);
+    assert.equal(calculateDrop(rules,[refund]).charged,shortfall==='carry'?500:0);
+    const cancelled=restateDrop(rules,[refund],initial.snapshot,{wholeDropCancelled:true});
+    assert.equal(restateDrop(rules,[refund],cancelled.snapshot).charged,0);
+    assert.throws(()=>restateDrop({...rules,stripeFlat:999},[sale],initial.snapshot),/terms mismatch/);
+  }
+});
+test('[#430 RD-03] revisiting a payout uses its opening debt and cumulative cash',()=>{
+  const order:Order={id:'one',units:1,outcome:'pickedUp'};
+  const olderDebts=[{id:'prior',incurredAt:1,cents:4000}];
+  const first=calculateDrop(single,[order],{olderDebts});
+  assert.equal(first.owed,175);
+  const credit=restateDrop(single,[order],first.snapshot,{olderDebts,restaurantCredit:500});
+  assert.equal(credit.transfer,325);
+  const paid=restateDrop(single,[order],credit.snapshot,{olderDebts,restaurantCredit:500,previouslyTransferred:325});
+  assert.equal(paid.owed,0);
+  assert.equal(paid.transfer,0);
+});
