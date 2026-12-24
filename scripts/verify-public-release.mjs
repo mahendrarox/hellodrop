@@ -23,7 +23,8 @@ await scan(".next/static", false);
 await scan(".next/server/app", true);
 for (const [status, paths] of [[200, ["/", "/for-restaurants", "/terms", "/privacy"]], [404, ["/studio", "/studio/discover", "/studio/drops", "/d", "/d/fuzzys-taco-shop-drop-1", "/confirm", "/discover", "/drops", "/r/fuzzys-taco-shop", "/api/droplist", "/api/alerts", "/api/reminders"]]]) {
   for (const path of paths) for (const headers of [{}, { RSC: "1" }]) {
-    const res = await fetch(origin + path, { headers, redirect: "manual" });
+    const res = await fetch(origin + path, { headers, redirect: "follow" });
+    assert.equal(new URL(res.url).pathname, path);
     assert.equal(res.status, status, path);
     clean(await res.text(), path);
   }
