@@ -43,13 +43,20 @@ test("[#415 RD-03] S-3 X-7 T-3 T-8 only the marketing staging host forwards cust
 
 // Resolve only the marketing hostname to the actual local Next server. Capture
 // the receiving navigation so CI never needs credentials or an external site.
-test("[#415 RD-03] [#415 RD-02] S-3 X-7 A-8 T-3 T-8 T-42 phone and tablet follow the staging entrance and creator link", async ({playwright, baseURL}) => {
-  const browser = await playwright.chromium.launch({args:["--no-proxy-server","--host-resolver-rules=MAP staging.hellodrop.ai 127.0.0.1"]});
+test("[#415 RD-03] [#415 RD-02] S-3 X-7 A-8 T-3 T-8 T-42 phone and tablet follow the staging entrance and creator link", async ({playwright, request, baseURL}) => {
+  const browser = await playwright.chromium.launch();
   try {
     const port = new URL(baseURL!).port;
     for (const viewport of [{width:390,height:844}, {width:820,height:1180}]) {
       const context = await browser.newContext({viewport, hasTouch:true, isMobile:true});
       const page = await context.newPage();
+      // Send the initial navigation to the real local Next server with the staging
+      // Host header. The browser still follows the redirect returned by Next.
+      await context.route("http://staging.hellodrop.ai:" + port + "/**", async route => {
+        const url = new URL(route.request().url());
+        const response = await request.get(url.pathname + url.search, {headers: stagingHost, maxRedirects: 0});
+        await route.fulfill({response});
+      });
       await context.route(customerSite + "/**", route => route.fulfill({status:200, contentType:"text/plain", body:"Customer destination"}));
       for (const [entry, destination] of [["/", "/prosper"], ["/from/maya?utm_source=test", "/from/maya?utm_source=test"]]) {
         await page.goto("http://staging.hellodrop.ai:" + port + entry);
