@@ -11,12 +11,10 @@ test("[#368 RD-01] [#368 RD-02] D-15 D-16 D-22 T-3 changing dish keeps the refer
   await page.goto(start);
   const slide = active(page);
   await expect(slide.getByTestId("p1a-price")).toHaveCSS("color", "rgb(255, 218, 117)");
-  const timer = slide.getByRole("timer");
-  await expect(timer).toHaveAccessibleName(/^Claims close in 2 days /);
-  const time = await timer.getAttribute("aria-label");
-  await expect(timer).not.toHaveAccessibleName(time!);
+  const deadline=slide.getByRole("status",{name:/Live\. Closes/});
+  await expect(deadline).toHaveAccessibleName(/Closes Fri/);
   await button(page, "Thali").click();
-  await expect(timer).toHaveAccessibleName(/^Claims close in 18 days /);
+  await expect(deadline).toHaveAccessibleName(/Closes Sun/);
   await expect(page).toHaveURL(/\/prosper\/saffron-table\/thali\?via=marco$/);
   for (const [width, height] of [
     [320, 568],

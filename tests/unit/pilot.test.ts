@@ -185,7 +185,7 @@ test("[#409 RD-02] N-4 C-6 D-17 T-26 T-5 the public cutoff survives personal hol
   };
   assert.equal(await clock(),undefined);
   await open();
-  const start=b().opened!,closesAt=start+day-300000;
+  const start=b().opened!,closesAt=start+18*3600000;
   assert.deepEqual(await clock(),{asOf:start,closesAt});
   advance(11000);
   await send("customer","hold",{units:1,phone:"2025550100"});
@@ -197,13 +197,25 @@ test("[#409 RD-02] N-4 C-6 D-17 T-26 T-5 the public cutoff survives personal hol
   advance(1);assert.equal(await clock(),undefined);
 });
 
-test("[#419 RD-01] D-17 T-3 configured pickup slot leaves the batch claim cutoff intact",async()=>{
+test("[#419 RD-01] D-17 T-3 configured pickup slot sets the four-hour default cutoff",async()=>{
   const {open,send,b}=fixture();await open();
   const start=b().opened!;
   b().pickupSlot={start:start+day-3600000,end:start+day+3600000};
   const offer=await send("customer","offer");
   assert.ok("claimWindow" in offer);
-  assert.equal(offer.claimWindow?.closesAt,start+day-300000);
+  assert.equal(offer.claimWindow?.closesAt,start+day-5*3600000);
   assert.equal(offer.pickupStart,new Date(b().pickupSlot!.start).toISOString());
   assert.equal(offer.pickupEnd,new Date(b().pickupSlot!.end).toISOString());
+});
+
+test("[#423 RD-03] D-17 T-8 Studio lead controls the exact server cutoff",async()=>{
+  const {send,b,advance}=fixture();
+  await send("studio","draft",{quantity:18,leadMinutes:90});
+  await send("restaurant","confirm");await send("studio","publish");
+  const start=b().opened!;
+  const offer=await send("customer","offer");assert.ok("claimWindow" in offer);
+  const cutoff=Date.parse(offer.pickupStart)-90*60000;
+  assert.equal(offer.claimWindow?.closesAt,cutoff);
+  advance(cutoff-start);
+  assert.deepEqual(await send("customer","hold",{units:1,phone:"2025550100"}),{error:"paused"});
 });

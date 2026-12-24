@@ -7,7 +7,7 @@ import css from "./rehearsal/journey.module.css";
 
 type Order={failed?:boolean;attempt:number;refunding?:boolean;id:string;units:number;used?:number;refund?:number;creator?:string;amount?:number;state?:string;reason?:string};
 type Metrics={status:"pending"|"approved"|"suspended";opens:number;claims:number;pickups:number;refunds:number;first:number;returning:number;recorded:number};
-type Report={stats?:Metrics;creators?:Record<string,Metrics>;stripe?:boolean;pending?:number;version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;
+type Report={leadMinutes?:number;closesAt?:number;stats?:Metrics;creators?:Record<string,Metrics>;stripe?:boolean;pending?:number;version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;
   cancelled?:number;ended?:boolean;gross:number;refunds:number;restaurant:number;orders:Order[];
   active?:boolean;earnings:{state:string;amount:number}[]};
 const money=(c:number)=>"$"+(c/100).toFixed(2);
@@ -59,12 +59,13 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
   const [busy,setBusy]=useState(false);
   const [notice,setNotice]=useState("");
   const [quantity,setQuantity]=useState("25");
+  const [leadMinutes,setLeadMinutes]=useState("240");
   async function send(action:string,id?:string){
     if(busy)return;
     setBusy(true);setNotice("");
     try{
       const res=await fetch("/api/simulation",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action,id,previous:action==="retry-refund"?String(report?.orders.find(row=>row.id===id)?.attempt):undefined,version:report?.version,quantity:Number(quantity),creator,ticket})});
+        body:JSON.stringify({action,id,previous:action==="retry-refund"?String(report?.orders.find(row=>row.id===id)?.attempt):undefined,version:report?.version,quantity:Number(quantity),...(action==="draft"?{leadMinutes:Number(leadMinutes)}:{}),creator,ticket})});
       if(!res.ok){
         const error=await res.json().catch(()=>({}));
         if(error.error==="limit"){setNotice("This private rehearsal reached its test limit. Contact Studio.");return;}
@@ -74,6 +75,7 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
       if(id==="codes"){setCodes(data);return;}
       setReport(data);
       if(data.quantity)setQuantity(String(data.quantity));
+      if(data.leadMinutes)setLeadMinutes(String(data.leadMinutes));
     }catch{setNotice("Connection interrupted. Refresh to check the result.");}
     finally{setBusy(false);}
   }
@@ -109,7 +111,8 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
         {b.earnings.map((e,i)=><p key={i}>{money(e.amount)} · {e.state}</p>)}
       </>}
       {b&&(role==="studio"||role==="restaurant")&&<>
-        <p>{b.quantity?b.quantity+" trays · 4 per test number · Pickup for 24 hours from publication":"No batch yet"}</p>
+        <p>{b.quantity?b.quantity+" trays · 4 per test number":"No batch yet"}</p>
+        {b.quantity>0&&<p>Claims close {b.leadMinutes??240} minutes before pickup{b.closesAt?" · "+new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",weekday:"short",hour:"numeric",minute:"2-digit",timeZoneName:"short"}).format(b.closesAt):""}</p>}
         <strong role="status">{b.cancelled?"Cancelled":b.ended?"Ended":b.paused?"Paused":b.opened?"Open for testing":b.confirmed?"Restaurant confirmed":b.quantity?"Awaiting restaurant":"Draft needed"}</strong>
         {b.quantity>0&&<small>Offer {b.version.slice(0,8)} · Fixed dish, price and pickup location</small>}
         {role==="restaurant"&&<>
@@ -120,6 +123,7 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
           {!b.opened&&<>
             <label>Trays for this batch (11–25)<input type="number" min={11} max={25}
               value={quantity} onChange={e=>setQuantity(e.target.value)}/></label>
+            <label>Close claims before pickup (minutes)<input type="number" min={1} max={10080} value={leadMinutes} onChange={e=>setLeadMinutes(e.target.value)}/></label>
             {button(b.quantity?"Replace draft and clear approval":"Save test batch","draft")}
             <a href="https://staging-site.hellodrop.ai/pickup/offer">Restaurant review</a>
             {!!b.confirmed&&button("Publish to private staging","publish")}

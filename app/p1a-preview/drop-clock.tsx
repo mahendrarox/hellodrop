@@ -1,9 +1,9 @@
 "use client";
 
-import {createContext,useContext,useEffect,useState} from "react";
+import {createContext,useEffect,useState} from "react";
 import type {SlideDrop} from "../../lib/feed/model";
 import type {FaceSettings} from "../../lib/feed/face";
-import {remaining,runWindow,timeParts,type WindowLabel} from "../../lib/feed/window";
+import {remaining,runWindow} from "../../lib/feed/window";
 import {FIXTURE_NOW} from "../../lib/feed/fixtures";
 import {available,receiptKey,testNow} from "../../lib/rehearsal/offers";
 import {stockFact} from "../../lib/rehearsal/stock";
@@ -11,16 +11,16 @@ import {useTray} from "./reservation";
 import "./drop-clock.css";
 
 export const PreviewClock=createContext<()=>number>(()=>NaN);
-const units=["DAY","HR","MIN","SEC"];
-const spoken=["day","hour","minute","second"];
-type Reading={label:WindowLabel;ms:number};
+const units=["HR","MIN","SEC"];
+const spoken=["hour","minute","second"];
+const horizon=48*3600000;
+type Reading={end:number;ms:number};
 
 export function showClaimClock(action:string,managed:boolean,trialAction:boolean){
   return managed||trialAction||action!=="Back soon";
 }
 
 export function DropClock({entry,settings}:{entry:SlideDrop;settings:FaceSettings}){
-  const previewNow=useContext(PreviewClock);
   const tray=useTray(entry);
   const managed=!!tray,offer=tray?.offer;
   const [reading,setReading]=useState<Reading|null>(null);
@@ -29,7 +29,7 @@ export function DropClock({entry,settings}:{entry:SlideDrop;settings:FaceSetting
       if(settings.claimsPaused)return null;
       if(managed){
         if(!offer?.claimWindow||offer.closed||offer.own||offer.receipt||offer.problem||offer.soldOut||!offer.free||offer.sampledAt===undefined)return null;
-        return {label:"Closes in",ms:remaining(offer.claimWindow,performance.now()-offer.sampledAt)};
+        return {end:offer.claimWindow.closesAt,ms:remaining(offer.claimWindow,performance.now()-offer.sampledAt)};
       }
       if(settings.trial==="marco"){
         try{
@@ -37,11 +37,11 @@ export function DropClock({entry,settings}:{entry:SlideDrop;settings:FaceSetting
           const max=entry.run.quantity-entry.run.paid_units-entry.run.held_units;
           if(!stockFact(receipt,max,"available").match(/^(available|\d+ left)$/))return null;
           const window=runWindow(entry.run,testNow());
-          if(window?.label==="Closes in"&&!available(entry.run,FIXTURE_NOW))return null;
-          return window;
+          if(window?.label!=="Closes in"||!available(entry.run,FIXTURE_NOW))return null;
+          return {end:Date.parse(entry.run.closes_at),ms:window.ms};
         }catch{return null;}
       }
-      return runWindow(entry.run,previewNow());
+      return null;
     };
     let timer:number|undefined;
     function sync(){
@@ -49,7 +49,7 @@ export function DropClock({entry,settings}:{entry:SlideDrop;settings:FaceSetting
       if(document.hidden)return;
       const next=read();
       setReading(next);
-      if(next&&next.ms>0)timer=window.setTimeout(sync,Math.max(20,next.ms%1000||1000));
+      if(next&&next.ms>0)timer=window.setTimeout(sync,next.ms>=horizon?Math.min(2147483647,next.ms-horizon+1):Math.max(1,next.ms%1000||1000));
     }
     sync();
     window.addEventListener("pageshow",sync);
@@ -59,10 +59,16 @@ export function DropClock({entry,settings}:{entry:SlideDrop;settings:FaceSetting
       clearTimeout(timer);window.removeEventListener("pageshow",sync);
       window.removeEventListener("storage",sync);document.removeEventListener("visibilitychange",sync);
     };
-  },[entry,settings.claimsPaused,settings.trial,managed,offer,previewNow]);
-  const values=reading&&timeParts(reading.ms);
-  if(!reading||!values)return null;
-  const label=reading.label==="Opens in"?"Claims open in":"Claims close in";
+  },[entry,settings.claimsPaused,settings.trial,managed,offer]);
+  if(!reading||!Number.isFinite(reading.ms)||reading.ms<=0)return null;
+  const live=<span className="drop-live">LIVE</span>;
+  if(reading.ms>=horizon){
+    const close=new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",weekday:"short",hour:"numeric",minute:new Date(reading.end).getUTCMinutes()?"2-digit":undefined}).format(reading.end).replace(",","");
+    return <div className="drop-clock" role="status" aria-label={"Live. Closes "+close}><span className="drop-clock-label">{live}</span><strong>Closes {close}</strong></div>;
+  }
+  const seconds=Math.min(48*3600-1,Math.ceil(reading.ms/1000));
+  const values=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,"0"));
+  const label="Live. Closes in";
   const first=values.findIndex(value=>Number(value)>0);
   const visible=values.slice(first).map((value,index)=>({
     value,unit:units[first+index],name:spoken[first+index]
@@ -70,7 +76,7 @@ export function DropClock({entry,settings}:{entry:SlideDrop;settings:FaceSetting
   const duration=visible.map(({value,name})=>Number(value)+" "+name+(Number(value)===1?"":"s")).join(" ");
   return <div role="timer" className="drop-clock" data-testid="drop-clock" aria-live="off"
     aria-label={label+" "+duration}>
-    <span className="drop-clock-label">{label}</span>
+    <span className="drop-clock-label">{live} Closes in</span>
     <span className="drop-clock-digits" aria-hidden="true">
       {visible.map(({value,unit})=><span className="drop-clock-unit" key={unit}>
         <b>{value}</b><small>{unit}</small>

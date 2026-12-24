@@ -256,7 +256,7 @@ D-14. Keep one wide, rounded primary action. The live action reads “Claim for 
 
 D-15. Centre the persistent “View details” control with its upward chevron below the main action. The whole row responds to a tap, click or upward swipe. Keep it available when claiming is disabled.
 
-D-16. Keep the video visible around these controls. No additional navigation, promotional badges or automatic switching.
+D-16. Keep the video visible around these controls. No additional navigation, promotional badges or automatic switching. LIVE is an availability status, shown only for an open, claimable Drop with free stock. Use a red recording dot and LIVE text. Only the dot pulses gently, and it stays still under Reduce Motion.
 
 D-48. Each thumbnail uses the corresponding video’s poster with a short label underneath, for example Chicken, Goat, Paneer or Egg. Use the restaurant name to distinguish duplicate variants. Give the active image a white outline and announce the selected state, full dish, restaurant, city and price. Keep tap areas at least 44 × 44 px. On very short screens retain labelled choices if images cannot fit.
 
@@ -299,7 +299,7 @@ D-43. Being on the DropList, or following the restaurant, never replaces the cla
 
 D-44. A customer who owns a pass and can still buy sees the claim button. Their pass is one tap away: a "Your pass" row at the top of the details sheet, and My passes in the about sheet.
 
-D-45. The countdown reads "closes in 3h 12m" above one hour, "closes in 42m" below it and "closes in under 1m" in the last minute.
+D-45. Show LIVE beside pickup while claims are available. At 48 hours or more show the closing weekday and local time without ticking. Below 48 hours show CLOSES IN and total HR : MIN : SEC, omitting empty leading units. Stop at the exact cutoff. Keep digits white and price gold. The restaurant sets the per-run cutoff before pickup in Studio; default four hours before pickup. The card and new claims use the same deadline.
 
 D-46. The face never shows the batch size, a percentage or a progress bar. The details sheet may show "Batch of {quantity}".
 
