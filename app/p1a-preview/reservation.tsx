@@ -3,7 +3,7 @@
 import {createContext, useContext, useEffect, useRef, useState} from "react";
 import type {CheckoutOffer} from "../../scripts/direct-checkout/commerce";
 import {remaining} from "../../lib/feed/window";
-import {wholeDollars} from "../../lib/feed/face";
+import {pickupSlotText,wholeDollars} from "../../lib/feed/face";
 import type {SlideDrop} from "../../lib/feed/model";
 
 type Offer=CheckoutOffer & {
@@ -97,8 +97,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
   },[offer]);
   if(!enabled)return null;
   const stock=!offer?(notice?"Unavailable":"Checking…"):offer.free?offer.free+" left":offer.soldOut?"Sold out":"All being claimed";
-  const pickup=offer?.closed&&!offer.version&&!offer.receipt?"Back soon":offer?new Intl.DateTimeFormat("en-US",{timeZone:offer.zone,weekday:"short",month:"short",day:"numeric",
-    hour:"numeric",minute:"2-digit"}).formatRange(new Date(offer.pickupStart),new Date(offer.pickupEnd)):"—";
+  const pickup=offer?.closed&&!offer.version&&!offer.receipt?"Back soon":offer?pickupSlotText(Date.parse(offer.pickupStart),Date.parse(offer.pickupEnd),offer.zone):"—";
   return {simulated,offer,stock,pickup,busy,saving,notice,update,open:()=>{setNotice("");open();void update();}};
 }
 export const Reservation=createContext<ReturnType<typeof useReservation>>(null);

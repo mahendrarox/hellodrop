@@ -196,3 +196,14 @@ test("[#409 RD-02] N-4 C-6 D-17 T-26 T-5 the public cutoff survives personal hol
   assert.equal((await clock())?.closesAt,closesAt);
   advance(1);assert.equal(await clock(),undefined);
 });
+
+test("[#419 RD-01] D-17 T-3 configured pickup slot leaves the batch claim cutoff intact",async()=>{
+  const {open,send,b}=fixture();await open();
+  const start=b().opened!;
+  b().pickupSlot={start:start+day-3600000,end:start+day+3600000};
+  const offer=await send("customer","offer");
+  assert.ok("claimWindow" in offer);
+  assert.equal(offer.claimWindow?.closesAt,start+day-300000);
+  assert.equal(offer.pickupStart,new Date(b().pickupSlot!.start).toISOString());
+  assert.equal(offer.pickupEnd,new Date(b().pickupSlot!.end).toISOString());
+});

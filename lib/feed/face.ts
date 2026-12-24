@@ -34,6 +34,14 @@ const localDay = (ms:number, now:number, zone:string) => {
 function hour(ms:number,zone:string) {
   return new Intl.DateTimeFormat("en-US",{timeZone:zone,hour:"numeric",minute:"2-digit",hour12:true}).format(ms).replace(/:00(?=\s)/,"").replace(/\u202f/g," ");
 }
+export function pickupSlotText(start:number,end:number,zone:string):string {
+  if(dayIndex(start,zone)!==dayIndex(end,zone)){
+    return new Intl.DateTimeFormat("en-US",{timeZone:zone,weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).formatRange(start,end);
+  }
+  const weekday=new Intl.DateTimeFormat("en-US",{timeZone:zone,weekday:"short"}).format(start);
+  const a=hour(start,zone), b=hour(end,zone);
+  return weekday+", "+(a.slice(-2)===b.slice(-2)?a.slice(0,-3):a)+"–"+b;
+}
 export function quietWhen(run:DropRun, now:number, zone:string):string {
   const start=Date.parse(run.use_starts_at), end=Date.parse(run.use_ends_at);
   const first=localDay(start,now,zone);

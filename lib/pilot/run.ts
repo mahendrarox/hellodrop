@@ -15,14 +15,17 @@ export type Order={
 };
 type Audit={at:number;role:string;action:string;version:string;quantity:number;order?:string};
 export type Batch={
+  pickupSlot?:{start:number;end:number};
   pickupUntil?:number;lastCustomerSweep?:number;mode?:"test";version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;cancelled?:number;
   auth?:import("./verify").AuthState;
   distribution?:Partial<Record<Creator,{approved:number;suspended?:number;opens:number}>>;
   history?:Batch[];
   visits:Record<string,Visit>;orders:Order[];misses:number[];audit:Audit[];
 };
-export const pickupEnd=(b:Batch)=>
+const batchEnd=(b:Batch)=>
   b.pickupUntil??(b.opened??0)+day;
+export const pickupEnd=(b:Batch)=>b.pickupSlot?.end??batchEnd(b);
+const claimCutoff=(b:Batch)=>Math.min(batchEnd(b)-300000,pickupEnd(b)-300000);
 export type Store={load():Promise<{batch:Batch;revision:number}>;
   save(batch:Batch,revision:number):Promise<boolean>};
 export function initial():Batch{
@@ -47,7 +50,7 @@ function earnings(o:Order,now:number,end:number){
 }
 export function sharing(b:Batch,c:Creator,now:number){
   const d=b.distribution?.[c];
-  return !!d&&!d.suspended&&!!b.opened&&!b.cancelled&&!b.paused&&now>=b.opened&&now+300000<pickupEnd(b);
+  return !!d&&!d.suspended&&!!b.opened&&!b.cancelled&&!b.paused&&now>=b.opened&&now<claimCutoff(b);
 }
 function stats(b:Batch,c:Creator){
   const d=b.distribution?.[c];
@@ -95,7 +98,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   const mismatch=!!b.quantity&&!!b.mode!==!!a.stripe;
   if(mismatch&&["hold","complete","publish","retry-refund"].includes(action))return fail("mode");
   const end=pickupEnd(b);
-  const closesAt=end-300000;
+  const closesAt=claimCutoff(b);
   const open=!!b.opened&&!b.cancelled&&now>=b.opened&&now<closesAt;
   const closed=mismatch||!open||a.paused||b.paused||false;
   const record=(order?:Order)=>b.audit.push({at:now,role,action,version:b.version,quantity:b.quantity,order:order?.id});
@@ -109,7 +112,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
       const {history=[],auth,...snapshot}=b;
       if(history.length>=maxArchives)return fail("limit");
       snapshot.visits={};
-      Object.assign(b,initial(),{history:[...history,snapshot],version:newId(),distribution:undefined,auth,pickupUntil:undefined,mode:undefined,confirmed:undefined,opened:undefined,paused:false,cancelled:undefined});
+      Object.assign(b,initial(),{history:[...history,snapshot],version:newId(),distribution:undefined,auth,pickupSlot:undefined,pickupUntil:undefined,mode:undefined,confirmed:undefined,opened:undefined,paused:false,cancelled:undefined});
       record();
       return summary(b,now,role);
     }
@@ -222,7 +225,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
       acceptPayment(b,mine,now);record(mine);
     }
   }
-  const start=b.opened??now;
+  const start=b.pickupSlot?.start??b.opened??now;
   return {claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:"Biryani Family Tray",seller:"Saffron Table",address:"Prosper",zone:"America/Chicago",
     pickupStart:iso(start),pickupEnd:iso(b.opened?end:start+day),version:b.opened?b.version:undefined,
     limit:4,cents,closed,free:b.opened&&!b.cancelled?b.quantity-sum(active):0,

@@ -5,7 +5,7 @@ import {createServer} from "node:net";
 import {once} from "node:events";
 import {createHash,randomBytes} from "node:crypto";
 
-test("[#409 RD-02] N-4 C-6 D-17 T-5 [#411 RD-02] D-17 [#407 RD-01] [#407 RD-02] [#407 RD-03] K-18 A-8 X-7 C-30 [#399 RD-01] [#399 RD-02] [#399 RD-03] [#405 RD-02] K-14 K-16 T-33 R-1 A-8 E-1 T-26 T-42 T-63 T-65 private Studio through creator and pickup",async({page,browser})=>{
+test("[#419 RD-01] [#419 RD-02] [#419 RD-03] D-17 D-45 D-38 T-3 T-5 T-8 [#409 RD-02] N-4 C-6 D-17 T-5 [#411 RD-02] D-17 [#407 RD-01] [#407 RD-02] [#407 RD-03] K-18 A-8 X-7 C-30 [#399 RD-01] [#399 RD-02] [#399 RD-03] [#405 RD-02] K-14 K-16 T-33 R-1 A-8 E-1 T-26 T-42 T-63 T-65 private Studio through creator and pickup",async({page,browser})=>{
   test.setTimeout(90000);
   const probe=createServer().listen(0,"127.0.0.1");
   await once(probe,"listening");
@@ -64,6 +64,12 @@ test("[#409 RD-02] N-4 C-6 D-17 T-5 [#411 RD-02] D-17 [#407 RD-01] [#407 RD-02] 
     await expect(enter).toBeEnabled();
     expect(visits).toBe(0);
     const start=Date.now();
+    await page.route("**/api/simulation",async route=>{
+      if(route.request().postDataJSON()?.action!=="offer")return route.continue();
+      const response=await route.fetch();
+      const offer=await response.json();
+      await route.fulfill({response,json:{...offer,pickupStart:"2026-12-25T00:00:00Z",pickupEnd:"2026-12-25T02:00:00Z"}});
+    });
     await enter.click();
     const claim=page.getByRole("button",{name:"Claim for $32"});
     await claim.waitFor({state:"visible",timeout:10000});
@@ -74,6 +80,14 @@ test("[#409 RD-02] N-4 C-6 D-17 T-5 [#411 RD-02] D-17 [#407 RD-01] [#407 RD-02] 
     expect(elapsed).toBeLessThanOrEqual(UC568_CLAIM_INTERACTIVE_BUDGET_MS);
     await client.send("Network.emulateNetworkConditions",{offline:false,downloadThroughput:-1,uploadThroughput:-1,latency:0});
     await expect(page.locator('[data-active="true"]').getByTestId("p1a-facts").getByRole("timer")).toHaveAccessibleName(/^Claims close in 0 days 23 hours 5[45] minutes /);
+    const pickupRow=page.locator('[data-active="true"]').getByTestId("p1a-facts");
+    for(const width of [390,820]){
+      await page.setViewportSize({width,height:900});
+      await expect(pickupRow.locator(".pickup-time")).toHaveText("Thu, 6–8 PM");
+      const left=await pickupRow.locator(".pickup-time").boundingBox();
+      const right=await pickupRow.getByRole("timer").boundingBox();
+      expect(left!.x+left!.width).toBeLessThanOrEqual(right!.x+1);
+    }
     await click(page,"Claim for $32");await click(page,"Pay $32.00");
     await page.getByRole("button",{name:/Confirm test payment/}).click();
     const code=(await page.getByText(/^Pass code /).innerText()).split(" ").at(-1)!;
