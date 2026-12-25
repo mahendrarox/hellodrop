@@ -1,9 +1,19 @@
 name: Staging smoke
 
-# Runs after every staging deploy (Vercel reports deployment_status).
+# Explicit deployment verification, with optional trusted staging event.
 # Red = loud alert (an Issue) and a failing "staging-smoke" commit status.
 on:
   deployment_status:
+  workflow_dispatch:
+    inputs:
+      deployment_id:
+        description: "Approved immutable staging deployment ID"
+        required: true
+        type: string
+      expected_commit:
+        description: "Full SHA of that deployment"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -13,14 +23,28 @@ permissions:
 jobs:
   smoke:
     name: Smoke test staging
-    if: ${{ github.event.deployment_status.state == 'success' && github.event.deployment.environment != 'Production' }}
+    if: >-
+      github.repository == 'mahendrarox/hellodrop' &&
+      ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
+        github.actor == github.repository_owner && github.triggering_actor == github.repository_owner) ||
+       (github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' &&
+        github.event.deployment.environment == 'staging' && github.event.deployment.production_environment == false &&
+        startsWith(github.event.deployment.payload.deployment_id, 'dpl_')))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      EXPECTED_COMMIT: ${{ github.event.deployment.sha }}
-      STAGING_URL: ${{ vars.STAGING_URL || 'https://staging.hellodrop.ai' }}
+      EXPECTED_COMMIT: ${{ inputs.expected_commit || github.event.deployment.sha }}
+      DEPLOYMENT_ID: ${{ inputs.deployment_id || github.event.deployment.payload.deployment_id }}
     steps:
+      - name: Validate the requested identity
+        id: identity
+        run: |
+          [[ "$EXPECTED_COMMIT" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$DEPLOYMENT_ID" =~ ^dpl_[a-zA-Z0-9]+$ ]]
       - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -28,14 +52,21 @@ jobs:
       - run: npm ci
       - name: Smoke test
         id: smoke
-        run: node --import tsx scripts/smoke.ts
+        env:
+          STAGING_PROJECT_ID: ${{ vars.STAGING_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          STAGING_READ_TOKEN: ${{ secrets.STAGING_READ_TOKEN }}
+          STAGING_AUTOMATION: ${{ secrets.STAGING_AUTOMATION }}
+          STAGING_CUSTOMER_SESSION: ${{ secrets.STAGING_CUSTOMER_SESSION }}
+          STAGING_STUDIO_SESSION: ${{ secrets.STAGING_STUDIO_SESSION }}
+        run: node --import tsx scripts/smoke.ts --protected
       - name: Mark staging verified
         if: ${{ steps.smoke.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api "repos/${{ github.repository }}/statuses/$EXPECTED_COMMIT" -f state=success -f context=staging-smoke -f description="Staging serves deployment SHA"
       - name: Block promotion and alert
-        if: ${{ failure() }}
+        if: ${{ failure() && steps.identity.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

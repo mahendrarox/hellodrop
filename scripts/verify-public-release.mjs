@@ -38,6 +38,9 @@ for (const host of ["www.hellodrop.ai", "studio.hellodrop.ai"]) {
   const homepage = await fetch(origin + "/", {headers:{Host:host}, redirect:"manual"});
   assert.equal(homepage.status, 200, host);
   assert.equal(homepage.headers.get("location"), null);
+  // Static marketing pages must never acquire the private staging cache policy.
+  assert.doesNotMatch(homepage.headers.get("cache-control") ?? "", /private|no-store/i);
+  assert.equal(homepage.headers.get("vercel-cdn-cache-control"), null);
   assert.match(await homepage.text(), /First Drops coming soon/);
 }
 const blocked = await fetch(origin + "/studio/discover", {redirect:"manual"});
@@ -48,7 +51,7 @@ assert.equal(version.status, 200);
 const metadata = await version.json();
 assert.deepEqual(Object.keys(metadata).sort(), ["commit","environment"].sort());
 if (process.env.EXPECTED_COMMIT) assert.equal(metadata.commit, process.env.EXPECTED_COMMIT);
-for (const [status, paths] of [[200, ["/", "/for-restaurants", "/terms", "/privacy"]], [404, ["/pickup", "/passes", "/checkout/return", "/api/pilot-stripe", "/api/verify-pilot", "/api/simulation", "/studio", "/studio/discover", "/studio/drops", "/d", "/d/fuzzys-taco-shop-drop-1", "/confirm", "/discover", "/drops", "/r/fuzzys-taco-shop", "/feed-preview/biryani.webp", "/p1a-fixtures/biryani.webp", "/api/droplist", "/api/alerts", "/api/reminders"]]]) {
+for (const [status, paths] of [[200, ["/", "/for-restaurants", "/terms", "/privacy"]], [404, ["/access", "/pickup/offer", "/creator/maya", "/from/maya", "/p1a-preview", "/studio/pilot", "/api/refund", "/scanner", "/pickup", "/passes", "/checkout/return", "/api/pilot-stripe", "/api/verify-pilot", "/api/simulation", "/studio", "/studio/discover", "/studio/drops", "/d", "/d/fuzzys-taco-shop-drop-1", "/confirm", "/discover", "/drops", "/r/fuzzys-taco-shop", "/feed-preview/biryani.webp", "/p1a-fixtures/biryani.webp", "/api/droplist", "/api/alerts", "/api/reminders"]]]) {
   for (const path of paths) for (const headers of [{}, { RSC: "1" }]) {
     const res = await fetch(origin + path, { headers, redirect: "follow" });
     assert.equal(new URL(res.url).pathname, path);

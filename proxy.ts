@@ -13,7 +13,7 @@ export function proxy(req:NextRequest){
   const pass=()=>NextResponse.next({headers:privateHeaders});
   if(process.env.HD_STRIPE_TEST==="1"&&gate.host==="staging-site.hellodrop.ai"&&
      path==="/api/pilot-stripe"&&req.method==="POST")
-    return req.headers.has("stripe-signature") ? pass() : deny(401);
+    return req.headers.get("stripe-signature")?.trim() ? pass() : deny(401);
   if(path==="/checkout/return"&&read&&gate.host==="staging-site.hellodrop.ai")
     return allowed("customer") ? pass() : deny(401);
   if(path==="/api/verify-pilot")return allowed("customer")?pass():deny(401);
