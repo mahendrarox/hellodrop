@@ -200,3 +200,57 @@ test("[#443 RD-05] D-17 T-20 unsettled creator earnings block renewal until oper
   assert.notEqual(f.b().version,before.version);
   assert.deepEqual(f.b().history?.[0].orders[0],recorded);
 });
+test("[#443 RD-05] D-17 T-20 fixture archives cannot consume Studio restart slots or copy reset maps",async()=>{
+  const f=fixture(),orders=[];
+  for(let i=0;i<7;i++){
+    const p=await f.paid("buyer-"+i,"2025550100");orders.push(p);
+    await f.send("customer","reset",{},"buyer-"+i);
+    f.advance(3*day);
+  }
+  assert.equal(f.b().history?.length,6);
+  const last=structuredClone(f.b());
+  assert.ok(!("error" in await f.send("studio","restart")));
+  assert.equal(f.b().quantity,0);assert.equal(f.b().history?.length,7);
+  assert.deepEqual(f.b().history?.flatMap(r=>r.orders),orders);
+  assert.ok(f.b().history?.every(r=>r.rehearsalReset===undefined));
+  assert.notEqual(f.b().version,last.version);
+  const stopped=structuredClone(f.b());delete stopped.rehearsalReset;
+  await f.send("customer","offer");assert.deepEqual(f.b(),stopped);
+});
+test("[#443 RD-05] D-17 T-20 reset capacity follows retained eligible receipts, not lifetime buyer count",async()=>{
+  const now=1800000000000,prepared=fixture(),p=await prepared.paid("new-buyer");
+  const batch=structuredClone(prepared.b());
+  const resets:Record<string,string>={};
+  // Old used passes are still independently viewable; their newest reset
+  // markers remain necessary even though their pickup window has ended.
+  batch.history=Array.from({length:7},(_,r)=>({...initial(),version:"fixture-"+r,quantity:25,opened:now-3*day,pickupUntil:now-2*day,
+    orders:Array.from({length:r===6?10:25},(_,n)=>{const index=r*25+n,id="old-"+index,buyer="previous-"+index;resets[buyer]=id;
+      return {id,buyer,phone:"+12025550100",units:1,expires:now-3*day,paid:now-3*day,used:now-3*day+1,code:index.toString(16).padStart(12,"0")};})}));
+  resets["obsolete"]="no-longer-present";batch.rehearsalReset=resets;
+  const f=fixture(batch),original=structuredClone(batch.history);
+  const result=await f.send("customer","reset",{},"new-buyer");
+  assert.ok(!("error" in result));assert.equal(f.b().rehearsalReset?.["new-buyer"],p.id);
+  assert.equal(Object.keys(f.b().rehearsalReset??{}).length,161);
+  assert.deepEqual(f.b().history,original);assert.deepEqual(f.b().orders,[p]);
+  assert.ok("previousPasses" in result&&result.previousPasses?.some(x=>x.code===p.code));
+});
+test("[#443 RD-05] D-17 T-20 reset fails specifically and preserves the paid pass if the storage budget is exhausted",async()=>{
+  const prepared=fixture(),p=await prepared.paid();const batch=structuredClone(prepared.b());
+  batch.history=[{...initial(),version:"historic",audit:[{at:prepared.now(),role:"studio",action:"x".repeat(800001),version:"historic",quantity:0}]}];
+  const f=fixture(batch);
+  assert.deepEqual(await f.send("customer","reset"),{error:"fixture-reset-storage"});
+  assert.deepEqual(f.b().orders,[p]);assert.deepEqual(f.b(),batch);
+  const offer=await f.send("customer","offer");assert.ok("renewalBlocked" in offer&&offer.renewalBlocked==="storage");
+});
+
+test("[#443 RD-05] D-17 T-20 expired replacement hold cannot revive a reset pass",async()=>{
+  const f=fixture(),p=await f.paid();
+  await f.send("customer","reset");
+  await f.send("customer","hold",{units:1,phone:"2025550101"});
+  const offer=await f.send("customer","offer");assert.ok("own" in offer&&offer.own);
+  f.advance(300001);
+  const after=await f.send("customer","offer");
+  assert.ok("receipt" in after&&after.receipt===null);
+  assert.ok("previousPasses" in after&&after.previousPasses?.some(x=>x.code===p.code));
+  assert.deepEqual(f.b().orders,[p]);
+});

@@ -22,7 +22,8 @@ const refusals:Record<string,string>={
   rate:"Please wait ten minutes before trying again.",
   capacity:"Another buyer held a tray. Check the new quantity.",
   retry:"Checking payment status. Please try again shortly.",
-  "fixture-storage":"Test batch needs operator attention. Your existing passes are safe."
+  "fixture-storage":"Test batch needs operator attention. Your existing passes are safe.",
+  "fixture-reset-storage":"Test reset is unavailable until the batch storage is reviewed. Your existing pass is safe."
 };
 
 export function useReservation(enabled:boolean, open:()=>void, simulated=false) {
@@ -70,7 +71,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
       if(flight.current!==request)return;
       if(data.previousPage!==undefined)historyPage.current=data.previousPage;
       setOffer({...data,sampledAt:performance.now()});
-      if(order||data.own||data.receipt&&!data.receipt.used)setNotice(data.receipt&&!data.receipt.used?"":message);
+      if(order||data.own||data.receipt&&!data.receipt.used)setNotice(data.receipt&&!data.receipt.used&&order!=="reset"?"":message);
       delay=data.own?2500:simulated&&data.receipt&&!data.receipt.used?4000:data.free?15000:5000;
     }catch{
       if(flight.current===request){setOffer(undefined);setNotice("Couldn’t confirm availability. Check again.");}

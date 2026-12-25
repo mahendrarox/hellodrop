@@ -52,6 +52,7 @@ const liveOrders=(b:Batch,now:number)=>b.orders.filter(o=>!o.refund&&reserved(o,
 const codeLookupOpen=(r:Batch,now:number)=>r.opened!==undefined&&now>=r.opened&&now<pickupEnd(r)+day;
 const expiredUnpaidHold=(o:Order,now:number)=>!o.paid&&!o.stripe&&!o.code&&!o.used&&!o.refund&&o.expires<=now;
 const storageLimit=800000;
+const fixtureCreated=(b:Batch)=>b.audit.some(e=>e.role==="staging_fixture"&&e.action==="synthetic-renewal"&&e.version===b.version);
 type RenewalBlock="earnings"|"storage"|"codes";
 const bufferedOverlap=(a:Batch,b:Batch)=>pickupStart(a)-2*hour<pickupEnd(b)+day&&pickupStart(b)-2*hour<pickupEnd(a)+day;
 function reservationCode(b:Batch,now:number){
@@ -77,7 +78,7 @@ function renewFixture(b:Batch,a:Actor,now:number):RenewalBlock|undefined{
   // Only a run created by this fixture is eligible for early renewal.
   // An explicitly pinned legacy synthetic seed may be adopted only after its
   // entire pickup window ends. It cannot overwrite a later Studio version.
-  const fixture=b.audit.some(e=>e.role==="staging_fixture"&&e.action==="synthetic-renewal"&&e.version===b.version);
+  const fixture=fixtureCreated(b);
   const endedSeed=b.opened&&now>=pickupEnd(b)&&a.fixtureBootstrapVersion===b.version;
   if(b.opened&&!fixture&&!endedSeed)return;
   if(b.orders.some(o=>!o.paid&&o.expires>now))return; // five-minute hold
@@ -164,6 +165,18 @@ function rehearsalStaff(b:Batch,a:Actor,x:Input,now:number){
   if(!x.code||rows.length!==1)return wrong();
   return staffOrder(rows[0],now,simulate);
 }
+// Keep a reset marker while its referenced receipt can still become the
+// buyer's foreground pass. A newer unpaid hold may expire; do not revive a
+// pass the buyer already reset. Used receipts can still be shown after pickup.
+function pruneResetMarkers(b:Batch,now:number){
+  if(!b.rehearsalReset)return;
+  const rows=new Map(located(b).map(row=>[row.order.id,row]));
+  for(const [buyer,id] of Object.entries(b.rehearsalReset)){
+    const row=rows.get(id);
+    if(!row||row.order.buyer!==buyer||!receiptFor(row,now)||(!row.order.used&&now>=pickupEnd(row.run)))delete b.rehearsalReset[buyer];
+  }
+  if(!Object.keys(b.rehearsalReset).length)delete b.rehearsalReset;
+}
 function receiptFor(row:Located,now:number){
   const {run,order:o}=row;
   return o.paid&&!o.refund&&!o.stripe?.refundDue&&o.code?
@@ -228,6 +241,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   // paid, refunded, used and provider records, including archived passes.
   if(role==="customer"&&a.rehearsal&&!a.stripe&&["offer","hold","complete","reset"].includes(action))
     b.orders=b.orders.filter(o=>!expiredUnpaidHold(o,now));
+  if(role==="customer"&&a.rehearsal&&!a.stripe&&["offer","hold","complete","reset"].includes(action))pruneResetMarkers(b,now);
   // Renew only through an authenticated buyer's availability request.
   const renewalBlock=role==="customer"&&action==="offer"?renewFixture(b,a,now):undefined;
   const storageFull=role==="customer"&&a.rehearsal&&!a.stripe&&Buffer.byteLength(JSON.stringify(b))>storageLimit;
@@ -245,10 +259,16 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     if(x.version!==b.version)return fail("stale");
     if(action==="restart"&&!b.orders.some(o=>o.stripe&&(!o.paid||o.stripe.refundDue))&&role==="studio"&&b.opened&&(b.cancelled||now>=end)&&
        !b.orders.some(o=>o.used&&o.visit&&["held","cleared"].includes(earnings(o,now,end)))){
-      const {history=[],auth,...snapshot}=b;
-      if(history.length>=maxArchives)return fail("limit");
+      const {history=[],auth,rehearsalReset,...snapshot}=b;
+      // Fixture renewal must not spend the operator's five restart slots.
+      // The former cap still applies to non-fixture archives; fixture history
+      // is instead bounded by the same conservative row budget as renewal.
+      if(!fixtureCreated(b)&&history.filter(r=>!fixtureCreated(r)).length>=maxArchives)return fail("limit");
       snapshot.visits={};
-      Object.assign(b,initial(),{history:[...history,snapshot],version:newId(),distribution:undefined,auth,leadMinutes:undefined,pickupSlot:undefined,pickupUntil:undefined,mode:undefined,confirmed:undefined,opened:undefined,paused:false,cancelled:undefined});
+      const next:Batch={...initial(),history:[...history,snapshot],version:newId(),auth,rehearsalReset};
+      if((fixtureCreated(b)||history.some(fixtureCreated))&&Buffer.byteLength(JSON.stringify(next))>storageLimit)return fail("fixture-storage");
+      Object.keys(b).forEach(key=>delete (b as unknown as Record<string,unknown>)[key]);
+      Object.assign(b,next);
       record();
       return summary(b,now,role);
     }
@@ -356,9 +376,13 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   if(action==="reset"){
     if(mine&&!mine.paid)return fail("wait");
     if(mine&&mine.paid){
-      const resets=b.rehearsalReset??={};
-      if(!resets[buyer]&&Object.keys(resets).length>=160)return fail("limit");
-      resets[buyer]=mine.id;mine=undefined;selected=undefined;record();
+      // The only lasting marker points at a retained paid order; a fixed
+      // lifetime buyer count would permanently disable reset. Bound storage
+      // without affecting the receipt or changing any historical order.
+      const resets={...b.rehearsalReset,[buyer]:mine.id};
+      const audit=[...b.audit,{at:now,role,action,version:b.version,quantity:b.quantity}];
+      if(Buffer.byteLength(JSON.stringify({...b,rehearsalReset:resets,audit}))>storageLimit)return fail("fixture-reset-storage");
+      b.rehearsalReset=resets;b.audit=audit;mine=undefined;selected=undefined;
     }
   }
   const active=liveOrders(b,now);
