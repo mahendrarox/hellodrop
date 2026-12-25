@@ -24,7 +24,7 @@ jobs:
               req=urllib.request.Request("https://api.github.com/repos/mahendrarox/hellodrop/"+path,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":accept})
               with urllib.request.urlopen(req,timeout=30) as response:
                   return response.read().decode()
-          sha="58779bd0a7f1997aa167028860a699d3bb42e93c"
+          sha="3bae7c55438644e28126f2ab25e21c14c15753f7"
           for attempt in range(150):
               pr=json.loads(get("pulls/431"))
               assert pr["head"]["sha"]==sha and pr["state"]=="open"
@@ -44,7 +44,7 @@ jobs:
           diff=get("compare/70e0fe766db36a4fc8acba26b9ab8e82a14f05b9..."+sha,"application/vnd.github.diff")
           assert diff.startswith("diff --git ") and len(diff)<750000
           assert json.loads(get("pulls/431"))["head"]["sha"]==sha
-          pathlib.Path(os.environ["RUNNER_TEMP"],"packet.json").write_text(json.dumps({"head":sha,"scope":"Review the calculator and its two tests against current #436. Recheck tax segregation, snapshot validation, amended oracle and whole-drop cancellation. This new draft module has no deployed ledger or existing callers. Neither old combined transfers nor legacy snapshots without a remitter should be accepted. Founder policy: food cash alone funds fees, debt, costs and clawbacks. Tax cash due the restaurant is transferred separately in full. Previously sent food and tax are tracked independently, and overpaid tax is recovered from food cash. The fixture must yield 0 food, 371 tax and 1175 remaining debt. Whole-Drop cancellation keeps picked-up orders paid while waiving the fee. The independent oracle includes 10,000 generated Drops before and after restatement.","ci_run":current["id"],"green_jobs":[j["name"] for j in jobs if j["conclusion"]=="success"],"diff":diff}))
+          pathlib.Path(os.environ["RUNNER_TEMP"],"packet.json").write_text(json.dumps({"head":sha,"scope":"Review the calculator and its two tests against current #436. Recheck tax segregation, snapshot validation, amended oracle and whole-drop cancellation. This new draft module has no deployed ledger or existing callers. Recheck the missing prior food and tax amounts finding for restaurant restatements, including explicit zeroes, without changing initial settlement semantics. Neither old combined transfers nor legacy snapshots without a remitter should be accepted. Founder policy: food cash alone funds fees, debt, costs and clawbacks. Tax cash due the restaurant is transferred separately in full. Previously sent food and tax are tracked independently, and overpaid tax is recovered from food cash. The fixture must yield 0 food, 371 tax and 1175 remaining debt. Whole-Drop cancellation keeps picked-up orders paid while waiving the fee. The independent oracle includes 10,000 generated Drops before and after restatement.","ci_run":current["id"],"green_jobs":[j["name"] for j in jobs if j["conclusion"]=="success"],"diff":diff}))
       - name: Verify pinned Linux Claude Code before supplying credential
         shell: bash
         working-directory: ${{ runner.temp }}
@@ -81,6 +81,6 @@ jobs:
           if re.search(r"(?i)bearer\s|https?://|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:api[_-]?key|password|secret|token)\s*[:=]\s*\S+",body):
               raise SystemExit("Response withheld by privacy checks")
           report, end=json.JSONDecoder().raw_decode(body.removeprefix(chr(96)*3+"json").lstrip())
-          assert report["head"]=="58779bd0a7f1997aa167028860a699d3bb42e93c" and report["verdict"] in ["PASS","REQUEST_CHANGES","INCOMPLETE"]
+          assert report["head"]=="3bae7c55438644e28126f2ab25e21c14c15753f7" and report["verdict"] in ["PASS","REQUEST_CHANGES","INCOMPLETE"]
           assert isinstance(report["findings"],list) and (report["verdict"]!="PASS" or not report["findings"])
           print("CLAUDE_REVIEW",json.dumps(report,ensure_ascii=True))
