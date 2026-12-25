@@ -208,7 +208,8 @@ export function calculateDrop(t: Terms, orders: readonly Order[], options: Optio
 export function restateDrop(t: Terms, orders: readonly Order[], original: Settlement, options: Options = {}) {
   validate(t,orders);
   validateSnapshot(t,orders,original);
-  return summarize(t,orders,options,freezeSnapshot(original));
+  const snapshot = freezeSnapshot({...original, orderIds: orders.map(order => order.id)});
+  return summarize(t,orders,options,snapshot);
 }
 function summarize(t: Terms, orders: readonly Order[], options: Options, snapshot: Settlement) {
   optionalFlag(options.wholeDropCancelled,'whole Drop cancellation');
