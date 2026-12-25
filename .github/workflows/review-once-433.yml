@@ -93,6 +93,8 @@ jobs:
           JS
           node capture.cjs
           cd ../evidence
+          python -m pip install --quiet --target "$RUNNER_TEMP/logo-python" Pillow==11.3.0
+          export PYTHONPATH="$RUNNER_TEMP/logo-python"
           python - <<'PY'
           from PIL import Image,ImageDraw
           import json
