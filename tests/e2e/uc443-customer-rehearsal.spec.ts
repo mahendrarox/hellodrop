@@ -127,6 +127,15 @@ test("[#443 RD-01] [#443 RD-02] [#443 RD-03] [#443 RD-04] [#443 RD-05] [#443 RD-
     await click(staff,"Hand over");
     await expect(staff.getByText(/^Pickup confirmed/)).toBeVisible();
     expect((await buyer.request.post(origin+"/api/simulation",{headers:{Origin:origin},data:{action:"check",method:"code",code}})).status()).toBe(403);
+    // Rehearsal does not turn another restaurant's unavailable Drop into a claim.
+    await buyer.goto(origin+"/frisco/casa-lumbre/taco");
+    const nonTray=buyer.locator('[data-active="true"]');
+    await expect(nonTray.getByRole("button",{name:"Back soon"})).toBeDisabled();
+    await nonTray.getByTestId("p1a-quiet").click();
+    const nonTrayDetails=buyer.getByTestId("p1b-details-content");
+    await expect(nonTrayDetails.getByRole("button",{name:"Back soon"})).toBeDisabled();
+    await expect(nonTrayDetails.getByRole("timer")).toHaveCount(0);
+    await expect(nonTrayDetails.getByTestId("p1b-allergens")).toBeVisible();
   }finally{
     await buyer.close();await staff.close();
     server.kill("SIGTERM");await once(server,"exit").catch(()=>{});

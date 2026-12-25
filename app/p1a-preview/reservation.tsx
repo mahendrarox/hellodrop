@@ -11,7 +11,7 @@ type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{used?:string|null;pick
 type Offer=CheckoutOffer & {
   sampledAt?:number;stripe?:boolean;version?:string;
   own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
-  receipt?:PickupReceipt; rehearsal?:boolean;previousPasses?:PickupReceipt[];previousPage?:number;previousHasMore?:boolean;details?:typeof rehearsalOffer;
+  receipt?:PickupReceipt; rehearsal?:boolean;renewalBlocked?:"earnings"|"storage"|"codes";previousPasses?:PickupReceipt[];previousPage?:number;previousHasMore?:boolean;details?:typeof rehearsalOffer;
 };
 const refusals:Record<string,string>={
   expired:"Checkout expired. Start a new claim.",
@@ -21,7 +21,8 @@ const refusals:Record<string,string>={
   limit:"That exceeds the limit for this number.",
   rate:"Please wait ten minutes before trying again.",
   capacity:"Another buyer held a tray. Check the new quantity.",
-  retry:"Checking payment status. Please try again shortly."
+  retry:"Checking payment status. Please try again shortly.",
+  "fixture-storage":"Test batch needs operator attention. Your existing passes are safe."
 };
 
 export function useReservation(enabled:boolean, open:()=>void, simulated=false) {
@@ -115,11 +116,11 @@ export function Reserve({details=false}:{details?:boolean}){
   const r=useContext(Reservation)!;
   const {offer}=r;
   const available=!!(offer?.receipt||offer?.own||offer?.free||offer?.problem);
-  return <button type="button" className={(details?"p1b-action":"p1a-button")+" trial-cta"}
+  return <>{offer?.renewalBlocked&&<p role="status" data-testid="fixture-renewal-status" style={{fontSize:12,color:details?"#6b3026":"white"}}>Test batch needs operator attention. Existing passes are safe.</p>}<button type="button" className={(details?"p1b-action":"p1a-button")+" trial-cta"}
     data-testid={details?"p1b-action":"p1a-action"} disabled={!available&&(r.busy||offer?.soldOut)||!!(offer?.closed&&!offer.own&&!offer.receipt)}
     onClick={available?r.open:()=>void r.update()}>
     {offer?.receipt?(offer.rehearsal?"View my pass":"View pass"):offer?.problem?"Check payment":offer?.own?"Continue checkout":offer?.closed?"Back soon":offer?.free?"Claim for "+wholeDollars(offer.cents):offer?.soldOut?"Sold out":r.busy?"Checking availability…":"Check again"}
-  </button>;
+  </button></>;
 }
 function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:Offer}){
   const d=offer.details;

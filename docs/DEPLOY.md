@@ -58,3 +58,23 @@ preview 500. It is to be explicitly reverted at the server-side-store milestone,
 ## Rule
 
 **No production promotion during a live Drop window.**
+
+### Private customer fixture renewal recovery (issue #443)
+
+An authenticated staging customer offer may renew only the synthetic fixture or
+adopt an explicitly version-pinned, ended synthetic seed. A pristine initial
+seed can start the fixture. A Studio restart/draft remains operator-owned.
+Expired unpaid, uncharged holds are released. Paid, used, refunded and provider
+orders, prior QR passes and historical batches remain intact.
+
+If the offer reports `renewalBlocked`, the staging customer sees a test-batch
+attention message. For `earnings`, use the existing Studio reconciliation
+workflow to verify and record eligible synthetic creator earnings, or wait
+until an unused earning becomes void under its existing rules. For `codes`,
+wait for the buffered pickup/code lookup windows to elapse. For `storage`,
+new claims stop at the conservative storage guard. Do not delete historical
+orders, overwrite the row, or rotate credentials to clear it. Record the
+blocked version, take a read-only inventory and arrange a founder-approved,
+backed-up staging archive migration with a restore rehearsal and order/pass
+fingerprint comparison. Keep existing pass lookup available throughout.
+No automatic hosted schema changes or destructive resets are part of #443.

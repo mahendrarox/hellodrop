@@ -49,11 +49,15 @@ const hour=3600000;
 const allRuns=(b:Batch)=>[...(b.history??[]),b];
 const reserved=(o:Order,now:number)=>!!(o.paid||o.stripe||o.expires>now);
 const liveOrders=(b:Batch,now:number)=>b.orders.filter(o=>!o.refund&&reserved(o,now));
+const codeLookupOpen=(r:Batch,now:number)=>r.opened!==undefined&&now>=r.opened&&now<pickupEnd(r)+day;
+const expiredUnpaidHold=(o:Order,now:number)=>!o.paid&&!o.stripe&&!o.code&&!o.used&&!o.refund&&o.expires<=now;
+const storageLimit=800000;
+type RenewalBlock="earnings"|"storage"|"codes";
 const bufferedOverlap=(a:Batch,b:Batch)=>pickupStart(a)-2*hour<pickupEnd(b)+day&&pickupStart(b)-2*hour<pickupEnd(a)+day;
 function reservationCode(b:Batch,now:number){
   const allocated=b.orders.filter(o=>o.pickupCode&&reserved(o,now)).length;
   if(allocated>=Math.ceil(b.quantity*1.2))return undefined;
-  const used=new Set(allRuns(b).filter(r=>bufferedOverlap(b,r)||pickupEnd(r)>now).flatMap(r=>
+  const used=new Set(allRuns(b).filter(r=>bufferedOverlap(b,r)||codeLookupOpen(r,now)).flatMap(r=>
     r.orders.filter(o=>o.pickupCode&&reserved(o,now)).map(o=>o.pickupCode!)));
   return allocatePickupCode(used);
 }
@@ -62,22 +66,28 @@ function reservationCode(b:Batch,now:number){
 // than extend its promise. Empty windows need no archived order storage.
 // Pausing/cancelling through Studio always wins. Fail closed before the row's
 // storage constraint; never delete old orders to keep the test available.
-function renewFixture(b:Batch,a:Actor,now:number){
+function renewFixture(b:Batch,a:Actor,now:number):RenewalBlock|undefined{
   if(!a.rehearsal||a.stripe||a.paused||b.paused||b.cancelled||b.mode||
     b.orders.some(o=>o.stripe)||b.history?.some(r=>r.orders.some(o=>o.stripe)))return;
   if(b.opened&&claimCutoff(b)-now>=day&&sum(liveOrders(b,now))<b.quantity&&b.orders.length<maxOrders)return;
-  // An unpublished Studio draft must not be promoted by a customer visit.
-  if(!b.opened&&b.quantity)return;
+  // A pristine seed may be initialized, but a Studio restart or draft
+  // reserves the next version for the operator, even when its quantity is zero.
+  const pristine=b.version==="empty"&&!b.quantity&&!b.audit.length&&!b.orders.length&&!b.history?.length&&!Object.keys(b.visits).length;
+  if(!b.opened&&!pristine)return;
   // Only a run created by this fixture is eligible for early renewal.
   // An explicitly pinned legacy synthetic seed may be adopted only after its
   // entire pickup window ends. It cannot overwrite a later Studio version.
   const fixture=b.audit.some(e=>e.role==="staging_fixture"&&e.action==="synthetic-renewal"&&e.version===b.version);
   const endedSeed=b.opened&&now>=pickupEnd(b)&&a.fixtureBootstrapVersion===b.version;
   if(b.opened&&!fixture&&!endedSeed)return;
-  if(b.orders.some(o=>!o.paid&&o.expires>now||o.visit&&o.paid&&!o.refund&&!o.settled&&earnings(o,now,pickupEnd(b))!=="void"))return; // at most a five-minute synthetic hold
+  if(b.orders.some(o=>!o.paid&&o.expires>now))return; // five-minute hold
+  if(b.orders.some(o=>o.visit&&o.paid&&!o.refund&&!o.settled&&earnings(o,now,pickupEnd(b))!=="void"))return "earnings";
   const {history=[],auth,rehearsalReset,...snapshot}=b;
-  if(Buffer.byteLength(JSON.stringify(b))>800000)return;
-  const archive=b.opened&&(snapshot.orders.length||snapshot.audit.length)?[...history,snapshot]:history;
+  // A wholly unused synthetic fixture need not retain an empty run.
+  // Preserve every paid/used/refunded order, visit and non-fixture audit.
+  const material=snapshot.orders.length||Object.keys(snapshot.visits).length||
+    snapshot.audit.some(e=>e.role!=="staging_fixture"||e.action!=="synthetic-renewal");
+  const archive=b.opened&&material?[...history,snapshot]:history;
   const version=newId();
   // Choose the first 6 PM Central pickup whose cutoff is at least a day
   // away; scan UTC hours so daylight saving transitions stay correct.
@@ -92,7 +102,8 @@ function renewFixture(b:Batch,a:Actor,now:number){
   // unique across the buffered windows of all retained runs.
   const capacity=archive.filter(r=>bufferedOverlap(next,r)).reduce((n,r)=>n+Math.max(
     Math.ceil(r.quantity*1.2),r.orders.filter(o=>o.pickupCode&&reserved(o,now)).length),0);
-  if(capacity+Math.ceil(next.quantity*1.2)>1000)return;
+  if(capacity+Math.ceil(next.quantity*1.2)>1000)return "codes";
+  if(Buffer.byteLength(JSON.stringify(next))>storageLimit)return "storage";
   // No old order is deleted even when the new run has no orders.
   Object.keys(b).forEach(key=>delete (b as unknown as Record<string,unknown>)[key]);
   Object.assign(b,next);
@@ -149,7 +160,7 @@ function rehearsalStaff(b:Batch,a:Actor,x:Input,now:number){
   }
   if(x.method==="code"&&(!x.code||!checkPickupCode(x.code)))return wrong();
   const rows=paid.filter(({run,order:o})=>x.method==="code"?
-    o.pickupCode===x.code&&now>=run.opened!&&now<pickupEnd(run)+day:o.code===x.code);
+    o.pickupCode===x.code&&codeLookupOpen(run,now):o.code===x.code);
   if(!x.code||rows.length!==1)return wrong();
   return staffOrder(rows[0],now,simulate);
 }
@@ -213,14 +224,19 @@ export function acceptPayment(b:Batch,mine:Order,now:number){
 function apply(b:Batch,a:Actor,x:Input,now:number){
   const {role,buyer}=a;
   const {action}=x;
+  // Expired uncharged holds never became orders or passes. Retain all
+  // paid, refunded, used and provider records, including archived passes.
+  if(role==="customer"&&a.rehearsal&&!a.stripe&&["offer","hold","complete","reset"].includes(action))
+    b.orders=b.orders.filter(o=>!expiredUnpaidHold(o,now));
   // Renew only through an authenticated buyer's availability request.
-  if(role==="customer"&&action==="offer")renewFixture(b,a,now);
+  const renewalBlock=role==="customer"&&action==="offer"?renewFixture(b,a,now):undefined;
+  const storageFull=role==="customer"&&a.rehearsal&&!a.stripe&&Buffer.byteLength(JSON.stringify(b))>storageLimit;
   const mismatch=!!b.quantity&&!!b.mode!==!!a.stripe;
   if(mismatch&&["hold","complete","publish","retry-refund"].includes(action))return fail("mode");
   const end=pickupEnd(b);
   const closesAt=claimCutoff(b);
   const open=!!b.opened&&!b.cancelled&&now>=b.opened&&now<closesAt;
-  const closed=mismatch||!open||a.paused||b.paused||false;
+  const closed=mismatch||!open||a.paused||b.paused||storageFull||false;
   const record=(order?:Order)=>b.audit.push({at:now,role,action,version:b.version,quantity:b.quantity,order:order?.id});
   if(action==="report"&&role!=="customer")return summary(b,now,role);
   if(action==="staff"&&role==="restaurant")return {staff:true,...(a.rehearsal?{pendingCount:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!run.cancelled&&now<pickupEnd(run)).length}:{})};
@@ -329,8 +345,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
       (v.creator!==x.creator||v.review)&&now-v.at<600000};
     return {accepted:true};
   }
-  // Preserve expired synthetic attempts under the rehearsal flag. The
-  // allocation checks exclude them only after their hold expires.
+  // The legacy flow also releases expired unpaid holds.
   if(!a.rehearsal)b.orders=b.orders.filter(o=>reserved(o,now));
   const ownRows=(a.rehearsal?located(b):b.orders.map(order=>({run:b,order}))).reverse()
     .filter(({order:o})=>o.buyer===buyer&&!o.refund&&reserved(o,now))
@@ -348,6 +363,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   }
   const active=liveOrders(b,now);
   if(action==="hold"&&(!mine||mine.used)){
+    if(storageFull)return fail("fixture-storage");
     if(closed)return fail("paused");
     if(b.orders.length>=maxOrders)return fail("limit");
     if(x.version!==b.version||x.previous!==mine?.code)return fail("expired");
@@ -384,7 +400,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     soldOut:!!b.opened&&!b.cancelled&&sum(active.filter(o=>o.paid))===b.quantity,
     own:mine&&!mine.paid?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:mismatch||!!mine.stripe&&now>=mine.expires}:null,
     receipt:a.rehearsal?(selected?receiptFor(selected,now):null):mine?.paid&&!mine.stripe?.refundDue&&(now<end||mine.used)?{units:mine.units,code:mine.code!,used:mine.used?iso(mine.used):null}:null,
-    ...(a.rehearsal?{rehearsal:true,previousPasses:prior.slice(previousPage*pageSize,(previousPage+1)*pageSize),previousPage,previousHasMore:(previousPage+1)*pageSize<prior.length}:{})};
+    ...(a.rehearsal?{rehearsal:true,renewalBlocked:storageFull?"storage":renewalBlock,previousPasses:prior.slice(previousPage*pageSize,(previousPage+1)*pageSize),previousPage,previousHasMore:(previousPage+1)*pageSize<prior.length}:{})};
 }
 export async function run(store:Store,actor:Actor,input:Input,clock=Date.now){
   for(let attempt=0;attempt<32;attempt++){

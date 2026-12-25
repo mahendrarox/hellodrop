@@ -96,7 +96,7 @@ export function FaceSlide({slide,entry,active,next,covered,now,settings,customer
   const when=tray?.pickup??quietWhen(entry.run,now,slide.area.time_zone);
   const preview=!!entry.run.studioPreview&&settings.previewAsLive&&face.state==="live";
   const end=Date.parse(entry.run.closes_at);
-  const clock=preview?<ClockReading full reading={{end,ms:end-now}} zone={slide.area.time_zone}/>:active&& !covered&&showClaimClock(face.action,!!tray,!!summary&&settings.trial==="marco")&&<DropClock key={entry.run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>;
+  const clock=preview?<ClockReading full={settings.customerRehearsal} reading={{end,ms:end-now}} zone={slide.area.time_zone}/>:active&& !covered&&showClaimClock(face.action,!!tray,!!summary&&settings.trial==="marco")&&<DropClock key={entry.run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>;
   const details=<button type="button" className="p1a-quiet" data-testid="p1a-quiet" aria-label={"View details: "+when+" · "+slide.area.name} onClick={onDetails}>{summary?<span>View details</span>:null}<span className="p1a-up" aria-hidden="true" />{!summary&&<span>{when} · {slide.area.name}</span>}</button>;
   const previous=useRef(entry.run.poster_url);
   const [oldPoster,setOldPoster]=useState<string|null>(null);

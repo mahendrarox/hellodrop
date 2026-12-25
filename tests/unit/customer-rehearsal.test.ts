@@ -124,3 +124,79 @@ test("[#443 RD-01] [#443 RD-05] T-26 prior test passes use bounded pages without
   const bounded=await f.send("customer","offer",{historyPage:Number.MAX_SAFE_INTEGER});
   assert.ok("previousPage" in bounded&&bounded.previousPage===1);
 });
+test("[#443 RD-02] [#443 RD-05] K-14 T-63 codes remain reserved during the previous pickup lookup grace period",async()=>{
+  const now=1800000000000;
+  const old:Batch={...initial(),version:"a".repeat(32),quantity:25,confirmed:now-2*day,opened:now-2*day,
+    pickupSlot:{start:now-7200001,end:now-1},orders:Array.from({length:999},(_,i)=>({
+      id:"old-"+i,buyer:"old-"+i,phone:"+12025550100",units:1,expires:now-day,paid:now-day,
+      code:i.toString(16).padStart(12,"0").toUpperCase(),pickupCode:pickupCodeFor(i)
+    }))};
+  const f=fixture(old);
+  await f.send("customer","offer",{},"buyer",{fixtureBootstrapVersion:old.version});
+  assert.notEqual(f.b().version,old.version);
+  const next=await f.paid();
+  assert.equal(next.pickupCode,pickupCodeFor(999));
+  assert.deepEqual(f.b().history?.[0].orders,old.orders);
+  const prior=await f.send("restaurant","check",{method:"code",code:pickupCodeFor(0),simulatePickup:true});
+  assert.deepEqual(prior,{error:"window"});
+  const found=await f.send("restaurant","check",{method:"code",code:next.pickupCode,simulatePickup:true});
+  assert.ok("id" in found&&found.id===next.id);
+  assert.equal(f.b().misses.length,0);
+});
+test("[#443 RD-05] D-17 T-20 a customer cannot seize an empty Studio restart",async()=>{
+  const f=fixture();
+  await f.paid();
+  f.advance(3*day);
+  const restarted=await f.send("studio","restart");
+  assert.ok(!("error" in restarted));
+  assert.equal(f.b().quantity,0);
+  const original=structuredClone(f.b());
+  await f.send("customer","offer");
+  assert.deepEqual(f.b(),original);
+  const draft=await f.send("studio","draft",{quantity:17,leadMinutes:120});
+  assert.ok(!("error" in draft));
+});
+test("[#443 RD-05] D-17 T-20 T-26 expired unpaid holds release capacity without deleting paid receipts",async()=>{
+  const f=fixture(),paid=await f.paid("paid","2025550101");
+  for(let i=0;i<55;i++){
+    await f.send("customer","offer");
+    const hold=await f.send("customer","hold",{units:1,phone:"2025550100"});
+    assert.ok("own" in hold&&hold.own);
+    f.advance(300001);
+  }
+  await f.send("customer","offer");
+  const orders=[...(f.b().history??[]).flatMap(r=>r.orders),...f.b().orders];
+  assert.deepEqual(orders,[paid]);
+});
+test("[#443 RD-05] D-17 T-20 renewal guard reports storage and preserves every prior paid order",async()=>{
+  const prepared=fixture(),paid=await prepared.paid();
+  const batch=structuredClone(prepared.b());
+  batch.history=[{...initial(),version:"historic",audit:[{at:prepared.now(),role:"studio",action:"x".repeat(800001),version:"historic",quantity:0}]}];
+  const f=fixture(batch);
+  f.advance(2*day);
+  const before=structuredClone(f.b());
+  const offer=await f.send("customer","offer");
+  assert.ok("renewalBlocked" in offer&&offer.renewalBlocked==="storage"&&offer.closed);
+  assert.deepEqual(f.b(),before);
+  const archived=[...(f.b().history??[]).flatMap(r=>r.orders),...f.b().orders];
+  assert.deepEqual(archived,[paid]);
+  assert.deepEqual(await f.send("customer","hold",{units:1,phone:"2025550103"},"another"),{error:"fixture-storage"});
+});
+test("[#443 RD-05] D-17 T-20 unsettled creator earnings block renewal until operator records them",async()=>{
+  const prepared=fixture(),paid=await prepared.paid();
+  const batch=structuredClone(prepared.b());
+  batch.orders[0].visit={id:"synthetic-visit",at:prepared.now(),creator:"maya",review:false};
+  batch.orders[0].used=prepared.now();
+  const f=fixture(batch);
+  f.advance(2*day);
+  const before=structuredClone(f.b());
+  const offer=await f.send("customer","offer");
+  assert.ok("renewalBlocked" in offer&&offer.renewalBlocked==="earnings");
+  assert.deepEqual(f.b(),before);
+  assert.ok(!("error" in await f.send("studio","verify",{id:paid.id})));
+  assert.ok(!("error" in await f.send("studio","record",{id:paid.id})));
+  const recorded=structuredClone(f.b().orders[0]);
+  await f.send("customer","offer");
+  assert.notEqual(f.b().version,before.version);
+  assert.deepEqual(f.b().history?.[0].orders[0],recorded);
+});

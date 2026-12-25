@@ -109,14 +109,16 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
   const pickup=tray?.pickup??facts.find(row=>row.label==="When")?.value??"";
   const address=tray?.offer?.details?.address??slide.restaurant.address;
   const availability=tray?.stock??face.fact.split(" · closes in ")[0];
-  const clock=preview?(live?<ClockReading full zone={slide.area.time_zone} reading={{end,ms:end-now}}/>:null):
-    <DropClock key={run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>;
-  const ribbon=<div className="drop-ribbon shared-ribbon">
+  const clock=preview?(live?<ClockReading full={settings.customerRehearsal} zone={slide.area.time_zone} reading={{end,ms:end-now}}/>:null):
+    showClaimClock(face.action,!!tray,settings.trial==="marco")?<DropClock key={run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>:null;
+  const ribbon=<div className="drop-ribbon shared-ribbon" data-rehearsal={settings.customerRehearsal||undefined}>
     {clock}
     <span className="drop-ribbon-inactive">{preview?"PICKUP":tray?.offer?.closed?"Back soon":tray?.offer?.soldOut?"Sold out":tray?.offer?.free===0?"All being claimed":face.fact}</span>
   </div>;
   const action=preview?<button type="button" className={"p1b-action"+(live?" preview-claim":"")} disabled data-testid="p1b-action">{live?"Claim for "+face.price:face.action}</button>:
-    tray?<Reserve details/>:settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings} sheet/>:
+    tray?<Reserve details/>:settings.trial==="invite"&&face.state==="live"?<TestInvite entry={entry} slide={slide} settings={settings}/>:
+    settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings} sheet/>:
+    face.plainStatus?<p className="p1b-status" data-testid="p1b-action">{face.action}</p>:
     <button type="button" className="p1b-action" disabled data-testid="p1b-action">{face.action}</button>;
   return <SheetFrame kind="details" onClose={onClose} ribbon={ribbon} action={action}>
     <div className="p1b-details drop-sections">
