@@ -1620,7 +1620,7 @@ n/a
 
 Rules
 
-RT-8. With no area in the address, apply L-8, including its first-visit rule and explicit location action. Never show a location permission prompt on first load.
+RT-8. With no area in the address, pick the area from the customer's last visit, then from the device location if already granted, then the default area. Never show a location permission prompt on first load.
 
 RT-9. Slugs are lowercase letters, digits and hyphens. The drop slug is unique across all of HelloDrop, so a creator link is never ambiguous. If a new drop's slug is taken, append the restaurant slug. The handle is unique across HelloDrop, 3 to 24 characters, letters, digits and underscore.
 
