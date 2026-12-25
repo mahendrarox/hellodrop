@@ -34,6 +34,12 @@ for (const endpoint of ["droplist", "alerts", "reminders"]) {
     assert.equal(await response.text(), "");
   }
 }
+for (const host of ["www.hellodrop.ai", "studio.hellodrop.ai"]) {
+  const homepage = await fetch(origin + "/", {headers:{Host:host}, redirect:"manual"});
+  assert.equal(homepage.status, 200, host);
+  assert.equal(homepage.headers.get("location"), null);
+  assert.match(await homepage.text(), /First Drops coming soon/);
+}
 const blocked = await fetch(origin + "/studio/discover", {redirect:"manual"});
 assert.equal(blocked.status, 404);
 assert.equal(await blocked.text(), "Not found");
