@@ -47,10 +47,28 @@ test("[#441 RD-02] R-20 S-3 restricted Studio revisions and media survive a fres
     await db.exec("CREATE ROLE service_role; CREATE ROLE anon; CREATE ROLE authenticated;");
     await db.exec(readFileSync("db/staging/399_pilot.sql","utf8"));
     await db.exec("INSERT INTO public.hd_pilot_runs VALUES (1,repeat('0',64),10,'{}')");
+    // Simulate permissive project defaults, including grants on future views.
+    await db.exec(`
+      ALTER DEFAULT PRIVILEGES GRANT ALL ON TABLES TO PUBLIC,anon,authenticated,service_role;
+      ALTER DEFAULT PRIVILEGES GRANT EXECUTE ON FUNCTIONS TO PUBLIC,anon,authenticated,service_role;
+    `);
     await db.exec(up);
     await db.exec(down);
     await db.exec(up);
     assert.deepEqual((await db.query("SELECT revision FROM public.hd_pilot_runs")).rows,[{revision:10}]);
+    // Inspect object ACLs directly. A lack of schema USAGE can mask stray grants.
+    const leaked=await db.query(`
+      WITH objects AS (
+        SELECT relname AS name, relowner AS owner, coalesce(relacl,acldefault('r',relowner)) AS acl
+          FROM pg_class WHERE relnamespace='hd_studio'::regnamespace AND relkind IN ('r','v')
+        UNION ALL
+        SELECT proname, proowner, coalesce(proacl,acldefault('f',proowner))
+          FROM pg_proc WHERE pronamespace='hd_studio'::regnamespace
+      )
+      SELECT name, grantee, privilege_type FROM objects CROSS JOIN LATERAL aclexplode(acl)
+      WHERE grantee NOT IN (owner,'hd_studio_app'::regrole::oid)
+    `);
+    assert.deepEqual(leaked.rows,[]);
     for(const role of ["anon","authenticated","service_role"]){
       await db.exec("SET ROLE "+role);
       await assert.rejects(db.query("SELECT * FROM hd_studio.media"),/permission denied/);

@@ -1,9 +1,6 @@
 -- Staging only. Apply in the same transaction as 001, never during startup.
 -- Provision LOGIN and an independent random password outside source control.
 CREATE ROLE hd_studio_app NOLOGIN NOINHERIT NOBYPASSRLS CONNECTION LIMIT 4;
-REVOKE ALL ON SCHEMA hd_studio FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON ALL FUNCTIONS IN SCHEMA hd_studio FROM PUBLIC, anon, authenticated, service_role;
-REVOKE ALL ON ALL TABLES IN SCHEMA hd_studio FROM PUBLIC, anon, authenticated, service_role;
 
 CREATE TABLE hd_studio.media (
   id uuid PRIMARY KEY,
@@ -16,6 +13,10 @@ CREATE VIEW hd_studio.index AS
   FROM hd_studio.drop_draft d JOIN hd_studio.drop_version v
     ON v.drop_id=d.id AND v.revision=d.revision;
 
+-- Clear inherited object grants after every table, view and function exists.
+REVOKE ALL ON SCHEMA hd_studio FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA hd_studio FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON ALL TABLES IN SCHEMA hd_studio FROM PUBLIC, anon, authenticated, service_role;
 GRANT USAGE ON SCHEMA hd_studio TO hd_studio_app;
 GRANT EXECUTE ON FUNCTION hd_studio.save_draft(uuid,uuid,integer,jsonb),
   hd_studio.read_draft(uuid,uuid) TO hd_studio_app;
