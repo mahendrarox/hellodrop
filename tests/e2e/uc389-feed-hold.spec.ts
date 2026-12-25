@@ -14,7 +14,7 @@ test("[#391 RD-01] [#391 RD-02] [#391 RD-03] [#389 RD-01] [#389 RD-02] [#389 RD-
   const app=spawn(process.execPath,["--import","tsx","tests/e2e/stripe-loopback.ts"],{
     stdio:["ignore","inherit","inherit","ipc"],env:{PATH:process.env.PATH,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
       HELLODROP_ENV:"staging",LIVE_PAYMENTS:"on",STRIPE_SECRET_KEY:"sk_test_fixture",HELLODROP_ALLOW_SMS:"false",CLAIMS_PAUSED:"off",
-      SITE:origin,HELLODROP_FEED_HOLD:"stripe-test",NEXT_PUBLIC_SUPABASE_URL:"http://127.0.0.1",
+      HELLODROP_LOCAL_REHEARSAL:"1",HELLODROP_STAGING:"1",SITE:origin,HELLODROP_FEED_HOLD:"stripe-test",NEXT_PUBLIC_SUPABASE_URL:"http://127.0.0.1",
       HELLODROP_PRODUCTION_SUPABASE_REF:"syntheticprod"}
   });
   try{

@@ -50,7 +50,7 @@ function tryBoot(env, port, path = "/", timeoutMs = 25_000) {
     // npx wrapper left a live server holding the port — which then broke
     // the next check rather than this one.
     const child = spawn("npx", ["next", "start", "-H", "127.0.0.1", "-p", String(port)], {
-      env: { ...inherited, ...env, PORT: String(port) },
+      env: { ...inherited, HELLODROP_LOCAL_REHEARSAL: "1", HELLODROP_STAGING: "1", ...env, PORT: String(port) },
       stdio: ["ignore", "pipe", "pipe"],
       detached: true,
     });

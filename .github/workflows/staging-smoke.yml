@@ -17,6 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
+      EXPECTED_COMMIT: ${{ github.event.deployment.sha }}
       STAGING_URL: ${{ vars.STAGING_URL || 'https://staging.hellodrop.ai' }}
     steps:
       - uses: actions/checkout@v4
@@ -25,8 +26,6 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Resolve main HEAD
-        run: echo "EXPECTED_COMMIT=$(git ls-remote "https://github.com/${{ github.repository }}" refs/heads/main | cut -f1)" >> "$GITHUB_ENV"
       - name: Smoke test
         id: smoke
         run: node --import tsx scripts/smoke.ts
@@ -34,11 +33,11 @@ jobs:
         if: ${{ steps.smoke.outcome == 'success' }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api "repos/${{ github.repository }}/statuses/$EXPECTED_COMMIT" -f state=success -f context=staging-smoke -f description="Staging serves main HEAD"
+        run: gh api "repos/${{ github.repository }}/statuses/$EXPECTED_COMMIT" -f state=success -f context=staging-smoke -f description="Staging serves deployment SHA"
       - name: Block promotion and alert
         if: ${{ failure() }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh api "repos/${{ github.repository }}/statuses/$EXPECTED_COMMIT" -f state=failure -f context=staging-smoke -f description="Staging smoke FAILED - do not promote"
-          gh issue create --repo "${{ github.repository }}" --title "ALERT: staging smoke test failed" --body "Staging smoke failed for main ${EXPECTED_COMMIT}. Promotion is blocked. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          gh issue create --repo "${{ github.repository }}" --title "ALERT: staging smoke test failed" --body "Staging smoke failed for deployment ${EXPECTED_COMMIT}. Promotion is blocked. Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

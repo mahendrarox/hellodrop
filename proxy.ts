@@ -12,7 +12,10 @@ export function proxy(req:NextRequest){
   const allowed=(role:Role)=>signedIn(gate,role,req.cookies.get(cookieName(gate,role))?.value);
   const pass=()=>NextResponse.next({headers:privateHeaders});
   if(process.env.HD_STRIPE_TEST==="1"&&gate.host==="staging-site.hellodrop.ai"&&
-     (path==="/api/pilot-stripe"&&req.method==="POST"||path==="/checkout/return"&&read))return pass();
+     path==="/api/pilot-stripe"&&req.method==="POST")
+    return req.headers.has("stripe-signature") ? pass() : deny(401);
+  if(path==="/checkout/return"&&read&&gate.host==="staging-site.hellodrop.ai")
+    return allowed("customer") ? pass() : deny(401);
   if(path==="/api/verify-pilot")return allowed("customer")?pass():deny(401);
   if(path==="/access")return pass();
   if(path==="/feed-preview/hellodrop.jpg"&&read)return NextResponse.next();

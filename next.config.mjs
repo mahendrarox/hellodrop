@@ -1,7 +1,7 @@
 function isStaging() {
   const canonical = process.env.HELLODROP_ENV;
   const legacy = process.env.DEALSPRO_ENV;
-  return process.env.HELLODROP_STAGING === "1" && process.env.VERCEL_ENV !== "production" && canonical === "staging" && (canonical === undefined || legacy === undefined || canonical === legacy);
+  return process.env.HELLODROP_STAGING === "1" && process.env.VERCEL_ENV !== "production" && canonical === "staging" && (legacy === undefined || canonical === legacy);
 }
 
 /** @type {import('next').NextConfig} */
@@ -9,6 +9,7 @@ const publicBuild = process.env.NODE_ENV === "production" && !isStaging();
 export default {
   pageExtensions: publicBuild ? ["live.tsx","live.ts"] : ["tsx","ts","jsx","js"],
   async headers() {
+    if (publicBuild) return [];
     return [{
       source: "/",
       headers: [

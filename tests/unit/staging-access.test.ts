@@ -44,9 +44,11 @@ test("[#397 RD-03] S-3 M-23 T-117 reject missing configuration and never activat
     {HELLODROP_ALLOW_SMS:"true"},{HELLODROP_STAGING:"wrong"},{HELLODROP_STAGING:undefined},{HD_ACCESS_DIGESTS:undefined},
     {HD_ACCESS_DIGESTS:Array(3).fill("a".repeat(64)).join(".")},{HD_REHEARSAL_KEY:""}])
     assert.equal(access(host,{...env,...change}),"closed");
-  assert.equal(access("www.hellodrop.ai",{VERCEL_ENV:"production"}),"off");
-  assert.equal(access("studio.hellodrop.ai",{VERCEL_ENV:"production"}),"off");
+  assert.equal(access("www.hellodrop.ai",{VERCEL_ENV:"production"}),"closed");
+  assert.equal(access("studio.hellodrop.ai",{VERCEL_ENV:"production"}),"closed");
   assert.equal(access(host,{}),"closed");
+  for (const host of ["unknown.invalid","localhost","127.0.0.1:3000"])
+    assert.equal(access(host,{HELLODROP_STAGING:"1",HELLODROP_ENV:"staging"}),"closed");
   assert.equal(access("other.invalid",env),"closed");
 });
 
@@ -69,6 +71,8 @@ test("[#426 RD-01] [#426 RD-03] S-3 T-34 only build identity is anonymously read
     assert.match(response.headers.get("cache-control")??"",/no-store/);
     assert.equal(invoke("/api/version","POST").status,405);
     assert.equal(invoke("/api/simulation","POST").status,401);
+    assert.equal(invoke("/checkout/return").status,401);
+    assert.equal(invoke("/api/pilot-stripe","POST").status,405);
     assert.equal(invoke("/api/verify-pilot").status,401);
     delete process.env.HD_ACCESS_DIGESTS;
     assert.equal(invoke("/api/version").status,503);
