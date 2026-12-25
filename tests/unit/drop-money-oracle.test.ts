@@ -37,6 +37,7 @@ function reference(t:Terms, before:Order[], after:Order[], x:Inputs) {
     payments+=q.charged;
     const provider=o.actualStripeFee??(Math.round(q.charged*t.stripeRate/10000)+t.stripeFlat);
     stripe+=provider;
+    dispute+=o.disputeFee??0;
     if (paidFoodStates.has(o.outcome)) {
       foodPayout+=q.food-commissions[index];
       commission+=commissions[index];
@@ -56,7 +57,6 @@ function reference(t:Terms, before:Order[], after:Order[], x:Inputs) {
         platformRefundCost+=o.reverseTax===false?q.tax:0;
         break;
       case 'lostDispute':
-        dispute+=o.disputeFee!;
         // falls through: honored food is paid by HelloDrop on all these refunds
       case 'helloDropError':
       case 'goodwill':
