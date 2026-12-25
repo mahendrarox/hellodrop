@@ -28,7 +28,7 @@ test('[#430 RD-01] P-1 C-3 order quotes and C-30 R-13 settlement fixtures', () =
   check('25 included', calculateDrop({...terms,tax:{mode:'included',rate:825}},orders), [112500,9000,82303,1500,4025,0,7889,7783]);
   const base: Order = {id:'one',units:1,outcome:'pickedUp'};
   check('5% influencer', calculateDrop(single,[{...base,influencer:{percent:500}}]),[4871,0,3825,225,171,0,371,279]);
-  const paid = calculateDrop(single,[base]);
+  const paid = calculateDrop(single,[base],{remitter:'restaurant'});
   const reversed = restateDrop(single,[{...base,outcome:'restaurantRefund'}],paid.snapshot,{remitter:'restaurant',previouslyTransferred:3825,previouslyTransferredTax:371});
   assert.equal(reversed.owed, 4196);
   check('restaurant remitter refund', reversed, [4871,4871,0,0,171,0,0,-171]);
@@ -206,7 +206,42 @@ test('[#430 RD-03] protect tax from older debt and keep picked-up food payable o
   const after = restateDrop(terms,[picked,{...picked,id:'two',outcome:'restaurantRefund'}],before.snapshot,{wholeDropCancelled:true});
   assert.deepEqual([after.restaurant,after.charged,after.refunds,after.difference],[3825,0,4871,0]);
   for (const patch of [{unexpected:'field'},{feesWaivedAfterSettlement:false},{allocations:[{...cash.snapshot.allocations[0],unexpected:1}]}])
-    assert.throws(()=>restateDrop(single,[picked],{...cash.snapshot,...patch} as typeof cash.snapshot));
+    assert.throws(()=>restateDrop(single,[picked],{...cash.snapshot,...patch} as typeof cash.snapshot),/invalid stored settlement fields/);
   const late: Order = {...picked,id:'late',outcome:'latePayment'};
-  assert.throws(()=>restateDrop(single,[picked,late],{...cash.snapshot,allocations:[...cash.snapshot.allocations,{id:'late',food:4500,commission:675}]}));
+  assert.throws(()=>restateDrop(single,[picked,late],{...cash.snapshot,allocations:[...cash.snapshot.allocations,{id:'late',food:4500,commission:675}]}),/invalid stored commission allocation/);
+});
+
+test('[#430 RD-03] R-13 R-23 separate tax transfers, remitter identity and historical inputs',()=>{
+  const order:Order={id:'sale',units:1,outcome:'pickedUp'};
+  const original=calculateDrop(single,[order],{remitter:'restaurant'});
+  const stored=JSON.parse(JSON.stringify(original.snapshot));
+  for(const amount of [-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1])
+    assert.throws(()=>restateDrop(single,[order],stored,{previouslyTransferredTax:amount}),/previously transferred tax/);
+  assert.throws(()=>restateDrop(single,[order],stored,{previouslyTransferred:4196}),/split prior food and tax/);
+  assert.throws(()=>restateDrop(single,[order],stored,{remitter:'helloDrop'}),/remitter mismatch/);
+  assert.throws(()=>calculateDrop(single,[order],{remitter:'helloDrop',previouslyTransferredTax:1}),/unexpected restaurant tax/);
+  assert.throws(()=>restateDrop(single,[order],{...stored,remitter:undefined}),/stored tax remitter required/);
+  assert.throws(()=>restateDrop(single,[order],{...stored,orderIds:[3]}),/invalid ID/);
+  assert.throws(()=>restateDrop(single,[order],{...stored,flatFee:-1}),/invalid stored flat fee/);
+  assert.throws(()=>restateDrop(single,[order],{...stored,perOrderFees:[{id:'sale',cents:'0'}]}),/invalid stored order fee/);
+  assert.throws(()=>restateDrop(single,[order],{...stored,cancelled:'false'}),/invalid settlement state/);
+  const partial=restateDrop(single,[order],stored,{previouslyTransferred:3825,previouslyTransferredTax:100});
+  assert.deepEqual([partial.transfer,partial.taxTransfer,partial.owed],[0,271,0]);
+  const excess=restateDrop(single,[order],stored,{previouslyTransferred:3800,previouslyTransferredTax:500});
+  assert.deepEqual([excess.transfer,excess.taxTransfer,excess.owed],[0,0,104]);
+});
+
+test('[#430 RD-02] C-30 R-14 cancellation preserves handover and permanently waives the original fee',()=>{
+  const a:Order={id:'picked',units:1,outcome:'pickedUp'};
+  const b:Order={id:'second',units:1,outcome:'noShow'};
+  const before=calculateDrop(terms,[a,b],{remitter:'restaurant'});
+  assert.deepEqual([before.transfer,before.taxTransfer,before.snapshot.flatFee],[5150,742,2500]);
+  const orders:Order[]=[a,{...b,outcome:'restaurantRefund'}];
+  const paid={previouslyTransferred:5150,previouslyTransferredTax:742};
+  const after=restateDrop(terms,orders,before.snapshot,{...paid,wholeDropCancelled:true});
+  // Food overpayment 5150 - 3825, plus 371 tax reversed exactly once.
+  assert.deepEqual([after.charged,after.transfer,after.taxTransfer,after.owed,after.difference],[0,0,0,1696,0]);
+  assert.equal(after.snapshot.feesWaivedAfterSettlement,true);
+  assert.equal(after.snapshot.flatFee,2500);
+  assert.deepEqual(restateDrop(terms,orders,JSON.parse(JSON.stringify(after.snapshot)),paid),after);
 });

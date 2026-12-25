@@ -109,13 +109,17 @@ test('[#430 RD-03] 10,000 reproducible mixed Drops against independent amount-by
         {id:'new',incurredAt:2,cents:next(1000)},{id:'old',incurredAt:1,cents:next(1000)}]};
     const first=calculateDrop(t,before,x);
     const amended={...x,wholeDropCancelled:x.wholeDropCancelled||next(4)===0,restaurantCredit:next(700),
-      previouslyTransferred:x.previouslyTransferred+first.transfer, previouslyTransferredTax:first.taxTransfer};
+      previouslyTransferred:x.previouslyTransferred+first.transfer, previouslyTransferredTax:
+        x.remitter==='helloDrop'?0:i%3===0?next(first.taxTransfer+1):i%3===1?first.taxTransfer+next(9000):first.taxTransfer};
     const stored=JSON.parse(JSON.stringify(first.snapshot));
     for(const [orders,result,options] of [[before,first,x],[after,restateDrop(t,after,stored,amended),amended]] as const){
       const expected=reference(t,before,orders,options);
       const {snapshot,...totals}=result;
       assert.deepEqual(totals,expected.totals,'generated run '+i);
       assert.deepEqual([...snapshot.allocations].sort((a,b)=>a.id < b.id ? -1 : a.id > b.id ? 1 : 0),expected.commissions);
+      assert.equal(snapshot.remitter,x.remitter);
+      assert.equal(snapshot.cancelled,x.wholeDropCancelled);
+      assert.equal(snapshot.feesWaivedAfterSettlement,options===x || !options.wholeDropCancelled ? undefined : true);
       assert.deepEqual(snapshot.perOrderFees,reference(t,before,before,x).orderFees);
       assert.equal(snapshot.flatFee,reference(t,before,before,x).flatFee);
     }

@@ -111,12 +111,16 @@ export type Debt = Readonly<{ id: string; incurredAt: number; cents: number }>;
 // For a restatement, olderDebts is the opening debt list for this Drop and
 // previouslyTransferred is cumulative food cash. previouslyTransferredTax tracks tax cash separately.
 // remainingDebts is a replacement balance, never an additional collection.
+// This draft calculator has no deployed ledger. Never import a combined historical
+// payout as food: split it from the provider ledger first, even when tax sent was 0.
+// A stored snapshot is the calculator payload only. Keep DB metadata outside it.
 type Options = {
   wholeDropCancelled?: boolean; restaurantCredit?: number; costDeduction?: number;
   olderDebts?: readonly Debt[]; previouslyTransferred?: number; previouslyTransferredTax?: number; remitter?: 'restaurant' | 'helloDrop';
 };
 type FeeRow = Readonly<{id: string; cents: number}>;
 export type Settlement = Readonly<{
+  remitter: 'restaurant' | 'helloDrop';
   allocations: readonly Allocation[]; orderIds: readonly string[];
   latePaymentIds?: readonly string[];
   perOrderFees: readonly FeeRow[]; flatFee: number; termsKey: string; cancelled: boolean; feesWaivedAfterSettlement?: true;
@@ -155,7 +159,8 @@ function retainsFood(outcome: Outcome) { return outcome !== 'restaurantRefund' &
 
 function validateSnapshot(t: Terms, orders: readonly Order[], s: Settlement) {
   if (!s || s.termsKey !== termsKey(t)) throw new RangeError('settlement terms mismatch');
-  const fields = ['allocations','orderIds','latePaymentIds','perOrderFees','flatFee','termsKey','cancelled','feesWaivedAfterSettlement'];
+  choice(s.remitter,['restaurant','helloDrop'],'stored tax remitter required');
+  const fields = ['remitter','allocations','orderIds','latePaymentIds','perOrderFees','flatFee','termsKey','cancelled','feesWaivedAfterSettlement'];
   if (Object.keys(s).some(key => !fields.includes(key)) ||
       ('feesWaivedAfterSettlement' in s && s.feesWaivedAfterSettlement !== true) ||
       !Array.isArray(s.orderIds) || !Array.isArray(s.allocations) || !Array.isArray(s.perOrderFees) ||
@@ -163,6 +168,12 @@ function validateSnapshot(t: Terms, orders: readonly Order[], s: Settlement) {
       s.allocations.some(row => !row || Object.keys(row).some(key => !['id','food','commission'].includes(key))) ||
       s.perOrderFees.some(row => !row || Object.keys(row).some(key => !['id','cents'].includes(key)))) {
     throw new RangeError('invalid stored settlement fields');
+  }
+  integer(s.flatFee,'invalid stored flat fee');
+  for (const key of [...s.orderIds,...(s.latePaymentIds ?? [])]) id(key);
+  for (const row of s.perOrderFees) {
+    id(row.id);
+    integer(row.cents,'invalid stored order fee');
   }
   const all = new Map(orders.map(o => [o.id,o]));
   const originalIds = new Set(s.orderIds);
@@ -229,7 +240,7 @@ export function calculateDrop(t: Terms, orders: readonly Order[], options: Optio
   const allocations = allocateCommission(eligible,t.commissionRate);
   const cancelled = options.wholeDropCancelled ?? false;
   const fees = allocateFees(t,allocations,cancelled);
-  const snapshot = freezeSnapshot({termsKey:termsKey(t),orderIds:orders.map(o=>o.id),latePaymentIds:orders.filter(o=>o.outcome==='latePayment').map(o=>o.id),allocations,cancelled,...fees});
+  const snapshot = freezeSnapshot({remitter:options.remitter ?? 'helloDrop',termsKey:termsKey(t),orderIds:orders.map(o=>o.id),latePaymentIds:orders.filter(o=>o.outcome==='latePayment').map(o=>o.id),allocations,cancelled,...fees});
   return summarize(t,orders,options,snapshot);
 }
 
@@ -244,7 +255,12 @@ export function restateDrop(t: Terms, orders: readonly Order[], original: Settle
 }
 function summarize(t: Terms, orders: readonly Order[], options: Options, snapshot: Settlement) {
   optionalFlag(options.wholeDropCancelled,'whole Drop cancellation');
-  const remitter = options.remitter ?? 'helloDrop';
+  const remitter = snapshot.remitter;
+  if (options.remitter !== undefined && options.remitter !== remitter)
+    throw new RangeError('settlement tax remitter mismatch');
+  if (remitter === 'restaurant' && options.previouslyTransferred !== undefined &&
+      options.previouslyTransferredTax === undefined)
+    throw new RangeError('split prior food and tax transfers required');
   choice(remitter,['restaurant','helloDrop'],'tax remitter');
   const credit = BigInt(integer(options.restaurantCredit ?? 0,'credit'));
   const deduction = BigInt(integer(options.costDeduction ?? 0,'deduction'));
@@ -288,7 +304,7 @@ function summarize(t: Terms, orders: readonly Order[], options: Options, snapsho
   const restaurant=foodPay+credit-merchantCosts-assessed;
   const helloDrop=commission+assessed-influencer-(stripe-merchantStripe)-dispute+merchantDispute-platformRefund-credit+deduction;
   const difference=payments-refunds-restaurant-influencer-stripe-dispute-tax-helloDrop;
-  const sentTax = BigInt(integer(options.previouslyTransferredTax ?? 0,'previously transferred tax'));
+  const sentTax = BigInt(integer(options.previouslyTransferredTax === undefined ? 0 : options.previouslyTransferredTax,'previously transferred tax'));
   if (remitter !== 'restaurant' && sentTax !== 0n) throw new RangeError('unexpected restaurant tax transfer');
   const taxBalance = (remitter === 'restaurant' ? tax : 0n) - sentTax;
   const taxTransfer = amount(taxBalance > 0n ? taxBalance : 0n);
