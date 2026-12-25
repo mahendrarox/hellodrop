@@ -24,7 +24,7 @@ jobs:
               req=urllib.request.Request("https://api.github.com/repos/mahendrarox/hellodrop/"+path,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":accept})
               with urllib.request.urlopen(req,timeout=30) as response:
                   return response.read().decode()
-          sha="f8df74c376a7d47880b68efc6dea17d3c7520aac"
+          sha="70e0fe766db36a4fc8acba26b9ab8e82a14f05b9"
           for attempt in range(150):
               pr=json.loads(get("pulls/436"))
               assert pr["head"]["sha"]==sha and pr["state"]=="open"
@@ -44,7 +44,9 @@ jobs:
           diff=get("compare/f80b5f4b67d811d1bc1e73371534f4db44ffb6f1..."+sha,"application/vnd.github.diff")
           assert diff.startswith("diff --git ") and len(diff)<750000
           assert json.loads(get("pulls/436"))["head"]["sha"]==sha
-          pathlib.Path(os.environ["RUNNER_TEMP"],"packet.json").write_text(json.dumps({"head":sha,"scope":"One review only of the supplied founder-requested fixes, not the whole PR. Hosted staging access must fail closed. Public build must exclude payment, refund, pickup, scanner and pass routes. Verify release docs and CI checks, delivery-event recovery and no accidental production changes. Previous review issues in payments, refunds and pickup are deferred to #425 Slices 2/3 on condition of public exclusion and LIVE_PAYMENTS off; both Vercel projects have no LIVE_PAYMENTS override and the default is off. Public production and staging build host tests intentionally differ. Review cumulative fixes since f80b5f4, including protected smoke authentication, explicit dispatch, manifest and header checks and event recovery. Distinguish code defects from operator evidence still required before hosted rollout. No hosted smoke PASS is claimed. Do not reopen the approved homepage design.","ci_run":current["id"],"green_jobs":[j["name"] for j in jobs if j["conclusion"]=="success"],"diff":diff}))
+          # Read-only context on the same reviewed commit for unchanged lines referenced by the fixes.
+          context={path:get("contents/"+path+"?ref="+sha,"application/vnd.github.raw+json") for path in ["app/checkout/return/route.ts","scripts/verify-public-release.mjs",".github/workflows/delivery-sync.yml","scripts/delivery-sync.mjs","package.json","lib/release/version.ts","vercel.json"]}
+          pathlib.Path(os.environ["RUNNER_TEMP"],"packet.json").write_text(json.dumps({"head":sha,"scope":"One review only of the supplied founder-requested fixes, not the whole PR. Hosted staging access must fail closed. Public build must exclude payment, refund, pickup, scanner and pass routes. Verify release docs and CI checks, delivery-event recovery and no accidental production changes. Previous review issues in payments, refunds and pickup are deferred to #425 Slices 2/3 on condition of public exclusion and LIVE_PAYMENTS off; both Vercel projects have no LIVE_PAYMENTS override and the default is off. Public production and staging build host tests intentionally differ. Review cumulative fixes since f80b5f4, including protected smoke authentication, explicit dispatch, manifest and header checks and event recovery. Distinguish code defects from operator evidence still required before hosted rollout. Context files document unchanged claims. Do not broaden the review beyond these fixes. Report missing hosted/operator evidence separately from source defects. No hosted smoke PASS is claimed. No hosted release, payment activation, alias cutover or production deployment is in scope. Do not reopen the approved homepage design.","ci_run":current["id"],"green_jobs":[j["name"] for j in jobs if j["conclusion"]=="success"],"diff":diff,"supporting_context":context}))
       - name: Verify pinned Linux Claude Code before supplying credential
         shell: bash
         working-directory: ${{ runner.temp }}
@@ -81,6 +83,6 @@ jobs:
           if re.search(r"(?i)bearer\s|https?://|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:api[_-]?key|password|secret|token)\s*[:=]\s*\S+",body):
               raise SystemExit("Response withheld by privacy checks")
           report, end=json.JSONDecoder().raw_decode(body.removeprefix(chr(96)*3+"json").lstrip())
-          assert report["head"]=="f8df74c376a7d47880b68efc6dea17d3c7520aac" and report["verdict"] in ["PASS","REQUEST_CHANGES","INCOMPLETE"]
+          assert report["head"]=="70e0fe766db36a4fc8acba26b9ab8e82a14f05b9" and report["verdict"] in ["PASS","REQUEST_CHANGES","INCOMPLETE"]
           assert isinstance(report["findings"],list) and (report["verdict"]!="PASS" or not report["findings"])
           print("CLAUDE_REVIEW",json.dumps(report,ensure_ascii=True))
