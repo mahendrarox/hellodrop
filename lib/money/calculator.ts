@@ -108,6 +108,9 @@ function validate(terms: Terms, orders: readonly Order[]) {
 }
 
 export type Debt = Readonly<{ id: string; incurredAt: number; cents: number }>;
+// For a restatement, olderDebts is the opening debt list for this Drop and
+// previouslyTransferred is cumulative cash actually transferred for this Drop.
+// remainingDebts is a replacement balance, never an additional collection.
 type Options = {
   wholeDropCancelled?: boolean; restaurantCredit?: number; costDeduction?: number;
   olderDebts?: readonly Debt[]; previouslyTransferred?: number; remitter?: 'restaurant' | 'helloDrop';
@@ -115,7 +118,7 @@ type Options = {
 type FeeRow = Readonly<{id: string; cents: number}>;
 export type Settlement = Readonly<{
   allocations: readonly Allocation[]; orderIds: readonly string[];
-  perOrderFees: readonly FeeRow[]; flatFee: number; termsKey: string; cancelled: boolean;
+  perOrderFees: readonly FeeRow[]; flatFee: number; termsKey: string; cancelled: boolean; feesWaivedAfterSettlement?: true;
 }>;
 
 function termsKey(t: Terms) {
@@ -208,7 +211,8 @@ export function calculateDrop(t: Terms, orders: readonly Order[], options: Optio
 export function restateDrop(t: Terms, orders: readonly Order[], original: Settlement, options: Options = {}) {
   validate(t,orders);
   validateSnapshot(t,orders,original);
-  const snapshot = freezeSnapshot({...original, orderIds: orders.map(order => order.id)});
+  const waiver = options.wholeDropCancelled ? {feesWaivedAfterSettlement: true as const} : {};
+  const snapshot = freezeSnapshot({...original, ...waiver, orderIds: orders.map(order => order.id)});
   return summarize(t,orders,options,snapshot);
 }
 function summarize(t: Terms, orders: readonly Order[], options: Options, snapshot: Settlement) {
@@ -253,7 +257,7 @@ function summarize(t: Terms, orders: readonly Order[], options: Options, snapsho
     if (o.outcome === 'pickedUp' && o.influencer)
       influencer += BigInt('fixed' in o.influencer ? o.influencer.fixed : rounded(q.food,o.influencer.percent));
   }
-  if (options.wholeDropCancelled) assessed=0n;
+  if (snapshot.cancelled || snapshot.feesWaivedAfterSettlement) assessed=0n;
   const restaurant=foodPay+credit-merchantCosts-assessed;
   const helloDrop=commission+assessed-influencer-(stripe-merchantStripe)-dispute+merchantDispute-platformRefund-credit+deduction;
   const difference=payments-refunds-restaurant-influencer-stripe-dispute-tax-helloDrop;
