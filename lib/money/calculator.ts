@@ -251,20 +251,22 @@ export function restateDrop(t: Terms, orders: readonly Order[], original: Settle
   const waiver = options.wholeDropCancelled ? {feesWaivedAfterSettlement: true as const} : {};
   const snapshot = freezeSnapshot({...original, ...waiver, orderIds: orders.map(order => order.id),
     latePaymentIds: orders.filter(order => order.outcome === 'latePayment').map(order => order.id)});
-  return summarize(t,orders,options,snapshot);
+  return summarize(t,orders,options,snapshot,true);
 }
-function summarize(t: Terms, orders: readonly Order[], options: Options, snapshot: Settlement) {
+function summarize(t: Terms, orders: readonly Order[], options: Options, snapshot: Settlement, restatement = false) {
   optionalFlag(options.wholeDropCancelled,'whole Drop cancellation');
   const remitter = snapshot.remitter;
   if (options.remitter !== undefined && options.remitter !== remitter)
     throw new RangeError('settlement tax remitter mismatch');
-  if (remitter === 'restaurant' && options.previouslyTransferred !== undefined &&
-      options.previouslyTransferredTax === undefined)
+  // A missing ledger value is unknown, not proof that no cash was sent.
+  const foodSent = options.previouslyTransferred, taxSent = options.previouslyTransferredTax;
+  if (remitter === 'restaurant' && (restatement || foodSent !== undefined || taxSent !== undefined) &&
+      (foodSent === undefined || taxSent === undefined))
     throw new RangeError('split prior food and tax transfers required');
   choice(remitter,['restaurant','helloDrop'],'tax remitter');
   const credit = BigInt(integer(options.restaurantCredit ?? 0,'credit'));
   const deduction = BigInt(integer(options.costDeduction ?? 0,'deduction'));
-  const transferred = BigInt(integer(options.previouslyTransferred ?? 0,'previously transferred'));
+  const transferred = BigInt(integer(foodSent === undefined ? 0 : foodSent,'previously transferred'));
   const shares = new Map(snapshot.allocations.map(r => [r.id,BigInt(r.commission)]));
   const fees = new Map(snapshot.perOrderFees.map(r => [r.id,BigInt(r.cents)]));
   let payments=0n, refunds=0n, foodPay=0n, influencer=0n, stripe=0n, dispute=0n, tax=0n;
@@ -304,7 +306,7 @@ function summarize(t: Terms, orders: readonly Order[], options: Options, snapsho
   const restaurant=foodPay+credit-merchantCosts-assessed;
   const helloDrop=commission+assessed-influencer-(stripe-merchantStripe)-dispute+merchantDispute-platformRefund-credit+deduction;
   const difference=payments-refunds-restaurant-influencer-stripe-dispute-tax-helloDrop;
-  const sentTax = BigInt(integer(options.previouslyTransferredTax === undefined ? 0 : options.previouslyTransferredTax,'previously transferred tax'));
+  const sentTax = BigInt(integer(taxSent === undefined ? 0 : taxSent,'previously transferred tax'));
   if (remitter !== 'restaurant' && sentTax !== 0n) throw new RangeError('unexpected restaurant tax transfer');
   const taxBalance = (remitter === 'restaurant' ? tax : 0n) - sentTax;
   const taxTransfer = amount(taxBalance > 0n ? taxBalance : 0n);

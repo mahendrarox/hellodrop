@@ -216,7 +216,13 @@ test('[#430 RD-03] R-13 R-23 separate tax transfers, remitter identity and histo
   const original=calculateDrop(single,[order],{remitter:'restaurant'});
   const stored=JSON.parse(JSON.stringify(original.snapshot));
   for(const amount of [-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1])
-    assert.throws(()=>restateDrop(single,[order],stored,{previouslyTransferredTax:amount}),/previously transferred tax/);
+    assert.throws(()=>restateDrop(single,[order],stored,{previouslyTransferred:0,previouslyTransferredTax:amount}),/previously transferred tax/);
+  assert.throws(()=>restateDrop(single,[order],stored),/split prior food and tax/);
+  assert.throws(()=>restateDrop(single,[order],stored,{previouslyTransferredTax:371}),/split prior food and tax/);
+  assert.throws(()=>restateDrop(single,[order],stored,{previouslyTransferred:0}),/split prior food and tax/);
+  assert.throws(()=>restateDrop(single,[order],stored,{previouslyTransferredTax:0}),/split prior food and tax/);
+  const unsent=restateDrop(single,[order],stored,{previouslyTransferred:0,previouslyTransferredTax:0});
+  assert.deepEqual([unsent.transfer,unsent.taxTransfer,unsent.difference],[3825,371,0]);
   assert.throws(()=>restateDrop(single,[order],stored,{previouslyTransferred:4196}),/split prior food and tax/);
   assert.throws(()=>restateDrop(single,[order],stored,{remitter:'helloDrop'}),/remitter mismatch/);
   assert.throws(()=>calculateDrop(single,[order],{remitter:'helloDrop',previouslyTransferredTax:1}),/unexpected restaurant tax/);
