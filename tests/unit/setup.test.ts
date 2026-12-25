@@ -41,3 +41,14 @@ test("[#437 RD-03] P-1 C-3 R-13 exact preview amounts, both limits and tax modes
   assert.deepEqual(priceFor({...box,tax:"8.25",mode:"included"},1),{food:2309,tax:191,total:2500});
   for(const tax of ["", "-1", "8.251", "101"]) assert.equal(priceFor({...box,tax},1),null);
 });
+
+test("[#437 RD-02] R-1 D-1 reject padded quantities and misplaced phone punctuation",()=>{
+  for (const patch of [{feeds:"04"},{price:"025"},{stock:"020"},{prep:"030"},{limit:"02"}])
+    assert.ok(issues({...box,...patch},0).some(Boolean));
+  assert.equal(priceFor({...box,price:"025"},1),null);
+  assert.equal(issues({...box,prep:"0"},0)[2],"");
+  for (const phone of ["+1 (214) 555-0100","214.555.0100","12145550100","2145550100"])
+    assert.equal(issues({...box,phone},0)[2],"");
+  for (const phone of ["++12145550100","+2145550100","214)5550100","214..5550100","214+5550100","2145550100+"])
+    assert.ok(issues({...box,phone},0)[2]);
+});

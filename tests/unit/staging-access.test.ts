@@ -133,3 +133,27 @@ test("[#425 RD-01] S-3 T-34 isolated test webhook signature and customer return 
     }
   }finally{process.env=previous;}
 });
+
+import {canSetUp} from "../../lib/simulation/setup-access";
+test("[#437 RD-01] S-3 X-7 T-33 setup is off unless all staging and Studio checks pass",()=>{
+  const studio="staging-studio.hellodrop.ai";
+  const on={...env,HD_STUDIO_SETUP:"1"};
+  const gate=access(studio,on);
+  assert.ok(typeof gate==="object");
+  const good=issue(gate,"studio");
+  const read=(key:string)=>key===cookieName(gate,"studio")?good:undefined;
+  assert.equal(canSetUp(on,studio,read),true);
+  assert.equal(canSetUp(env,studio,read),false);
+  for (const change of [{HD_STUDIO_SETUP:"0"},{HELLODROP_STAGING:undefined},{HELLODROP_ENV:undefined},
+    {HELLODROP_ENV:"production"},{VERCEL_ENV:"production"},{HD_ACCESS_DIGESTS:undefined}])
+    assert.equal(canSetUp({...on,...change},studio,read),false);
+  assert.equal(canSetUp(on,studio,()=>undefined),false);
+  assert.equal(canSetUp(on,host,read),false);
+  const customerGate=access(host,on);
+  assert.ok(typeof customerGate==="object");
+  for(const role of ["restaurant","customer"] as const){
+    const cookie=issue(customerGate,role);
+    assert.equal(canSetUp(on,studio,()=>cookie),false);
+    assert.equal(canSetUp(on,host,()=>cookie),false);
+  }
+});

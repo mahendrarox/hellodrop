@@ -36,7 +36,7 @@ export function instant(date:string, time:string) {
   return matches.length===1 ? matches[0] : null;
 }
 function whole(s:string,min:number,max:number) {
-  return /^\d+$/.test(s) && +s>=min && +s<=max;
+  return /^(?:0|[1-9]\d*)$/.test(s) && +s>=min && +s<=max;
 }
 export function latestCutoff(d:Draft) {
   const start=instant(d.date,d.start);
@@ -64,7 +64,7 @@ export function issues(d:Draft,now:number) {
     cutoff===null || end===null ? "Use valid Central times and 0–1,440 minutes of prep. Avoid repeated or missing hours." :
     end<=instant(d.date,d.start)! ? "Pickup must end after it starts." :
     cutoff<=now ? "Choose a later pickup so there is time to claim and prepare." :
-    !/^(1)?\d{10}$/.test(d.phone.replace(/[+ ().-]/g,"")) ? "Enter a US pickup phone number." : "",
+    !/^(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}$/.test(d.phone.trim()) ? "Enter a US pickup phone number." : "",
     !/^\d{1,3}(\.\d{1,2})?$/.test(d.tax) || +d.tax>100 ? "Enter a sample tax rate, 0 to 100, with up to two decimal places." : ""
   ];
 }
