@@ -24,7 +24,7 @@ jobs:
               req=urllib.request.Request("https://api.github.com/repos/mahendrarox/hellodrop/"+path,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":accept})
               with urllib.request.urlopen(req,timeout=30) as response:
                   return response.read().decode()
-          sha="3a5102468f907d62467fbb004f194096bf612e51"
+          sha="ffc1a12a5d7b46c72d9c521823bade93aeaa2379"
           for attempt in range(150):
               pr=json.loads(get("pulls/438"))
               assert pr["head"]["sha"]==sha and pr["state"]=="open"
@@ -44,8 +44,8 @@ jobs:
           diff=get("compare/2991840844a09abd232b3c14112a6bab077ad699..."+sha,"application/vnd.github.diff")
           assert diff.startswith("diff --git ") and len(diff)<750000
           assert json.loads(get("pulls/438"))["head"]["sha"]==sha
-          context={path:get("contents/"+path+"?ref="+sha,"application/vnd.github.raw+json") for path in ["lib/env/staging-switch.ts","lib/simulation/access.ts","lib/simulation/config.ts","lib/feed/face.ts","app/studio/layout.tsx","lib/money/calculator.ts","next.config.mjs","proxy.ts"]}
-          pathlib.Path(os.environ["RUNNER_TEMP"],"packet.json").write_text(json.dumps({"head":sha,"scope":"Review #438 as one integrated change against main under #437. Founder expanded scope to include local saving and previews in this same PR. All storage is explicitly disposable, one local process and one synthetic Studio workspace, no restart durability required. Require loopback, Studio authentication, setup flag off by default and LIVE_PAYMENTS off. Autosave incomplete offers, reopen from a second browser with fields intact, reject stale edits. Reuse #434 migration where applicable with no hosted change. Preserve 390px four-section screen, allergens, units, servings, limits, whole-dollar price, time validation in Chicago with prep plus 15 minutes. Include pickup address, photo or video, claims opening and earlier cutoff. Include commission, restaurant fee none/per Drop/per order, influencer none/fixed/percent for new and returning, Stripe payer on restaurant refund. Use merged calculator for one order and full batch with clear assumptions and loss warnings. Show real feed card and details from same saved draft, keep sending and claims disabled. No deployment, approvals, publishing, hosted sessions or live transactions requested. Review logic, safety, tests and regressions. Report limitations separately from actionable findings.","ci_run":current["id"],"green_jobs":[j["name"] for j in jobs if j["conclusion"]=="success"],"diff":diff,"supporting_context":context}))
+          context={path:get("contents/"+path+"?ref="+sha,"application/vnd.github.raw+json") for path in ["lib/env/staging-switch.ts","lib/simulation/access.ts","lib/simulation/config.ts","package.json","app/studio/layout.tsx","lib/money/calculator.ts","next.config.mjs","proxy.ts"]}
+          pathlib.Path(os.environ["RUNNER_TEMP"],"packet.json").write_text(json.dumps({"head":sha,"scope":"Review #438 at the revised head including the new founder requirements and the three prior findings. Base 3a510246 was independently tested, and #434 migrations are reused verbatim. This is local, disposable, single Studio workspace only, no hosted DB, activation or restart durability. LIVE_PAYMENTS off. Require the Studio role, loopback, explicit flag and same-origin writes. Prior requests were to test service gates including flag off, live mode and hostile origin/host, test MP4 poster/save/reopen/playback with inert claim, and retry failed database startup with unavailable response. Owner now requires full batch average per order instead of one-order column, separate small-batch loss warning and break-even count, a clearly labeled Preview as live with ticking LIVE and disabled red Claim, and full-width ribbon plus collapsible details. Use the saved draft and existing feed components. Only Studio previews change, no hosted or public surface. Use merged calculator. Each modeled order contains one unit with the selected customer class and fee shortfall waived. Check for real blockers in these changes and remaining safety or correctness failures. Local build, 629 tests, four browser cases including video, conflict and fresh-browser reopen passed. Do not require hosted infrastructure, production access or actual transactions. Report observational limitations separately.","ci_run":current["id"],"green_jobs":[j["name"] for j in jobs if j["conclusion"]=="success"],"diff":diff,"supporting_context":context}))
       - name: Verify pinned Linux Claude Code before supplying credential
         shell: bash
         working-directory: ${{ runner.temp }}
@@ -82,6 +82,6 @@ jobs:
           if re.search(r"(?i)bearer\s|https?://|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:api[_-]?key|password|secret|token)\s*[:=]\s*\S+",body):
               raise SystemExit("Response withheld by privacy checks")
           report, end=json.JSONDecoder().raw_decode(body.removeprefix(chr(96)*3+"json").lstrip())
-          assert report["head"]=="3a5102468f907d62467fbb004f194096bf612e51" and report["verdict"] in ["PASS","REQUEST_CHANGES","INCOMPLETE"]
+          assert report["head"]=="ffc1a12a5d7b46c72d9c521823bade93aeaa2379" and report["verdict"] in ["PASS","REQUEST_CHANGES","INCOMPLETE"]
           assert isinstance(report["findings"],list) and (report["verdict"]!="PASS" or not report["findings"])
           print("CLAUDE_REVIEW",json.dumps(report,ensure_ascii=True))
