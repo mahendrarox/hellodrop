@@ -15,7 +15,7 @@ export function hostedStudio(env:EnvLike,host:string) {
   return host==="staging-studio.hellodrop.ai" && env.HD_STUDIO_SETUP==="1" &&
     env.VERCEL_ENV==="preview" && !!env.VERCEL_PROJECT_ID &&
     env.VERCEL_PROJECT_ID===env.HD_STUDIO_PROJECT_ID &&
-    env.HD_LOOPBACK_TEST===undefined && env.LIVE_PAYMENTS==="off" &&
+    env.HD_LOOPBACK_TEST===undefined && (env.LIVE_PAYMENTS??"off")==="off" &&
     env.HELLODROP_ALLOW_SMS==="false" && !env.HD_STRIPE_TEST &&
     env.HD_STUDIO_REF===env.HELLODROP_STAGING_SUPABASE_REF &&
     /^[a-z]{20}$/.test(env.HD_STUDIO_REF??"") &&

@@ -19,6 +19,7 @@ test("[#441 RD-01] S-3 X-7 staging requires the Studio session, staging project 
     HELLODROP_PRODUCTION_SUPABASE_REF:"production",HELLODROP_STAGING_SUPABASE_REF:ref,
     NEXT_PUBLIC_SUPABASE_URL:"https://"+ref+".supabase.co",NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:generate(),
     HD_STUDIO_REF:ref,HD_STUDIO_POOL:"aws-0-us-west-2.pooler.supabase.com",HD_STUDIO_PASSWORD:generate()};
+  assert.equal(hostedDraftRequest({...env,LIVE_PAYMENTS:undefined},host,"GET",null),true);
   const gate=access(host,env);
   assert.ok(typeof gate==="object");
   assert.equal(canSetUp(env,host,()=>issue(gate,"studio")),true);
@@ -29,7 +30,7 @@ test("[#441 RD-01] S-3 X-7 staging requires the Studio session, staging project 
   }
   for(const change of [{HD_STUDIO_SETUP:"0"},{VERCEL_ENV:"production"},{VERCEL_PROJECT_ID:"other"},
     {HD_STUDIO_POOL:"wrong.example"},{HD_STUDIO_PASSWORD:""},{HD_LOOPBACK_TEST:"1"},{HD_STUDIO_REF:"b".repeat(20)},
-    {HELLODROP_PRODUCTION_SUPABASE_REF:ref},{LIVE_PAYMENTS:"on"},{HELLODROP_ALLOW_SMS:"true"}]){
+    {HELLODROP_PRODUCTION_SUPABASE_REF:ref},{LIVE_PAYMENTS:"on"},{LIVE_PAYMENTS:"owner_only"},{LIVE_PAYMENTS:"invalid"},{HELLODROP_ALLOW_SMS:"true"}]){
     assert.equal(hostedDraftRequest({...env,...change},host,"GET",null),false);
   }
   for(const other of ["staging-site.hellodrop.ai","studio.hellodrop.ai","127.0.0.1:3000"])
