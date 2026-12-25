@@ -11,7 +11,7 @@ type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{used?:string|null;pick
 type Offer=CheckoutOffer & {
   sampledAt?:number;stripe?:boolean;version?:string;
   own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
-  receipt?:PickupReceipt; rehearsal?:boolean;previousPasses?:PickupReceipt[];details?:typeof rehearsalOffer;
+  receipt?:PickupReceipt; rehearsal?:boolean;previousPasses?:PickupReceipt[];previousPage?:number;previousHasMore?:boolean;details?:typeof rehearsalOffer;
 };
 const refusals:Record<string,string>={
   expired:"Checkout expired. Start a new claim.",
@@ -31,8 +31,11 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
   const [saving,setSaving]=useState(false);
   const flight=useRef<AbortController|null>(null);
   const timer=useRef<number|undefined>(undefined);
-  async function update(order?:{units:number;phone:string;previous?:string}|"resume"|"reset"){
+  const historyPage=useRef(0);
+  async function update(order?:{units:number;phone:string;previous?:string}|"resume"|"reset",page?:number){
     if(!enabled||flight.current)return;
+    if(order)historyPage.current=0;
+    if(page!==undefined)historyPage.current=page;
     clearTimeout(timer.current);
     const request=new AbortController();
     flight.current=request;
@@ -44,7 +47,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
       const opts={cache:"no-store" as const,signal:request.signal};
       const simulate=(action:string)=>fetch("/api/simulation",{...opts,method:"POST",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action,version:offer?.version,...(order==="resume"?{id:offer?.own?.id}:typeof order==="object"?order:{})})});
+        body:JSON.stringify({action,version:offer?.version,historyPage:historyPage.current,...(order==="resume"?{id:offer?.own?.id}:typeof order==="object"?order:{})})});
       let response=simulated?await simulate(!order?"offer":order==="resume"?"complete":order==="reset"?"reset":"hold"):order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
       if(order&&order!=="reset"&&response.ok&&(!simulated||offer?.stripe&&"redirect" in await response.clone().json())){
         const target=new URL((await response.json()).redirect);
@@ -64,6 +67,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
         data.limit!==4||!Number.isInteger(data.free)||data.free<0||data.free>(data.version?25:9)||
         data.zone!=="America/Chicago"||!(Date.parse(data.pickupEnd)>Date.parse(data.pickupStart)))throw Error();
       if(flight.current!==request)return;
+      if(data.previousPage!==undefined)historyPage.current=data.previousPage;
       setOffer({...data,sampledAt:performance.now()});
       if(order||data.own||data.receipt&&!data.receipt.used)setNotice(data.receipt&&!data.receipt.used?"":message);
       delay=data.own?2500:simulated&&data.receipt&&!data.receipt.used?4000:data.free?15000:5000;
@@ -198,7 +202,7 @@ export function Checkout(){
         <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
         <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(count*offer.cents)}</button>
       </form>:<button className="p1b-action trial-cta" disabled={busy} onClick={()=>void update()}>Check again</button>}
-    {offer?.rehearsal&&!!offer.previousPasses?.length&&<details><summary>Previous test passes</summary>{offer.previousPasses.map(p=><PickupPass key={p.code} offer={offer} receipt={p}/>)}</details>}
+    {offer?.rehearsal&&!!offer.previousPasses?.length&&<details><summary>Previous test passes</summary>{offer.previousPasses.map(p=><PickupPass key={p.code} offer={offer} receipt={p}/>)}{(offer.previousPage??0)>0&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)-1)}>Newer passes</button>}{offer.previousHasMore&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)+1)}>Older passes</button>}</details>}
     {notice&&<p role="alert">{notice}</p>}
   </div>;
 }

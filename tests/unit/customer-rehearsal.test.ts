@@ -90,3 +90,37 @@ test("[#443 RD-02] [#443 RD-05] legacy paid pass continues to work without alloc
   assert.ok("id" in result&&result.id===id);
   assert.deepEqual(f.b().orders[0],old);
 });
+test("[#443 RD-05] D-17 T-20 customer never replaces a short-window Studio-published run; pin permits only ended synthetic seed",async()=>{
+  const f=fixture();
+  const draft=await f.send("studio","draft",{quantity:17,leadMinutes:120});
+  assert.ok(!("error" in draft));
+  await f.send("restaurant","confirm");
+  await f.send("studio","publish");
+  const old=structuredClone(f.b());
+  const offer=await f.send("customer","offer",{},"buyer",{fixtureBootstrapVersion:old.version});
+  assert.ok("claimWindow" in offer&&offer.claimWindow);
+  assert.deepEqual(f.b(),old);
+  f.advance(day+1);
+  await f.send("customer","offer",{},"buyer",{fixtureBootstrapVersion:"a".repeat(32)});
+  assert.deepEqual(f.b(),old);
+  await f.send("customer","offer",{},"buyer",{fixtureBootstrapVersion:old.version});
+  assert.notEqual(f.b().version,old.version);
+  assert.deepEqual(f.b().history?.[0],old);
+  assert.ok(f.b().audit.some(e=>e.action==="synthetic-renewal"&&e.version===f.b().version));
+});
+test("[#443 RD-01] [#443 RD-05] T-26 prior test passes use bounded pages without changing or losing original orders",async()=>{
+  const f=fixture(),orders=[];
+  for(let i=0;i<7;i++){
+    orders.push(await f.paid("buyer","20255501"+String(i).padStart(2,"0")));
+    await f.send("customer","reset");
+    f.advance(10);
+  }
+  const first=await f.send("customer","offer");
+  assert.ok("previousPasses" in first&&first.previousPasses?.length===5&&first.previousHasMore&&first.previousPage===0);
+  const next=await f.send("customer","offer",{historyPage:1});
+  assert.ok("previousPasses" in next&&next.previousPasses?.length===2&&!next.previousHasMore&&next.previousPage===1);
+  assert.deepEqual(new Set([...first.previousPasses,...next.previousPasses].map(p=>p.code)),new Set(orders.map(p=>p.code)));
+  assert.deepEqual(f.b().orders,orders);
+  const bounded=await f.send("customer","offer",{historyPage:Number.MAX_SAFE_INTEGER});
+  assert.ok("previousPage" in bounded&&bounded.previousPage===1);
+});

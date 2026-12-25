@@ -49,7 +49,11 @@ export async function pilotRequest(req:NextRequest){
     const rehearsal=customerRehearsal(process.env,g.host)&&!provider;
     const handover=rehearsal&&role==="restaurant"&&input.action==="redeem"&&
       validSelection(input.selection,input.id,session,input.simulatePickup===true);
-    const actor={role,buyer,paused:readLaunchSettings(process.env).claimsPaused,stripe:!!provider,rehearsal,handover};
+    if(rehearsal&&role==="restaurant"&&input.action==="redeem"&&!handover&&(input.method!==undefined||input.selection!==undefined))
+      return reply({error:"selection"},409);
+    const bootstrap=process.env.HD_CUSTOMER_REHEARSAL_BOOTSTRAP_VERSION;
+    const actor={role,buyer,paused:readLaunchSettings(process.env).claimsPaused,stripe:!!provider,rehearsal,handover,
+      fixtureBootstrapVersion:rehearsal&&/^[a-f0-9]{32}$/.test(bootstrap??"")?bootstrap:undefined};
     if(provider&&input.action==="complete"){
       if(!input.id)return reply({error:"input"},400);
       const own=(await store.load()).batch.orders.find(o=>o.id===input.id&&o.buyer===buyer&&!o.paid);
@@ -79,7 +83,7 @@ export async function pilotRequest(req:NextRequest){
       if("matches" in result&&result.matches)return reply({matches:result.matches.filter(row=>"id" in row&&typeof row.id==="string").map(row=>sign(row as typeof row & {id:string}))});
       if("id" in result&&typeof result.id==="string")return reply(sign(result as typeof result & {id:string}));
     }
-    const addQr=async<T extends {code:string;used?:string|null}>(receipt:T)=>({...receipt,qr:receipt.used?"":await QRCode.toDataURL(
+    const addQr=async<T extends {code:string;used?:string|null;expired?:boolean}>(receipt:T)=>({...receipt,qr:receipt.used||receipt.expired?"":await QRCode.toDataURL(
       "HD1:"+receipt.code,{width:480,margin:4,errorCorrectionLevel:"M"})});
     const receipt="receipt" in result?result.receipt:null;
     const previous=rehearsal&&"previousPasses" in result&&result.previousPasses?

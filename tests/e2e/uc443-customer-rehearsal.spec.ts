@@ -75,6 +75,17 @@ test("[#443 RD-01] [#443 RD-02] [#443 RD-03] [#443 RD-04] [#443 RD-05] [#443 RD-
     await staff.getByLabel("Simulate pickup now (staging only)").check();
     for(const digit of code)await click(staff,digit);
     await expect(staff.getByRole("button",{name:"Hand over"})).toBeVisible();
+    // Invalid/expired lookup selection never becomes a handover or login error.
+    await staff.route("**/api/simulation",async route=>{
+      const data=route.request().postDataJSON();
+      if(data.action==="redeem")await route.continue({postData:JSON.stringify({...data,selection:"expired"})});
+      else await route.continue();
+    });
+    await click(staff,"Hand over");
+    await expect(staff.getByText("Order lookup expired or invalid. Look up the order again before handing over.")).toBeVisible();
+    await staff.unroute("**/api/simulation");
+    for(const digit of code)await click(staff,digit);
+    await expect(staff.getByRole("button",{name:"Hand over"})).toBeVisible();
     await click(staff,"Hand over");
     await expect(staff.getByText(/^Pickup confirmed/)).toBeVisible();
     for(const digit of code)await click(staff,digit);

@@ -113,7 +113,7 @@ const lookupErrors:Record<string,string>={
   access:"Session ended. Reload to sign in.",invalid:"No matching active pass at Saffron Table.",
   rate:"Too many incorrect attempts. Try again in a minute.",window:"Outside the pickup window.",
   refunded:"Refunded pass. Do not hand over.",refunding:"Refund pending. Do not hand over.",
-  cancelled:"Cancelled Drop. Do not hand over."
+  cancelled:"Cancelled Drop. Do not hand over.",selection:"Order lookup expired or invalid. Look up the order again before handing over."
 };
 export function RehearsalScanner(){
   const [method,setMethod]=useState<"code"|"scan"|"phone">("code");

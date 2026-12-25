@@ -36,8 +36,8 @@ export function initial():Batch{
   return {version:"empty",quantity:0,visits:{},orders:[],misses:[],audit:[]};
 }
 export type Input={action:string;version?:string;quantity?:unknown;leadMinutes?:unknown;units?:unknown;phone?:unknown;
-  id?:string;previous?:string;code?:string;creator?:unknown;ticket?:string;method?:"code"|"scan"|"legacy"|"phone";selection?:string;simulatePickup?:boolean};
-export type Actor={role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean;rehearsal?:boolean;handover?:boolean};
+  id?:string;previous?:string;code?:string;creator?:unknown;ticket?:string;method?:"code"|"scan"|"legacy"|"phone";selection?:string;simulatePickup?:boolean;historyPage?:unknown};
+export type Actor={role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean;rehearsal?:boolean;handover?:boolean;fixtureBootstrapVersion?:string};
 const iso=(t:number)=>new Date(t).toISOString();
 const fail=(error:string)=>({error});
 const sum=(orders:Order[])=>orders.reduce((s,c)=>s+c.units,0);
@@ -68,6 +68,12 @@ function renewFixture(b:Batch,a:Actor,now:number){
   if(b.opened&&claimCutoff(b)-now>=day&&sum(liveOrders(b,now))<b.quantity&&b.orders.length<maxOrders)return;
   // An unpublished Studio draft must not be promoted by a customer visit.
   if(!b.opened&&b.quantity)return;
+  // Only a run created by this fixture is eligible for early renewal.
+  // An explicitly pinned legacy synthetic seed may be adopted only after its
+  // entire pickup window ends. It cannot overwrite a later Studio version.
+  const fixture=b.audit.some(e=>e.role==="staging_fixture"&&e.action==="synthetic-renewal"&&e.version===b.version);
+  const endedSeed=b.opened&&now>=pickupEnd(b)&&a.fixtureBootstrapVersion===b.version;
+  if(b.opened&&!fixture&&!endedSeed)return;
   if(b.orders.some(o=>!o.paid&&o.expires>now||o.visit&&o.paid&&!o.refund&&!o.settled&&earnings(o,now,pickupEnd(b))!=="void"))return; // at most a five-minute synthetic hold
   const {history=[],auth,rehearsalReset,...snapshot}=b;
   if(Buffer.byteLength(JSON.stringify(b))>800000)return;
@@ -367,6 +373,10 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
       selected.run.audit.push({at:now,role,action,version:selected.run.version,quantity:selected.run.quantity,order:mine.id});
     }
   }
+  const pageSize=5;
+  const prior=a.rehearsal?ownRows.filter(row=>row.order!==mine).map(row=>receiptFor(row,now)).filter(row=>row!==null):[];
+  const requestedPage=typeof x.historyPage==="number"&&Number.isSafeInteger(x.historyPage)&&x.historyPage>=0?x.historyPage:0;
+  const previousPage=Math.min(requestedPage,Math.max(0,Math.ceil(prior.length/pageSize)-1));
   const start=b.opened?pickupStart(b):now;
   return {claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:"Biryani Family Tray",seller:"Saffron Table",address:"Prosper",zone:"America/Chicago",
     pickupStart:iso(start),pickupEnd:iso(b.opened?end:start+day),version:b.opened?b.version:undefined,
@@ -374,7 +384,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     soldOut:!!b.opened&&!b.cancelled&&sum(active.filter(o=>o.paid))===b.quantity,
     own:mine&&!mine.paid?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:mismatch||!!mine.stripe&&now>=mine.expires}:null,
     receipt:a.rehearsal?(selected?receiptFor(selected,now):null):mine?.paid&&!mine.stripe?.refundDue&&(now<end||mine.used)?{units:mine.units,code:mine.code!,used:mine.used?iso(mine.used):null}:null,
-    ...(a.rehearsal?{rehearsal:true,previousPasses:ownRows.filter(row=>row.order!==mine).map(row=>receiptFor(row,now)).filter(Boolean)}:{})};
+    ...(a.rehearsal?{rehearsal:true,previousPasses:prior.slice(previousPage*pageSize,(previousPage+1)*pageSize),previousPage,previousHasMore:(previousPage+1)*pageSize<prior.length}:{})};
 }
 export async function run(store:Store,actor:Actor,input:Input,clock=Date.now){
   for(let attempt=0;attempt<32;attempt++){
