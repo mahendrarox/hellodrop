@@ -67,7 +67,7 @@ export function destination(path:string):Role|undefined {
   if(path==="/passes")return "customer";
   if(path==="/pickup/offer")return "restaurant";
   if(path==="/from/maya"||path==="/from/leo")return "customer";
-  if(path==="/studio/pilot")return "studio";
+  if(path==="/studio/pilot"||path==="/studio/drops/setup")return "studio";
   if(/^\/studio(?:\/discover|\/drops)?$/.test(path))return "studio";
   if(/^\/d\/[a-zA-Z0-9_-]{1,128}$/.test(path)||
     /^\/confirm\?drop=[a-zA-Z0-9_-]{1,128}&v=[a-f0-9]{16}$/.test(path))return "studio";

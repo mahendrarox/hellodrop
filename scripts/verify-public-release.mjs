@@ -63,7 +63,7 @@ assert.equal(version.status, 200);
 const metadata = await version.json();
 assert.deepEqual(Object.keys(metadata).sort(), ["commit","environment"].sort());
 if (process.env.EXPECTED_COMMIT) assert.equal(metadata.commit, process.env.EXPECTED_COMMIT);
-for (const [status, paths] of [[200, ["/", "/for-restaurants", "/terms", "/privacy"]], [404, ["/access", "/pickup/offer", "/creator/maya", "/from/maya", "/p1a-preview", "/studio/pilot", "/api/refund", "/scanner", "/pickup", "/passes", "/checkout/return", "/api/pilot-stripe", "/api/verify-pilot", "/api/simulation", "/studio", "/studio/discover", "/studio/drops", "/d", "/d/fuzzys-taco-shop-drop-1", "/confirm", "/discover", "/drops", "/r/fuzzys-taco-shop", "/feed-preview/biryani.webp", "/p1a-fixtures/biryani.webp", "/api/droplist", "/api/alerts", "/api/reminders"]]]) {
+for (const [status, paths] of [[200, ["/", "/for-restaurants", "/terms", "/privacy"]], [404, ["/access", "/pickup/offer", "/creator/maya", "/from/maya", "/p1a-preview", "/studio/pilot", "/api/refund", "/scanner", "/pickup", "/passes", "/checkout/return", "/api/pilot-stripe", "/api/verify-pilot", "/api/simulation", "/studio", "/studio/discover", "/studio/drops", "/studio/drops/setup", "/d", "/d/fuzzys-taco-shop-drop-1", "/confirm", "/discover", "/drops", "/r/fuzzys-taco-shop", "/feed-preview/biryani.webp", "/p1a-fixtures/biryani.webp", "/api/droplist", "/api/alerts", "/api/reminders"]]]) {
   for (const path of paths) for (const headers of [{}, { RSC: "1" }]) {
     const res = await fetch(origin + path, { headers, redirect: "follow" });
     assert.equal(new URL(res.url).pathname, path);

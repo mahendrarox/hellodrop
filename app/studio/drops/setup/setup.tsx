@@ -1,0 +1,133 @@
+"use client";
+import { useRef, useState, type ReactNode } from "react";
+import { LogoLockup } from "../../../logo-lockup";
+import { allergens, empty, issues, latestCutoff, priceFor, toggle, type Draft } from "../../../../lib/drops/setup";
+import s from "./setup.module.css";
+
+const steps=["What you are selling","How it is sold","How they get it","Money"];
+const dollars=(cents:number)=>"$"+(cents/100).toFixed(2);
+const when=(ms:number)=>new Date(ms).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});
+type TextKey = Exclude<keyof Draft,"contains"|"mode"|"remitter">;
+
+export function Setup() {
+  const [d,set]=useState<Draft>(empty);
+  const [active,open]=useState(0);
+  const [tried,mark]=useState<number[]>([]);
+  const [qty,quantity]=useState(1);
+  const [now,clock]=useState(0);
+  const dialog=useRef<HTMLDialogElement>(null);
+  const headings=useRef<(HTMLButtonElement|null)[]>([]);
+  const errors=issues(d,now);
+  const cutoff=latestCutoff(d);
+  const q=priceFor(d,qty);
+  function change(patch:Partial<Draft>) {
+    set(old=>({...old,...patch}));
+    clock(Date.now());
+    quantity(1);
+  }
+  function jump(i:number) {
+    open(i);
+    requestAnimationFrame(()=>{
+      headings.current[i]?.focus({preventScroll:true});
+      headings.current[i]?.scrollIntoView({block:"start"});
+    });
+  }
+  function advance(i:number) {
+    const time=Date.now();
+    clock(time);
+    const preview=i===3;
+    mark(preview?[0,1,2,3]:[...new Set([...tried,i])]);
+    const invalid=issues(d,time);
+    if(preview){
+      const first=invalid.findIndex(Boolean);
+      if(first!==-1) jump(first);
+      else dialog.current?.showModal();
+    } else if(!invalid[i]) jump(i+1);
+  }
+  function field(key:TextKey,label:string,hint="",type="text",max=80) {
+    const numeric=type==="numeric"||type==="decimal";
+    return <label>{label}<input type={numeric?"text":type} inputMode={numeric?type:undefined}
+      placeholder={hint} maxLength={max} value={d[key]} onChange={e=>change({[key]:e.target.value})}/></label>;
+  }
+  const summary=[d.name || d.restaurant, d.price && d.stock ? "$"+d.price+" · "+d.stock+" "+d.plural:"",
+    d.date && d.start ? d.date+" · "+d.start+" CT":"",d.tax ? d.tax+"% tax "+d.mode:""];
+  function card(i:number,children:ReactNode) {
+    const expanded=active===i, complete=tried.includes(i)&&!errors[i];
+    return <section className={s.card}>
+      <h2><button type="button" ref={el=>{headings.current[i]=el}} onClick={()=>open(expanded?-1:i)}
+        aria-expanded={expanded} aria-controls={"step-"+i}>
+        <span className={complete?s.done:s.number} aria-hidden>{complete?"✓":i+1}</span>
+        <span>{steps[i]}{!expanded&&summary[i]&&<small>{summary[i]}</small>}</span>
+        <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden><path d={expanded?"M4 11l5-5 5 5":"M4 7l5 5 5-5"} stroke="currentColor" strokeWidth="2" fill="none"/></svg>
+      </button></h2>
+      <div id={"step-"+i} hidden={!expanded} className={s.body}>
+        {children}
+        {tried.includes(i)&&errors[i]&&<p role="alert">{errors[i]}</p>}
+        {i<3&&<button type="button" className={s.next} onClick={()=>advance(i)}>Continue <span aria-hidden>→</span></button>}
+      </div>
+    </section>;
+  }
+  return <div className={s.screen}>
+    <header><div><LogoLockup size={50}/><b>HelloDrop <span>Studio</span></b><a href="/studio/drops">All Drops</a></div></header>
+    <main>
+      <div className={s.intro}><h1>Set up a Drop</h1><span>Draft</span></div>
+      <p>Private preview. Changes last until you leave this page.</p>
+      {card(0,<>
+        {field("restaurant","Restaurant","Restaurant name")}
+        {field("name","Drop name","Taco Family Box","text",28)}
+        <label>What’s included<textarea rows={3} maxLength={500} placeholder="12 tacos, 16 oz rice, 2 salsas" value={d.contents} onChange={e=>change({contents:e.target.value})}/></label>
+        {field("feeds","Feeds (people)","4","numeric",3)}
+        <fieldset><legend>Allergens</legend><div className={s.chips}>{allergens.map(a=>
+          <button key={a} type="button" aria-pressed={d.contains.includes(a)} onClick={()=>change({contains:toggle(d.contains,a)})}>{a}</button>
+        )}</div></fieldset>
+      </>)}
+      {card(1,<>
+        <div className={s.pair}>{field("price","Price ($)","25","numeric",3)}{field("stock","Batch size","20","numeric",3)}</div>
+        <p>Whole dollars from $5 to $200. Offer 5 to 500 units.</p>
+        <div className={s.pair}>{field("unit","One unit","box","text",24)}{field("plural","More than one","boxes","text",24)}</div>
+        <fieldset><legend>Limit per phone</legend><div className={s.segment}>{["1","2","3","4"].map(limit=>
+          <button key={limit} aria-pressed={d.limit===limit} onClick={()=>change({limit})}>{limit}</button>
+        )}</div></fieldset>
+      </>)}
+      {card(2,<>
+        <p>Pickup only · Central time</p>
+        {field("date","Pickup date","","date")}
+        <div className={s.pair}>{field("start","From","","time")}{field("end","Until","","time")}</div>
+        {field("prep","Prep time (minutes)","30","numeric",4)}
+        <aside aria-live="polite"><b>Latest claim cutoff</b><br/>{cutoff===null?"Allow prep time plus 15 minutes.":when(cutoff)}</aside>
+        {field("phone","Pickup phone","(555) 010-1234","tel",24)}
+      </>)}
+      {card(3,<>
+        <p>Sample tax settings for this preview only.</p>
+        {field("tax","Tax rate (%)","8.25","decimal",6)}
+        <fieldset><legend>Tax treatment</legend><div className={s.segment}>
+          <button aria-pressed={d.mode==="added"} onClick={()=>change({mode:"added"})}>Add at checkout</button>
+          <button aria-pressed={d.mode==="included"} onClick={()=>change({mode:"included"})}>Included</button>
+        </div></fieldset>
+        <fieldset><legend>Who remits tax?</legend><div className={s.segment}>
+          <button aria-pressed={d.remitter==="restaurant"} onClick={()=>change({remitter:"restaurant"})}>Restaurant</button>
+          <button aria-pressed={d.remitter==="helloDrop"} onClick={()=>change({remitter:"helloDrop"})}>HelloDrop</button>
+        </div></fieldset>
+        {q&&<aside>One {d.unit} · <b>{dollars(priceFor(d,1)!.total)}</b> with tax</aside>}
+      </>)}
+      <footer><button className={s.preview} onClick={()=>advance(3)}>Preview checkout</button>
+        <button disabled>Send to restaurant</button>
+        <p>Sending requires a saved, versioned draft.</p></footer>
+    </main>
+    <dialog ref={dialog} aria-labelledby="preview-heading">
+      <div className={s.intro}><strong>Checkout preview</strong><button onClick={()=>dialog.current?.close()}>Close</button></div>
+      <p>{d.restaurant}</p><h2 id="preview-heading">{d.name}</h2>
+      <p>{d.contents}</p><p>Feeds {d.feeds} per {d.unit} · Allergens — {d.contains.join(", ")}</p>
+      <p>Pickup {d.date}, {d.start}–{d.end} CT</p>
+      {+d.limit>1&&<fieldset><legend>Quantity</legend><div className={s.segment}>
+        {Array.from({length:+d.limit},(_,i)=><button key={i} aria-pressed={qty===i+1} onClick={()=>quantity(i+1)}>{i+1}</button>)}
+      </div></fieldset>}
+      {q&&<dl aria-live="polite">
+        <dt>{qty} {qty===1?d.unit:d.plural} before tax</dt><dd>{dollars(q.food)}</dd>
+        <dt>Tax {d.mode==="included"?"(included)":""}</dt><dd>{dollars(q.tax)}</dd>
+        <dt><b>Total</b></dt><dd><b>{dollars(q.total)}</b></dd>
+      </dl>}
+      <p>Read-only estimate. No claim or payment.</p>
+    </dialog>
+  </div>;
+}
