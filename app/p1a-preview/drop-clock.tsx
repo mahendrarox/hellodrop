@@ -28,7 +28,7 @@ export function DropClock({entry,settings,zone}:{entry:SlideDrop;settings:FaceSe
     const read=():Reading|null=>{
       if(settings.claimsPaused)return null;
       if(managed){
-        if(!offer?.claimWindow||offer.closed||offer.own||offer.receipt||offer.problem||offer.soldOut||!offer.free||offer.sampledAt===undefined)return null;
+        if(!offer?.claimWindow||offer.closed||offer.soldOut||!offer.free||offer.sampledAt===undefined)return null;
         return {end:offer.claimWindow.closesAt,ms:remaining(offer.claimWindow,performance.now()-offer.sampledAt)};
       }
       if(settings.trial==="marco"){
