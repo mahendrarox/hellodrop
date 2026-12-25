@@ -44,9 +44,11 @@ test("[#397 RD-03] S-3 M-23 T-117 reject missing configuration and never activat
     {HELLODROP_ALLOW_SMS:"true"},{HELLODROP_STAGING:"wrong"},{HELLODROP_STAGING:undefined},{HD_ACCESS_DIGESTS:undefined},
     {HD_ACCESS_DIGESTS:Array(3).fill("a".repeat(64)).join(".")},{HD_REHEARSAL_KEY:""}])
     assert.equal(access(host,{...env,...change}),"closed");
-  assert.equal(access("www.hellodrop.ai",{VERCEL_ENV:"production"}),"off");
-  assert.equal(access("studio.hellodrop.ai",{VERCEL_ENV:"production"}),"off");
+  assert.equal(access("www.hellodrop.ai",{VERCEL_ENV:"production"}),"closed");
+  assert.equal(access("studio.hellodrop.ai",{VERCEL_ENV:"production"}),"closed");
   assert.equal(access(host,{}),"closed");
+  for (const host of ["unknown.invalid","localhost","127.0.0.1:3000"])
+    assert.equal(access(host,{HELLODROP_STAGING:"1",HELLODROP_ENV:"staging"}),"closed");
   assert.equal(access("other.invalid",env),"closed");
 });
 
@@ -69,8 +71,52 @@ test("[#426 RD-01] [#426 RD-03] S-3 T-34 only build identity is anonymously read
     assert.match(response.headers.get("cache-control")??"",/no-store/);
     assert.equal(invoke("/api/version","POST").status,405);
     assert.equal(invoke("/api/simulation","POST").status,401);
+    assert.equal(invoke("/checkout/return").status,401);
+    assert.equal(invoke("/api/pilot-stripe","POST").status,405);
     assert.equal(invoke("/api/verify-pilot").status,401);
     delete process.env.HD_ACCESS_DIGESTS;
     assert.equal(invoke("/api/version").status,503);
+  }finally{process.env=previous;}
+});
+
+test("[#425 RD-01] S-3 T-34 isolated test webhook signature and customer return through the real gate",async()=>{
+  const {NextRequest}=await import("next/server");
+  const {createHmac}=await import("node:crypto");
+  const {proxy}=await import("../../proxy");
+  const webhook=await import("../../app/api/pilot-stripe/route");
+  const callback=await import("../../app/checkout/return/route");
+  const previous=process.env;
+  const secret="whsec_"+randomBytes(20).toString("hex");
+  try{
+    process.env={...env,NODE_ENV:"test",HD_STRIPE_TEST:"1",LIVE_PAYMENTS:"off",HD_PILOT:"1",
+      HD_TEST_WEBHOOK:secret,STRIPE_SECRET_KEY:["sk","test",randomBytes(20).toString("hex")].join("_"),
+      HD_PILOT_SERVER:randomBytes(32).toString("hex"),NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"synthetic"};
+    const gate=access(host);
+    assert.ok(typeof gate==="object");
+    const body=JSON.stringify({id:"evt_test",livemode:false,type:"test.notice"});
+    const stamp=Math.floor(Date.now()/1000);
+    const mac=createHmac("sha256",secret).update(stamp+"."+body).digest("hex");
+    const post=(signature:string,target=host)=>new NextRequest("https://"+target+"/api/pilot-stripe",
+      {method:"POST",body,headers:{host:target,"stripe-signature":signature}});
+    const signature="t="+stamp+",v1="+mac;
+    assert.equal(proxy(post("")).status,401);
+    assert.equal(proxy(post(signature,"staging-studio.hellodrop.ai")).status,405);
+    for(const [value,status] of [[signature,200],["t="+stamp+",v1="+"0".repeat(64),400]] as const){
+      const req=post(value);
+      assert.equal(proxy(req).headers.get("x-middleware-next"),"1");
+      assert.equal((await webhook.POST(req)).status,status);
+    }
+    for (const role of ["restaurant","customer"] as const){
+      const cookie:string=cookieName(gate,role)+"="+issue(gate,role);
+      const req:InstanceType<typeof NextRequest>=new NextRequest("https://"+host+"/checkout/return",{headers:{host,cookie}});
+      if(role==="restaurant") assert.equal(proxy(req).status,401);
+      else{
+        assert.equal(proxy(req).headers.get("x-middleware-next"),"1");
+        const res=callback.GET(req);
+        assert.equal(res.status,303);
+        assert.match(res.headers.get("location")??"",/^\/prosper\//);
+        assert.equal(proxy(new NextRequest(req.url,{headers:{host,cookie:cookie+"x"}})).status,401);
+      }
+    }
   }finally{process.env=previous;}
 });

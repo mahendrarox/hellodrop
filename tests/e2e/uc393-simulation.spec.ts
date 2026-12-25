@@ -18,7 +18,7 @@ test("[#395 RD-03] [#393 RD-01] [#393 RD-02] [#393 RD-03] C-6 C-11 X-1 X-8 T-26 
   const ticket=createHmac("sha256",key).update("pickup:saffron-table").digest("hex");
   const server=spawn(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(address.port)],{
     stdio:"inherit",env:{PATH:process.env.PATH,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
-      HELLODROP_STAGING:"1",HELLODROP_ENV:"staging",LIVE_PAYMENTS:"off",HELLODROP_ALLOW_SMS:"false",HD_LOOPBACK_TEST:"1",
+      HELLODROP_STAGING:"1",HELLODROP_ENV:"staging",LIVE_PAYMENTS:"off",HELLODROP_ALLOW_SMS:"false",HD_LOOPBACK_TEST:"1",HELLODROP_LOCAL_REHEARSAL:"1",
       HD_REHEARSAL_KEY:key,NEXT_PUBLIC_SUPABASE_URL:"http://127.0.0.1",HELLODROP_PRODUCTION_SUPABASE_REF:"productionref"}
   });
   const ipad=await browser.newPage({viewport:{width:820,height:1180},hasTouch:true});

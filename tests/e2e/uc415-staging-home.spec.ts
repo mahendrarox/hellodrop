@@ -21,9 +21,10 @@ test("[#415 RD-02] A-2 A-8 T-42 T-63 each creator and exact dish keep their dest
 });
 
 test("[#415 RD-03] S-3 X-7 T-3 T-8 only the marketing staging host forwards customer routes", async ({request}) => {
-  for (const host of ["www.hellodrop.ai", "stagingXhellodropYai"]) {
+  for (const host of ["www.hellodrop.ai", "studio.hellodrop.ai", "stagingXhellodropYai"]) {
     const response = await request.get("/", {headers:{Host:host}, maxRedirects:0});
-    expect(response.status()).toBe(200);
+    expect(response.status()).toBe(503);
+    expect(await response.text()).toBe("");
     expect(response.headers().location).toBeUndefined();
   }
   const customer = await request.get("/", {headers:{Host:"staging-site.hellodrop.ai"}, maxRedirects:0});

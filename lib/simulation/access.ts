@@ -15,7 +15,11 @@ export type Access=Gate|"off"|"closed";
 // Unrelated builds do not acquire staging authentication or a working login.
 export function access(host:string,env:EnvLike=process.env):Access {
   const permanent=[site,studio,"staging.hellodrop.ai"].includes(host.toLowerCase().split(":")[0].replace(/\.$/,""));
-  if(!permanent&&env.VERCEL_ENV!=="preview"&&env.HD_ACCESS_DIGESTS===undefined)return "off";
+  // Only an explicitly local rehearsal can run without the role gate.
+  const rehearsal = env.HELLODROP_LOCAL_REHEARSAL === "1" && /^127\.0\.0\.1:\d+$/.test(host);
+  if (!permanent && rehearsal && !env.VERCEL && !env.VERCEL_ENV && !env.VERCEL_URL &&
+      env.HD_ACCESS_DIGESTS === undefined && (env.HELLODROP_ENV ?? env.DEALSPRO_ENV) === "staging" &&
+      env.HELLODROP_STAGING === "1" && (env.LIVE_PAYMENTS ?? "off") === "off") return "off";
   const mode=simulation(env);
   const local=mode==="loopback"&&/^127\.0\.0\.1:\d+$/.test(host);
   const hosted=(mode==="blob"||mode==="pilot")&&(host===site||host===studio||host==="staging.hellodrop.ai"||host===env.VERCEL_URL);

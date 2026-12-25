@@ -3,6 +3,17 @@ import { verifyStagingVersions } from "../lib/release/version.ts";
 import { runSmoke } from "../lib/release/smoke.ts";
 
 async function main(): Promise<void> {
+  if (process.argv.includes("--protected")) {
+    const {protectedSmoke} = await import("../lib/release/protected-smoke.ts");
+    try {
+      await protectedSmoke(process.env);
+      console.log("Verified protected staging identity and role access");
+    } catch {
+      console.error("Protected smoke failed. Check deployment identity, aliases and role sessions.");
+      process.exitCode = 1;
+    }
+    return;
+  }
   const baseUrl = process.env.STAGING_URL ?? "";
   const expectedCommit = process.env.EXPECTED_COMMIT ?? "";
   if (process.argv.includes("--versions")) {

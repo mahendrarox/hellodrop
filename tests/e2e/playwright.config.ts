@@ -78,6 +78,7 @@ export default defineConfig({
         ALERTS_FILE: join(STORE_DIR, "alerts.jsonl"),
         DROPLIST_FILE: join(STORE_DIR, "droplist.json"),
         REMINDERS_FILE: join(STORE_DIR, "reminders.json"),
+        HELLODROP_LOCAL_REHEARSAL: "1",
         HELLODROP_STAGING: "1",
         HELLODROP_ENV: "staging",
         DEALSPRO_ENV: "staging",

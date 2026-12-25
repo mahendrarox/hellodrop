@@ -4,6 +4,7 @@ import { readFile, readdir, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 
+assert.equal(process.env.LIVE_PAYMENTS ?? "off", "off", "Public verification requires live payments off");
 const origin = new URL(process.argv[2] ?? "http://127.0.0.1:3143").origin;
 const shortlist = await readFile("data/scout/frisco-indian-shortlist.md", "utf8");
 const names = [...shortlist.matchAll(/^\| \d+ \| ([^|]+) \|/gm)].map(m => m[1].trim());
@@ -33,6 +34,15 @@ for (const endpoint of ["droplist", "alerts", "reminders"]) {
     assert.equal(await response.text(), "");
   }
 }
+for (const host of ["www.hellodrop.ai", "studio.hellodrop.ai"]) {
+  const homepage = await fetch(origin + "/", {headers:{Host:host}, redirect:"manual"});
+  assert.equal(homepage.status, 200, host);
+  assert.equal(homepage.headers.get("location"), null);
+  // Static marketing pages must never acquire the private staging cache policy.
+  assert.doesNotMatch(homepage.headers.get("cache-control") ?? "", /private|no-store/i);
+  assert.equal(homepage.headers.get("vercel-cdn-cache-control"), null);
+  assert.match(await homepage.text(), /First Drops coming soon/);
+}
 const blocked = await fetch(origin + "/studio/discover", {redirect:"manual"});
 assert.equal(blocked.status, 404);
 assert.equal(await blocked.text(), "Not found");
@@ -41,7 +51,7 @@ assert.equal(version.status, 200);
 const metadata = await version.json();
 assert.deepEqual(Object.keys(metadata).sort(), ["commit","environment"].sort());
 if (process.env.EXPECTED_COMMIT) assert.equal(metadata.commit, process.env.EXPECTED_COMMIT);
-for (const [status, paths] of [[200, ["/", "/for-restaurants", "/terms", "/privacy"]], [404, ["/studio", "/studio/discover", "/studio/drops", "/d", "/d/fuzzys-taco-shop-drop-1", "/confirm", "/discover", "/drops", "/r/fuzzys-taco-shop", "/feed-preview/biryani.webp", "/p1a-fixtures/biryani.webp", "/api/droplist", "/api/alerts", "/api/reminders"]]]) {
+for (const [status, paths] of [[200, ["/", "/for-restaurants", "/terms", "/privacy"]], [404, ["/access", "/pickup/offer", "/creator/maya", "/from/maya", "/p1a-preview", "/studio/pilot", "/api/refund", "/scanner", "/pickup", "/passes", "/checkout/return", "/api/pilot-stripe", "/api/verify-pilot", "/api/simulation", "/studio", "/studio/discover", "/studio/drops", "/d", "/d/fuzzys-taco-shop-drop-1", "/confirm", "/discover", "/drops", "/r/fuzzys-taco-shop", "/feed-preview/biryani.webp", "/p1a-fixtures/biryani.webp", "/api/droplist", "/api/alerts", "/api/reminders"]]]) {
   for (const path of paths) for (const headers of [{}, { RSC: "1" }]) {
     const res = await fetch(origin + path, { headers, redirect: "follow" });
     assert.equal(new URL(res.url).pathname, path);
@@ -56,6 +66,9 @@ try {
   for (const [path, file] of [["/", "homepage"], ["/for-restaurants", "for-restaurants"], ["/terms","terms"], ["/privacy","privacy"]]) {
     await page.goto(origin + path);
     assert.equal(await page.locator("form").count(), 0);
+    for (const selector of ["header", "footer"]) {
+      assert.equal(await page.locator(selector + ' image[href="/feed-preview/hellodrop.jpg"]').count(), 1);
+    }
     if (path === "/") await page.getByRole("heading", { name: "First Drops coming soon" }).waitFor();
     const headings = { "/": /Great food.*Limited Drops.*Gone fast/i, "/terms": "Terms of Use",
       "/privacy": "Privacy Policy", "/for-restaurants": "Know what to sell before you cook." };

@@ -1,89 +1,49 @@
-# HelloDrop deployment map
+# HelloDrop release and recovery
 
-## Slice 0 baseline, December 23, 2026 (Central)
+| Host | Project | Serving environment | Database |
+| --- | --- | --- | --- |
+| www.hellodrop.ai, studio.hellodrop.ai | hellodrop-studio | Production holding pages | None |
+| staging.hellodrop.ai | hellodrop-studio | Older protected preview | Verify staging pin before use |
+| staging-site.hellodrop.ai, staging-studio.hellodrop.ai | hellodrop-staging | Preview | Dedicated staging database only |
 
-Authenticated Vercel alias/deployment inventory; this snapshot is evidence, not authority to move an alias.
+The two public aliases serve the approved logo release. Verify live alias bindings in Vercel before release. Keep deployment addresses and inventory private.
 
-| Host | Vercel project | Git source | Commit | Deployment |
-| --- | --- | --- | --- | --- |
-| staging.hellodrop.ai | hellodrop-studio | delivery/issue-415 | 6461e2320eb05b9a406af4248e1c103b0ffcee8b | dpl_6ufUKTzULMGyXB6JrAE9h49Cet3x |
-| staging-site.hellodrop.ai | hellodrop-staging | delivery/issue-423 | cfeb740d8fcb0611c9bdb3f2c1d4688a28706a5b | dpl_5SprgijEe5PN1LfEqT2LuJ2WrzHF |
-| staging-studio.hellodrop.ai | hellodrop-staging | delivery/issue-423 | cfeb740d8fcb0611c9bdb3f2c1d4688a28706a5b | dpl_5SprgijEe5PN1LfEqT2LuJ2WrzHF |
-| www.hellodrop.ai | hellodrop-studio | main | e166b455ccf2c0264a6ea25a05c552fac07a4a61 | dpl_9ef2xjdcvcgRJmwvAbvV1HKnaDrc |
-| studio.hellodrop.ai | hellodrop-studio | main | e166b455ccf2c0264a6ea25a05c552fac07a4a61 | dpl_9ef2xjdcvcgRJmwvAbvV1HKnaDrc |
+This revision sets git.deploymentEnabled to false for every branch, including main. Expect checks only. Confirm provider settings independently before merging. An approved release builds the named SHA without alias assignment, verifies the build identity and public route manifest, then moves only the approved aliases. Supply the reviewed SHA as VERCEL_GIT_COMMIT_SHA for an explicit build if Vercel does not supply it. Verify the served SHA before moving either alias. Each merge, deployment, and alias move needs founder approval.
 
-All five resolved to preview-target deployments at inspection. In particular, the two public hosts are production regardless of Vercel target. Refresh this snapshot immediately before requesting any merge or deployment. Preserve both production assignments. The connected project metadata did not expose Git auto-deploy settings; verify them independently before any merge. Never assume a main push is harmless. Database pins and environment scopes still require cross-checking before the gate migration.
+Keep Vercel Authentication with Standard Protection enabled on hellodrop-studio. The two production aliases are public and staging.hellodrop.ai requires Vercel sign-in. Never attach an access value to a URL. For recovery, keep the last verified safe public release available privately. If only one alias moves, keep it there and retry the other. Fix forward if an older release would reopen Studio or the listing.
 
-Customer/pilot #424 is 42 commits ahead of main; marketing #416 is five ahead with the same merge base. Files modified in both relative to main are `vercel.json` and `tests/e2e/uc374-static-homepage.spec.ts`. Preserve deployment exclusions and both route-specific behaviors. #386/#388 remain open until their unique hold/expiry/race coverage is mapped and retained.
+The staging build needs HELLODROP_STAGING=1 (Preview only), HELLODROP_ENV=staging, a matching legacy environment if present, and a non-production Vercel target. Keep LIVE_PAYMENTS off. Keep the staging pin distinct from production and keep real SMS disabled. The public build needs no provider secrets.
 
-### Source inventory before changing gates
+If set, legacy environment aliases must agree with canonical settings:
 
-Tracked TypeScript import paths (including type imports). Current application surfaces transitively importing pilot/verification/access/provider gates:
-
-- `app/access/route.ts`
-- `app/api/pilot-stripe/route.ts`
-- `app/api/simulation/route.ts`
-- `app/api/verify-pilot/route.ts`
-- `app/checkout/return/route.ts`
-- `app/creator/[creator]/page.tsx`
-- `app/from/[creator]/page.tsx`
-- `app/p1a-preview/page.tsx`
-- `app/passes/page.tsx`
-- `app/pickup/offer/page.tsx`
-- `app/pickup/page.tsx`
-- `app/pilot-panel.tsx`
-- `app/studio/layout.tsx`
-- `app/studio/pilot/page.tsx`
-- `proxy.ts`
-
-Server modules: `lib/pilot/page.ts`, `lib/pilot/route.ts`, `lib/pilot/run.ts`, `lib/pilot/store.ts`, `lib/pilot/stripe.ts`, `lib/pilot/ticket.ts`, `lib/pilot/verify.ts`, `lib/simulation/access.ts`, `lib/simulation/config.ts`, `lib/simulation/login.ts`, `lib/simulation/page-access.ts`.
-Tests asserting old branch behavior: `tests/unit/pilot-stripe.test.ts`, `tests/unit/pilot-verify.test.ts`, `tests/unit/staging-access.test.ts`, `tests/unit/simulation.test.ts`.
-
-### Version preflight
-
-After a separately authorized deployment, check the exact expected deployment SHA using `EXPECTED_COMMIT=<full-sha> node --import tsx scripts/smoke.ts --versions`. The read-only check requires all three staging hosts to answer directly. An unverified build can return null identity fields for local readiness, but cannot pass verification. The private proxy still denies access for a misconfigured gate. Checking build identity does not prove user authentication, provider mode, or a successful customer journey.
-
-The existing staging-smoke workflow still resolves main HEAD. Its status is advisory until Slice 0 replaces both its success and failure publishers. A read-only GitHub Actions audit (run 51517391267) found an active workflow with zero runs and zero GitHub Deployments, including both staging tips. No successful deployment_status event is recorded for either tip to start the workflow. The provider-side reason was not established.
-
-## Historical deployment notes (not a current host or configuration inventory)
-
-
-Two Vercel projects. `vercel.json` (this repo) configures the Studio project; Vercel
-JSON cannot carry per-environment env vars, so the variable mapping lives in the
-dashboard and is recorded here.
-
-## hellodrop-studio (this repo, `vercel.json`)
-
-Git deployment is enabled for `main`. In Vercel's deployment history, recent main merges produced READY preview builds (target null), including `ef6b0fed` / `dpl_2bdL9zd7BMED2a5q6jSCEH6yq5tt`. Treat every merge to main as a deployment decision.
-
-### Main merge impact (Vercel read-only snapshot, December 24, 2026)
-
-| Host | Project-domain configuration | Current deployment | Impact of a successful main push |
-|---|---|---|---|
-| staging.hellodrop.ai | Verified domain bound to Git branch main | `dpl_6ufUKTzULMGyXB6JrAE9h49Cet3x`, commit `6461e232` from delivery/issue-415 | Can be reassigned automatically to the new main preview, including when a different branch currently serves the alias. |
-| studio.hellodrop.ai | Verified project domain, no Git branch binding | `dpl_9ef2xjdcvcgRJmwvAbvV1HKnaDrc`, commit `e166b455` | Recent main previews did not advance this alias. A production deployment, promotion or alias reassignment can move it. |
-| www.hellodrop.ai | Active alias on this project; project-domain lookup returned 404 | Same deployment and commit as Studio | Recent main previews did not advance this alias. Its automatic assignment policy was not exposed; verify before approving a merge. |
-
-All three aliases resolved to project `prj_bgt4LIMKrpa4KdBgKeg8mI4Aq5fh`. Both public names serve a deployment with target null. A preview target alone does not establish that an alias is private. The project summary did not expose the configured production branch. The historical behavior above is evidence, not a guarantee of future routing.
-
-**Before every merge to main**, refresh the Vercel production branch/build settings, Git deployment settings, project-domain branch bindings and all three alias-to-deployment IDs. Record the source SHA, expected deployment and alias impact, and current rollback IDs in the PR. Resolve any ambiguous public routing before asking for approval. Obtain founder approval covering the merge and resulting deployment before pushing. Domain reassignment or promotion requires its own approval. After an approved merge, compare all three aliases with the recorded expectations.
-
-| Variable | Production | Preview | Development |
-|---|---|---|---|
+| Setting | Production | Preview staging | Local staging |
+| --- | --- | --- | --- |
 | `DEALSPRO_ENV` | `production` | `staging` | `staging` |
-| `STRIPE_SECRET_KEY` | `sk_live_…` | `sk_test_…` | `sk_test_…` |
-| `NEXT_PUBLIC_SUPABASE_URL` | prod project URL | staging project URL | staging project URL |
-| `DEALSPRO_STAGING_SUPABASE_REF` | staging ref | staging ref | staging ref |
-| `DEALSPRO_PRODUCTION_SUPABASE_REF` | prod ref | prod ref | prod ref |
-| `DEALSPRO_ALLOW_SMS` | unset | `true` only if SMS testing is wanted | unset |
+| `DEALSPRO_ALLOW_SMS` | unset | false | false |
 
-`assertStartupSafety` (via `instrumentation.ts`) refuses to boot when these are unset
-or mismatched, so every environment must have them.
+## Before every merge and release
 
-## hellodrop.ai (marketing site, separate Vercel project)
+1. Privately record timestamp, current main, PR SHA, CI, independent review, Vercel project Git links, branch settings, triggers, hooks and domain bindings. Check the separate hellodrop marketing project too. Do not assume a project is disconnected because a response omits fields. If main can move an alias, stop.
+2. Resolve all five domains above to project, target, deployment ID and source SHA. Record expected impact and known-safe rollback IDs privately. Check URL and database pins and the no-live-Drop rule. Require the founder's approval for the specific operation.
+3. Resolve again immediately afterwards. Stop on unexpected drift. Keep known-safe assignments intact. Recovery requires separate approval and a verified safe build, never automatic promotion.
 
-Its files live outside this repo, so it has no `vercel.json` here. Its dashboard
-config uses the same variable table above, per environment.
+## Environment contract
+
+Public holding builds need no payment, database or SMS credentials. Never install live keys to fix holding-page startup. The following names apply to the staging application only:
+
+- HELLODROP_ENV=staging, HELLODROP_STAGING=1, LIVE_PAYMENTS=off, HELLODROP_ALLOW_SMS=false. Legacy DEALSPRO_ aliases must agree if set.
+- NEXT_PUBLIC_SUPABASE_URL must match HELLODROP_STAGING_SUPABASE_REF and differ from HELLODROP_PRODUCTION_SUPABASE_REF. Keep HD_ACCESS_DIGESTS and HD_REHEARSAL_KEY private. The pilot also needs HD_PILOT, HD_PILOT_SERVER and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.
+- Leave Stripe settings absent for simulation. Only an authorized Stripe test rehearsal uses HD_STRIPE_TEST=1, a test STRIPE_SECRET_KEY and HD_TEST_WEBHOOK. Do not enable a provider for smoke testing.
+
+## Protected smoke
+
+No Git deployment event is assumed. After an approved explicit deployment, the owner dispatches Staging smoke from main with deployment_id and expected_commit (full SHA). A successful non-production staging deployment_status carrying payload.deployment_id can also trigger it. Daily drift compares the STAGING_DEPLOYMENT_ID variable with main. Refresh that pin after approved cutover.
+
+Use variables VERCEL_ORG_ID and STAGING_PROJECT_ID for hellodrop-staging. Only provision approved staging-only GitHub secrets: STAGING_READ_TOKEN (read-only deployment metadata), STAGING_AUTOMATION (project protection credential), STAGING_CUSTOMER_SESSION and STAGING_STUDIO_SESSION (distinct unexpired synthetic role cookie values, no cookie names). Rotate expired sessions. Never print values or put them in URLs.
+
+The verifier checks deployment and aliases before and after read-only probes. All three staging hosts must resolve to the approved deployment on hellodrop-staging and report exactly environment and commit. Guest pages must require login and authenticated pages must open directly. Redirects, missing credentials, stale identity or the older split-host layout block verification. Local tests do not establish hosted success. This check never deploys or moves aliases. Do not promote the staging app onto public holding hosts.
+
+Delivery PR notifications run without checkout or write permission. The trusted default-branch reconciler reads all PR states on workflow completion and hourly; scheduled and manual reconciliation cover missing events for conflicts and approvals. Audit and label application have separate permissions. Verify both paths after merge.
 
 ## Temporary `/d` rewrite
 
@@ -94,19 +54,3 @@ preview 500. It is to be explicitly reverted at the server-side-store milestone,
 ## Rule
 
 **No production promotion during a live Drop window.**
-
-## Consolidated staging candidate
-
-Git-triggered Vercel deployments are disabled for this candidate, including main.
-Only an approved explicit deployment and alias assignment can release it.
-Set HELLODROP_STAGING to 1 only on the designated staging project with
-HELLODROP_ENV=staging. Missing or inconsistent settings compile the public
-surface in production mode. Test payments, identity and access still require
-their own existing project, provider and role checks. No branch name enables them.
-
-The public website and studio aliases use the public build. Before an approved
-release, check the candidate against both hosts, confirm the previous deployment
-and staging fixture URLs require access, and record the deployment IDs for both
-production aliases and the unchanged staging alias. Prefer a corrected public
-candidate or separately approved access-protected holding deployment during
-an incident. Restoring the old build would re-expose the listing and Studio.

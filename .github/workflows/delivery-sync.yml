@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: "23 */6 * * *"
+    - cron: "23 * * * *" # Full reconciliation also catches conflicted or skipped PR events.
   issues:
     types: [opened, edited, labeled, unlabeled, closed, reopened]
   issue_comment:

@@ -13,12 +13,16 @@ permissions:
 jobs:
   drift:
     name: Staging serves main HEAD
+    if: github.repository == 'mahendrarox/hellodrop' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      STAGING_URL: ${{ vars.STAGING_URL || 'https://staging.hellodrop.ai' }}
+      DEPLOYMENT_ID: ${{ vars.STAGING_DEPLOYMENT_ID }} # fixed pin for staging.hellodrop.ai and both role aliases
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -27,7 +31,14 @@ jobs:
       - name: Resolve main HEAD
         run: echo "EXPECTED_COMMIT=$(git ls-remote "https://github.com/${{ github.repository }}" refs/heads/main | cut -f1)" >> "$GITHUB_ENV"
       - name: Staging-serves-main-HEAD check
-        run: node --import tsx scripts/smoke.ts
+        env:
+          STAGING_PROJECT_ID: ${{ vars.STAGING_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          STAGING_READ_TOKEN: ${{ secrets.STAGING_READ_TOKEN }}
+          STAGING_AUTOMATION: ${{ secrets.STAGING_AUTOMATION }}
+          STAGING_CUSTOMER_SESSION: ${{ secrets.STAGING_CUSTOMER_SESSION }}
+          STAGING_STUDIO_SESSION: ${{ secrets.STAGING_STUDIO_SESSION }}
+        run: node --import tsx scripts/smoke.ts --protected
       - name: Alert on drift
         if: ${{ failure() }}
         env:
