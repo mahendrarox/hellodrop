@@ -24,7 +24,7 @@ jobs:
               req=urllib.request.Request("https://api.github.com/repos/mahendrarox/hellodrop/"+path,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":accept})
               with urllib.request.urlopen(req,timeout=30) as response:
                   return response.read().decode()
-          sha="97310cb3ef7df08e174d776e5f0f0916ca20485a"
+          sha="f80b5f4b67d811d1bc1e73371534f4db44ffb6f1"
           for attempt in range(100):
               pr=json.loads(get("pulls/436"))
               assert pr["head"]["sha"]==sha and pr["state"]=="open"
@@ -100,7 +100,7 @@ jobs:
               if re.search(r"(?i)bearer\s|https?://|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:api[_-]?key|password|secret|token)\s*[:=]\s*\S+",body):
                   raise SystemExit("Response withheld by privacy checks")
               report, end=json.JSONDecoder().raw_decode(body.removeprefix(chr(96)*3+"json").lstrip())
-              assert report["head"]=="97310cb3ef7df08e174d776e5f0f0916ca20485a" and report["verdict"] in ["PASS","REQUEST_CHANGES","INCOMPLETE"]
+              assert report["head"]=="f80b5f4b67d811d1bc1e73371534f4db44ffb6f1" and report["verdict"] in ["PASS","REQUEST_CHANGES","INCOMPLETE"]
               assert isinstance(report["findings"],list) and (report["verdict"]!="PASS" or not report["findings"])
               reports.append({"scope":scope,"report":report})
               print("CLAUDE_REVIEW",scope,json.dumps(report,ensure_ascii=True),flush=True)
