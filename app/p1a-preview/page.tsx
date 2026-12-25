@@ -1,3 +1,4 @@
+import {customerRehearsal} from "../../lib/pilot/customer-rehearsal";
 import {requireStageRole} from "../../lib/simulation/page-access";
 import {simulation} from "../../lib/simulation/config";
 import {feedTestAllowed} from "../../lib/rehearsal/schema";
@@ -57,6 +58,7 @@ export default async function Preview(props:Props) {
     request.kind==="nearby"&&request.place.source!=="saved"?request.place:
     startingPlace(null,null,await headers());
   const settings=previewSettings(process.env);
+  settings.customerRehearsal=customerRehearsal(process.env,(await headers()).get("host")??"");
   const {via}=await props.searchParams;
   if(request.kind!=="fixture" && simulation(process.env)){
     settings.trial="simulate";

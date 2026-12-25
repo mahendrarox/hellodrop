@@ -3,7 +3,9 @@ import {notFound} from "next/navigation";
 import {simulation} from "../../lib/simulation/config";
 import {LogoLockup} from "../logo-lockup";
 import css from "../rehearsal/journey.module.css";
-import {Scanner} from "./scanner";
+import {headers} from "next/headers";
+import {customerRehearsal} from "../../lib/pilot/customer-rehearsal";
+import {Scanner,RehearsalScanner} from "./scanner";
 
 export const dynamic="force-dynamic";
 export const metadata={title:"Pickup · HelloDrop",robots:{index:false,follow:false},referrer:"no-referrer" as const};
@@ -15,7 +17,7 @@ export default async function Pickup(){
     <section className={css.body}>
       <h2>Restaurant pickup</h2>
       <p>Simulated orders only · Prosper</p>
-      <Scanner/>
+      {customerRehearsal(process.env,(await headers()).get("host")??"")?<RehearsalScanner/>:<Scanner/>}
     </section>
   </div></main>;
 }

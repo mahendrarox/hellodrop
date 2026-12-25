@@ -232,3 +232,15 @@
   flex: 1;
   min-width: 0;
 }
+.staffV2 {display:grid;gap:12px}
+.staffV2 .simulatePickup {display:flex;align-items:center;gap:8px;font-size:14px}
+.staffV2 .simulatePickup input {width:22px;height:22px;margin:0}
+.staffMethods {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.staffMethods button {width:100%;min-height:48px;font-weight:750}
+.staffMethods button[aria-pressed=true] {background:#161616;color:white}
+.staffDigits {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;font:800 34px/1 system-ui;text-align:center;font-variant-numeric:tabular-nums}
+.staffDigits span {padding:12px 0;border:1px solid #bbb;border-radius:8px}
+.staffKeypad {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.staffKeypad button {min-height:62px;font-size:25px;font-weight:800;width:100%}
+.staffKeypad button:nth-child(10),.staffKeypad button:nth-child(12) {font-size:15px}
+.staffOrder {display:grid;gap:10px;padding:12px}

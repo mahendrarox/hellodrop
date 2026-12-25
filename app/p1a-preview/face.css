@@ -145,3 +145,47 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .drop-sections details[open] summary {padding-bottom:6px}
 .drop-sections .p1b-action {margin:12px 0 2px}
 @media(max-width:350px){.drop-ribbon{padding-inline:10px}.drop-ribbon strong{font-size:10px}.drop-ribbon .drop-clock-label{font-size:10px}}
+
+/* Shared customer and Studio details: one ribbon, one action layout. */
+.shared-drop-sheet {display:flex;flex-direction:column;min-height:0;flex:1;overflow:hidden}
+.shared-drop-sheet .p1b-scroll {padding:14px 18px 12px;flex:1}
+.shared-ribbon {flex:none;margin:0;padding:0 12px;min-height:70px;box-sizing:border-box;background:#292929;justify-content:center}
+.shared-ribbon:has(.drop-clock) {background:#F93A25}
+.shared-ribbon .drop-clock {width:100%;min-height:70px;align-items:center;justify-content:space-between;background:transparent;color:white;border:0;border-radius:0;box-shadow:none;gap:6px;margin:0}
+.shared-ribbon .drop-clock-label {flex:1;justify-content:space-between;gap:6px;padding:0;font-size:19px;font-weight:800}
+.shared-ribbon .drop-live {font-size:22px;font-weight:900;gap:6px;margin-right:0}
+.shared-ribbon .drop-live::before {width:8px;height:8px}
+.shared-ribbon .drop-clock-digits {border-radius:7px;background:#fff;color:#201e1b;padding:6px 4px;min-width:0}
+.shared-ribbon .drop-clock-unit {min-width:35px}
+.shared-ribbon .drop-clock-unit b {font-size:25px;letter-spacing:-.05em}
+.shared-ribbon .drop-clock-unit small {font-size:9px}
+.shared-ribbon:has(.drop-clock) .drop-ribbon-inactive {display:none}
+.drop-ribbon-inactive {font-size:17px;font-weight:800}
+.drop-fixed-action {flex:none;padding:8px 18px;border-top:1px solid #e7e1dc}
+.drop-fixed-action .p1b-action {width:100%;margin:0}
+.drop-fixed-action .p1b-action:not(:disabled),.drop-fixed-action .preview-claim {background:#F93A25;color:white}
+.drop-sections summary {min-height:52px;padding:8px 0;box-sizing:border-box;font-size:17px}
+.drop-sections summary::after {content:"›";font:700 25px/1 system-ui}
+.drop-sections details[open] summary::after {content:"⌄"}
+.drop-allergens {padding:12px 0;border-top:1px solid #e6e3df}
+.drop-detail-price {color:#765400;font-weight:850;font-size:23px}
+.p1a-slide[data-rehearsal=true] .food-pickup:has(.drop-clock) {display:flex;flex-direction:column;align-items:flex-start;gap:6px}
+.p1a-slide[data-rehearsal=true] .food-pickup:has(.drop-clock) button {display:flex;flex-wrap:wrap;width:100%}
+.p1a-slide[data-rehearsal=true] .p1a-content .drop-clock {flex-direction:row;align-items:center;gap:12px}
+.p1a-slide[data-rehearsal=true] .drop-clock-label {font-size:15px;gap:8px}
+.p1a-slide[data-rehearsal=true] .drop-live {font-size:21px;font-weight:900}
+.p1a-slide[data-rehearsal=true] .drop-clock-unit b {font-size:23px}
+.customer-pass {overflow:hidden;border:1px solid #e4ded9;border-radius:15px}
+.customer-pass-code {display:grid;gap:8px;text-align:center;background:#F93A25;color:white;padding:17px 12px}
+.customer-pass-code h2 {font-size:22px}
+.customer-pass-code output {font:900 48px/1.2 system-ui;letter-spacing:.16em;font-variant-numeric:tabular-nums}
+.customer-pass-body {display:grid;gap:12px;padding:14px}
+.customer-pass-links {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.customer-pass-links a {display:block;text-align:center;border:1px solid #ddd4cc;padding:7px 3px;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:9px;color:#221b18;font-size:12px;line-height:1.2;font-weight:700}
+.customer-pass-backup {display:grid;justify-items:center;gap:5px}
+@media(max-width:350px){.shared-ribbon{padding-inline:7px}.shared-ribbon .drop-clock-label{font-size:17px}.shared-ribbon .drop-live{font-size:20px}.shared-ribbon .drop-clock-unit{min-width:31px}}
+.drop-detail-price {color:#FFDA75;background:#171717;width:fit-content;border-radius:6px;padding:2px 9px}
+
+.p1a-shell .drop-fixed-action .trial-cta:enabled {background:#F93A25;color:white;-webkit-text-fill-color:white}
+.customer-pass-body {gap:8px;padding:10px 14px}
+.customer-pass-code {padding:12px 10px;gap:5px}

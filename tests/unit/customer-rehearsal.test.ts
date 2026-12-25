@@ -1,0 +1,92 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {allocatePickupCode,checkPickupCode,pickupCodeFor} from "../../lib/pilot/pickup-code";
+import {customerRehearsal} from "../../lib/pilot/customer-rehearsal";
+import {initial,run,day,type Batch,type Actor,type Store,type Input} from "../../lib/pilot/run";
+
+function fixture(batch:Batch=initial()){
+  let state={batch,revision:0},now=1800000000000;
+  const store:Store={async load(){return structuredClone(state)},async save(next,rev){if(rev!==state.revision)return false;state=structuredClone({batch:next,revision:rev+1});return true;}};
+  const send=(role:Actor["role"],action:string,args:Partial<Input>={},buyer="buyer",extra:Partial<Actor>={})=>run(store,{role,buyer,rehearsal:true,...extra},{action,version:state.batch.version,...args},()=>now);
+  const paid=async(buyer="buyer",phone="2025550100")=>{
+    await send("customer","offer",{},buyer);
+    await send("customer","hold",{units:1,phone},buyer);
+    const o=state.batch.orders.at(-1)!;
+    await send("customer","complete",{id:o.id},buyer);
+    return structuredClone(state.batch.orders.find(x=>x.id===o.id)!);
+  };
+  return {send,paid,b:()=>state.batch,advance:(n:number)=>now+=n,now:()=>now};
+}
+test("[#443 RD-01] [#443 RD-02] K-14 K-16 NF-13 random four-digit Damm codes reject substitutions and transpositions",()=>{
+  const codes=Array.from({length:1000},(_,n)=>pickupCodeFor(n));
+  assert.equal(new Set(codes).size,1000);
+  for(const c of codes){
+    assert.ok(checkPickupCode(c));
+    for(let i=0;i<4;i++)for(let n=0;n<10;n++)if(String(n)!==c[i])assert.equal(checkPickupCode(c.slice(0,i)+n+c.slice(i+1)),false);
+    for(let i=0;i<3;i++)if(c[i]!==c[i+1])assert.equal(checkPickupCode(c.slice(0,i)+c[i+1]+c[i]+c.slice(i+2)),false);
+  }
+  assert.equal(allocatePickupCode(new Set(codes)),undefined);
+  assert.equal(allocatePickupCode(new Set(codes.slice(1))),codes[0]);
+});
+test("[#443 RD-01] [#443 RD-02] [#443 RD-05] T-26 T-42 T-63 T-65 reset retains old passes and only one staff handover",async()=>{
+  const f=fixture();
+  const first=await f.paid();
+  assert.ok(first.pickupCode&&checkPickupCode(first.pickupCode));
+  await f.send("customer","reset");
+  assert.deepEqual(f.b().orders[0],first);
+  const other=await f.paid("buyer","2025550101");
+  assert.notEqual(other.pickupCode,first.pickupCode);
+  const offer=await f.send("customer","offer");
+  assert.ok("receipt" in offer&&offer.receipt&&"pickupCode" in offer.receipt&&offer.receipt.pickupCode===other.pickupCode);
+  assert.ok("previousPasses" in offer&&offer.previousPasses?.some(p=>p?.code===first.code));
+  const outside=await f.send("restaurant","check",{method:"code",code:first.pickupCode});
+  assert.deepEqual(outside,{error:"window"});
+  const found=await f.send("restaurant","check",{method:"code",code:first.pickupCode,simulatePickup:true});
+  assert.ok("id" in found&&found.id===first.id);
+  const direct=await f.send("restaurant","redeem",{method:"code",code:first.pickupCode,simulatePickup:true});
+  assert.deepEqual(direct,{error:"access"});
+  const attempts=await Promise.all(Array.from({length:2},()=>f.send("restaurant","redeem",{method:"code",id:first.id,simulatePickup:true},"staff",{handover:true})));
+  assert.equal(attempts.filter(x=>"error" in x).length,1);
+  assert.ok(f.b().orders[0].used);
+  const refused=await f.send("customer","redeem",{id:other.id});
+  assert.deepEqual(refused,{error:"access"});
+  assert.equal(f.b().orders[1].used,undefined);
+});
+test("[#443 RD-02] NF-13 T-63 shared wrong attempt limit across keypad, scan and phone, recovery after a minute",async()=>{
+  const f=fixture(),p=await f.paid();
+  for(const args of [{method:"code",code:"1111"},{method:"scan",code:"not a pass"},{method:"phone",phone:"2025550199"},{method:"legacy",code:"DOESNOTEXIST"},{method:"code",code:"9999"}] as Partial<Input>[]){
+    const r=await f.send("restaurant","check",{...args,simulatePickup:true});assert.deepEqual(r,{error:"invalid"});
+  }
+  assert.deepEqual(await f.send("restaurant","check",{method:"code",code:p.pickupCode,simulatePickup:true}),{error:"rate"});
+  f.advance(60001);
+  const phone=await f.send("restaurant","check",{method:"phone",phone:p.phone,simulatePickup:true});
+  assert.ok("matches" in phone&&phone.matches?.length===1);
+});
+test("[#443 RD-05] D-17 T-20 T-26 renew on visit without changing previous order or pass, no live/test provider renewal",async()=>{
+  const f=fixture(),p=await f.paid(),old=structuredClone(f.b());
+  f.advance(old.pickupSlot!.start-4*3600000-f.now()-23*3600000);
+  const offer=await f.send("customer","offer");
+  assert.ok("claimWindow" in offer&&offer.claimWindow&&offer.claimWindow.closesAt-f.now()>=day);
+  assert.equal(f.b().history?.[0].version,old.version);
+  assert.deepEqual(f.b().history?.[0].orders[0],p);
+  assert.notEqual(f.b().version,old.version);
+  const previous=await f.send("restaurant","check",{method:"scan",code:p.code,simulatePickup:true});
+  assert.ok("id" in previous&&previous.id===p.id);
+  const paused=fixture({...initial(),paused:true});
+  await paused.send("customer","offer");assert.equal(paused.b().version,"empty");
+  const guarded=fixture();
+  await guarded.send("customer","offer",{},"buyer",{stripe:true});assert.equal(guarded.b().version,"empty");
+  assert.equal(customerRehearsal({HD_CUSTOMER_REHEARSAL_V2:"1",HD_PILOT:"1",LIVE_PAYMENTS:"on"},"staging-site.hellodrop.ai"),false);
+});
+test("[#443 RD-02] [#443 RD-05] legacy paid pass continues to work without allocating a replacement code",async()=>{
+  const f=fixture();
+  await f.send("customer","offer");
+  await f.send("customer","hold",{units:1,phone:"2025550105"},"legacy",{rehearsal:false});
+  const id=f.b().orders[0].id;
+  await f.send("customer","complete",{id},"legacy",{rehearsal:false});
+  const old=structuredClone(f.b().orders[0]);
+  assert.equal(old.pickupCode,undefined);
+  const result=await f.send("restaurant","check",{method:"legacy",code:old.code,simulatePickup:true});
+  assert.ok("id" in result&&result.id===id);
+  assert.deepEqual(f.b().orders[0],old);
+});

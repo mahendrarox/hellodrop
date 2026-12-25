@@ -4,7 +4,7 @@ import {useEffect,useRef,useState} from "react";
 import jsQR from "jsqr";
 import css from "../rehearsal/journey.module.css";
 
-async function send(input:Record<string,string>){
+async function send(input:Record<string,string|boolean>){
   const response=await fetch("/api/simulation",{method:"POST",cache:"no-store",
     signal:AbortSignal.timeout(15000),headers:{"Content-Type":"application/json"},body:JSON.stringify(input)});
   const data=await response.json();
@@ -106,4 +106,123 @@ export function Scanner(){
       <button disabled={busy||camera||!code.trim()} onClick={()=>void submit(code,"check")}>{busy?"Checking…":"Check pass"}</button>
     </>}
   </>;
+}
+
+type StaffResult={id:string;selection:string;units:number;total:number;lastFour:string;pickupStart:string;pickupEnd:string;pickupCode?:string};
+const lookupErrors:Record<string,string>={
+  access:"Session ended. Reload to sign in.",invalid:"No matching active pass at Saffron Table.",
+  rate:"Too many incorrect attempts. Try again in a minute.",window:"Outside the pickup window.",
+  refunded:"Refunded pass. Do not hand over.",refunding:"Refund pending. Do not hand over.",
+  cancelled:"Cancelled Drop. Do not hand over."
+};
+export function RehearsalScanner(){
+  const [method,setMethod]=useState<"code"|"scan"|"phone">("code");
+  const [code,setCode]=useState("");
+  const [phone,setPhone]=useState("");
+  const [legacy,setLegacy]=useState("");
+  const [access,setAccess]=useState("Checking staff access…");
+  const [simulate,setSimulate]=useState(false);
+  const [rows,setRows]=useState<StaffResult[]>([]);
+  const [choice,setChoice]=useState<StaffResult>();
+  const [message,setMessage]=useState("");
+  const [success,setSuccess]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [camera,setCamera]=useState(false);
+  const lock=useRef(false),video=useRef<HTMLVideoElement>(null);
+  useEffect(()=>{
+    let active=true;
+    send({action:"staff"}).then(data=>{if(active)setAccess(data.staff?"":"Reopen the private staff link.");})
+      .catch(()=>{if(active)setAccess("Couldn’t verify staff access. Reload to try again.");});
+    return ()=>{active=false;};
+  },[]);
+  const clear=()=>{setRows([]);setChoice(undefined);setMessage("");setSuccess(false);setCode("");setPhone("");setLegacy("");setCamera(false);};
+  function error(data:{error?:string;used?:string}){
+    if(data.error==="used"&&data.used)return "Already picked up · "+time(data.used)+". Do not hand over again.";
+    return lookupErrors[data.error??""]??"Couldn’t confirm pickup. Check the pass again.";
+  }
+  async function lookup(kind:"code"|"scan"|"legacy"|"phone",value:string){
+    if(lock.current)return;
+    lock.current=true;setBusy(true);setCamera(false);setRows([]);setChoice(undefined);setSuccess(false);setMessage("");
+    try{
+      const data=await send({action:"check",method:kind,...(kind==="phone"?{phone:value}:{code:value}),simulatePickup:simulate});
+      if(data.error)setMessage(error(data));
+      else if(Array.isArray(data.matches)&&data.matches.length){setRows(data.matches);if(data.matches.length===1)setChoice(data.matches[0]);}
+      else if(data.selection&&data.id)setChoice(data);
+      else throw Error();
+    }catch{setMessage("Couldn’t verify pickup. Check again before handing over.");}
+    finally{lock.current=false;setBusy(false);}
+  }
+  async function handover(){
+    if(!choice||lock.current)return;
+    lock.current=true;setBusy(true);setMessage("");
+    try{
+      const data=await send({action:"redeem",id:choice.id,selection:choice.selection,method,simulatePickup:simulate});
+      if(data.error)setMessage(error(data));
+      else if(data.used){setSuccess(true);setMessage("Pickup confirmed · "+data.units+" × Biryani Family Tray · "+time(data.used));}
+      else throw Error();
+    }catch{setMessage("Couldn’t confirm handover. Look up the order again before handing it over.");}
+    finally{
+      lock.current=false;setBusy(false);setChoice(undefined);setRows([]);setCode("");setPhone("");setLegacy("");
+    }
+  }
+  useEffect(()=>{
+    if(!camera)return;
+    let active=true,stream:MediaStream|undefined,timer:number|undefined;
+    const stop=()=>{active=false;clearTimeout(timer);stream?.getTracks().forEach(t=>t.stop());};
+    const hide=()=>{if(document.hidden){stop();setCamera(false);}};
+    document.addEventListener("visibilitychange",hide);
+    async function scan(){
+      stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
+      if(!active)return stop();
+      const player=video.current!;
+      player.srcObject=stream;await player.play();
+      const canvas=document.createElement("canvas"),ctx=canvas.getContext("2d",{willReadFrequently:true})!;
+      function read(){
+        if(!active)return;
+        if(player.readyState>=2&&player.videoWidth&&player.videoHeight){
+          canvas.width=640;canvas.height=Math.max(1,Math.round(640*player.videoHeight/player.videoWidth));
+          ctx.drawImage(player,0,0,canvas.width,canvas.height);
+          const raw=jsQR(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height)?.data;
+          if(raw){stop();void lookup("scan",raw.startsWith("HD1:")?raw.slice(4):"");return;}
+        }
+        timer=window.setTimeout(read,220);
+      }
+      read();
+    }
+    scan().catch(()=>{if(active){setCamera(false);setMessage("Camera unavailable. Use four-digit code or legacy pass code.");}});
+    return ()=>{stop();document.removeEventListener("visibilitychange",hide);};
+  },[camera,simulate]);
+  if(access)return <p role="status">{access}</p>;
+  return <div className={css.staffV2}>
+    <label className={css.simulatePickup}><input type="checkbox" checked={simulate} disabled={busy} onChange={e=>{clear();setSimulate(e.target.checked);}}/>Simulate pickup now (staging only)</label>
+    {message&&<p role={success?"status":"alert"}>{message}</p>}
+    {choice?<section className={css.staffOrder}><h2>{choice.units} × Biryani Family Tray</h2>
+      <p>Paid · Phone ending {choice.lastFour}</p><p>{time(choice.pickupStart)} – {time(choice.pickupEnd)}</p>
+      {choice.pickupCode&&<p>Pickup code: {choice.pickupCode}</p>}
+      <button className={css.primary} disabled={busy} onClick={()=>void handover()}>Hand over</button>
+      <button disabled={busy} onClick={clear}>Cancel</button>
+    </section>:rows.length>1?<><h3>Select the order</h3>{rows.map(row=><button key={row.id} onClick={()=>setChoice(row)}>{row.units} × Biryani Family Tray · {time(row.pickupStart)} · {row.pickupCode??"Original pass"}</button>)}<button onClick={clear}>Cancel</button></>:<>
+      <nav className={css.staffMethods} aria-label="Pickup lookup">
+        {(["code","scan","phone"] as const).map(m=><button key={m} disabled={busy} aria-pressed={method===m} onClick={()=>{clear();setMethod(m);}}>{m==="code"?"Code":m==="scan"?"Scan":"Phone"}</button>)}
+      </nav>
+      {method==="code"?<>
+        <h3>Enter the 4-digit code</h3>
+        <output className={css.staffDigits} aria-label="Entered pickup code">{Array.from({length:4},(_,i)=><span key={i}>{code[i]??"–"}</span>)}</output>
+        <div className={css.staffKeypad}>{["1","2","3","4","5","6","7","8","9","Clear","0","Delete"].map(n=><button key={n} disabled={busy} onClick={()=>{
+          if(n==="Clear"){setCode("");setMessage("");return;}
+          if(n==="Delete"){setCode(code.slice(0,-1));return;}
+          const next=(code.length===4?n:code+n);
+          setCode(next);setMessage("");if(next.length===4)void lookup("code",next);
+        }}>{n}</button>)}</div>
+      </>:method==="scan"?<>
+        {camera&&<video ref={video} muted playsInline autoPlay style={{width:"100%",maxHeight:"42svh"}}/>}
+        <button className={css.primary} disabled={busy} onClick={()=>setCamera(!camera)}>{camera?"Stop camera":"Scan QR code"}</button>
+        <label>Original pass code<input value={legacy} maxLength={12} autoComplete="off" autoCapitalize="characters" disabled={busy||camera} onChange={e=>setLegacy(e.target.value.toUpperCase())}/></label>
+        <button disabled={busy||camera||!legacy} onClick={()=>void lookup("legacy",legacy)}>Check original pass</button>
+      </>:<>
+        <label>Customer phone<input type="tel" inputMode="tel" autoComplete="off" value={phone} disabled={busy} onChange={e=>setPhone(e.target.value)}/></label>
+        <button className={css.primary} disabled={busy||!phone} onClick={()=>void lookup("phone",phone)}>Find order</button>
+      </>}
+    </>}
+  </div>;
 }

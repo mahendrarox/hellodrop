@@ -208,11 +208,13 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
       await shot("06-Card",false);
       await p.getByTestId("p1a-quiet").click();
       const details=p.getByTestId("p1b-details-content");
-      await expect(details.locator(".drop-ribbon")).toContainText("PREVIEW");
+      await expect(details).toContainText("PREVIEW · Not for sale");
+      await expect(details.locator(".drop-ribbon")).toContainText("LIVE");
+      await details.getByText("Pickup",{exact:true}).click();
       await expect(details).toContainText("123 Sample Way");
+      await details.getByText("Pickup",{exact:true}).click();
       await expect(p.getByTestId("p1b-action")).toBeDisabled();
       await shot("07-Details",false);
-      await details.getByText("Allergens",{exact:true}).click();
       await expect(p.getByTestId("p1b-allergens")).toBeVisible();
       await details.getByText("Price and claim limit").click();
       await expect(p.getByTestId("p1b-facts")).toBeVisible();

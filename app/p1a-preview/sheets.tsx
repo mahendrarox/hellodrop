@@ -14,7 +14,7 @@ import type {Area,RestaurantSlide,SlideDrop} from "../../lib/feed/model";
 
 export type SheetKind="checkout"|"details"|"about"|"area"|"location"|"restaurants";
 type Point={x:number;y:number;canDismiss:boolean};
-export function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:ReactNode;onClose:()=>void}){
+export function SheetFrame({kind,children,onClose,ribbon,action}:{kind:SheetKind;children:ReactNode;onClose:()=>void;ribbon?:ReactNode;action?:ReactNode}){
   const panel=useRef<HTMLDivElement>(null);
   const scroll=useRef<HTMLDivElement>(null);
   const start=useRef<Point|null>(null);
@@ -52,7 +52,11 @@ export function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:Reac
           Close <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M3 3l10 10M13 3L3 13"/></svg>
         </button>
       </div>:handle}
-      <div ref={scroll} className="p1b-scroll" data-testid="p1b-scroll">{children}</div>
+      {ribbon?<div className="shared-drop-sheet" data-testid="p1b-details-content">
+        {ribbon}
+        <div ref={scroll} className="p1b-scroll" data-testid="p1b-scroll">{children}</div>
+        <div className="drop-fixed-action">{action}</div>
+      </div>:<div ref={scroll} className="p1b-scroll" data-testid="p1b-scroll">{children}</div>}
       {(kind==="details"||kind==="checkout")&&<button type="button" className="p1b-return" onClick={onClose}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 6 6 6 6-6"/></svg>
         Back to videos
@@ -75,38 +79,6 @@ function Share({title,path}:{title:string;path:string}){
 function Details({slide,entry,now,settings,customer}:{slide:RestaurantSlide;entry:SlideDrop;now:number;settings:FaceSettings;customer:FaceCustomer}){
   const tray=useTray(entry);
   const face=presentFace(entry.run,now,slide.area.time_zone,settings,customer);
-  if(entry.run.studioPreview){
-    const run=entry.run, end=Date.parse(run.closes_at);
-    const live=settings.previewAsLive&&face.state==="live";
-    const facts=sheetFacts(slide,entry,now);
-    return <div className="p1b-details drop-sections" data-testid="p1b-details-content">
-      <div className="drop-ribbon">
-        <strong>{settings.previewAsLive?"PREVIEW":"PICKUP"}</strong>
-        {live?<ClockReading zone={slide.area.time_zone} reading={{end,ms:end-now}}/>:<span>{face.fact}</span>}
-      </div>
-      <div className="drop-headline">
-        <p className="p1b-muted">{slide.restaurant.name} · {slide.area.name}</p>
-        <h2 className="p1b-title" data-testid="p1b-name">{run.name}</h2>
-        <p>{run.description}</p>
-      </div>
-      <details open><summary>What you get</summary>
-        <ul data-testid="p1b-includes">{run.includes.map((line,i)=><li key={i}>{line}</li>)}</ul>
-      </details>
-      <details><summary>Allergens</summary>
-        <p data-testid="p1b-allergens">{run.allergens.join(", ")}</p>
-        <p className="p1b-muted">Ask the restaurant about other allergies.</p>
-      </details>
-      <details open><summary>Pickup</summary>
-        <p>{slide.restaurant.address}, {slide.area.name}</p>
-        <p>{facts.find(row=>row.label==="When")?.value}</p>
-      </details>
-      <details><summary>Price and claim limit</summary>
-        <dl className="p1b-rows" data-testid="p1b-facts">{facts.slice(3).map(row=>
-          <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
-      </details>
-      <button type="button" className={"p1b-action"+(live?" preview-claim":"")} disabled data-testid="p1b-action">{live?"Claim for "+face.price:face.action}</button>
-    </div>;
-  }
   return <div className="p1b-details" data-testid="p1b-details-content">
     <h2 className="p1b-title" data-testid="p1b-name">{entry.run.name}</h2>
     {showClaimClock(face.action,!!tray,settings.trial==="marco")&&<DropClock key={entry.run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>}
@@ -125,6 +97,54 @@ function Details({slide,entry,now,settings,customer}:{slide:RestaurantSlide;entr
     {tray?<Reserve details/>:settings.trial==="invite"&&face.state==="live"?<TestInvite entry={entry} slide={slide} settings={settings}/>:settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings} sheet/>:face.plainStatus?<p className="p1b-status" data-testid="p1b-action">{face.action}</p>:<button type="button" className="p1b-action" data-testid="p1b-action" disabled>{face.action}</button>}
   </div>;
 }
+// Both Studio and the real staging customer page use this same presentation.
+function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:RestaurantSlide;entry:SlideDrop;now:number;settings:FaceSettings;customer:FaceCustomer;onClose:()=>void}){
+  const tray=useTray(entry);
+  const run=entry.run;
+  const face=presentFace(run,now,slide.area.time_zone,settings,customer);
+  const preview=!!run.studioPreview;
+  const end=Date.parse(run.closes_at);
+  const live=preview&&settings.previewAsLive&&face.state==="live";
+  const facts=sheetFacts(slide,entry,now);
+  const clock=preview?(live?<ClockReading full zone={slide.area.time_zone} reading={{end,ms:end-now}}/>:null):
+    <DropClock key={run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>;
+  const ribbon=<div className="drop-ribbon shared-ribbon">
+    {clock}
+    <span className="drop-ribbon-inactive">{preview?"PICKUP":tray?.offer?.closed?"Back soon":tray?.offer?.soldOut?"Sold out":tray?.offer?.free===0?"All being claimed":face.fact}</span>
+  </div>;
+  const action=preview?<button type="button" className={"p1b-action"+(live?" preview-claim":"")} disabled data-testid="p1b-action">{live?"Claim for "+face.price:face.action}</button>:
+    tray?<Reserve details/>:settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings} sheet/>:
+    <button type="button" className="p1b-action" disabled data-testid="p1b-action">{face.action}</button>;
+  return <SheetFrame kind="details" onClose={onClose} ribbon={ribbon} action={action}>
+    <div className="p1b-details drop-sections">
+      <div className="drop-headline">
+        {preview&&<p className="p1b-muted"><strong>PREVIEW · Not for sale</strong></p>}
+        <p className="p1b-muted">{slide.restaurant.name} · {slide.area.name}</p>
+        <h2 className="p1b-title" data-testid="p1b-name">{run.name}</h2>
+        <p data-testid="p1b-description">{run.description}</p>
+        <strong className="drop-detail-price">{face.price}</strong>
+      </div>
+      <details><summary>What you get</summary>
+        <ul data-testid="p1b-includes">{run.includes.map((line,i)=><li key={i}>{line}</li>)}</ul>
+      </details>
+      <section className="drop-allergens"><h3>Allergens</h3>
+        <p data-testid="p1b-allergens">{run.allergens.join(", ")}</p>
+        <p className="p1b-muted">Ask the restaurant about other allergies.</p>
+      </section>
+      <details><summary>Pickup</summary>
+        <p>{slide.restaurant.address}, {slide.area.name}</p>
+        <p>{tray?.pickup??facts.find(row=>row.label==="When")?.value}</p>
+      </details>
+      <details><summary>Price and claim limit</summary>
+        <dl className="p1b-rows" data-testid="p1b-facts">{facts.slice(3).map(row=>
+          <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
+          {tray&&<div><dt>Available</dt><dd>{tray.stock}</dd></div>}
+        </dl>
+      </details>
+      {!preview&&<Share title={run.name} path={dropPath(slide,entry)}/>}
+    </div>
+  </SheetFrame>;
+}
 function About({area,onChange}:{area:string;onChange:()=>void}){
   return <div className="p1b-about" data-testid="p1b-about-content">
     <div className="p1b-logo"><SheetLogo/></div>
@@ -142,5 +162,6 @@ function AreaChooser({current}:{current:string}){
   </div>;
 }
 export function FeedSheet({kind,onClose,onChange,slide,entry,area,now,settings,customer}:{kind:SheetKind;onClose:()=>void;onChange:()=>void;slide?:RestaurantSlide;entry?:SlideDrop;area:Area;now:number;settings:FaceSettings;customer:FaceCustomer}){
+  if(kind==="details"&&slide&&entry&&(settings.customerRehearsal||entry.run.studioPreview))return <SharedDetails key={entry.run.id} slide={slide} entry={entry} now={now} settings={settings} customer={customer} onClose={onClose}/>;
   return <SheetFrame key={kind} kind={kind} onClose={onClose}>{kind==="checkout"?<Checkout/>:kind==="details"&&slide&&entry?<Details slide={slide} entry={entry} now={now} settings={settings} customer={customer}/>:kind==="about"?<About area={area.name} onChange={onChange}/>:<AreaChooser current={area.slug}/>}</SheetFrame>;
 }
