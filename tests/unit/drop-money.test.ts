@@ -185,3 +185,15 @@ test('[#430 RD-03] revisiting a payout uses its opening debt and cumulative cash
   assert.equal(paid.owed,0);
   assert.equal(paid.transfer,0);
 });
+
+test('[#430 RD-03] restaurant refunds and late payments retain their original Stripe fee classification', () => {
+  const refund: Order = {id:'one', units:1, outcome:'restaurantRefund', restaurantPaysStripe:true};
+  const late: Order = {...refund, outcome:'latePayment'};
+  for (const [original, changed] of [[refund, late], [late, refund]]) {
+    const settled = calculateDrop(single, [original]);
+    assert.throws(() => restateDrop(single, [changed], settled.snapshot), /late payment classification/);
+  }
+  const empty = calculateDrop(single, []);
+  const appended = restateDrop(single, [late], empty.snapshot);
+  assert.throws(() => restateDrop(single, [refund], appended.snapshot), /late payment classification/);
+});

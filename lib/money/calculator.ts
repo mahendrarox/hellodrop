@@ -118,6 +118,7 @@ type Options = {
 type FeeRow = Readonly<{id: string; cents: number}>;
 export type Settlement = Readonly<{
   allocations: readonly Allocation[]; orderIds: readonly string[];
+  latePaymentIds?: readonly string[];
   perOrderFees: readonly FeeRow[]; flatFee: number; termsKey: string; cancelled: boolean; feesWaivedAfterSettlement?: true;
 }>;
 
@@ -145,6 +146,7 @@ function allocateFees(terms: Terms, allocations: readonly Allocation[], cancelle
 function freezeSnapshot(snapshot: Settlement): Settlement {
   return Object.freeze({
     ...snapshot, orderIds: Object.freeze([...snapshot.orderIds]),
+    latePaymentIds: Object.freeze([...(snapshot.latePaymentIds ?? [])]),
     allocations: Object.freeze(snapshot.allocations.map(r => Object.freeze({...r}))),
     perOrderFees: Object.freeze(snapshot.perOrderFees.map(r => Object.freeze({...r})))
   });
@@ -158,11 +160,25 @@ function validateSnapshot(t: Terms, orders: readonly Order[], s: Settlement) {
   if (originalIds.size !== s.orderIds.length ||
     orders.some(o => !originalIds.has(o.id) && o.outcome !== 'latePayment') ||
     s.orderIds.some(key => !all.has(key))) throw new RangeError('settled order set changed');
+  const allocatedIds = new Set(s.allocations.map(row => row.id));
+  // Older snapshots identify sales but cannot distinguish late receipts from restaurant refunds.
+  if (!s.latePaymentIds && s.orderIds.some(key => !allocatedIds.has(key))) {
+    throw new RangeError('original late payment classification required');
+  }
+  const lateIds = new Set(s.latePaymentIds ?? []);
+  if (lateIds.size !== (s.latePaymentIds?.length ?? 0) ||
+      [...lateIds].some(key => !originalIds.has(key) || allocatedIds.has(key))) {
+    throw new RangeError('invalid stored late payment classification');
+  }
+  for (const order of orders) {
+    if (originalIds.has(order.id) && (order.outcome === 'latePayment') !== lateIds.has(order.id)) {
+      throw new RangeError('settled sale cannot become a late payment or change its original late payment classification');
+    }
+  }
   // Validate original shares against original food only. Never apportion using updated outcomes.
   const expected = new Map(allocateCommission(s.allocations, t.commissionRate).map(r => [r.id,r.commission]));
   for (const r of s.allocations) {
     const o = all.get(r.id);
-    if (o?.outcome === 'latePayment') throw new RangeError('settled sale cannot become a late payment');
     if (!o || r.food !== quote(t.price,o.units,t.tax).food || expected.get(r.id) !== r.commission)
       throw new RangeError('invalid stored commission allocation');
   }
@@ -204,7 +220,7 @@ export function calculateDrop(t: Terms, orders: readonly Order[], options: Optio
   const allocations = allocateCommission(eligible,t.commissionRate);
   const cancelled = options.wholeDropCancelled ?? false;
   const fees = allocateFees(t,allocations,cancelled);
-  const snapshot = freezeSnapshot({termsKey:termsKey(t),orderIds:orders.map(o=>o.id),allocations,cancelled,...fees});
+  const snapshot = freezeSnapshot({termsKey:termsKey(t),orderIds:orders.map(o=>o.id),latePaymentIds:orders.filter(o=>o.outcome==='latePayment').map(o=>o.id),allocations,cancelled,...fees});
   return summarize(t,orders,options,snapshot);
 }
 
@@ -213,7 +229,8 @@ export function restateDrop(t: Terms, orders: readonly Order[], original: Settle
   validate(t,orders);
   validateSnapshot(t,orders,original);
   const waiver = options.wholeDropCancelled ? {feesWaivedAfterSettlement: true as const} : {};
-  const snapshot = freezeSnapshot({...original, ...waiver, orderIds: orders.map(order => order.id)});
+  const snapshot = freezeSnapshot({...original, ...waiver, orderIds: orders.map(order => order.id),
+    latePaymentIds: orders.filter(order => order.outcome === 'latePayment').map(order => order.id)});
   return summarize(t,orders,options,snapshot);
 }
 function summarize(t: Terms, orders: readonly Order[], options: Options, snapshot: Settlement) {
