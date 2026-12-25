@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {empty,isDraft,issues,latestCutoff,type Draft} from "../../lib/drops/setup";
-import {previewMoney} from "../../lib/drops/money-preview";
+import {average,previewMoney} from "../../lib/drops/money-preview";
 const sample:Draft={...empty,stock:"20",price:"32",tax:"8.25",newPay:"fixed",newRate:"1.50",
   returningPay:"percent",returningRate:"2.50",feeMode:"drop",fee:"5",address:"Test St",city:"Prosper",
   date:"2099-07-04",start:"18:00",end:"20:00",prep:"60",phone:"2145550100",opens:"2099-07-03T09:00"};
@@ -28,4 +28,19 @@ test("[#437 RD-03] R-13 C-3 one and twenty orders use per-order rounding and one
     assert.equal(r.batch.difference,0);
     assert.equal(r.batch.taxTransfer,remitter==="restaurant"?r.batch.tax:0);
   }
+});
+test("[#437 RD-03] R-13 full-batch average, break-even and a fixed fee masking a loss",()=>{
+  const preview=previewMoney(sample,"new")!;
+  assert.equal(average(preview.batch.helloDrop,20),225);
+  assert.equal(average(preview.batch.restaurant,20),2695);
+  assert.equal(average(-5,2),-3);
+  assert.equal(preview.breakEven,1);
+  assert.equal(preview.lastCovered,20);
+  const loss=previewMoney({...sample,newRate:"12"},"new")!;
+  assert.equal(loss.breakEven,null);
+  assert.equal(loss.lastCovered,null);
+  const marginal=previewMoney({...sample,newRate:"4.50"},"new")!;
+  assert.equal(marginal.breakEven,1);
+  assert.equal(marginal.lastCovered,5);
+  assert.equal(marginal.batch.helloDrop,-1500);
 });

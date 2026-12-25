@@ -47,3 +47,9 @@ export async function openStudio() {
     }
   };
 }
+
+// Share only the current initialization. A transient failure must be retryable.
+export function retryable<T>(start:()=>Promise<T>){
+  let current:Promise<T>|undefined;
+  return ()=>current??=start().catch(error=>{current=undefined;throw error;});
+}

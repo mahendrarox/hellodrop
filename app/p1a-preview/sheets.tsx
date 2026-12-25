@@ -1,6 +1,6 @@
 "use client";
 import { SheetLogo } from "../logo-lockup";
-import {showClaimClock,DropClock} from "./drop-clock";
+import {showClaimClock,DropClock,ClockReading} from "./drop-clock";
 import {Checkout,Reserve,useTray} from "./reservation";
 import {TestAction,TestInvite} from "./reserve";
 
@@ -24,7 +24,7 @@ export function SheetFrame({kind,children,onClose}:{kind:SheetKind;children:Reac
   function keys(event:KeyboardEvent<HTMLDivElement>){
     if(event.key==="Escape"){event.preventDefault();event.stopPropagation();onClose();return;}
     if(event.key!=="Tab")return;
-    const items=Array.from(panel.current?.querySelectorAll<HTMLElement>("button:not(:disabled),input:not(:disabled),a[href],[tabindex='0']")??[]);
+    const items=Array.from(panel.current?.querySelectorAll<HTMLElement>("summary,button:not(:disabled),input:not(:disabled),a[href],[tabindex='0']")??[]);
     const first=items[0],last=items[items.length-1];
     if(event.shiftKey&&document.activeElement===first){event.preventDefault();last?.focus();}
     else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first?.focus();}
@@ -75,6 +75,38 @@ function Share({title,path}:{title:string;path:string}){
 function Details({slide,entry,now,settings,customer}:{slide:RestaurantSlide;entry:SlideDrop;now:number;settings:FaceSettings;customer:FaceCustomer}){
   const tray=useTray(entry);
   const face=presentFace(entry.run,now,slide.area.time_zone,settings,customer);
+  if(entry.run.studioPreview){
+    const run=entry.run, end=Date.parse(run.closes_at);
+    const live=settings.previewAsLive&&face.state==="live";
+    const facts=sheetFacts(slide,entry,now);
+    return <div className="p1b-details drop-sections" data-testid="p1b-details-content">
+      <div className="drop-ribbon">
+        <strong>{settings.previewAsLive?"PREVIEW":"PICKUP"}</strong>
+        {live?<ClockReading zone={slide.area.time_zone} reading={{end,ms:end-now}}/>:<span>{face.fact}</span>}
+      </div>
+      <div className="drop-headline">
+        <p className="p1b-muted">{slide.restaurant.name} · {slide.area.name}</p>
+        <h2 className="p1b-title" data-testid="p1b-name">{run.name}</h2>
+        <p>{run.description}</p>
+      </div>
+      <details open><summary>What you get</summary>
+        <ul data-testid="p1b-includes">{run.includes.map((line,i)=><li key={i}>{line}</li>)}</ul>
+      </details>
+      <details><summary>Allergens</summary>
+        <p data-testid="p1b-allergens">{run.allergens.join(", ")}</p>
+        <p className="p1b-muted">Ask the restaurant about other allergies.</p>
+      </details>
+      <details open><summary>Pickup</summary>
+        <p>{slide.restaurant.address}, {slide.area.name}</p>
+        <p>{facts.find(row=>row.label==="When")?.value}</p>
+      </details>
+      <details><summary>Price and claim limit</summary>
+        <dl className="p1b-rows" data-testid="p1b-facts">{facts.slice(3).map(row=>
+          <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl>
+      </details>
+      <button type="button" className={"p1b-action"+(live?" preview-claim":"")} disabled data-testid="p1b-action">{live?"Claim for "+face.price:face.action}</button>
+    </div>;
+  }
   return <div className="p1b-details" data-testid="p1b-details-content">
     <h2 className="p1b-title" data-testid="p1b-name">{entry.run.name}</h2>
     {showClaimClock(face.action,!!tray,settings.trial==="marco")&&<DropClock key={entry.run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>}

@@ -1,25 +1,31 @@
 import {NextRequest} from "next/server";
-import {openStudio,uuid,type Saved} from "../../../lib/drops/studio-db";
+import {openStudio,retryable,uuid,type Saved} from "../../../lib/drops/studio-db";
 import {isDraft} from "../../../lib/drops/setup";
-import {setupAllowed} from "../../../lib/simulation/setup-access";
+import {localDraftRequest,setupAllowed} from "../../../lib/simulation/setup-access";
 import {simulation} from "../../../lib/simulation/config";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-const server=globalThis as typeof globalThis & {hdLocalDrafts?:ReturnType<typeof openStudio>};
+const server=globalThis as typeof globalThis & {hdLocalDrafts?:typeof openStudio};
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"private, no-store"}});
 
-async function authorized(req:NextRequest){
-  const host=req.headers.get("host")??"";
-  return /^127\.0\.0\.1:\d+$/.test(host) && simulation(process.env)==="loopback" &&
-    process.env.LIVE_PAYMENTS==="off" && !process.env.VERCEL_PROJECT_ID &&
-    (req.method==="GET" || req.headers.get("origin")==="http://"+host) && await setupAllowed();
+type DB=Awaited<ReturnType<typeof openStudio>>;
+function service(handler:(req:NextRequest,db:DB)=>Promise<Response>){
+  return async(req:NextRequest)=>{
+    const host=req.headers.get("host")??"";
+    if(!localDraftRequest(process.env,host,req.method,req.headers.get("origin")) ||
+       simulation(process.env)!=="loopback" || !await setupAllowed())return json(null,403);
+    try{
+      const database=server.hdLocalDrafts??=retryable(openStudio);
+      return await handler(req,await database());
+    }catch(e){
+      if(e instanceof Error && e.message.includes("This Drop changed"))return json(null,409);
+      return json({error:"Local draft storage unavailable. Retry."},503);
+    }
+  };
 }
-function database(){return server.hdLocalDrafts??=openStudio();}
-
-export async function GET(req:NextRequest){
-  if(!await authorized(req))return json(null,403);
-  const db=await database(), params=req.nextUrl.searchParams;
+export const GET=service(async(req,db)=>{
+  const params=req.nextUrl.searchParams;
   const media=params.get("media"), id=params.get("id");
   if(media!==null){
     const item=uuid.test(media)&&await db.media(media);
@@ -43,34 +49,27 @@ export async function GET(req:NextRequest){
   if(id===null)return json(await db.list());
   const row=uuid.test(id)&&await db.read(id);
   return row?json(row):json(null,404);
-}
+});
 
-export async function POST(req:NextRequest){
-  if(!await authorized(req))return json(null,403);
+export const POST=service(async(req,db)=>{
   if(req.headers.get("content-type")!=="application/json" || !bounded(req,32768))return json(null,400);
   const data:Saved|null=await req.json().catch(()=>null);
   if(!data||typeof data.id!=="string"||!uuid.test(data.id)||!Number.isSafeInteger(data.revision)||
     data.revision<0 || data.revision>=2147483647 || !isDraft(data.draft))return json(null,400);
-  const db=await database();
   for(const key of ["poster","video"] as const) {
     const id=data.draft[key];
     if(!id)continue;
     const item=await db.media(id);
     if(!item||!item.mime.startsWith(key==="poster"?"image/":"video/"))return json(null,400);
   }
-  try{return json(await db.save(data));}
-  catch(e){
-    if(e instanceof Error && e.message.includes("This Drop changed"))return json(null,409);
-    return json(null,500);
-  }
-}
+  return json(await db.save(data));
+});
 
 function bounded(req:NextRequest,max:number){
   const length=Number(req.headers.get("content-length"));
   return length>0&&length<=max;
 }
-export async function PUT(req:NextRequest){
-  if(!await authorized(req))return json(null,403);
+export const PUT=service(async(req,db)=>{
   if(!bounded(req,12*1024*1024))return json(null,413);
   const mime=req.headers.get("content-type")??"";
   const bytes=Buffer.from(await req.arrayBuffer());
@@ -80,5 +79,5 @@ export async function PUT(req:NextRequest){
     mime==="image/webp"&&tag(0,4)==="RIFF"&&tag(8,4)==="WEBP" ||
     mime==="video/mp4"&&tag(4,4)==="ftyp";
   if(!valid)return json(null,415);
-  return json({id:await (await database()).upload(mime,bytes)});
-}
+  return json({id:await db.upload(mime,bytes)});
+});

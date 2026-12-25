@@ -167,7 +167,7 @@ export function Setup() {
       </fieldset>
       {active===3&&state==="saved"&&saved&&<Money saved={saved}/>}
       <footer>
-        <button disabled={uploading||state!=="saved"} className={s.preview} onClick={()=>advance(3,true)}>Preview customer Drop</button>
+        <button disabled={uploading||state!=="saved"} className={s.preview} onClick={()=>advance(3,true)}>Preview as live</button>
         <button disabled={uploading||state!=="saved"} onClick={()=>advance(3)}>Preview checkout</button>
         <button disabled>Send to restaurant</button>
         <p>Sending is disabled until restaurant approvals are ready.</p><p>Local test only. Drafts clear when this server stops.</p></footer>

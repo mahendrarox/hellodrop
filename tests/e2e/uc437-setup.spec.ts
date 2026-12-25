@@ -36,14 +36,23 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
     await field("Staging password").fill(codes[2]);
     await button("Sign in").click();
     const title=page.getByRole("heading",{name:"Set up a Drop"});
+    const service=origin+"/api/studio-drafts";
+    const refused=async(headers:Record<string,string>)=>{
+      expect((await page.request.post(service,{headers,data:{}})).status()).toBe(403);
+      expect((await page.request.put(service,{headers,data:"test"})).status()).toBe(403);
+    };
     if(!enabled){
       await expect(page.getByText("This page could not be found.",{exact:false})).toBeVisible();
       await expect(title).toHaveCount(0);
+      expect((await page.request.get(service)).status()).toBe(403);
+      await refused({origin});
       await page.goto(origin+"/studio/drops");
       await expect(page.getByRole("link",{name:"Set up a Drop"})).toHaveCount(0);
       return;
     }
     await expect(title).toBeVisible();
+    await refused({});
+    await refused({origin:"https://example.invalid"});
     await page.goto(origin+"/studio/drops");
     await page.getByRole("link",{name:"Set up a Drop"}).click();
     await expect(title).toBeVisible();
@@ -114,7 +123,8 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
     await field("Returning pay (% of food)").fill("2.50");
     await page.getByRole("group",{name:/Who pays Stripe/}).getByText("Restaurant",{exact:true}).click();
     const money=page.getByTestId("money-preview");
-    await expect(money.getByRole("alert")).toContainText("HelloDrop loses money");
+    await expect(money.getByText(/HelloDrop loses money on a small batch/)).toBeVisible();
+    await expect(money).toContainText("Not reached within this batch");
     await field("New pay ($ per order)").fill("1.50");
     await expect(money).toContainText("$45.00");
     await expect(money.getByRole("alert")).toHaveCount(0);
@@ -177,25 +187,40 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
       await shot("03-Pickup");
       await p.getByRole("button",{name:/^Money/}).click();
       const split=p.getByTestId("money-preview");
-      for(const amount of ["$34.64","$2.64","$22.20","$1.50","$1.30","$7.00","$692.80","$52.80","$539.00","$30.00","$26.00","$45.00"])
+      for(const amount of ["$34.64","$2.64","$26.95","$1.50","$1.30","$2.25","$692.80","$52.80","$539.00","$30.00","$26.00","$45.00"])
         await expect(split).toContainText(amount);
+      await expect(split).toContainText("Average per order");
+      await expect(split).toContainText("Break-even · 1 order");
+      await expect(split).not.toContainText("$7.00");
       await expect(p.getByText("Send to restaurant")).toBeDisabled();
       await shot("04-Money");
       if(evidence)await split.screenshot({path:evidence+"/HelloDrop-05-Split.png"});
-      await p.getByText("Preview customer Drop").click();
+      await p.getByText("Preview as live").click();
       await expect(p.getByTestId("p1a-name")).toHaveText(original.draft.name);
       await expect(p.getByTestId("p1a-price")).toHaveText("$32");
-      await expect(p.getByTestId("p1a-action")).toHaveText("Back soon");
+      await expect(p.getByTestId("p1a-action")).toHaveText("Claim for $32");
+      await expect(p.getByTestId("p1a-action")).toBeDisabled();
+      await expect(p.getByText(/Live preview/)).toBeVisible();
+      await expect(p.getByTestId("drop-clock")).toContainText("LIVE");
+      const firstTick=await p.getByTestId("drop-clock").textContent();
+      await expect.poll(()=>p.getByTestId("drop-clock").textContent()).not.toBe(firstTick);
       await p.locator(".p1a-poster").evaluate(el=>(el as HTMLImageElement).decode());
       await shot("06-Card",false);
       await p.getByTestId("p1a-quiet").click();
-      await expect(p.getByTestId("p1b-facts")).toContainText("123 Sample Way");
+      const details=p.getByTestId("p1b-details-content");
+      await expect(details.locator(".drop-ribbon")).toContainText("PREVIEW");
+      await expect(details).toContainText("123 Sample Way");
+      await expect(p.getByTestId("p1b-action")).toBeDisabled();
+      await shot("07-Details",false);
+      await details.getByText("Allergens",{exact:true}).click();
+      await expect(p.getByTestId("p1b-allergens")).toBeVisible();
+      await details.getByText("Price and claim limit").click();
+      await expect(p.getByTestId("p1b-facts")).toBeVisible();
       await expect(p.getByTestId("p1b-facts")).toContainText("$34.64");
       await expect(p.getByTestId("p1b-facts")).toContainText("4:00 PM");
       await expect(p.getByText("Share")).toHaveCount(0);
-      await shot("07-Details",false);
       await p.getByLabel("Close details").click();
-      await p.getByRole("button",{name:/Studio · v/}).click();
+      await p.getByRole("button",{name:/← Studio/}).click();
 
       const stale=await browser.newPage();
       expect((await stale.request.get(media,{maxRedirects:0})).ok()).toBe(false);
@@ -213,6 +238,39 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
       expect((await (await stale.request.get(read)).json()).draft.name).toBe("Saffron Family Tray");
       await stale.getByText("Discard my edits and reload").click();
       await expect(stale.getByLabel("Drop name")).toHaveValue("Saffron Family Tray");
+      // Exercise video through the picker, poster generation and a fresh signed-in browser.
+      const videoFile=await stale.evaluate(async()=>{
+        if(document.createElement("video").canPlayType('video/mp4; codecs="avc1.42E01E"'))return null;
+        // Unbranded Chromium can decode VP9 without an H.264 license.
+        const canvas=document.createElement("canvas");
+        canvas.width=canvas.height=64;
+        const stream=canvas.captureStream(12);
+        const recorder=new MediaRecorder(stream,{mimeType:"video/mp4;codecs=vp9"});
+        const result=new Promise<number[]>(resolve=>recorder.ondataavailable=async e=>
+          resolve(Array.from(new Uint8Array(await e.data.arrayBuffer()))));
+        recorder.start();
+        for(let i=0;i<12;i++){
+          canvas.getContext("2d")!.fillRect(0,0,i*4,64);
+          await new Promise(resolve=>setTimeout(resolve,50));
+        }
+        recorder.stop();
+        stream.getTracks().forEach(track=>track.stop());
+        return result;
+      });
+      await stale.getByLabel("Replace photo or video").setInputFiles(videoFile?
+        {name:"fixture.mp4",mimeType:"video/mp4",buffer:Buffer.from(videoFile)}:"public/feed-preview/biryani.mp4");
+      await expect(stale.getByText("Video attached")).toBeVisible({timeout:20000});
+      await expect(stale.getByText("Saved locally · v"+(original.revision+2))).toBeVisible();
+      const stored=(await (await stale.request.get(read)).json()).draft;
+      expect(stored.poster).not.toBe(original.draft.poster);
+      expect(stored.video).toBeTruthy();
+      await stale.close();
+      await p.reload();
+      await expect(p.getByText("Video attached")).toBeVisible();
+      await p.getByText("Preview as live").click();
+      await expect(p.locator(".p1a-poster")).toHaveAttribute("src", "/api/studio-drafts?media="+stored.poster);
+      await expect(p.locator(".p1a-media video")).toHaveAttribute("data-ready","true",{timeout:15000});
+      await expect(p.getByTestId("p1a-action")).toBeDisabled();
     }finally{await browser.close();}
   } finally {server.kill();}
 });
