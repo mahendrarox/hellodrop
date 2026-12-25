@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { available, receiptKey, referral, testNow, timerText } from "../../lib/rehearsal/offers";
+import { available, receiptKey, referral, testNow } from "../../lib/rehearsal/offers";
 import { stockFact } from "../../lib/rehearsal/stock";
 import { FIXTURE_NOW } from "../../lib/feed/fixtures";
 import { wholeDollars, type FaceSettings } from "../../lib/feed/face";
@@ -33,7 +33,6 @@ export function TestAction({ entry, settings, sheet }: Props) {
     };
   }, [drop.id]);
   const state = runState(run, now ?? FIXTURE_NOW);
-  const left = Date.parse(run.closes_at) - (now ?? FIXTURE_NOW);
   const resume =
     saved === "held"
       ? "Resume checkout"
@@ -59,18 +58,13 @@ export function TestAction({ entry, settings, sheet }: Props) {
           : state === "scheduled"
             ? "Coming soon"
             : active
-              ? "Reserve for " + wholeDollars(run.price_cents)
+              ? "Claim for " + wholeDollars(run.price_cents)
               : "Back soon");
   return (
     <>
       {!sheet && (
         <div className="trial-strip">
           <span>Test · @marco</span>
-          {state === "live" && !resume && (
-            <span role="timer">
-              Closes in <b>{timerText(left)}</b>
-            </span>
-          )}
         </div>
       )}
       <button

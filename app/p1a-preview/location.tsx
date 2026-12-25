@@ -31,9 +31,19 @@ function requestLocation(radius:Range,success:(place:Place)=>void,fail:()=>void)
   }catch{fail();}
 }
 
-export function PickupDistance({label,viewer,onPrecise}:{label:string;viewer:Place;onPrecise:(place:Place)=>void}){
+// Both explicit entry points save only the range and optional city.
+export async function saveSearch(range:Range,city?:City){
+  const body=new URLSearchParams({mode:city?"browse":"follow",range});
+  if(city)body.set("area",city.slug);
+  const response=await fetch("/p1a-preview/area",{method:"POST",body});
+  if(response.status!==204)throw Error();
+}
+
+export function PickupDistance({label,viewer,onPrecise}:{label:string;viewer:Place;onPrecise:(place:Place)=>Promise<void>}){
   const [status,setStatus]=useState<"idle"|"finding"|"failed">("idle");
   const pending=status==="finding";
+  const alive=useRef(false);
+  useEffect(()=>{alive.current=true;return ()=>{alive.current=false;};},[]);
   useEffect(()=>{
     if(status!=="failed")return;
     const timer=setTimeout(()=>setStatus("idle"),4000);
@@ -42,9 +52,12 @@ export function PickupDistance({label,viewer,onPrecise}:{label:string;viewer:Pla
   function refine(){
     if(pending)return;
     setStatus("finding");
-    requestLocation(viewer.range,place=>{
-      setStatus("idle");
-      onPrecise(place);
+    requestLocation(viewer.range,async place=>{
+      if(!alive.current)return;
+      try{
+        await onPrecise(place);
+        setStatus("idle");
+      }catch{setStatus("failed");}
     },()=>setStatus("failed"));
   }
   return <>
@@ -63,7 +76,8 @@ export function PickupDistance({label,viewer,onPrecise}:{label:string;viewer:Pla
   </>;
 }
 
-export function LocationSheet({initial,place,now,onClose,onOrigin,viewer,onPrecise}:{viewer?:Place;onPrecise:(viewer:Place)=>void;onOrigin:(place:Place)=>void;initial:City;place?:Place;now:number;onClose:()=>void}){
+export function LocationSheet({initial,place,now,onClose,onOrigin,viewer:initialViewer}:{viewer?:Place;onOrigin:(place:Place)=>void;initial:City;place?:Place;now:number;onClose:()=>void}){
+  const [viewer,setViewer]=useState(initialViewer);
   const [city,setSelected]=useState(initial);
   const [originPlace,setOriginPlace]=useState(place?.source==="saved"||place?.source==="default"?undefined:place);
   const [message,setMessage]=useState("");
@@ -81,8 +95,7 @@ export function LocationSheet({initial,place,now,onClose,onOrigin,viewer,onPreci
     }
     requestLocation(radius,result=>{
       if(attempt.current!==id)return;
-      onPrecise(result);
-      if(originPlace){setSelected(result.city);setOriginPlace(result);}
+      setViewer(result);setSelected(result.city);setOriginPlace(result);
       setMessage("");setBusy(false);
     },fail);
   }
@@ -91,7 +104,8 @@ export function LocationSheet({initial,place,now,onClose,onOrigin,viewer,onPreci
   const state=states.find(s=>s.id===metro.state)!;
   const inventory=browseSlides(now);
   const choice:Place=originPlace?{...originPlace,range:radius}:{city,range:radius,source:"saved"};
-  const count=nearby(inventory,choice).reduce((n,s)=>n+s.drops.length,0);
+  const matches=nearby(inventory,choice);
+  const count=matches.reduce((n,s)=>n+s.drops.length,0);
   const origin=metro.id===initial.metro?initial:cities.find(c=>c.slug===metro.hub)!;
   const options=cities.filter(c=>c.metro===metro.id).sort((a,b)=>miles(origin,a)-miles(origin,b));
   const hint=viewer?.source==="device"?"Device location":viewer?.source==="estimate"?
@@ -103,10 +117,7 @@ export function LocationSheet({initial,place,now,onClose,onOrigin,viewer,onPreci
     const id=++attempt.current;
     setBusy(true);
     try{
-      const body=new URLSearchParams({mode:originPlace?"follow":"browse",range});
-      if(!originPlace)body.set("area",city.slug);
-      const response=await fetch("/p1a-preview/area",{method:"POST",body});
-      if(response.status!==204)throw Error();
+      await saveSearch(range,originPlace?undefined:city);
       if(id===attempt.current)onOrigin({...choice,range});
     }catch{
       if(id===attempt.current){setBusy(false);setMessage("Couldn't save this range. Try again.");}
@@ -150,7 +161,9 @@ export function LocationSheet({initial,place,now,onClose,onOrigin,viewer,onPreci
           {r==="metro"?"Whole metro":r+" miles"}
         </button>)}
       </div>
-      <p className="location-note" aria-live="polite">{!count?"No Drops within "+radius+" miles. ":null}
+      <p className="location-note" aria-live="polite">
+        {count>0&&matches.length+" restaurant"+(matches.length===1?"":"s")+" · "}
+        {!count?"No Drops within "+radius+" miles. ":null}
         {radius==="metro"?"All pickup cities in "+metro.name+".":originPlace?.source==="device"?"Straight-line distance from your location.":originPlace?.point?"Straight-line distance from your estimated area.":"Search within "+radius+" miles of central "+city.name+"."}</p>
       <div className="location-footer">
         <button type="submit" className="location-apply" disabled={busy}>

@@ -102,10 +102,39 @@ jobs:
       # must die on an unsafe configuration rather than serve. The unit
       # tests prove register() throws; this proves Next calls it.
       - name: Prove startup guards refuse unsafe config (built server)
+        env:
+          VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          LIVE_PAYMENTS: "off"
         run: |
-          npm run build
+          HELLODROP_ENV=staging HELLODROP_STAGING=1 npm run build
           node scripts/verify-startup-refusal.mjs
+          rm -rf .next
+          npm run build
 
+      - name: Verify production pages, static bundles and screenshots
+        env:
+          EXPECTED_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          VERCEL_GIT_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          npm run start -- --hostname 127.0.0.1 --port 3143 > /tmp/public-release-server.log 2>&1 &
+          trap 'kill $!' EXIT
+          curl --retry 30 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3143/ -o /dev/null
+          node --test scripts/public-content.test.mjs
+          node scripts/verify-public-release.mjs
+      - name: Save verified public-page screenshots
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          retention-days: 7
+          if-no-files-found: error
+          name: public-release-screenshots
+          path: public-release-evidence/*.png
+      - name: Save partial public screenshots on verification failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          if-no-files-found: ignore
+          name: partial-public-release-screenshots
+          path: public-release-evidence/*.png
       - name: Run E2E
         run: npm run test:e2e
         env:

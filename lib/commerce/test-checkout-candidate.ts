@@ -11,7 +11,7 @@ export interface CheckoutStore {
   attach(id:string,sessionId:string,url:string|null):Promise<HeldClaim>;
   releaseExpired(id:string,sessionId:string):Promise<boolean>;
 }
-type Session = {id:string;url:string|null;status:"open"|"complete"|"expired";paymentStatus:"paid"|"unpaid"|"no_payment_required"};
+type Session = {intent?:string;id:string;url:string|null;status:"open"|"complete"|"expired";paymentStatus:"paid"|"unpaid"|"no_payment_required"};
 const fail = (message:string):never=>{throw new Error(message)};
 function assertTestProvider(env:EnvLike) {
   if(assertStripeKeyMode(env)!=="staging")fail("Test checkout is staging-only");
@@ -24,7 +24,7 @@ function assertTestCheckout(env:EnvLike) {
 function checkoutUrl(value:unknown):string {
   if(typeof value!=="string")return fail("Missing Checkout URL");
   const url=new URL(value);
-  if(url.protocol!=="https:"||url.hostname!=="checkout.stripe.com"||url.port||url.username||url.password||!url.pathname.startsWith("/c/pay/"))return fail("Invalid Checkout URL");
+  if(url.protocol!=="https:"||url.hostname!=="checkout.stripe.com"||url.port||url.username||url.password||!/^\/[cg]\/pay\/cs_test_[A-Za-z0-9]+$/.test(url.pathname))return fail("Invalid Checkout URL");
   return url.href;
 }
 function validateSession(raw:unknown,claim:HeldClaim):Session {
@@ -38,8 +38,9 @@ function validateSession(raw:unknown,claim:HeldClaim):Session {
     ||!(["open","complete","expired"] as unknown[]).includes(s.status)
     ||!(["paid","unpaid","no_payment_required"] as unknown[]).includes(s.payment_status))return fail("Stripe session does not match the held claim");
   const url=s.url==null?null:checkoutUrl(s.url);
+  if(url&&new URL(url).pathname.split("/").pop()!==s.id)return fail("Mismatched Checkout URL");
   if(s.status==="open"&&!url)return fail("Open Stripe session has no Checkout URL");
-  return {id:s.id,url,status:s.status as Session["status"],paymentStatus:s.payment_status as Session["paymentStatus"]};
+  return {...(typeof s.payment_intent==="string"?{intent:s.payment_intent}:{}),id:s.id,url,status:s.status as Session["status"],paymentStatus:s.payment_status as Session["paymentStatus"]};
 }
 export function stripeTestProvider(env:EnvLike,callbackOrigin:string,request:typeof fetch=fetch) {
   assertTestProvider(env);
@@ -48,7 +49,8 @@ export function stripeTestProvider(env:EnvLike,callbackOrigin:string,request:typ
   const api=async(path:string,method:"GET"|"POST",params?:URLSearchParams,key?:string):Promise<unknown>=>{
     // Revalidate each call, including recovery when new claims are disabled.
     assertTestProvider(env);
-    const headers:Record<string,string>={Authorization:`Bearer ${env.STRIPE_SECRET_KEY}`};
+    // Pin the API contract that accepts payment_method_types for card-only sessions.
+    const headers:Record<string,string>={"Stripe-Version":"2025-03-31.basil",Authorization:`Bearer ${env.STRIPE_SECRET_KEY}`};
     if(params)headers["Content-Type"]="application/x-www-form-urlencoded";
     if(key)headers["Idempotency-Key"]=key;
     const response=await request(`https://api.stripe.com/v1/checkout/sessions${path}`,{method,headers,body:params,signal:AbortSignal.timeout(15000),redirect:"error"});

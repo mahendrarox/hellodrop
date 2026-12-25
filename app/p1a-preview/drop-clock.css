@@ -1,0 +1,51 @@
+.drop-clock {
+  display:flex;align-items:stretch;width:fit-content;max-width:100%;
+  color:#201e1b;background:#ce261f;border-radius:10px;
+  box-shadow:0 2px 12px #16060030;overflow:hidden;
+  font:700 12px/1 "DM Sans",system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;user-select:none;pointer-events:none;
+}
+.drop-clock-label {display:flex;align-items:center;color:white;padding:0 11px;white-space:nowrap}
+.drop-clock-digits {display:flex;background:#fffdf9;padding:5px 6px 6px}
+.drop-clock-unit {display:grid;justify-items:center;gap:3px;position:relative;min-width:35px}
+.drop-clock-unit b {font:850 22px/1 system-ui,sans-serif;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.drop-clock-unit small {font-size:9px;line-height:1;letter-spacing:.08em;font-weight:750}
+.drop-clock-unit+.drop-clock-unit::before {
+  content:":";position:absolute;left:0;transform:translateX(-50%);top:2px;font-size:16px
+}
+.p1b-details .drop-clock {margin:12px 0;border:1px solid #21100618;box-shadow:none}
+@media(max-height:660px),(max-width:350px){
+  .drop-clock-label {padding:0 9px}
+  .drop-clock-unit {min-width:31px;gap:2px}
+  .drop-clock-unit b {font-size:19px}
+  .drop-clock-unit+.drop-clock-unit::before {font-size:14px}
+}
+
+/* Feed only. Keep the existing details-sheet clock. */
+.still-pickup { display:flex; align-items:center; gap:6px; }
+.still-pickup .p1a-quiet { min-width:0; }
+.p1a-slide[data-state=scheduled]:has(.still-pickup > .drop-clock) .p1a-facts > span { display:none; }
+.p1a-content .drop-clock {
+  flex:none; flex-direction:column; align-items:center; gap:3px;
+  color:white; background:none; border-radius:0; box-shadow:none; overflow:visible;
+  font-family:inherit; text-shadow:0 1px 5px #0008;
+}
+.p1a-content .drop-clock-label {
+  padding:0; gap:5px; text-transform:uppercase; letter-spacing:.06em; font-size:clamp(10px,2.9vw,12px);
+}
+
+.p1a-content .drop-clock-digits { background:none; padding:0; }
+.p1a-content .drop-clock-unit { min-width:clamp(31px,9.4vw,40px); gap:2px; }
+.p1a-content .drop-clock-unit b { color:#fff; font-family:inherit; font-weight:800; font-size:clamp(16px,4.9vw,21px); }
+.p1a-content .drop-clock-unit+.drop-clock-unit::before { font-size:clamp(13px,4vw,17px); top:1px; }
+.p1a-content .drop-clock-unit small { font-size:clamp(9px,2.4vw,10px); }
+
+.drop-live { display:inline-flex;align-items:center;gap:4px;color:#f93a25;font-weight:800; }
+.drop-live::before { content:"";width:6px;height:6px;border-radius:50%;background:currentColor; }
+@media (prefers-reduced-motion:no-preference) {
+  .drop-live::before { animation:drop-live-light 2.6s ease-in-out infinite; }
+}
+@keyframes drop-live-light { 50% { opacity:.55; } }
+.p1b-details .drop-clock {background:#171717;color:white;}
+.p1b-details .drop-clock-digits {background:transparent;}
+.p1a-content button.p1a-button.trial-cta:not(:disabled) {background:#f93a25;color:#fff;-webkit-text-fill-color:#fff;font-weight:800;font-size:max(19px,1.2rem);}

@@ -38,7 +38,8 @@ test("[#302 RD-01] D-10–D-16 exact face stack and 390px thali, taco, biryani s
     await expect(face.getByTestId("p1a-action")).toHaveCSS("height","56px");
     await expect(face.getByTestId("p1a-action")).toHaveCSS("background-color","rgb(255, 255, 255)");
     await expect(face.getByRole("button",{name:"Back soon",exact:true})).toBeDisabled();
-    const expected=["p1a-restaurant",...(key!=="taco"?["p1a-pills"]:[]),"p1a-name","p1a-facts","p1a-action","p1a-quiet"];
+    const expected=["p1a-restaurant",...(key!=="taco"?["p1a-pills"]:[]),"p1a-name","p1a-facts","p1a-action","still-pickup"];
+    await expect(face.getByTestId("still-pickup").getByTestId("p1a-quiet")).toHaveText(quiet);
     expect(await face.getByTestId("p1a-content").locator(":scope > *").evaluateAll(els=>els.map(e=>e.getAttribute("data-testid")))).toEqual(expected);
     if(key==="taco")await expect(face.getByTestId("p1a-pills")).toHaveCount(0);
     else {

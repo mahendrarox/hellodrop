@@ -29,13 +29,16 @@
 .food-price { font-size:clamp(21px,6.3cqw,27px); letter-spacing:-.035em; font-weight:700; }
 .food-summary { grid-column:1/-1; font-size:clamp(13px,3.9cqw,16px); line-height:1.4; color:#fffe; }
 .food-copy .food-pickup {
-  grid-column:1/-1; display:flex; justify-content:space-between; align-items:center; gap:6px;
+  grid-column:1/-1; display:flex; align-items:center; gap:6px; position:relative;
   border-top:1px solid #ffffff38; margin-top:clamp(8px,1.8dvh,16px); min-height:48px;
   font-size:clamp(12px,3.6cqw,15px); font-weight:700; line-height:1.25;
 }
-.food-pickup span { display:flex; align-items:center; gap:6px; }
+.food-pickup button { display:flex; align-items:center; gap:5px; flex:1; min-width:0; }
+.food-pickup button::after { content:""; position:absolute; inset:0; }
+.food-pickup button:focus-visible { outline:none; }
+.food-pickup button:focus-visible::after { outline:2px solid white; border-radius:4px; }
 .food-pickup svg { flex-shrink:0; }
-.food-availability { text-align:right; }
+.food-availability { display:flex; align-items:center; gap:6px; margin-left:auto; text-align:right; }
 .food-availability::before { content:""; width:6px; height:6px; border-radius:50%; background:#ff704e; flex:none; }
 [data-food=true] .p1a-button { margin-top:1px; }
 [data-food=true] .p1a-quiet { flex-direction:row; justify-content:center; padding:0; font-size:14px; font-weight:700; color:white; gap:9px; }
@@ -54,7 +57,25 @@
 /* Extend the title's target across the price and summary, below the dish tabs. */
 .food-copy { position:relative; }
 .food-copy h1 button::after { content:""; position:absolute; inset:0; }
-.food-copy .food-pickup { position:relative; }
+/* The full pickup row remains a single tap target. The countdown is a sibling
+   so assistive technology can read it independently of the button. */
+.food-pickup:has(> .drop-clock) { padding-block:clamp(6px,1.1dvh,10px); }
+.food-pickup:has(> .drop-clock) button {
+  display:grid; grid-template-columns:auto auto 1fr; gap:2px 6px;
+}
+.food-pickup:has(> .drop-clock) svg { grid-row:1/3; }
+.food-pickup:has(> .drop-clock) .pickup-label {
+  text-transform:uppercase; letter-spacing:.06em; font-size:clamp(10px,2.9cqw,12px);
+}
+.food-pickup:has(> .drop-clock) .pickup-time {
+  grid-column:2/-1; grid-row:2; font-size:clamp(14px,4.3cqw,18px); overflow-wrap:anywhere;
+}
+.food-pickup:has(> .drop-clock) .pickup-time[data-range] { font-size:clamp(12px,3.3cqw,14px); }
+.food-pickup:has(> .drop-clock) .food-availability {
+  grid-column:3; grid-row:1; margin:0; font-size:clamp(11px,3.2cqw,14px); gap:5px; text-align:left;
+}
+.food-pickup:has(> .drop-clock) .food-availability::before { width:3px; height:3px; background:currentColor; }
+.p1a-slide[data-state=scheduled] .food-pickup:has(> .drop-clock) .food-availability { display:none; }
 
 /* The reservation and the release clock belong only to the creator simulation. */
 .food-price {
@@ -68,15 +89,16 @@
 }
 .trial-strip>span:first-child { color:#f7c9bf; }
 .trial-strip b { font-size:clamp(15px,4.6cqw,19px); font-variant-numeric:tabular-nums; color:#ffda75; }
-.p1a-shell .trial-cta:enabled {
-  background:#ffce58; color:#271600; -webkit-text-fill-color:#271600;
+.p1a-shell .trial-cta:enabled,.p1a-shell .trial-invite:enabled {
+  appearance:none; -webkit-appearance:none; opacity:1;
+  background:var(--hd-logo-red); color:#141414; -webkit-text-fill-color:#141414;
   cursor:pointer; font-weight:800; font-size:18px; letter-spacing:-.02em;
 }
 .trial-cta:focus-visible,.trial-invite:focus-visible {outline:3px solid white;outline-offset:2px}
 .trial-cta:enabled:active { filter:brightness(.88); }
 .trial-invite {
-  background:#1d130dda; border:1px solid #ffffff70; border-radius:99px;
-  padding:0 12px; min-height:44px; color:#ffe3a1; font:700 13px system-ui;
+  border:0; border-radius:99px;
+  padding:0 12px; min-height:48px; font-family:inherit;
   cursor:pointer;
 }
 @media(max-height:660px) {

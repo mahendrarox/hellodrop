@@ -1,3 +1,4 @@
+import { expectOfficialLogo } from "./fixtures/official-logo";
 import { origin } from "./fixtures/instants";
 /** Issue #248 - mockup fidelity repair. Render-only. Tests carry [#248 RD-NN]. */
 import { test, expect, type Page } from "@playwright/test";
@@ -91,7 +92,8 @@ test("[#248 RD-04] twin cards headings, copy, outline pills", async ({ page }) =
 test("[#248 RD-05] footer wordmark, real links, STOP line, no Support/Privacy/Terms", async ({ page }) => {
   await open(page, 1440);
   const f = page.getByRole("contentinfo");
-  await expect(f.getByTestId("footer-wordmark")).toHaveText("helloDROP");
+  await expect(f.getByTestId("footer-wordmark")).toHaveAccessibleName("HelloDrop");
+  await expectOfficialLogo(f.getByTestId("footer-wordmark"));
   await expect(f.getByRole("link")).toHaveText(["For restaurants", "Fuzzy's Taco Shop", "Drop #1", "Terms", "Privacy"]); // #255: real Terms/Privacy pages now exist and are footer-linked
   await expect(f.getByText("Text STOP to opt out.", { exact: true })).toBeVisible();
   await expect(f.getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");

@@ -50,6 +50,22 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .p1b-backdrop { position:absolute; inset:0; background:rgba(0,0,0,.61); }
 .p1b-sheet { position:absolute; bottom:0; left:0; right:0; max-height:92%; border-radius:24px 24px 0 0; background:#fff; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 -10px 40px rgba(0,0,0,.18); padding-bottom:env(safe-area-inset-bottom,0px); }
 .p1b-handle { flex:none; height:44px; width:100%; border:0; background:transparent; display:grid; place-items:center; cursor:pointer; }
+.p1b-details-header {
+  flex:none; display:grid; grid-template-columns:1fr 32% 1fr; align-items:center;
+  padding:3px 10px; touch-action:none; user-select:none; border-bottom:1px solid #eeeae7;
+}
+.p1b-details-header .p1b-handle { height:100%; min-height:44px; }
+.p1b-details-header .p1b-handle span { background:#aaa5a2; }
+.p1b-details-header + .p1b-scroll { padding-block:14px; }
+.p1a-viewport:has(.p1b-details-header) .p1a-mark { visibility:hidden; }
+.p1b-close-details,.p1b-return {
+  min-height:44px; min-width:44px; padding:0 8px;
+  display:flex; align-items:center; justify-content:center; gap:4px; border:0;
+  color:#17171a; background:white; font:700 15px system-ui; cursor:pointer;
+}
+.p1b-close-details { justify-self:end; border-radius:16px; }
+.p1b-return { flex:none; min-height:50px; border-top:1px solid #e7e1dc; gap:8px; }
+.p1b-sheet .p1b-return:focus-visible { outline-offset:-4px; }
 .p1b-handle span { width:36px; height:4px; border-radius:4px; background:#d9d4d0; }
 .p1b-handle:focus-visible { outline:2px solid #222; outline-offset:-3px; }
 .p1b-scroll { min-height:0; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:0 18px 22px; }
@@ -70,7 +86,11 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .p1b-action { width:100%; min-height:56px; background:#141414; color:#fff; border:0; font-size:17px; opacity:1; -webkit-text-fill-color:#fff; cursor:default; }
 .p1b-status,.p1b-feedback { text-align:center; font-size:14px; color:#67656e; }
 .p1b-logo { display:flex; justify-content:center; }
-.p1b-logo svg { width:95px; height:90px; }
+/* Frame the supplied JPEG along the speech bubble, keeping its aspect ratio. */
+.p1b-brand {
+  display:block; width:132px; height:auto;
+}
+.p1b-details-header .p1b-brand { width:68px; max-width:100%; margin-left:4px; }
 .p1b-steps { list-style:none; padding:0; counter-reset:steps; border-top:1px solid #e7e1dc; }
 .p1b-steps li { display:flex; align-items:center; justify-content:space-between; gap:12px; counter-increment:steps; border-bottom:1px solid #e7e1dc; padding:12px 0; font-size:14px; font-weight:700; text-align:right; }
 .p1b-steps li::before { content:counter(steps); color:#67656e; font-weight:400; }

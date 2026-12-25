@@ -349,7 +349,7 @@ export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }
                         disabled={closed}
                         onClick={() => act({ type: "reserve", units, consent })}
                       >
-                        {closed ? "Drop closed" : "Reserve for " + usd(s.price * units)}
+                        {closed ? "Drop closed" : "Claim for " + usd(s.price * units)}
                       </button>
                       <small>5-minute hold · No service fees</small>
                       {d && d.units === 0 && s.available > 1 && !closed && (
@@ -363,7 +363,7 @@ export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }
                       )}
                       {d && d.units > 0 && (
                         <p role="status">
-                          {d.units} of {d.quantity} sold · Reserve the last one to test the card.
+                          {d.units} of {d.quantity} sold · Claim the last one to test the card.
                         </p>
                       )}
                     </>

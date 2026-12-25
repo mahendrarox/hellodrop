@@ -9,7 +9,7 @@ const deploy = readFileSync("docs/DEPLOY.md", "utf8");
 test("[#129 RD-01] vercel.json and DEPLOY.md state the mapping, rewrite note and promotion rule", () => {
   const cfg = JSON.parse(vercel);
   assert.equal(cfg.framework, "nextjs");
-  assert.equal(cfg.git.deploymentEnabled.main, true);
+  assert.equal(cfg.git.deploymentEnabled, false);
   for (const s of [
     "hellodrop-studio",
     "hellodrop.ai",

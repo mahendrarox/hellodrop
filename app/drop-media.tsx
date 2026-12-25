@@ -1,4 +1,5 @@
 "use client";
+import { LogoIcon } from "./logo-icon";
 import { useEffect, useRef, useState } from "react";
 import { shouldPlayDropVideo, tryDropPlayback, type DropMediaSource, type PlaybackIntent } from "../lib/drops/drop-media";
 
@@ -55,7 +56,7 @@ export function DropMedia({ media }: { media?: DropMediaSource }) {
   }
   return <div ref={frame} className="hd-media-frame" data-testid="drop-media" data-media={media ? failed ? "fallback" : "video" : "missing"}>
     <div className="hd-media-brand" aria-hidden={!!media && (!failed || !posterFailed)}>
-      <svg aria-hidden="true" viewBox="0 0 64 64" width="92"><path fill="#F93A25" d="M4 19Q4 10 14 8L48 2Q60 0 60 14V39Q60 49 52 51V63L38 53L16 57Q4 59 4 46Z"/><path fill="white" d="M32 12C28 18 19 27 19 34a13 13 0 0 0 26 0C45 27 36 18 32 12Z"/></svg>
+      <LogoIcon size={92} />
       <span>{failed ? "Food video unavailable" : "Food video coming soon"}</span>
     </div>
     {media && !failed && <>

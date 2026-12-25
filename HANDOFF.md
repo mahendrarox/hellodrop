@@ -4,6 +4,24 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 ## Current task
 
+- **#409 · D-13 D-45 T-5 T-72** — The founder’s December 23 countdown reference supersedes the last-day-only text format on private staging. In the feed and details, show Opens in before a known release and Closes in until the new-claim cutoff. At 42 minutes remaining, the four DAY / HR / MIN / SEC groups read 00 / 00 / 42 / 00. Keep pickup and individual hold expiry separate. Unpublished, paused, cancelled, fully held, sold-out and ended offers have no running timer. Covered by the drop-window, pilot and uc409 tests. Stacked on #408 with production unchanged.
+
+- **#403 · X-12 X-13 X-25 M-23** — [Test pass recovery](docs/pilot-verify.md) on #402. Codex builds and Claude reviews. Disabled by default. No messages sent.
+
+- **#401 · C-6 C-11 C-30 A-8** — [Stripe test provider](docs/pilot-stripe.md) on #400. Codex builds, Claude reviews. No test credentials or live changes in the tree.
+
+- **#399 · R-1 A-8 E-1 X-7 S-3** — [Private first Drop](docs/pilot.md) on #398. Codex builds and Claude reviews. No merge or production change.
+
+- **#397 · X-13 X-7 S-3** — [Private staging](docs/private-staging.md) on #396. Codex builds, Claude reviews. Isolated customer, restaurant and Studio sign-in. No production release or merge.
+
+- **#395 · D-15 F-18 C-7 X-8** — [Consistent location results and repeat checkout](docs/simulated-pickup.md) on #394. Codex builds, Claude reviews. Protected staging only. Manual iPhone and iPad acceptance pending.
+
+- **#393 · C-6 C-11 X-1 X-8** — [Durable simulated checkout through pickup](docs/simulated-pickup.md) for private staging. Separate restaurant scanner, synthetic numbers only. No hosted database changes, live payments, SMS or merge.
+
+- **#391 · C-6 C-11 C-13 X-1** — [Claim to test pass](docs/feed-checkout.md) supersedes the hold-only #389 preview. Codex builds, Claude reviews. Test payments only. No hosted migration or production release.
+
+- **#389 · D-19 D-53 C-7 C-8** — Integrate [the isolated reservation](docs/feed-hold.md) from #386 into the original #382 video feed. Codex builds, Claude reviews. Manual iPhone check pending. No Supabase changes or release.
+
 - **HelloDrop Rebaseline — Build Spec v9 FINAL (Dec 15, 2026).** v9
   (`docs/build-spec-v9.md`) is the build source of truth, superseding
   V2.60/917 cases (History/reference only). Controlled rebuild in this

@@ -126,7 +126,21 @@ Every route renders the same feed. The route decides which restaurants are in it
 | L-6 | /{area}/creators | Advanced phase 4 directory; unavailable until accepted | n/a | No |
 | L-7 | /creator | Creator dashboard | n/a | n/a |
 
-L-8. With no area in the address, use the last area or the default area on first visit. If the remembered selection is All areas, use / for the initial combined feed; /{area} remains a single area on direct entry, and addresses for selected Drops follow L-11. Preserve the locally selected All areas context across in-feed navigation only; a fresh direct link uses its linked area. Never prompt for location on first load. The pickup area button and Change area in About open the same picker (D-41).
+### Approved homepage strategy · #425
+
+**Release and sequence.** Build this as one PR after Studio “Set up a Drop”. Until the first real Drop and production checkout are both ready, www serves the holding page. Sample Drops, restaurants and footage must never appear on www.
+
+**Customer entry.** The homepage is the swipeable feed. Each area has a shareable address, such as /prosper or /frisco. An explicit area or Drop wins over a saved preference. A Drop link, including a creator’s Drop link, opens that exact Drop first; subsequent swipes stay in its area. Keep existing creator-program and attribution rules.
+
+**Area choice.** With no explicit destination, use the last area on this device. Otherwise open the only live area automatically, or, when several are live, the area containing the live Drop whose claims close soonest. Tapping the area name opens “Where do you want to pick up?” Read device location only after “Use my location” is tapped. Offer “All areas” only while at least three areas have live Drops. In an empty selected area show “No Drops near {area} right now” and one link to the nearest area with a live Drop, measured from the selected area. If none is live, omit the link. Keep the phone field off until texting is approved.
+
+**Customer screen.** On the first visit only, show “Limited local food. Prepay, then pick up.” under the logo. Hide food-type tabs when there is only one type. Keep the approved logo free of a white box. The customer menu has one small Partners link. Studio and staff routes are never linked from the customer site.
+
+**Partner screen.** /partners serves restaurants first and creators second. Redirect /for-restaurants there. In order, show “Prepaid orders for your best dish”, three steps, “Plan a Drop with us”, “See what customers see”, then “Make food videos?” and “Join as a creator”. The last CTA must be fully visible and tappable after scrolling, including on short phones with a bottom safe area.
+
+**Acceptance and v9 changes.** Exercise explicit links against a conflicting saved area, remembered empty areas, first visits with one and several live areas, the two-to-three-live-area threshold, single food type, and zero live areas. Check first-visit copy on a return visit, location permission only after a tap, and the entire partner page at phone size. L-8 and RT-8 change first-visit routing; D-4/D-6 and MN-8 change header and tab visibility; D-40 consolidates the partner links; D-41 changes picker wording and combined-area visibility; D-42 gates the phone field and selects the nearest live alternative. Update T-10 and T-101 accordingly. The area and exact-Drop routes in L-1–L-4 and the first-Drop rule in SW-9 already support this design.
+
+L-8. With no area in the address, apply the approved homepage area choice above. If the remembered selection is All areas and at least three areas have live Drops, use / for the initial combined feed; /{area} remains a single area on direct entry, and addresses for selected Drops follow L-11. Preserve the locally selected All areas context across in-feed navigation only; a fresh direct link uses its linked area. Never prompt for location on first load. The pickup area button and Change area in About open the same picker (D-41).
 
 L-9. Slugs are lowercase letters, digits and hyphens. A drop slug is unique across all of HelloDrop. A handle is unique, 3 to 24 letters, digits or underscores, fixed once approved and never reused.
 
@@ -234,7 +248,7 @@ D-5. Tapping the mark opens the about sheet (D-40). There is no "?" button, word
 
 Dish tabs and restaurant choices
 
-D-6. Show one tab per available dish group in the selected area, such as Biryani, Pulav, Tacos and Thali. Group by a maintained mapping from dish_key to a display group and short variant label. Never derive it from restaurant cuisine or the first word of a title.
+D-6. Hide the tabs for a single food type. Otherwise show one tab per available dish group in the selected area, such as Biryani, Pulav, Tacos and Thali. Group by a maintained mapping from dish_key to a display group and short variant label. Never derive it from restaurant cuisine or the first word of a title.
 
 D-7. Mark the current dish with bold white text and a short white underline. Keep the remaining words readable and allow horizontal scrolling when necessary. Keep the selected tab visible.
 
@@ -256,7 +270,7 @@ D-14. Keep one wide, rounded primary action. The live action reads “Claim for 
 
 D-15. Centre the persistent “View details” control with its upward chevron below the main action. The whole row responds to a tap, click or upward swipe. Keep it available when claiming is disabled.
 
-D-16. Keep the video visible around these controls. No additional navigation, promotional badges or automatic switching.
+D-16. Keep the video visible around these controls. No additional navigation, promotional badges or automatic switching. LIVE is an availability status, shown only for an open, claimable Drop with free stock. Use a red recording dot and LIVE text. Only the dot pulses gently, and it stays still under Reduce Motion.
 
 D-48. Each thumbnail uses the corresponding video’s poster with a short label underneath, for example Chicken, Goat, Paneer or Egg. Use the restaurant name to distinguish duplicate variants. Give the active image a white outline and announce the selected state, full dish, restaurant, city and price. Keep tap areas at least 44 × 44 px. On very short screens retain labelled choices if images cannot fit.
 
@@ -273,7 +287,7 @@ Take the first row that matches, from the top. A customer who can still buy alwa
 | Order | Situation | Status fact | Button |
 |---|---|---|---|
 | 1 | Claims paused, or live payments off | as for the run's state | Back soon (not tappable) |
-| 2 | Live, units free, and this customer can still buy at least 1 | {n} left, with the countdown in the last 24 hours | Claim for ${price} |
+| 2 | Live, units free, and this customer can still buy at least 1 | {n} left, with LIVE and the D-45 claim deadline | Claim for ${price} |
 | 3 | Live, and this customer is at the run's limit | {n} left | Show my pass |
 | 4 | Live, every remaining unit held, customer has a pass | All being claimed | Show my pass |
 | 5 | Live, every remaining unit held, customer has no pass | All being claimed | Check again |
@@ -299,7 +313,7 @@ D-43. Being on the DropList, or following the restaurant, never replaces the cla
 
 D-44. A customer who owns a pass and can still buy sees the claim button. Their pass is one tap away: a "Your pass" row at the top of the details sheet, and My passes in the about sheet.
 
-D-45. The countdown reads "closes in 3h 12m" above one hour, "closes in 42m" below it and "closes in under 1m" in the last minute.
+D-45. Show LIVE beside pickup while claims are available. At 48 hours or more show the closing weekday and local time without ticking. Below 48 hours show CLOSES IN and total HR : MIN : SEC, omitting empty leading units. Stop at the exact cutoff. Keep digits white and price gold. The restaurant sets the per-run cutoff before pickup in Studio; default four hours before pickup. The card and new claims use the same deadline.
 
 D-46. The face never shows the batch size, a percentage or a progress bar. The details sheet may show "Batch of {quantity}".
 
@@ -355,13 +369,13 @@ D-39. Share opens the device share sheet with the address currently shown in the
 
 About sheet
 
-D-40. Holds: the full "hello DROP" logo, how drops work in three lines, My passes, the current area with "Change", the area DropList signup, links for restaurants and creators, "Text us" support, terms and privacy.
+D-40. Holds: the full "hello DROP" logo, how drops work in three lines, My passes, the current area with "Change", the area DropList signup, one small Partners link to /partners, "Text us" support, terms and privacy.
 
-D-41. List All areas and active pickup areas, nearest first if location is shared. All areas combines each eligible area feed after applying D-27 and D-28 separately to that area, never bypassing R-5; rank the union by D-26 using UTC instants, stable within the visit per D-29. Each selected Drop retains its own area address (L-11) and uses that area’s local pickup time and city. The combined selector is not a new geographic area or subscription target. Show the number of restaurants for the current dish in each area, or “Other dishes” if only other groups match. Remember the selection and refresh every tab, count and thumbnail. Preserve the current Drop if eligible, else keep the dish where possible, else show the first available dish and explain the change. Use D-42 if empty. Leave subscriptions untouched. When DropList is enabled, offer the optional “Also get texts for {new area}” for an individual area only.
+D-41. Title the picker “Where do you want to pick up?” List All areas only with three or more live areas. List active pickup areas, nearest first if location is shared. All areas combines each eligible area feed after applying D-27 and D-28 separately to that area, never bypassing R-5; rank the union by D-26 using UTC instants, stable within the visit per D-29. Each selected Drop retains its own area address (L-11) and uses that area’s local pickup time and city. The combined selector is not a new geographic area or subscription target. Show the number of restaurants for the current dish in each area, or “Other dishes” if only other groups match. Remember the selection and refresh every tab, count and thumbnail. Preserve the current Drop if eligible, else keep the dish where possible, else show the first available dish and explain the change. Use D-42 if empty. Leave subscriptions untouched. When DropList is enabled, offer the optional “Also get texts for {new area}” for an individual area only.
 
 Empty feed
 
-D-42. When an area has nothing for D-27: the mark, "No Drops near {area} right now", one mobile number field and "Tell me when one opens". No menu or placeholder. If a neighbouring area has drops, one line links to it.
+D-42. When an area has nothing for D-27: the mark, "No Drops near {area} right now", one mobile number field and "Tell me when one opens" only after texting is approved. No menu or placeholder. If another area has a live Drop, one line links to the nearest such area.
 
 ## 6. Checkout, holds and payments
 
@@ -1035,7 +1049,7 @@ T-3. Given two live Drops from one restaurant in a dish group, tap the second th
 
 T-4. After choosing the second Drop, swipe away and back. That restaurant still shows the chosen Drop.
 
-T-5. Given 6 units free closing in 30 hours, then "6 left". Closing in 3 hours 12 minutes, then "6 left · closes in 3h 12m".
+T-5. With 6 units free show 6 left. At 48 hours show LIVE and the local closing weekday and time. At 47:59:59 show LIVE · CLOSES IN and 47 HR, 59 MIN, 59 SEC.
 
 T-6. Given a run that opened at 10:00 and sold its last unit at 13:05, then "Sold out in 3 hours" and "Tell me next time".
 
@@ -1045,9 +1059,9 @@ T-8. Tap View details, click it, press Enter, press Up or swipe up 80 px with 10
 
 T-9. Given reduced motion, then nothing autoplays and the screen is complete with posters.
 
-T-10. With four Biryani restaurants in the display-only sample fixture for All areas (not pilot activation data), show one active Biryani tab, four choices and “4 restaurants”. Switching restaurants preserves the active tab. Changing tabs and returning restores the selected Biryani for this area.
+T-10. With four Biryani restaurants in the display-only sample fixture for All areas (not pilot activation data), hide the single Biryani tab and show four choices and “4 restaurants”. Switching restaurants preserves the active tab. Changing tabs and returning restores the selected Biryani for this area.
 
-T-101. In the display-only sample feed (not pilot activation data), All areas shows four Biryani restaurants. Separately use eligible pilot fixtures from multiple areas to check that D-26 ranking uses UTC, D-28 is applied independently per area, each Drop uses its actual pickup time zone and its own L-11 address, direct entry is scoped to that area, and R-5 is never bypassed. Prosper shows Chicken and Paneer. Frisco opens Goat directly. Change to Pulav and back. No offer outside the selected area appears. An empty area uses D-42.
+T-101. In the display-only sample feed (not pilot activation data), All areas shows four Biryani restaurants. Separately use eligible pilot fixtures from at least three live areas to check that D-26 ranking uses UTC, D-28 is applied independently per area, each Drop uses its actual pickup time zone and its own L-11 address, direct entry is scoped to that area, and R-5 is never bypassed. Prosper shows Chicken and Paneer. Frisco opens Goat directly. Change to Pulav and back. No offer outside the selected area appears. An empty area uses D-42.
 
 T-102. Select Goat, Paneer and Egg quickly, then choose Chicken from comparison. Verify the actual playing clip, poster, title, price, pickup and claim target agree after every settled selection. Delay an older clip and block the last clip in separate runs. No old image or audio may return. The correct poster and retry remain usable.
 
@@ -1079,7 +1093,7 @@ T-70. Given live payments are off, then the button place shows "Back soon" and i
 
 T-71. Given an admin creates a restaurant, then cuisine is chosen from the fixed list and cannot be typed.
 
-T-72. Given a run closing in 42 minutes, then the line reads "closes in 42m". In its last minute, "closes in under 1m".
+T-72. With 42 minutes left show LIVE · CLOSES IN and 42 MIN, 00 SEC. In the last minute show seconds alone and remove LIVE at the exact close.
 
 T-73. Given an approved scheduled run, when its price is edited, then approval is cleared, the run is not shown, and it does not open at its opening time until approved again. Given only its quantity is lowered, then approval stands.
 

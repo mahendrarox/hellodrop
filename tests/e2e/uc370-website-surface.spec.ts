@@ -1,3 +1,4 @@
+import { expectOfficialLogo } from "./fixtures/official-logo";
 /** Issue #169 - UC-370 website surface separate from Studio. Tests carry [#169 RD-NN]. */
 import { test, expect, type Page } from "@playwright/test";
 
@@ -84,12 +85,10 @@ test("[#169 RD-06] an unknown top-level path is a 404 with no Studio or drop sur
   await expect(page.getByTestId("save-draft")).toHaveCount(0);
 });
 
-test("[#169 RD-07] the wordmark reads Hello + Drop, Drop in #F93A25, Hello in white", async ({ page }) => {
+test("[#169 RD-07] the supplied hello DROP artwork replaces the drawn mark", async ({ page }) => {
   await page.goto("/");
-  // #194: the text wordmark is replaced by the vector lockup (white lettering on a #F93A25 bubble).
   await expect(page.getByRole("banner").getByTestId("wordmark")).toHaveCount(0);
-  await expect(page.getByTestId("logo-hello")).toHaveCSS("fill", "rgb(255, 255, 255)");
-  await expect(page.getByTestId("logo-bubble")).toHaveCSS("fill", "rgb(249, 58, 37)");
+  await expectOfficialLogo(page.getByTestId("logo-lockup"));
 });
 
 test("[#169 RD-08] the shell uses DM Sans on a #000 background with #fff text", async ({ page }) => {

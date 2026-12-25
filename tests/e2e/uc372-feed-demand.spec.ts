@@ -12,11 +12,11 @@ const save = (page: Page) => page.getByRole("link", { name: "Save PNG" });
 const batch = (page: Page) => page.getByRole("region", { name: "Restaurant demand" });
 async function lastOrder(page: Page) {
   await page.goto(origin(4) + "/prosper?via=marco");
-  await button(page, "Reserve for $32").click();
+  await button(page, "Claim for $32").click();
   await button(page, "Simulate 8 sold · leave 1").click({ timeout: 30000 });
   await expect(page.getByText("1 left", { exact: true })).toBeVisible();
   await expect(button(page, "Add one")).toBeDisabled();
-  await button(page, "Reserve for $32.00").click();
+  await button(page, "Claim for $32.00").click();
   await expect(page.getByText("1 held · 0 still available")).toBeVisible();
   await expect(save(page)).toHaveCount(0);
   await page.getByText(/Back to food feed/).click();
@@ -82,11 +82,25 @@ test("[#372 RD-01] [#372 RD-02] [#372 RD-03] D-17 D-18 T-6 T-113 T-115 T-116 T-3
     return null;
   }, bytes.toString("base64"));
   expect(labels).toEqual([
-    "HelloDrop", "Saffron Table", "Prosper   /   Biryani Family Tray", "SOLD OUT IN",
+    "Saffron Table", "Prosper   /   Biryani Family Tray", "SOLD OUT IN",
     title.replace(/^Sold out in /, ""), "9 of 9 sold", "1 asked for the next Drop",
     "DEMO   /   SIMULATED SALES",
   ]);
   expect([png.width, png.height]).toEqual([1080, 1920]);
+  // WEB-05 · The brand is now the founder image instead of a fillText call.
+  // Sample the delivered PNG itself, including the white O around the red drop.
+  const pixel = (x: number, y: number) => {
+    const offset = 4 * (y * png.width + x);
+    return Array.from(png.data.subarray(offset, offset + 3));
+  };
+  for (const [x, y] of [[480, 177], [474, 241], [542, 231]]) {
+    expect(Math.min(...pixel(x, y))).toBeGreaterThan(210);
+  }
+  for (const [x, y] of [[512, 156], [560, 232], [590, 278]]) {
+    const [r, g, b] = pixel(x, y);
+    expect(r).toBeGreaterThan(200);
+    expect(Math.max(g, b)).toBeLessThan(90);
+  }
   // Check the exported pixels, including the cream glyphs inside the dark demo pill.
   let ink = 0, lettering = 0;
   for (let y = 1710; y < 1758; y++) for (let x = 268; x < 812; x++) {
