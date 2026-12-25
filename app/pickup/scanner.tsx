@@ -117,6 +117,7 @@ const lookupErrors:Record<string,string>={
 };
 export function RehearsalScanner(){
   const [method,setMethod]=useState<"code"|"scan"|"phone">("code");
+  const [pending,setPending]=useState<number>();
   const [code,setCode]=useState("");
   const [phone,setPhone]=useState("");
   const [legacy,setLegacy]=useState("");
@@ -130,10 +131,18 @@ export function RehearsalScanner(){
   const [camera,setCamera]=useState(false);
   const lock=useRef(false),video=useRef<HTMLVideoElement>(null);
   useEffect(()=>{
-    let active=true;
-    send({action:"staff"}).then(data=>{if(active)setAccess(data.staff?"":"Reopen the private staff link.");})
-      .catch(()=>{if(active)setAccess("Couldn’t verify staff access. Reload to try again.");});
-    return ()=>{active=false;};
+    let active=true,checking=false;
+    const sync=async()=>{
+      if(checking||document.hidden)return;
+      checking=true;
+      try{
+        const data=await send({action:"staff"});
+        if(active){setAccess(data.staff?"":"Reopen the private staff link.");setPending(Number.isInteger(data.pendingCount)?data.pendingCount:undefined);}
+      }catch{if(active)setAccess("Couldn’t verify staff access. Reload to try again.");}
+      finally{checking=false;}
+    };
+    void sync();const interval=setInterval(()=>void sync(),15000);
+    return ()=>{active=false;clearInterval(interval);};
   },[]);
   const clear=()=>{setRows([]);setChoice(undefined);setMessage("");setSuccess(false);setCode("");setPhone("");setLegacy("");setCamera(false);};
   function error(data:{error?:string;used?:string}){
@@ -158,7 +167,7 @@ export function RehearsalScanner(){
     try{
       const data=await send({action:"redeem",id:choice.id,selection:choice.selection,method,simulatePickup:simulate});
       if(data.error)setMessage(error(data));
-      else if(data.used){setSuccess(true);setMessage("Pickup confirmed · "+data.units+" × Biryani Family Tray · "+time(data.used));}
+      else if(data.used){setSuccess(true);setMessage("Pickup confirmed · "+data.units+" × Biryani Family Tray · "+time(data.used));setPending(undefined);void send({action:"staff"}).then(s=>{if(Number.isInteger(s.pendingCount))setPending(s.pendingCount);}).catch(()=>{});}
       else throw Error();
     }catch{setMessage("Couldn’t confirm handover. Look up the order again before handing it over.");}
     finally{
@@ -194,12 +203,13 @@ export function RehearsalScanner(){
   },[camera,simulate]);
   if(access)return <p role="status">{access}</p>;
   return <div className={css.staffV2}>
+    <div className={css.staffBar}><strong>HelloDrop Pickup</strong>{pending!==undefined&&<span>{pending} to pick up</span>}</div>
     <label className={css.simulatePickup}><input type="checkbox" checked={simulate} disabled={busy} onChange={e=>{clear();setSimulate(e.target.checked);}}/>Simulate pickup now (staging only)</label>
     {message&&<p role={success?"status":"alert"}>{message}</p>}
     {choice?<section className={css.staffOrder}><h2>{choice.units} × Biryani Family Tray</h2>
       <p>Paid · Phone ending {choice.lastFour}</p><p>{time(choice.pickupStart)} – {time(choice.pickupEnd)}</p>
       {choice.pickupCode&&<p>Pickup code: {choice.pickupCode}</p>}
-      <button className={css.primary} disabled={busy} onClick={()=>void handover()}>Hand over</button>
+      <button className={css.primary+" "+css.handOver} disabled={busy} onClick={()=>void handover()}>Hand over</button>
       <button disabled={busy} onClick={clear}>Cancel</button>
     </section>:rows.length>1?<><h3>Select the order</h3>{rows.map(row=><button key={row.id} onClick={()=>setChoice(row)}>{row.units} × Biryani Family Tray · {time(row.pickupStart)} · {row.pickupCode??"Original pass"}</button>)}<button onClick={clear}>Cancel</button></>:<>
       <nav className={css.staffMethods} aria-label="Pickup lookup">

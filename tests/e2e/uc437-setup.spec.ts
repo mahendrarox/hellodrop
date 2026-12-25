@@ -210,13 +210,13 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
       const details=p.getByTestId("p1b-details-content");
       await expect(details).toContainText("PREVIEW · Not for sale");
       await expect(details.locator(".drop-ribbon")).toContainText("LIVE");
-      await details.getByText("Pickup",{exact:true}).click();
+      await details.locator("summary").filter({hasText:"Pickup details"}).click();
       await expect(details).toContainText("123 Sample Way");
-      await details.getByText("Pickup",{exact:true}).click();
+      await details.locator("summary").filter({hasText:"Pickup details"}).click();
       await expect(p.getByTestId("p1b-action")).toBeDisabled();
       await shot("07-Details",false);
       await expect(p.getByTestId("p1b-allergens")).toBeVisible();
-      await details.getByText("Price and claim limit").click();
+      await details.locator("summary").filter({hasText:"Price and claim limit"}).click();
       await expect(p.getByTestId("p1b-facts")).toBeVisible();
       await expect(p.getByTestId("p1b-facts")).toContainText("$34.64");
       await expect(p.getByTestId("p1b-facts")).toContainText("4:00 PM");

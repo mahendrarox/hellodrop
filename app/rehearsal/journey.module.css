@@ -244,3 +244,6 @@
 .staffKeypad button {min-height:62px;font-size:25px;font-weight:800;width:100%}
 .staffKeypad button:nth-child(10),.staffKeypad button:nth-child(12) {font-size:15px}
 .staffOrder {display:grid;gap:10px;padding:12px}
+.staffBar {display:flex;align-items:center;justify-content:space-between;padding:13px 10px;background:#141414;color:white;border-radius:8px;gap:8px}
+.staffOrder {border:2px solid #157057}
+.staffV2 .handOver {background:#F93A25;color:white;min-height:60px;font-size:20px;font-weight:800}

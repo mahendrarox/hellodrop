@@ -189,3 +189,17 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .p1a-shell .drop-fixed-action .trial-cta:enabled {background:#F93A25;color:white;-webkit-text-fill-color:white}
 .customer-pass-body {gap:8px;padding:10px 14px}
 .customer-pass-code {padding:12px 10px;gap:5px}
+.customer-pass-code output {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;max-width:280px;width:100%;margin:auto;font:900 44px/1.08 system-ui;letter-spacing:0}
+.customer-pass-code output span {border-radius:8px;padding:8px 0;background:#fff;color:#141414;text-align:center}
+.customer-pass-qr {border:0;background:transparent;display:grid;justify-items:center;cursor:zoom-in;padding:0}
+.customer-pass-qr img {max-width:100%;height:auto}
+.drop-visible-facts {margin:9px 0!important}
+.drop-sections details {margin:3px 0;background:#F7F4F1;border:1px solid #E2DCD6;border-radius:8px;padding:0 11px}
+.drop-sections details summary {min-height:58px;font-size:16px;font-weight:800}
+.drop-sections details summary span {min-width:0}
+.drop-sections summary small {display:block;color:#5F5A55;font-size:13px;font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;max-width:57cqw}
+.drop-sections details[open] summary small {display:none}
+.drop-detail-links {display:flex;align-items:center;gap:8px;margin-top:12px}
+.drop-detail-links>* {flex:1}
+.shared-ribbon .drop-live::before {width:11px;height:11px}
+.shared-ribbon .drop-clock-unit small {font-size:10px}

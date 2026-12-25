@@ -151,7 +151,7 @@ function receiptFor(row:Located,now:number){
   const {run,order:o}=row;
   return o.paid&&!o.refund&&!o.stripe?.refundDue&&o.code?
     {units:o.units,code:o.code,pickupCode:o.pickupCode,used:o.used?iso(o.used):null,pickupStart:iso(pickupStart(run)),
-      pickupEnd:iso(pickupEnd(run)),expired:now>=pickupEnd(run)&&!o.used,version:run.version}:null;
+      pickupEnd:iso(pickupEnd(run)),expired:now>=pickupEnd(run)&&!o.used,version:run.version,reference:o.id.slice(-8)}:null;
 }
 function earnings(o:Order,now:number,end:number){
   if(o.reason==="suspended"||o.stripe?.refundDue||o.refund||o.reason==="self"||o.reason==="duplicate"||(!o.used&&now>=end+day))return "void";
@@ -217,7 +217,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   const closed=mismatch||!open||a.paused||b.paused||false;
   const record=(order?:Order)=>b.audit.push({at:now,role,action,version:b.version,quantity:b.quantity,order:order?.id});
   if(action==="report"&&role!=="customer")return summary(b,now,role);
-  if(action==="staff"&&role==="restaurant")return {staff:true};
+  if(action==="staff"&&role==="restaurant")return {staff:true,...(a.rehearsal?{pendingCount:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!run.cancelled&&now<pickupEnd(run)).length}:{})};
   if(isCreator(role))return fail("access");
   if(role==="studio"||action==="confirm"){
     if(x.version!==b.version)return fail("stale");

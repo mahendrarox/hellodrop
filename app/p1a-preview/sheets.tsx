@@ -106,6 +106,9 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
   const end=Date.parse(run.closes_at);
   const live=preview&&settings.previewAsLive&&face.state==="live";
   const facts=sheetFacts(slide,entry,now);
+  const pickup=tray?.pickup??facts.find(row=>row.label==="When")?.value??"";
+  const address=tray?.offer?.details?.address??slide.restaurant.address;
+  const availability=tray?.stock??face.fact.split(" · closes in ")[0];
   const clock=preview?(live?<ClockReading full zone={slide.area.time_zone} reading={{end,ms:end-now}}/>:null):
     <DropClock key={run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>;
   const ribbon=<div className="drop-ribbon shared-ribbon">
@@ -124,24 +127,32 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
         <p data-testid="p1b-description">{run.description}</p>
         <strong className="drop-detail-price">{face.price}</strong>
       </div>
-      <details><summary>What you get</summary>
+      <dl className="p1b-rows drop-visible-facts">
+        <div><dt>Where</dt><dd>{slide.restaurant.name} · {slide.area.name}</dd></div>
+        <div><dt>Pickup</dt><dd>{pickup}</dd></div>
+        <div><dt>Available</dt><dd>{availability}</dd></div>
+      </dl>
+      <details><summary><span>What you get<small>{run.includes[0]}</small></span></summary>
         <ul data-testid="p1b-includes">{run.includes.map((line,i)=><li key={i}>{line}</li>)}</ul>
       </details>
       <section className="drop-allergens"><h3>Allergens</h3>
         <p data-testid="p1b-allergens">{run.allergens.join(", ")}</p>
         <p className="p1b-muted">Ask the restaurant about other allergies.</p>
       </section>
-      <details><summary>Pickup</summary>
-        <p>{slide.restaurant.address}, {slide.area.name}</p>
-        <p>{tray?.pickup??facts.find(row=>row.label==="When")?.value}</p>
+      <details><summary><span>Pickup details<small>{pickup}</small></span></summary>
+        <p>{address}</p>
+        <p>{pickup}</p>
       </details>
-      <details><summary>Price and claim limit</summary>
+      <details><summary><span>Price and claim limit<small>{face.price}</small></span></summary>
         <dl className="p1b-rows" data-testid="p1b-facts">{facts.slice(3).map(row=>
           <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
           {tray&&<div><dt>Available</dt><dd>{tray.stock}</dd></div>}
         </dl>
       </details>
-      {!preview&&<Share title={run.name} path={dropPath(slide,entry)}/>}
+      {!preview&&<div className="drop-detail-links">
+        {tray?.offer?.details&&<a className="p1b-outline" target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address)}>Directions (test)</a>}
+        <Share title={run.name} path={dropPath(slide,entry)}/>
+      </div>}
     </div>
   </SheetFrame>;
 }

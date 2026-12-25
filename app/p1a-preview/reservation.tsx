@@ -7,7 +7,7 @@ import {pickupSlotText,wholeDollars} from "../../lib/feed/face";
 import type {rehearsalOffer} from "../../lib/pilot/customer-rehearsal";
 import type {SlideDrop} from "../../lib/feed/model";
 
-type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean};
+type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string};
 type Offer=CheckoutOffer & {
   sampledAt?:number;stripe?:boolean;version?:string;
   own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
@@ -119,23 +119,24 @@ export function Reserve({details=false}:{details?:boolean}){
 }
 function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:Offer}){
   const d=offer.details;
+  const [largeQr,setLargeQr]=useState(false);
   const when=receipt.pickupStart&&receipt.pickupEnd?pickupSlotText(Date.parse(receipt.pickupStart),Date.parse(receipt.pickupEnd),offer.zone):pickupSlotText(Date.parse(offer.pickupStart),Date.parse(offer.pickupEnd),offer.zone);
   return <section className="customer-pass" data-testid="customer-pass">
     <div className="customer-pass-code">
       <strong>{receipt.used?"Picked up":receipt.expired?"Pickup ended":"Paid"}</strong>
       <h2>{offer.name}</h2>
-      {receipt.pickupCode?<><p>Show this 4-digit code at pickup</p><output aria-label="Pickup code" data-testid="pickup-code">{receipt.pickupCode}</output></>:<p>Original pass code: <b>{receipt.code}</b></p>}
+      {receipt.used?<p>Picked up {new Date(receipt.used).toLocaleString("en-US",{timeZone:offer.zone})} CT</p>:receipt.expired?<p>Pickup window ended · contact HelloDrop for help</p>:receipt.pickupCode?<><p>Say this code at the counter</p><output aria-label="Pickup code" data-testid="pickup-code">{[...receipt.pickupCode].map((n,i)=><span key={i}>{n}</span>)}</output></>:<p>Original pass code: <b>{receipt.code}</b></p>}
     </div>
     <div className="customer-pass-body">
-      <h3>{receipt.units} × {offer.name}</h3>
+      <h3>{receipt.units} × {offer.name} · ${(offer.cents*receipt.units/100).toFixed(2)} paid</h3>
       {d&&<ul>{d.contents.map(c=><li key={c}>{c}</li>)}</ul>}
       <dl className="p1b-rows"><div><dt>Pickup</dt><dd>{when} CT</dd></div><div><dt>Restaurant</dt><dd>{offer.seller}</dd></div><div><dt>Address</dt><dd>{d?.address??offer.address}</dd></div></dl>
       {d&&<nav className="customer-pass-links" aria-label="Pickup help">
         <a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(d.address)} target="_blank" rel="noreferrer">Directions</a>
-        <a href={"tel:"+d.restaurantPhone}>Call restaurant</a><a href={"sms:"+d.supportPhone}>Text HelloDrop</a>
+        <a href={"tel:"+d.restaurantPhone}>Call restaurant</a><a href={"sms:"+d.supportPhone+(receipt.reference?"?body="+encodeURIComponent("HelloDrop test order "+receipt.reference):"")}>Text HelloDrop</a>
       </nav>}
       <small>Staging sample · test address and contacts only</small>
-      {!receipt.used&&!receipt.expired&&<div className="customer-pass-backup"><strong>Backup</strong><img src={receipt.qr} alt="Pickup QR code" width={128} height={128}/></div>}
+      {!receipt.used&&!receipt.expired&&<div className="customer-pass-backup"><strong>Backup</strong><button type="button" className="customer-pass-qr" aria-label={largeQr?"Make QR smaller":"Enlarge backup QR"} aria-expanded={largeQr} onClick={()=>setLargeQr(!largeQr)}><img src={receipt.qr} alt="Pickup QR code" width={largeQr?240:128} height={largeQr?240:128}/></button><small>Staff can also find your order by phone.</small></div>}
     </div>
   </section>;
 }
