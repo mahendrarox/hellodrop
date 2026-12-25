@@ -24,7 +24,7 @@ jobs:
               req=urllib.request.Request("https://api.github.com/repos/mahendrarox/hellodrop/"+path,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":accept})
               with urllib.request.urlopen(req,timeout=30) as response:
                   return response.read().decode()
-          sha="8502ebe70d1cdddac48e880d1a582b33d9c8dfde"
+          sha="a0558dc4e3d0ca552f560a4f7e4eb881d9d02f93"
           for attempt in range(150):
               pr=json.loads(get("pulls/436"))
               assert pr["head"]["sha"]==sha and pr["state"]=="open"
@@ -44,7 +44,7 @@ jobs:
           diff=get("compare/f80b5f4b67d811d1bc1e73371534f4db44ffb6f1..."+sha,"application/vnd.github.diff")
           assert diff.startswith("diff --git ") and len(diff)<750000
           assert json.loads(get("pulls/436"))["head"]["sha"]==sha
-          pathlib.Path(os.environ["RUNNER_TEMP"],"packet.json").write_text(json.dumps({"head":sha,"scope":"Review ONLY the supplied fixes to staging/public access, release verification, release docs and delivery reconciliation. One review, not a new review of the combined PR. The preceding head had green PR CI. Model pre-release payment, refund, scanner and pass findings are recorded in Issue 425 and deferred by the founder, conditional on public build exclusion and hosted LIVE_PAYMENTS off. The verifier asserts an exact public route allowlist. Hosted LIVE_PAYMENTS is absent on both projects and defaults off. Standard Protection is enabled. Preview-only staging setting was added; no deploy. Hosted smoke has not passed and must not be represented as approved. No changes to the future homepage required. Report any remaining concrete defect in these fixes, using the exact SHA and supplied CI evidence.","ci_run":current["id"],"green_jobs":[j["name"] for j in jobs if j["conclusion"]=="success"],"diff":diff}))
+          pathlib.Path(os.environ["RUNNER_TEMP"],"packet.json").write_text(json.dumps({"head":sha,"scope":"One review only of the supplied founder-requested fixes, not the whole PR. Hosted staging access must fail closed. Public build must exclude payment, refund, pickup, scanner and pass routes. Verify release docs and CI checks, delivery-event recovery and no accidental production changes. Previous review issues in payments, refunds and pickup are deferred to #425 Slices 2/3 on condition of public exclusion and LIVE_PAYMENTS off; both Vercel projects have no LIVE_PAYMENTS override and the default is off. Public production and staging build host tests intentionally differ. No hosted smoke PASS is claimed. Do not reopen the approved homepage design.","ci_run":current["id"],"green_jobs":[j["name"] for j in jobs if j["conclusion"]=="success"],"diff":diff}))
       - name: Verify pinned Linux Claude Code before supplying credential
         shell: bash
         working-directory: ${{ runner.temp }}
@@ -81,6 +81,6 @@ jobs:
           if re.search(r"(?i)bearer\s|https?://|[\w.+-]+@[\w.-]+\.[a-z]{2,}|(?:api[_-]?key|password|secret|token)\s*[:=]\s*\S+",body):
               raise SystemExit("Response withheld by privacy checks")
           report, end=json.JSONDecoder().raw_decode(body.removeprefix(chr(96)*3+"json").lstrip())
-          assert report["head"]=="8502ebe70d1cdddac48e880d1a582b33d9c8dfde" and report["verdict"] in ["PASS","REQUEST_CHANGES","INCOMPLETE"]
+          assert report["head"]=="a0558dc4e3d0ca552f560a4f7e4eb881d9d02f93" and report["verdict"] in ["PASS","REQUEST_CHANGES","INCOMPLETE"]
           assert isinstance(report["findings"],list) and (report["verdict"]!="PASS" or not report["findings"])
           print("CLAUDE_REVIEW",json.dumps(report,ensure_ascii=True))
