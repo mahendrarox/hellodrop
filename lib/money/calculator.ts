@@ -162,6 +162,7 @@ function validateSnapshot(t: Terms, orders: readonly Order[], s: Settlement) {
   const expected = new Map(allocateCommission(s.allocations, t.commissionRate).map(r => [r.id,r.commission]));
   for (const r of s.allocations) {
     const o = all.get(r.id);
+    if (o?.outcome === 'latePayment') throw new RangeError('settled sale cannot become a late payment');
     if (!o || r.food !== quote(t.price,o.units,t.tax).food || expected.get(r.id) !== r.commission)
       throw new RangeError('invalid stored commission allocation');
   }

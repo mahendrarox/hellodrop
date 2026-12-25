@@ -148,6 +148,8 @@ test('[#430 RD-03] won dispute, separate provider charges and late settlement re
   assert.equal(providerDifference(settled,{...settled,dispute:1499}).balanced,false);
   const late: Order = {id:'late',units:1,outcome:'latePayment'};
   const amended = restateDrop(single,[order,late],settled.snapshot);
+  assert.throws(() => restateDrop(single,[{...order,outcome:'latePayment'}],settled.snapshot),
+    /settled sale cannot become a late payment/);
   check('new late payment',amended,[9742,4871,3825,0,342,1500,371,-1167]);
   assert.deepEqual(amended.snapshot.allocations,settled.snapshot.allocations);
   assert.throws(()=>restateDrop(single,[late],settled.snapshot));
