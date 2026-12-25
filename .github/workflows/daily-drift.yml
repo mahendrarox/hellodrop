@@ -19,6 +19,12 @@ jobs:
     env:
       DEPLOYMENT_ID: ${{ vars.STAGING_DEPLOYMENT_ID }} # fixed pin for staging.hellodrop.ai and both role aliases
     steps:
+      - name: Require staging deployment pin
+        run: |
+          if [[ -z "$DEPLOYMENT_ID" ]]; then
+            echo "::error::No staging pin. Verification is blocked until approved cutover."
+            exit 1
+          fi
       - uses: actions/checkout@v4
         with:
           ref: refs/heads/main
@@ -44,4 +50,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh issue list --repo "${{ github.repository }}" --state open --search 'in:title "ALERT: staging drift"' --json title --jq '.[].title' | grep -Fxq "ALERT: staging drift - not serving main HEAD"; then
+            echo "::notice::Existing staging drift alert remains open."
+            exit 0
+          fi
           gh issue create --repo "${{ github.repository }}" --title "ALERT: staging drift - not serving main HEAD" --body "Daily check failed for ${EXPECTED_COMMIT}. ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

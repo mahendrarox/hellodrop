@@ -112,6 +112,19 @@ test("[#425 RD-01] S-3 T-34 isolated test webhook signature and customer return 
       if(role==="restaurant") assert.equal(proxy(req).status,401);
       else{
         assert.equal(proxy(req).headers.get("x-middleware-next"),"1");
+        delete process.env.HD_STRIPE_TEST;
+        assert.equal(proxy(req).status,503); // Orphan Stripe credentials close staging entirely.
+        assert.equal(callback.GET(req).status,404);
+        const stripe = process.env;
+        process.env = {...env,NODE_ENV:"test"};
+        const simulated=access(host);
+        assert.ok(typeof simulated==="object");
+        const signed=cookieName(simulated,"customer")+"="+issue(simulated,"customer");
+        const off=new NextRequest(req.url,{headers:{host,cookie:signed}});
+        assert.equal(proxy(off).status,401);
+        assert.equal(callback.GET(off).status,404);
+        process.env=stripe;
+        process.env.HD_STRIPE_TEST="1";
         const res=callback.GET(req);
         assert.equal(res.status,303);
         assert.match(res.headers.get("location")??"",/^\/prosper\//);

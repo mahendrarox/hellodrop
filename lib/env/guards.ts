@@ -308,6 +308,9 @@ export function assertStartupSafety(env: EnvLike = process.env): {
   const environment = resolveEnv(env);
   // O-13 / T-70: only an omitted secret is optional. Always validate a
   // supplied key, and don't let a misspelled launch mode waive validation.
+  if (env.HELLODROP_LOCAL_REHEARSAL === "1" &&
+      (env.VERCEL || env.VERCEL_ENV || env.VERCEL_URL || env.VERCEL_PROJECT_ID))
+    throw new GuardRefusal("env", "Local rehearsal is forbidden on Vercel");
   const stagingWithoutStripe = environment === "staging"
     && env.STRIPE_SECRET_KEY === undefined
     && (env.LIVE_PAYMENTS ?? "off") === "off";
