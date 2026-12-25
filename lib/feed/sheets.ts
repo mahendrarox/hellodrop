@@ -12,10 +12,14 @@ export function areaKey(slug:unknown):"area-frisco"|"area-prosper"|undefined {
 export function sheetFacts(slide:RestaurantSlide,entry:SlideDrop,now:number) {
   const run=entry.run;
   return [
-    {label:"Where",value:slide.restaurant.name+" · "+slide.area.name},
+    {label:"Where",value:slide.restaurant.name+" · "+(run.studioPreview?slide.restaurant.address+", ":"")+slide.area.name},
     {label:"How",value:run.format==="pickup"?"Pickup":"Dine in"},
     {label:"When",value:quietWhen(run,now,slide.area.time_zone)},
-    {label:"Price",value:wholeDollars(run.price_cents)+" total. No fees."},
+    {label:"Price",value:run.studioPreview?.price??wholeDollars(run.price_cents)+" total. No fees."},
+    ...(run.studioPreview?[
+      {label:"Claims close",value:run.studioPreview.cutoff},
+      {label:"Limit",value:run.max_units_per_phone+" per phone"}
+    ]:[]),
   ];
 }
 export function sheetSwipe(dx:number,dy:number,direction:"up"|"down") {

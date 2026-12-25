@@ -126,3 +126,22 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .p1c-empty h1 { font-size:28px; line-height:1.15; }
 .p1c-empty a { color:white; min-height:44px; display:flex; align-items:center; }
 @media(prefers-reduced-motion:reduce){.p1a-track,.p1a-media video{transition:none}.p1a-track[data-nudge=true],.p1c-enter-media{animation:none}}
+
+.p1a-shell .preview-claim:disabled {background:var(--hd-logo-red,#ed3023);color:white;-webkit-text-fill-color:white;font-size:19px;font-weight:800;opacity:1}
+.p1b-details.drop-sections {gap:0;overflow-wrap:anywhere}
+.drop-ribbon {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-14px -18px 0;padding:12px 18px;background:#c4251c;color:white;font-size:13px}
+.drop-ribbon strong {font-size:12px;letter-spacing:.07em}
+.drop-ribbon .drop-clock {margin:0;background:transparent;border:none;box-shadow:none}
+.drop-ribbon .drop-live {color:white;gap:5px;margin-right:6px}
+.drop-ribbon .drop-clock-label {padding:0 8px 0 0}
+.drop-ribbon .drop-clock-digits {padding:0}
+.drop-headline {display:grid;gap:6px;padding:18px 0;font-size:15px}
+.drop-sections details {border-top:1px solid #e6e3df;font-size:15px;line-height:1.5}
+.drop-sections summary {list-style:none;display:flex;justify-content:space-between;align-items:center;padding:14px 0;font-weight:750;cursor:pointer}
+.drop-sections summary::-webkit-details-marker {display:none}
+.drop-sections summary::after {content:"+";font:500 21px/1 system-ui}
+.drop-sections details[open] summary::after {content:"−"}
+.drop-sections details[open] {padding-bottom:12px}
+.drop-sections details[open] summary {padding-bottom:6px}
+.drop-sections .p1b-action {margin:12px 0 2px}
+@media(max-width:350px){.drop-ribbon{padding-inline:10px}.drop-ribbon strong{font-size:10px}.drop-ribbon .drop-clock-label{font-size:10px}}

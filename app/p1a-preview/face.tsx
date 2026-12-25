@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo,useEffect,useRef,useState,type CSSProperties,type PointerEvent } from "react";
-import {showClaimClock,DropClock,PreviewClock} from "./drop-clock";
+import {showClaimClock,DropClock,PreviewClock,ClockReading} from "./drop-clock";
 import {Reservation,Reserve,useReservation,useTray} from "./reservation";
 import {TestAction,TestStock} from "./reserve";
 import {referral} from "../../lib/rehearsal/offers";
@@ -88,13 +88,15 @@ function SlideMedia({entry,active,next,covered,dimmed,crossfade}:{entry:SlideDro
     {active&&mounted&&ready&&<button type="button" className="p1c-video-toggle" aria-label={audible?"Mute video":"Unmute video"} onClick={toggleSound}/>}
   </div>;
 }
-function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDetails,onSelect,viewer,browsing,onPrecise}:{onPrecise:(place:Place)=>Promise<void>;browsing?:string;viewer?:Place;slide:RestaurantSlide;entry:SlideDrop;active:boolean;next:boolean;covered:boolean;now:number;settings:FaceSettings;customer:FaceCustomer;onDetails:()=>void;onSelect:(id:string)=>void}) {
+export function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDetails,onSelect,viewer,browsing,onPrecise}:{onPrecise:(place:Place)=>Promise<void>;browsing?:string;viewer?:Place;slide:RestaurantSlide;entry:SlideDrop;active:boolean;next:boolean;covered:boolean;now:number;settings:FaceSettings;customer:FaceCustomer;onDetails:()=>void;onSelect:(id:string)=>void}) {
   const face=presentFace(entry.run,now,slide.area.time_zone,settings,customer);
   const summary=previewSummary(entry.run);
   const stock=face.fact.split(" · closes in ")[0];
   const tray=useTray(entry);
   const when=tray?.pickup??quietWhen(entry.run,now,slide.area.time_zone);
-  const clock=active&&!covered&&showClaimClock(face.action,!!tray,!!summary&&settings.trial==="marco")&&<DropClock key={entry.run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>;
+  const preview=!!entry.run.studioPreview&&settings.previewAsLive&&face.state==="live";
+  const end=Date.parse(entry.run.closes_at);
+  const clock=preview?<ClockReading reading={{end,ms:end-now}} zone={slide.area.time_zone}/>:active&& !covered&&showClaimClock(face.action,!!tray,!!summary&&settings.trial==="marco")&&<DropClock key={entry.run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>;
   const details=<button type="button" className="p1a-quiet" data-testid="p1a-quiet" aria-label={"View details: "+when+" · "+slide.area.name} onClick={onDetails}>{summary?<span>View details</span>:null}<span className="p1a-up" aria-hidden="true" />{!summary&&<span>{when} · {slide.area.name}</span>}</button>;
   const previous=useRef(entry.run.poster_url);
   const [oldPoster,setOldPoster]=useState<string|null>(null);
@@ -144,7 +146,7 @@ function FaceSlide({slide,entry,active,next,covered,now,settings,customer,onDeta
       <h1 className="p1a-name" data-testid="p1a-name">{entry.run.name}</h1>
       <p className="p1a-facts" data-testid="p1a-facts"><strong data-testid="p1a-price">{face.price}</strong><span key={stock} data-testid="p1a-fact">{stock}</span></p>
       </>}
-      {tray?<Reserve/>:summary&&active&&settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings}/>:face.plainStatus?<span className="p1a-plain-status" data-testid="p1a-action">{face.action}</span>:<button type="button" className="p1a-button" data-testid="p1a-action" disabled>{face.action}</button>}
+      {preview?<button type="button" className="p1a-button preview-claim" data-testid="p1a-action" disabled>Claim for {face.price}</button>:tray?<Reserve/>:summary&&active&&settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings}/>:face.plainStatus?<span className="p1a-plain-status" data-testid="p1a-action">{face.action}</span>:<button type="button" className="p1a-button" data-testid="p1a-action" disabled>{face.action}</button>}
       {summary?details:<div className="still-pickup" data-testid="still-pickup">{details}{clock}</div>}
     </div>
   </section>;

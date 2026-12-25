@@ -60,10 +60,14 @@ export function DropClock({entry,settings,zone}:{entry:SlideDrop;settings:FaceSe
       window.removeEventListener("storage",sync);document.removeEventListener("visibilitychange",sync);
     };
   },[entry,settings.claimsPaused,settings.trial,managed,offer]);
+  return <ClockReading reading={reading} zone={offer?.zone??zone}/>;
+}
+
+export function ClockReading({reading,zone}:{reading:Reading|null;zone:string}){
   if(!reading||!Number.isFinite(reading.ms)||reading.ms<=0)return null;
   const live=<span className="drop-live">LIVE</span>;
   if(reading.ms>=horizon){
-    const close=localClaimDeadline(reading.end,offer?.zone??zone);
+    const close=localClaimDeadline(reading.end,zone);
     return <div className="drop-clock" role="status" aria-label={"Live. Closes "+close}><span className="drop-clock-label">{live}</span><strong>Closes {close}</strong></div>;
   }
   const seconds=Math.min(48*3600-1,Math.ceil(reading.ms/1000));

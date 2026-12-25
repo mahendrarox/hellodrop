@@ -7,6 +7,7 @@ function isStaging() {
 /** @type {import('next').NextConfig} */
 const publicBuild = process.env.NODE_ENV === "production" && !isStaging();
 export default {
+  serverExternalPackages: ["@electric-sql/pglite"],
   pageExtensions: publicBuild ? ["live.tsx","live.ts"] : ["tsx","ts","jsx","js"],
   async headers() {
     if (publicBuild) return [];
