@@ -33,20 +33,33 @@ export async function protectedSmoke(env:Config, send:Send = fetch) {
   }
   await pinned();
   const headers = {"x-vercel-protection-bypass":protection};
+  // No credentials or redirect following on the provider challenge.
+  const challenge = await send("https://"+targets[0]+"/api/version",{...strict(),redirect:"manual"});
+  const location = challenge.headers.get("location") ?? "";
+  if (challenge.status !== 401 && !([302,303,307,308].includes(challenge.status) &&
+      location.startsWith("https://vercel.com/sso-api")))
+    throw new Error("Expected platform protection on staging");
+  const anon = await send("https://"+site+"/api/simulation",{...strict(),headers});
+  if (anon.status !== 401 || anon.redirected) throw new Error("Anonymous data access was not denied");
   await verifyStagingVersions(sha, (url,opts) => send(String(url),{...opts,headers}));
   for (const [host,role,value,path] of [
     [site,"customer",buyer,"/prosper"],[studio,"studio",operator,"/studio"],
     [studio,"studio",operator,"/studio/discover"],[studio,"studio",operator,"/studio/drops"],
   ]) {
     const url = "https://"+host+path;
-    const guest = await send(url,{...strict(),headers});
+    // Synthetic sessions only. Each role must be rejected by the other surface.
+    const other = role==="studio" ? "__Host-hd-stage-customer="+buyer : "__Host-hd-stage-studio="+operator;
     const login = '<form action="/access"';
-    if (guest.status!==200 || guest.redirected || !(await guest.text()).includes(login))
-      throw new Error("Expected private staging gate on "+path);
+    for (const kind of ["guest","cross-role"]) {
+      const denied = await send(url,{...strict(),headers:kind==="guest"?headers:{...headers,Cookie:other}});
+      if (denied.status!==200 || denied.redirected || !(await denied.text()).includes(login))
+        throw new Error("Expected "+kind+" staging gate on "+path);
+    }
     const response = await send(url,{...strict(),headers:{...headers,Cookie:"__Host-hd-stage-"+role+"="+value}});
     const body = await response.text();
+    const marker = role==="studio" ? 'data-testid="studio-nav"' : 'data-testid="p1a-shell"';
     if (response.status!==200 || response.redirected || !response.headers.get("content-type")?.includes("text/html") ||
-        body.includes(login) || !body.includes("HelloDrop") || body.includes("First Drops coming soon"))
+        body.includes(login) || !body.includes(marker) || body.includes("First Drops coming soon"))
       throw new Error("Authenticated staging page check failed on "+path);
   }
   await pinned();

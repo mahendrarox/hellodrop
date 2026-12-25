@@ -22,7 +22,7 @@ const server = spawn(
       NODE_ENV: "production",
       NEXT_TELEMETRY_DISABLED: "1",
       HELLODROP_LOCAL_REHEARSAL: "1",
-        HELLODROP_STAGING: "1",
+      HELLODROP_STAGING: "1",
       HELLODROP_ENV: "staging",
       LIVE_PAYMENTS: "off",
       HELLODROP_ALLOW_SMS: "false",

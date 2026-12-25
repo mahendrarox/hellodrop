@@ -15,7 +15,7 @@ export function proxy(req:NextRequest){
      path==="/api/pilot-stripe"&&req.method==="POST")
     return req.headers.get("stripe-signature")?.trim() ? pass() : deny(401);
   if(path==="/checkout/return"&&read&&gate.host==="staging-site.hellodrop.ai")
-    return allowed("customer") ? pass() : deny(401);
+    return process.env.HD_STRIPE_TEST==="1" && allowed("customer") ? pass() : deny(401);
   if(path==="/api/verify-pilot")return allowed("customer")?pass():deny(401);
   if(path==="/access")return pass();
   if(path==="/feed-preview/hellodrop.jpg"&&read)return NextResponse.next();

@@ -26,7 +26,19 @@ const routes = JSON.parse(await readFile(".next/server/app-paths-manifest.json",
 const expected = ["/page", "/for-restaurants/page", "/terms/page", "/privacy/page",
   "/api/version/route", "/api/droplist/route", "/api/alerts/route", "/api/reminders/route",
   "/_global-error/page", "/_not-found/page", "/icon.svg/route", "/apple-icon.png/route"];
-assert.deepEqual(Object.keys(routes).sort(), expected.sort());
+// The manifest is authoritative. Also exercise source API handlers using both verbs
+// on the isolated local build only. Never POST to a supplied remote target.
+assert.deepEqual(Object.keys(routes).sort(), expected.sort(), "Unexpected public route set");
+if (origin === "http://127.0.0.1:3143") {
+  for (const file of await readdir("app/api", {recursive:true})) {
+    if (!file.endsWith("/route.ts") || file === "version/route.ts") continue;
+    const path = "/api/" + file.slice(0,-"/route.ts".length);
+    for (const method of ["GET","POST"]) {
+      const response = await fetch(origin + path, { method, redirect:"manual" });
+      assert.equal(response.status,404,method+" "+path);
+    }
+  }
+}
 for (const endpoint of ["droplist", "alerts", "reminders"]) {
   for (const method of ["GET", "POST", "DELETE", "PATCH", "PUT", "OPTIONS", "HEAD"]) {
     const response = await fetch(origin + "/api/" + endpoint, { method, redirect: "manual" });
