@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {destination} from "../../lib/simulation/access";
 import {empty, toggle, instant, latestCutoff, issues, priceFor, type Draft} from "../../lib/drops/setup";
 
-const box:Draft={...empty,restaurant:"Test kitchen",name:"Taco Family Box",contents:"12 tacos",
+const box:Draft={...empty,poster:"photo",opens:"2030-07-01T10:00",address:"123 Sample St",city:"Prosper",restaurant:"Test kitchen",name:"Taco Family Box",contents:"12 tacos",
   feeds:"4",contains:["Wheat"],price:"25",stock:"20",unit:"box",plural:"boxes",limit:"2",
   date:"2030-07-04",start:"18:00",end:"20:00",prep:"30",phone:"2145550100",tax:"0"};
 

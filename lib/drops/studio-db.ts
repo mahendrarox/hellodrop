@@ -1,0 +1,49 @@
+// Server-only, disposable single-process PostgreSQL for local Studio rehearsals.
+// No driver configuration, remote URL, service key or hosted migration path.
+import { PGlite } from "@electric-sql/pglite";
+import { readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import type { Draft } from "./setup";
+
+export const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+export interface Saved {id:string; revision:number; draft:Draft}
+export async function openStudio() {
+  const db=new PGlite();
+  // One synthetic Studio workspace. Restaurant identity is draft content until onboarding.
+  const scope=randomUUID();
+  await db.exec("CREATE ROLE service_role");
+  await db.exec(await readFile("db/slice1/001_studio.up.sql","utf8"));
+  await db.query("INSERT INTO hd_studio.restaurant(id) VALUES ($1)",[scope]);
+  await db.exec(`
+    CREATE TABLE hd_studio.media(id uuid PRIMARY KEY, mime text NOT NULL, bytes bytea NOT NULL);
+    GRANT SELECT, INSERT ON hd_studio.media TO service_role;
+    CREATE VIEW hd_studio.index AS
+      SELECT d.restaurant_id, d.id, d.revision, v.terms->>'name' AS name, v.terms->>'restaurant' AS restaurant, v.created_at
+      FROM hd_studio.drop_draft d JOIN hd_studio.drop_version v ON v.drop_id=d.id AND v.revision=d.revision;
+    GRANT SELECT ON hd_studio.index TO service_role;
+    SET ROLE service_role;
+  `);
+  return {
+    close:()=>db.close(),
+    async list(){
+      return (await db.query("SELECT id,name,restaurant,revision FROM hd_studio.index WHERE restaurant_id=$1 ORDER BY created_at DESC,id",[scope])).rows;
+    },
+    async read(id:string){
+      const row=(await db.query<{revision:number; terms:Draft}>("SELECT * FROM hd_studio.read_draft($1,$2)",[scope,id])).rows[0];
+      return row ? {id,revision:row.revision,draft:row.terms}:null;
+    },
+    async save({id,revision,draft}:Saved) {
+      const row=(await db.query<{revision:number}>("SELECT hd_studio.save_draft($1,$2,$3,$4) AS revision",
+        [scope,id,revision,JSON.stringify(draft)])).rows[0];
+      return {id,revision:row.revision,draft};
+    },
+    async upload(mime:string,bytes:Uint8Array){
+      const id=randomUUID();
+      await db.query("INSERT INTO hd_studio.media VALUES ($1,$2,$3)",[id,mime,bytes]);
+      return id;
+    },
+    async media(id:string){
+      return (await db.query<{mime:string;bytes:Uint8Array}>("SELECT mime,bytes FROM hd_studio.media WHERE id=$1",[id])).rows[0];
+    }
+  };
+}

@@ -1,11 +1,12 @@
-import {test,expect} from "@playwright/test";
+import {test,expect,chromium} from "@playwright/test";
+import {readFileSync} from "node:fs";
 import {spawn} from "node:child_process";
 import {createServer} from "node:net";
 import {once} from "node:events";
 import {createHash,randomBytes} from "node:crypto";
 
 for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] S-3 X-7 T-33 R-1 T-5 Studio draft "+(enabled?"on":"off"),async({page},info)=>{
-  test.setTimeout(60000);
+  test.setTimeout(120000);
   const probe=createServer().listen(0,"127.0.0.1");
   await once(probe,"listening");
   const address=probe.address();
@@ -26,6 +27,7 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
   try{
     if(info.project.name==="mobile-chromium")await page.setViewportSize({width:390,height:844});
     await expect.poll(()=>fetch(target).then(r=>r.status).catch(()=>0),{timeout:30000}).toBe(200);
+    expect((await page.request.get(origin+"/api/studio-drafts",{maxRedirects:0})).ok()).toBe(false);
     await page.goto(target);
     await expect(page.getByRole("heading",{name:"Studio"})).toBeVisible();
     await field("Staging password").fill(codes[0]);
@@ -50,27 +52,37 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
     await fits();
     await button("Continue").click();
     await expect(page.locator("main").getByRole("alert")).toContainText("restaurant");
-    await field("Restaurant").fill("Test Kitchen");
-    await field("Drop name").fill("Taco Family Box");
-    await field("What’s included").fill("12 tacos, 16 oz rice and two salsas");
+    const day=(offset:number)=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Chicago"}).format(Date.now()+offset*86400000);
+    const date=day(1),opens=day(-1)+"T09:00",cutoff=date+"T16:00";
+    const contents="Chicken biryani with saffron rice\nCucumber raita and garlic naan";
+    await field("Restaurant").fill("Saffron Table");
+    await field("Drop name").fill("Biryani Family Tray");
+    await field("What’s included").fill(contents);
     await field("Feeds (people)").fill("4");
     await button("Milk").click();
     await button("None declared").click();
     await expect(button("Milk")).toHaveAttribute("aria-pressed","false");
+    await button("Milk").click();
     await button("Wheat").click();
+    await field("Photo or video").setInputFiles("public/feed-preview/biryani.webp");
+    await expect(page.getByText("Photo attached")).toBeVisible({timeout:20000});
     await button("Continue").click();
-    await field("Price ($)").fill("25");
+    await field("Price ($)").fill("32");
     await field("Batch size").fill("20");
-    await field("One unit").fill("box");
-    await field("More than one").fill("boxes");
+    await field("One unit").fill("tray");
+    await field("More than one").fill("trays");
     await button("2").click();
     await button("Continue").click();
-    await field("Pickup date").fill("2099-07-04");
+    await field("Pickup address").fill("123 Sample Way");
+    await field("City").fill("Prosper");
+    await field("Pickup date").fill(date);
+    await field("Claims open").fill(opens);
+    await field("Claim cutoff (optional)").fill(cutoff);
     await field("From").fill("18:00");
     await field("Until").fill("20:00");
-    await field("Prep time (minutes)").fill("30");
+    await field("Prep time (minutes)").fill("60");
     await field("Pickup phone").fill("2145550100");
-    await expect(page.getByRole("complementary")).toContainText("5:15 PM");
+    await expect(page.getByRole("complementary")).toContainText("4:45 PM");
     await fits();
     await button("Continue").click();
     await field("Tax rate (%)").fill("8.25");
@@ -78,16 +90,129 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
     await expect(button("Send to restaurant")).toBeDisabled();
     await button("Preview checkout").click();
     const dialog=page.getByRole("dialog");
-    await expect(dialog).toContainText("$25.00");
+    await expect(dialog).toContainText("$32.00");
     await dialog.getByRole("button",{name:"2"}).click();
-    await expect(dialog).toContainText("$50.00");
-    await expect(dialog).toContainText("2 boxes");
+    await expect(dialog).toContainText("$64.00");
+    await expect(dialog).toContainText("2 trays");
     await fits();
     await button("Close").click();
     await page.getByRole("button",{name:/How it is sold/}).click();
     await button("1").click();
     await button("Preview checkout").click();
-    await expect(dialog).toContainText("$25.00");
+    await expect(dialog).toContainText("$32.00");
     await expect(dialog.getByText("Quantity")).toHaveCount(0);
+    await button("Close").click();
+    await button("2").click();
+    await page.getByRole("button",{name:/^Money/}).click();
+    await button("Add at checkout").click();
+    await field("HelloDrop commission (%)").fill("15");
+    await button("Per Drop").click();
+    await field("Fee ($)").fill("5.00");
+    await page.getByRole("group",{name:/new customer/}).getByText("Fixed").click();
+    await field("New pay ($ per order)").fill("12");
+    await page.getByRole("group",{name:/returning customer/}).getByText("Percent").click();
+    await field("Returning pay (% of food)").fill("2.50");
+    await page.getByRole("group",{name:/Who pays Stripe/}).getByText("Restaurant",{exact:true}).click();
+    const money=page.getByTestId("money-preview");
+    await expect(money.getByRole("alert")).toContainText("HelloDrop loses money");
+    await field("New pay ($ per order)").fill("1.50");
+    await expect(money).toContainText("$45.00");
+    await expect(money.getByRole("alert")).toHaveCount(0);
+    await button("Returning").click();
+    await expect(money).toContainText("$16.00");
+    await button("New customers").click();
+    await fits();
+    const url=page.url(),id=new URL(url).searchParams.get("draft");
+    expect(id).toBeTruthy();
+    const read=origin+"/api/studio-drafts?id="+id;
+    const original=await (await page.request.get(read)).json();
+    expect(original.draft).toEqual({
+      restaurant:"Saffron Table",name:"Biryani Family Tray",contents,poster:expect.stringMatching(/^[a-f0-9-]{36}$/),
+      video:"",feeds:"4",contains:["Milk","Wheat"],price:"32",stock:"20",unit:"tray",plural:"trays",limit:"2",
+      address:"123 Sample Way",city:"Prosper",date,start:"18:00",end:"20:00",prep:"60",opens,cutoff,phone:"2145550100",
+      commission:"15",feeMode:"drop",fee:"5.00",newPay:"fixed",newRate:"1.50",returningPay:"percent",returningRate:"2.50",
+      tax:"8.25",mode:"added",remitter:"restaurant",refundStripe:"restaurant"
+    });
+    const api=origin+"/api/studio-drafts";
+    const clip=readFileSync("public/feed-preview/biryani.mp4");
+    const headers={origin,"Content-Type":"video/mp4"};
+    expect((await page.request.put(api,{headers,data:Buffer.from("invalid MP4")})).status()).toBe(415);
+    const upload=await page.request.put(api,{headers,data:clip});
+    expect(upload.ok()).toBe(true);
+    const media=api+"?media="+(await upload.json()).id;
+    const part=await page.request.get(media,{headers:{range:"bytes=0-15"}});
+    expect(part.status()).toBe(206);
+    expect(await part.body()).toEqual(clip.subarray(0,16));
+    expect((await page.request.get(media,{headers:{range:"bytes=50-10"}})).status()).toBe(416);
+    expect((await page.request.post(api,{headers:{origin},data:{...original,draft:{...original.draft,approved:true}}})).status()).toBe(400);
+    await page.close();
+
+    const browser=await chromium.launch();
+    try{
+      const mobile=info.project.name==="mobile-chromium";
+      const p=await browser.newPage(mobile?{viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true}:{});
+      await p.goto(origin+"/studio/drops");
+      await p.getByLabel("Staging password").fill(codes[2]);
+      await p.getByRole("button",{name:"Sign in"}).click();
+      const opened=p.waitForResponse(r=>r.url()===read);
+      await p.getByRole("link",{name:/Biryani Family Tray/}).click();
+      expect(await (await opened).json()).toEqual(original);
+      await expect(p.getByText("Saved locally · v"+original.revision)).toBeVisible();
+      await expect(p.getByLabel("Drop name")).toHaveValue(original.draft.name);
+      await expect(p.getByLabel("What’s included")).toHaveValue(contents);
+      await expect(p.getByText("Photo attached")).toBeVisible();
+      await p.getByAltText(original.draft.name).evaluate(el=>(el as HTMLImageElement).decode());
+      const evidence=mobile&&process.env.HD_EVIDENCE;
+      const shot=async(name:string,fullPage=true)=>{
+        await p.evaluate(()=>window.scrollTo(0,0));
+        expect(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+        if(evidence)await p.screenshot({path:evidence+"/HelloDrop-"+name+".png",fullPage,animations:"disabled"});
+      };
+      await shot("01-Offer");
+      await p.getByRole("button",{name:/How it is sold/}).click();
+      await expect(p.getByLabel("Price ($)",{exact:true})).toHaveValue("32");
+      await shot("02-Sale");
+      await p.getByRole("button",{name:/How they get it/}).click();
+      await expect(p.getByLabel("Claim cutoff (optional)")).toHaveValue(cutoff);
+      await shot("03-Pickup");
+      await p.getByRole("button",{name:/^Money/}).click();
+      const split=p.getByTestId("money-preview");
+      for(const amount of ["$34.64","$2.64","$22.20","$1.50","$1.30","$7.00","$692.80","$52.80","$539.00","$30.00","$26.00","$45.00"])
+        await expect(split).toContainText(amount);
+      await expect(p.getByText("Send to restaurant")).toBeDisabled();
+      await shot("04-Money");
+      if(evidence)await split.screenshot({path:evidence+"/HelloDrop-05-Split.png"});
+      await p.getByText("Preview customer Drop").click();
+      await expect(p.getByTestId("p1a-name")).toHaveText(original.draft.name);
+      await expect(p.getByTestId("p1a-price")).toHaveText("$32");
+      await expect(p.getByTestId("p1a-action")).toHaveText("Back soon");
+      await p.locator(".p1a-poster").evaluate(el=>(el as HTMLImageElement).decode());
+      await shot("06-Card",false);
+      await p.getByTestId("p1a-quiet").click();
+      await expect(p.getByTestId("p1b-facts")).toContainText("123 Sample Way");
+      await expect(p.getByTestId("p1b-facts")).toContainText("$34.64");
+      await expect(p.getByTestId("p1b-facts")).toContainText("4:00 PM");
+      await expect(p.getByText("Share")).toHaveCount(0);
+      await shot("07-Details",false);
+      await p.getByLabel("Close details").click();
+      await p.getByRole("button",{name:/Studio · v/}).click();
+
+      const stale=await browser.newPage();
+      expect((await stale.request.get(media,{maxRedirects:0})).ok()).toBe(false);
+      await stale.goto(target);
+      await stale.getByLabel("Staging password").fill(codes[2]);
+      await stale.getByRole("button",{name:"Sign in"}).click();
+      await expect(stale.getByRole("heading",{name:"Set up a Drop"})).toBeVisible();
+      await stale.goto(url);
+      await expect(stale.getByLabel("Drop name")).toHaveValue(original.draft.name);
+      await p.getByRole("button",{name:/What you are selling/}).click();
+      await p.getByLabel("Drop name").fill("Saffron Family Tray");
+      await expect(p.getByText("Saved locally · v"+(original.revision+1))).toBeVisible();
+      await stale.getByLabel("Drop name").fill("Stale Tray");
+      await expect(stale.getByText(/This Drop changed/)).toBeVisible();
+      expect((await (await stale.request.get(read)).json()).draft.name).toBe("Saffron Family Tray");
+      await stale.getByText("Discard my edits and reload").click();
+      await expect(stale.getByLabel("Drop name")).toHaveValue("Saffron Family Tray");
+    }finally{await browser.close();}
   } finally {server.kill();}
 });

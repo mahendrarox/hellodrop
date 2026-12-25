@@ -12,5 +12,6 @@ export function canSetUp(env:EnvLike,host:string,readCookie:(name:string)=>strin
 
 export async function setupAllowed() {
   const jar=await cookies();
+  if(process.env.LIVE_PAYMENTS!=="off" || process.env.HD_LOOPBACK_TEST!=="1" || process.env.VERCEL || process.env.VERCEL_ENV || process.env.VERCEL_URL || process.env.VERCEL_PROJECT_ID) return false;
   return canSetUp(process.env,(await headers()).get("host")??"",name=>jar.get(name)?.value);
 }

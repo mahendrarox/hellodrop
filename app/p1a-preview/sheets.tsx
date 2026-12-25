@@ -89,7 +89,7 @@ function Details({slide,entry,now,settings,customer}:{slide:RestaurantSlide;entr
         </a>
         <small>Sample pickup point for testing only</small>
       </div>}
-    <Share title={entry.run.name} path={dropPath(slide,entry)}/>
+    { !entry.run.studioPreview && <Share title={entry.run.name} path={dropPath(slide,entry)}/>}
     {tray?<Reserve details/>:settings.trial==="invite"&&face.state==="live"?<TestInvite entry={entry} slide={slide} settings={settings}/>:settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings} sheet/>:face.plainStatus?<p className="p1b-status" data-testid="p1b-action">{face.action}</p>:<button type="button" className="p1b-action" data-testid="p1b-action" disabled>{face.action}</button>}
   </div>;
 }
