@@ -1,3 +1,5 @@
+import {timingSafeEqual} from "node:crypto";
+import {customerRehearsal,rehearsalOffer} from "./customer-rehearsal";
 import {gateway,ready,sweep} from "./stripe";
 import {NextRequest,NextResponse} from "next/server";
 import QRCode from "qrcode";
@@ -7,6 +9,16 @@ import {isCreator,newId,run,type Input} from "./run";
 import {mac,valid} from "./ticket";
 import {pilotStore} from "./store";
 
+const selection=(id:string,session:string,simulate:boolean,until=Date.now()+120000)=>{
+  const data=id+"."+until;
+  return data+"."+mac("pickup-selection:"+session+":"+simulate+":"+data);
+};
+function validSelection(value:unknown,id:unknown,session:string,simulate:boolean){
+  if(typeof value!=="string"||typeof id!=="string"||!/^[-a-f0-9]{36}\.\d{13}\.[a-f0-9]{64}$/.test(value))return false;
+  const [selected,until,signature]=value.split(".");
+  return id===selected&&Number(until)>Date.now()&&Number(until)<=Date.now()+120000&&
+    timingSafeEqual(Buffer.from(signature),Buffer.from(selection(id,session,simulate,Number(until)).split(".")[2]));
+}
 const reply=(value:unknown,status=200)=>NextResponse.json(value,{status,headers:privateHeaders});
 export async function pilotRequest(req:NextRequest){
   const g=access(req.headers.get("host")??"");
@@ -20,7 +32,7 @@ export async function pilotRequest(req:NextRequest){
   if(!input||typeof input.action!=="string")return reply({},400);
   const role:Role=input.action==="report"&&isCreator(input.id)?input.id:["staff","check","redeem","confirm"].includes(input.action)||
     input.action==="report"&&input.id==="restaurant"?"restaurant":
-    ["offer","hold","complete","visit"].includes(input.action)?"customer":"studio";
+    ["offer","hold","complete","visit","reset"].includes(input.action)?"customer":"studio";
   const session=req.cookies.get(cookieName(g,role))?.value;
   if(!session||!signedIn(g,role,session))return reply({error:"access"},403);
   if(input.action==="visit"&&(!isCreator(input.creator)||!valid(input.ticket,input.creator,session)))
@@ -34,7 +46,14 @@ export async function pilotRequest(req:NextRequest){
     const store=pilotStore();
     const buyer=mac("buyer:"+key);
     const provider=ready(process.env)?gateway(store,process.env):undefined;
-    const actor={role,buyer,paused:readLaunchSettings(process.env).claimsPaused,stripe:!!provider};
+    const rehearsal=customerRehearsal(process.env,g.host)&&!provider;
+    const handover=rehearsal&&role==="restaurant"&&input.action==="redeem"&&
+      validSelection(input.selection,input.id,session,input.simulatePickup===true);
+    if(rehearsal&&role==="restaurant"&&input.action==="redeem"&&!handover&&(input.method!==undefined||input.selection!==undefined))
+      return reply({error:"selection"},409);
+    const bootstrap=process.env.HD_CUSTOMER_REHEARSAL_BOOTSTRAP_VERSION;
+    const actor={role,buyer,paused:readLaunchSettings(process.env).claimsPaused,stripe:!!provider,rehearsal,handover,
+      fixtureBootstrapVersion:rehearsal&&/^[a-f0-9]{32}$/.test(bootstrap??"")?bootstrap:undefined};
     if(provider&&input.action==="complete"){
       if(!input.id)return reply({error:"input"},400);
       const own=(await store.load()).batch.orders.find(o=>o.id===input.id&&o.buyer===buyer&&!o.paid);
@@ -59,9 +78,18 @@ export async function pilotRequest(req:NextRequest){
         }
       }
     }
+    if(rehearsal&&role==="restaurant"&&input.action==="check"){
+      const sign=<T extends {id:string}>(row:T)=>({...row,selection:selection(row.id,session,input.simulatePickup===true)});
+      if("matches" in result&&result.matches)return reply({matches:result.matches.filter(row=>"id" in row&&typeof row.id==="string").map(row=>sign(row as typeof row & {id:string}))});
+      if("id" in result&&typeof result.id==="string")return reply(sign(result as typeof result & {id:string}));
+    }
+    const addQr=async<T extends {code:string;used?:string|null;expired?:boolean}>(receipt:T)=>({...receipt,qr:receipt.used||receipt.expired?"":await QRCode.toDataURL(
+      "HD1:"+receipt.code,{width:480,margin:4,errorCorrectionLevel:"M"})});
     const receipt="receipt" in result?result.receipt:null;
-    const res=reply(receipt?{...result,receipt:{...receipt,qr:receipt.used?"":await QRCode.toDataURL(
-      "HD1:"+receipt.code,{width:480,margin:4,errorCorrectionLevel:"M"})}}:result);
+    const previous=rehearsal&&"previousPasses" in result&&result.previousPasses?
+      await Promise.all(result.previousPasses.filter(row=>row!==null).map(addQr)):undefined;
+    const res=reply({...result,...(receipt?{receipt:await addQr(receipt)}:{}),
+      ...(previous?{previousPasses:previous,details:rehearsalOffer}:{})});
     if(role==="customer"&&!visitor)res.cookies.set(name,key,{httpOnly:true,sameSite:"lax",secure:!g.local,path:"/",maxAge:2592000});
     return res;
   }catch{return reply({error:"retry"},503);}

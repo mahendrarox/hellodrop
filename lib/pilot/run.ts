@@ -1,6 +1,7 @@
 // One private, synthetic DFW run. No production grants, SMS or real money.
 import {randomBytes,randomUUID} from "node:crypto";
 import {fixturePhone} from "../commerce/direct-checkout";
+import {allocatePickupCode,checkPickupCode} from "./pickup-code";
 export const creators=["maya","leo"] as const;
 export type Creator=typeof creators[number];
 export const isCreator=(v:unknown):v is Creator=>creators.some(x=>x===v);
@@ -10,7 +11,7 @@ type Visit={id:string;at:number;creator:Creator;review:boolean};
 export type Order={
   id:string;buyer:string;phone:string;units:number;expires:number;visit?:Visit;
   stripe?:{failed?:boolean;attempt?:number;checked?:number;session?:string;intent?:string;refundDue?:boolean;event?:string;refundId?:string};
-  paid?:number;code?:string;used?:number;refund?:number;fee?:number;
+  paid?:number;code?:string;pickupCode?:string;used?:number;refund?:number;fee?:number;
   reason?:"suspended"|"duplicate"|"self"|"review";verified?:number;settled?:number;
 };
 type Audit={at:number;role:string;action:string;version:string;quantity:number;order?:string};
@@ -21,6 +22,7 @@ export type Batch={
   auth?:import("./verify").AuthState;
   distribution?:Partial<Record<Creator,{approved:number;suspended?:number;opens:number}>>;
   history?:Batch[];
+  rehearsalReset?:Record<string,string>;
   visits:Record<string,Visit>;orders:Order[];misses:number[];audit:Audit[];
 };
 const batchEnd=(b:Batch)=>
@@ -34,8 +36,8 @@ export function initial():Batch{
   return {version:"empty",quantity:0,visits:{},orders:[],misses:[],audit:[]};
 }
 export type Input={action:string;version?:string;quantity?:unknown;leadMinutes?:unknown;units?:unknown;phone?:unknown;
-  id?:string;previous?:string;code?:string;creator?:unknown;ticket?:string};
-export type Actor={role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean};
+  id?:string;previous?:string;code?:string;creator?:unknown;ticket?:string;method?:"code"|"scan"|"legacy"|"phone";selection?:string;simulatePickup?:boolean;historyPage?:unknown};
+export type Actor={role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean;rehearsal?:boolean;handover?:boolean;fixtureBootstrapVersion?:string};
 const iso=(t:number)=>new Date(t).toISOString();
 const fail=(error:string)=>({error});
 const sum=(orders:Order[])=>orders.reduce((s,c)=>s+c.units,0);
@@ -43,6 +45,144 @@ const cents=3200;
 // Leave room for completed orders and pickup even if an operator keeps
 // editing a draft. Archived visits need no replay state after the run closes.
 const maxVisits=96,maxOrders=50,maxAdmin=64,maxArchives=5;
+const hour=3600000;
+const allRuns=(b:Batch)=>[...(b.history??[]),b];
+const reserved=(o:Order,now:number)=>!!(o.paid||o.stripe||o.expires>now);
+const liveOrders=(b:Batch,now:number)=>b.orders.filter(o=>!o.refund&&reserved(o,now));
+const codeLookupOpen=(r:Batch,now:number)=>r.opened!==undefined&&now>=r.opened&&now<pickupEnd(r)+day;
+const expiredUnpaidHold=(o:Order,now:number)=>!o.paid&&!o.stripe&&!o.code&&!o.used&&!o.refund&&o.expires<=now;
+const storageLimit=800000;
+const fixtureCreated=(b:Batch)=>b.audit.some(e=>e.role==="staging_fixture"&&e.action==="synthetic-renewal"&&e.version===b.version);
+type RenewalBlock="earnings"|"storage"|"codes";
+const bufferedOverlap=(a:Batch,b:Batch)=>pickupStart(a)-2*hour<pickupEnd(b)+day&&pickupStart(b)-2*hour<pickupEnd(a)+day;
+function reservationCode(b:Batch,now:number){
+  const allocated=b.orders.filter(o=>o.pickupCode&&reserved(o,now)).length;
+  if(allocated>=Math.ceil(b.quantity*1.2))return undefined;
+  const used=new Set(allRuns(b).filter(r=>bufferedOverlap(b,r)||codeLookupOpen(r,now)).flatMap(r=>
+    r.orders.filter(o=>o.pickupCode&&reserved(o,now)).map(o=>o.pickupCode!)));
+  return allocatePickupCode(used);
+}
+// Only the explicitly authorized private synthetic fixture is renewed.
+// Archive the original batch, including every existing order and pass, rather
+// than extend its promise. Empty windows need no archived order storage.
+// Pausing/cancelling through Studio always wins. Fail closed before the row's
+// storage constraint; never delete old orders to keep the test available.
+function renewFixture(b:Batch,a:Actor,now:number):RenewalBlock|undefined{
+  if(!a.rehearsal||a.stripe||a.paused||b.paused||b.cancelled||b.mode||
+    b.orders.some(o=>o.stripe)||b.history?.some(r=>r.orders.some(o=>o.stripe)))return;
+  if(b.opened&&claimCutoff(b)-now>=day&&sum(liveOrders(b,now))<b.quantity&&b.orders.length<maxOrders)return;
+  // A pristine seed may be initialized, but a Studio restart or draft
+  // reserves the next version for the operator, even when its quantity is zero.
+  const pristine=b.version==="empty"&&!b.quantity&&!b.audit.length&&!b.orders.length&&!b.history?.length&&!Object.keys(b.visits).length;
+  if(!b.opened&&!pristine)return;
+  // Only a run created by this fixture is eligible for early renewal.
+  // An explicitly pinned legacy synthetic seed may be adopted only after its
+  // entire pickup window ends. It cannot overwrite a later Studio version.
+  const fixture=fixtureCreated(b);
+  const endedSeed=b.opened&&now>=pickupEnd(b)&&a.fixtureBootstrapVersion===b.version;
+  if(b.opened&&!fixture&&!endedSeed)return;
+  if(b.orders.some(o=>!o.paid&&o.expires>now))return; // five-minute hold
+  if(b.orders.some(o=>o.visit&&o.paid&&!o.refund&&!o.settled&&earnings(o,now,pickupEnd(b))!=="void"))return "earnings";
+  const {history=[],auth,rehearsalReset,...snapshot}=b;
+  // A wholly unused synthetic fixture need not retain an empty run.
+  // Preserve every paid/used/refunded order, visit and non-fixture audit.
+  const material=snapshot.orders.length||Object.keys(snapshot.visits).length||
+    snapshot.audit.some(e=>e.role!=="staging_fixture"||e.action!=="synthetic-renewal");
+  const archive=b.opened&&material?[...history,snapshot]:history;
+  const version=newId();
+  // Choose the first 6 PM Central pickup whose cutoff is at least a day
+  // away; scan UTC hours so daylight saving transitions stay correct.
+  const localHour=new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",hour:"numeric",hourCycle:"h23"});
+  let start=Math.ceil((now+day+4*hour)/hour)*hour;
+  while(localHour.format(start)!=="18")start+=hour;
+  const next:Batch={...initial(),version,quantity:25,confirmed:now,opened:now,leadMinutes:240,
+    pickupSlot:{start,end:start+2*hour},history:archive,auth,rehearsalReset,distribution:b.distribution?structuredClone(b.distribution):undefined,
+    misses:b.misses.filter(t=>t>now-60000),
+    audit:[{at:now,role:"staging_fixture",action:"synthetic-renewal",version,quantity:25}]};
+  // Capacity reservations are counts, and actual code assignments remain
+  // unique across the buffered windows of all retained runs.
+  const capacity=archive.filter(r=>bufferedOverlap(next,r)).reduce((n,r)=>n+Math.max(
+    Math.ceil(r.quantity*1.2),r.orders.filter(o=>o.pickupCode&&reserved(o,now)).length),0);
+  if(capacity+Math.ceil(next.quantity*1.2)>1000)return "codes";
+  if(Buffer.byteLength(JSON.stringify(next))>storageLimit)return "storage";
+  // No old order is deleted even when the new run has no orders.
+  Object.keys(b).forEach(key=>delete (b as unknown as Record<string,unknown>)[key]);
+  Object.assign(b,next);
+}
+type Located={run:Batch;order:Order};
+const located=(b:Batch):Located[]=>allRuns(b).flatMap(run=>run.orders.map(order=>({run,order})));
+function staffOrder(row:Located,now:number,simulate:boolean){
+  const {run,order:o}=row;
+  if(o.refund)return fail("refunded");
+  if(o.stripe?.refundDue)return fail("refunding");
+  if(o.used)return {error:"used",used:iso(o.used)};
+  if(run.cancelled)return fail("cancelled");
+  if(!run.opened||now<run.opened||now>=pickupEnd(run)||(!simulate&&now<pickupStart(run)))return fail("window");
+  return {id:o.id,units:o.units,total:o.units*cents,pickupCode:o.pickupCode,
+    lastFour:o.phone.slice(-4),pickupStart:iso(pickupStart(run)),pickupEnd:iso(pickupEnd(run)),used:null};
+}
+function rehearsalStaff(b:Batch,a:Actor,x:Input,now:number){
+  if(x.action!=="check"&&x.action!=="redeem")return fail("access");
+  b.misses=b.misses.filter(t=>t>now-60000);
+  if(b.misses.length>=5)return fail("rate");
+  const wrong=()=>{b.misses.push(now);return fail("invalid");};
+  const simulate=x.simulatePickup===true||(!x.method&&!x.selection);
+  const paid=located(b).filter(({order:o})=>o.paid&&o.code);
+  if(x.action==="redeem"&&a.handover){
+    const row=paid.find(({order:o})=>o.id===x.id);
+    if(!row)return wrong();
+    const result=staffOrder(row,now,simulate);
+    if("error" in result)return result;
+    row.order.used=now;
+    row.run.audit.push({at:now,role:"restaurant",action:simulate?"simulated-redeem":"redeem",
+      version:row.run.version,quantity:row.run.quantity,order:row.order.id});
+    return {...result,used:iso(now)};
+  }
+  // Legacy viewers may still use their original QR and code. The new staff
+  // UI uses check + signed selection exclusively; no four-digit direct redeem.
+  if(x.action==="redeem"){
+    if(x.method||!x.code)return fail("access");
+    const row=paid.find(({order:o})=>!o.pickupCode&&o.code===x.code);
+    if(!row)return wrong();
+    // Preserve the previously supported legacy rehearsal scanner behavior.
+    const result=staffOrder(row,now,true);
+    if("error" in result)return result;
+    row.order.used=now;
+    row.run.audit.push({at:now,role:"restaurant",action:"legacy-redeem",version:row.run.version,quantity:row.run.quantity,order:row.order.id});
+    return {units:row.order.units,total:row.order.units*cents,used:iso(now)};
+  }
+  if(x.method==="phone"){
+    const phone=fixturePhone(x.phone);
+    if(!phone)return wrong();
+    const matches=paid.filter(row=>row.order.phone===phone&&now<pickupEnd(row.run)&&now>=row.run.opened!);
+    if(!matches.length)return wrong();
+    const orders=matches.map(row=>staffOrder(row,now,simulate)).filter(v=>!("error" in v));
+    return orders.length?{matches:orders}:staffOrder(matches[0],now,simulate);
+  }
+  if(x.method==="code"&&(!x.code||!checkPickupCode(x.code)))return wrong();
+  const rows=paid.filter(({run,order:o})=>x.method==="code"?
+    o.pickupCode===x.code&&codeLookupOpen(run,now):o.code===x.code);
+  if(!x.code||rows.length!==1)return wrong();
+  return staffOrder(rows[0],now,simulate);
+}
+// Keep a reset marker while its referenced receipt can still become the
+// buyer's foreground pass. A newer unpaid hold may expire; do not revive a
+// pass the buyer already reset. Used receipts can still be shown after pickup.
+function pruneResetMarkers(b:Batch,now:number){
+  if(!b.rehearsalReset)return;
+  const rows=new Map(located(b).map(row=>[row.order.id,row]));
+  for(const [buyer,id] of Object.entries(b.rehearsalReset)){
+    const row=rows.get(id);
+    if(!row||row.order.buyer!==buyer||!receiptFor(row,now)||(!row.order.used&&now>=pickupEnd(row.run)))delete b.rehearsalReset[buyer];
+  }
+  if(!Object.keys(b.rehearsalReset).length)delete b.rehearsalReset;
+}
+function receiptFor(row:Located,now:number){
+  const {run,order:o}=row;
+  return o.paid&&!o.refund&&!o.stripe?.refundDue&&o.code?
+    {units:o.units,code:o.code,pickupCode:o.pickupCode,used:o.used?iso(o.used):null,pickupStart:iso(pickupStart(run)),
+      pickupEnd:iso(pickupEnd(run)),expired:now>=pickupEnd(run)&&!o.used,version:run.version,reference:o.id.slice(-8)}:null;
+}
 function earnings(o:Order,now:number,end:number){
   if(o.reason==="suspended"||o.stripe?.refundDue||o.refund||o.reason==="self"||o.reason==="duplicate"||(!o.used&&now>=end+day))return "void";
   if(o.settled)return "recorded";
@@ -97,24 +237,38 @@ export function acceptPayment(b:Batch,mine:Order,now:number){
 function apply(b:Batch,a:Actor,x:Input,now:number){
   const {role,buyer}=a;
   const {action}=x;
+  // Expired uncharged holds never became orders or passes. Retain all
+  // paid, refunded, used and provider records, including archived passes.
+  if(role==="customer"&&a.rehearsal&&!a.stripe&&["offer","hold","complete","reset"].includes(action))
+    b.orders=b.orders.filter(o=>!expiredUnpaidHold(o,now));
+  if(role==="customer"&&a.rehearsal&&!a.stripe&&["offer","hold","complete","reset"].includes(action))pruneResetMarkers(b,now);
+  // Renew only through an authenticated buyer's availability request.
+  const renewalBlock=role==="customer"&&action==="offer"?renewFixture(b,a,now):undefined;
+  const storageFull=role==="customer"&&a.rehearsal&&!a.stripe&&Buffer.byteLength(JSON.stringify(b))>storageLimit;
   const mismatch=!!b.quantity&&!!b.mode!==!!a.stripe;
   if(mismatch&&["hold","complete","publish","retry-refund"].includes(action))return fail("mode");
   const end=pickupEnd(b);
   const closesAt=claimCutoff(b);
   const open=!!b.opened&&!b.cancelled&&now>=b.opened&&now<closesAt;
-  const closed=mismatch||!open||a.paused||b.paused||false;
+  const closed=mismatch||!open||a.paused||b.paused||storageFull||false;
   const record=(order?:Order)=>b.audit.push({at:now,role,action,version:b.version,quantity:b.quantity,order:order?.id});
   if(action==="report"&&role!=="customer")return summary(b,now,role);
-  if(action==="staff"&&role==="restaurant")return {staff:true};
+  if(action==="staff"&&role==="restaurant")return {staff:true,...(a.rehearsal?{pendingCount:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!run.cancelled&&now<pickupEnd(run)).length}:{})};
   if(isCreator(role))return fail("access");
   if(role==="studio"||action==="confirm"){
     if(x.version!==b.version)return fail("stale");
     if(action==="restart"&&!b.orders.some(o=>o.stripe&&(!o.paid||o.stripe.refundDue))&&role==="studio"&&b.opened&&(b.cancelled||now>=end)&&
        !b.orders.some(o=>o.used&&o.visit&&["held","cleared"].includes(earnings(o,now,end)))){
-      const {history=[],auth,...snapshot}=b;
-      if(history.length>=maxArchives)return fail("limit");
+      const {history=[],auth,rehearsalReset,...snapshot}=b;
+      // Fixture renewal must not spend the operator's five restart slots.
+      // The former cap still applies to non-fixture archives; fixture history
+      // is instead bounded by the same conservative row budget as renewal.
+      if(!fixtureCreated(b)&&history.filter(r=>!fixtureCreated(r)).length>=maxArchives)return fail("limit");
       snapshot.visits={};
-      Object.assign(b,initial(),{history:[...history,snapshot],version:newId(),distribution:undefined,auth,leadMinutes:undefined,pickupSlot:undefined,pickupUntil:undefined,mode:undefined,confirmed:undefined,opened:undefined,paused:false,cancelled:undefined});
+      const next:Batch={...initial(),history:[...history,snapshot],version:newId(),auth,rehearsalReset};
+      if((fixtureCreated(b)||history.some(fixtureCreated))&&Buffer.byteLength(JSON.stringify(next))>storageLimit)return fail("fixture-storage");
+      Object.keys(b).forEach(key=>delete (b as unknown as Record<string,unknown>)[key]);
+      Object.assign(b,next);
       record();
       return summary(b,now,role);
     }
@@ -177,6 +331,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     return summary(b,now,role);
   }
   if(role==="restaurant"){
+    if(a.rehearsal&&!a.stripe)return rehearsalStaff(b,a,x,now);
     if(action!=="check"&&action!=="redeem")return fail("access");
     if(!b.opened||now>=end||now<b.opened||b.cancelled)return fail("window");
     b.misses=b.misses.filter(t=>t>now-60000);
@@ -189,7 +344,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     if(action==="redeem"){o.used=now;record(o);}
     return {units:o.units,total:o.units*cents,used:o.used?iso(o.used):null};
   }
-  if(!["offer","hold","complete","visit"].includes(action))return fail("access");
+  if(!["offer","hold","complete","visit",...(a.rehearsal&&!a.stripe?["reset"]:[])].includes(action))return fail("access");
   const v=b.visits[buyer];
   if(action==="visit"){
     if(!isCreator(x.creator)||!x.ticket||closed||!sharing(b,x.creator,now))return fail("expired");
@@ -210,10 +365,29 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
       (v.creator!==x.creator||v.review)&&now-v.at<600000};
     return {accepted:true};
   }
-  b.orders=b.orders.filter(o=>o.paid||o.stripe||o.expires>now);
-  let mine=b.orders.slice().reverse().find(o=>o.buyer===buyer&&!o.refund);
-  const active=b.orders.filter(o=>!o.refund);
+  // The legacy flow also releases expired unpaid holds.
+  if(!a.rehearsal)b.orders=b.orders.filter(o=>reserved(o,now));
+  const ownRows=(a.rehearsal?located(b):b.orders.map(order=>({run:b,order}))).reverse()
+    .filter(({order:o})=>o.buyer===buyer&&!o.refund&&reserved(o,now))
+    .sort((x,y)=>y.order.expires-x.order.expires);
+  let selected:Located|undefined=ownRows[0];
+  if(a.rehearsal&&selected&&(b.rehearsalReset?.[buyer]===selected.order.id||selected.order.paid&&(!receiptFor(selected,now)||now>=pickupEnd(selected.run)&&!selected.order.used)))selected=undefined;
+  let mine:Order|undefined=selected?.order;
+  if(action==="reset"){
+    if(mine&&!mine.paid)return fail("wait");
+    if(mine&&mine.paid){
+      // The only lasting marker points at a retained paid order; a fixed
+      // lifetime buyer count would permanently disable reset. Bound storage
+      // without affecting the receipt or changing any historical order.
+      const resets={...b.rehearsalReset,[buyer]:mine.id};
+      const audit=[...b.audit,{at:now,role,action,version:b.version,quantity:b.quantity}];
+      if(Buffer.byteLength(JSON.stringify({...b,rehearsalReset:resets,audit}))>storageLimit)return fail("fixture-reset-storage");
+      b.rehearsalReset=resets;b.audit=audit;mine=undefined;selected=undefined;
+    }
+  }
+  const active=liveOrders(b,now);
   if(action==="hold"&&(!mine||mine.used)){
+    if(storageFull)return fail("fixture-storage");
     if(closed)return fail("paused");
     if(b.orders.length>=maxOrders)return fail("limit");
     if(x.version!==b.version||x.previous!==mine?.code)return fail("expired");
@@ -223,24 +397,34 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     if(same.some(o=>!o.paid))return fail("wait");
     if(sum(same)+units>4)return fail("limit");
     if(sum(active)+units>b.quantity)return fail("capacity");
+    const pickupCode=a.rehearsal?reservationCode(b,now):undefined;
+    if(a.rehearsal&&!pickupCode)return fail("capacity");
     const visit=v&&sharing(b,v.creator,now)&&now>=v.at&&now<v.at+day&&!b.orders.some(o=>o.visit?.id===v.id)?v:undefined;
-    mine={id:randomUUID(),stripe:a.stripe?{}:undefined,buyer,phone,units,expires:now+300000,visit};
+    mine={id:randomUUID(),stripe:a.stripe?{}:undefined,buyer,phone,units,expires:now+300000,visit,pickupCode};
+    selected={run:b,order:mine};
     b.orders.push(mine);active.push(mine);
   }
   if(action==="complete"){
-    if(!mine||mine.id!==x.id||b.cancelled)return fail("expired");
+    if(!mine||mine.id!==x.id||selected?.run.cancelled||!selected)return fail("expired");
     if(!mine.paid){
       if(mine.stripe)return fail("provider");
-      acceptPayment(b,mine,now);record(mine);
+      if(now>=mine.expires)return fail("expired");
+      acceptPayment(selected.run,mine,now);
+      selected.run.audit.push({at:now,role,action,version:selected.run.version,quantity:selected.run.quantity,order:mine.id});
     }
   }
+  const pageSize=5;
+  const prior=a.rehearsal?ownRows.filter(row=>row.order!==mine).map(row=>receiptFor(row,now)).filter(row=>row!==null):[];
+  const requestedPage=typeof x.historyPage==="number"&&Number.isSafeInteger(x.historyPage)&&x.historyPage>=0?x.historyPage:0;
+  const previousPage=Math.min(requestedPage,Math.max(0,Math.ceil(prior.length/pageSize)-1));
   const start=b.opened?pickupStart(b):now;
   return {claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:"Biryani Family Tray",seller:"Saffron Table",address:"Prosper",zone:"America/Chicago",
     pickupStart:iso(start),pickupEnd:iso(b.opened?end:start+day),version:b.opened?b.version:undefined,
     limit:4,cents,closed,free:b.opened&&!b.cancelled?b.quantity-sum(active):0,
     soldOut:!!b.opened&&!b.cancelled&&sum(active.filter(o=>o.paid))===b.quantity,
     own:mine&&!mine.paid?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:mismatch||!!mine.stripe&&now>=mine.expires}:null,
-    receipt:mine?.paid&&!mine.stripe?.refundDue&&(now<end||mine.used)?{units:mine.units,code:mine.code!,used:mine.used?iso(mine.used):null}:null};
+    receipt:a.rehearsal?(selected?receiptFor(selected,now):null):mine?.paid&&!mine.stripe?.refundDue&&(now<end||mine.used)?{units:mine.units,code:mine.code!,used:mine.used?iso(mine.used):null}:null,
+    ...(a.rehearsal?{rehearsal:true,renewalBlocked:storageFull?"storage":renewalBlock,previousPasses:prior.slice(previousPage*pageSize,(previousPage+1)*pageSize),previousPage,previousHasMore:(previousPage+1)*pageSize<prior.length}:{})};
 }
 export async function run(store:Store,actor:Actor,input:Input,clock=Date.now){
   for(let attempt=0;attempt<32;attempt++){

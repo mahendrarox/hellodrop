@@ -44,6 +44,7 @@
 .drop-live::before { content:"";width:6px;height:6px;border-radius:50%;background:currentColor; }
 @media (prefers-reduced-motion:no-preference) {
   .drop-live::before { animation:drop-live-light 2.6s ease-in-out infinite; }
+  .p1a-slide[data-rehearsal=true] .drop-live::before,.shared-ribbon[data-rehearsal=true] .drop-live::before {animation-duration:1.6s}
 }
 @keyframes drop-live-light { 50% { opacity:.55; } }
 .p1b-details .drop-clock {background:#171717;color:white;}

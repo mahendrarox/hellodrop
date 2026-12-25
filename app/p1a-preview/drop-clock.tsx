@@ -28,7 +28,8 @@ export function DropClock({entry,settings,zone}:{entry:SlideDrop;settings:FaceSe
     const read=():Reading|null=>{
       if(settings.claimsPaused)return null;
       if(managed){
-        if(!offer?.claimWindow||offer.closed||offer.own||offer.receipt||offer.problem||offer.soldOut||!offer.free||offer.sampledAt===undefined)return null;
+        if(!offer?.claimWindow||offer.closed||offer.soldOut||!offer.free||offer.sampledAt===undefined)return null;
+        if(!settings.customerRehearsal&&(offer.own||offer.receipt||offer.problem))return null;
         return {end:offer.claimWindow.closesAt,ms:remaining(offer.claimWindow,performance.now()-offer.sampledAt)};
       }
       if(settings.trial==="marco"){
@@ -59,11 +60,11 @@ export function DropClock({entry,settings,zone}:{entry:SlideDrop;settings:FaceSe
       clearTimeout(timer);window.removeEventListener("pageshow",sync);
       window.removeEventListener("storage",sync);document.removeEventListener("visibilitychange",sync);
     };
-  },[entry,settings.claimsPaused,settings.trial,managed,offer]);
-  return <ClockReading reading={reading} zone={offer?.zone??zone}/>;
+  },[entry,settings.claimsPaused,settings.trial,settings.customerRehearsal,managed,offer]);
+  return <ClockReading reading={reading} zone={offer?.zone??zone} full={settings.customerRehearsal}/>;
 }
 
-export function ClockReading({reading,zone}:{reading:Reading|null;zone:string}){
+export function ClockReading({reading,zone,full=false}:{reading:Reading|null;zone:string;full?:boolean}){
   if(!reading||!Number.isFinite(reading.ms)||reading.ms<=0)return null;
   const live=<span className="drop-live">LIVE</span>;
   if(reading.ms>=horizon){
@@ -73,14 +74,14 @@ export function ClockReading({reading,zone}:{reading:Reading|null;zone:string}){
   const seconds=Math.min(48*3600-1,Math.ceil(reading.ms/1000));
   const values=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,"0"));
   const label="Live. Closes in";
-  const first=values.findIndex(value=>Number(value)>0);
+  const first=full?0:values.findIndex(value=>Number(value)>0);
   const visible=values.slice(first).map((value,index)=>({
     value,unit:units[first+index],name:spoken[first+index]
   }));
   const duration=visible.map(({value,name})=>Number(value)+" "+name+(Number(value)===1?"":"s")).join(" ");
   return <div role="timer" className="drop-clock" data-testid="drop-clock" aria-live="off"
     aria-label={label+" "+duration}>
-    <span className="drop-clock-label">{live} Closes in</span>
+    <span className="drop-clock-label">{live}<span className="drop-close-label">Closes in</span></span>
     <span className="drop-clock-digits" aria-hidden="true">
       {visible.map(({value,unit})=><span className="drop-clock-unit" key={unit}>
         <b>{value}</b><small>{unit}</small>

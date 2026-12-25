@@ -89,7 +89,11 @@ test("[#419 RD-01] [#419 RD-02] [#419 RD-03] D-17 D-45 D-38 T-3 T-5 T-8 [#409 RD
       expect(left!.x+left!.width).toBeLessThanOrEqual(right!.x+1);
     }
     await click(page,"Claim for $32");await click(page,"Pay $32.00");
+    // Preserve the pre-rehearsal behavior while the new staging-only timer
+    // explicitly stays visible for a paid buyer.
+    await expect(pickupRow.locator(".drop-clock")).toHaveCount(0);
     await page.getByRole("button",{name:/Confirm test payment/}).click();
+    await expect(pickupRow.locator(".drop-clock")).toHaveCount(0);
     const code=(await page.getByText(/^Pass code /).innerText()).split(" ").at(-1)!;
     expect((await action(page,"report")).status()).toBe(403);
     expect((await action(creator,"redeem")).status()).toBe(403);

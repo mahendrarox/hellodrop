@@ -4,12 +4,14 @@ import {createContext, useContext, useEffect, useRef, useState} from "react";
 import type {CheckoutOffer} from "../../scripts/direct-checkout/commerce";
 import {remaining} from "../../lib/feed/window";
 import {pickupSlotText,wholeDollars} from "../../lib/feed/face";
+import type {rehearsalOffer} from "../../lib/pilot/customer-rehearsal";
 import type {SlideDrop} from "../../lib/feed/model";
 
+type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string};
 type Offer=CheckoutOffer & {
   sampledAt?:number;stripe?:boolean;version?:string;
   own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
-  receipt?:NonNullable<CheckoutOffer["receipt"]>&{used?:string|null};
+  receipt?:PickupReceipt; rehearsal?:boolean;renewalBlocked?:"earnings"|"storage"|"codes";previousPasses?:PickupReceipt[];previousPage?:number;previousHasMore?:boolean;details?:typeof rehearsalOffer;
 };
 const refusals:Record<string,string>={
   expired:"Checkout expired. Start a new claim.",
@@ -19,7 +21,9 @@ const refusals:Record<string,string>={
   limit:"That exceeds the limit for this number.",
   rate:"Please wait ten minutes before trying again.",
   capacity:"Another buyer held a tray. Check the new quantity.",
-  retry:"Checking payment status. Please try again shortly."
+  retry:"Checking payment status. Please try again shortly.",
+  "fixture-storage":"Test batch needs operator attention. Your existing passes are safe.",
+  "fixture-reset-storage":"Test reset is unavailable until the batch storage is reviewed. Your existing pass is safe."
 };
 
 export function useReservation(enabled:boolean, open:()=>void, simulated=false) {
@@ -29,8 +33,11 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
   const [saving,setSaving]=useState(false);
   const flight=useRef<AbortController|null>(null);
   const timer=useRef<number|undefined>(undefined);
-  async function update(order?:{units:number;phone:string;previous?:string}|"resume"){
+  const historyPage=useRef(0);
+  async function update(order?:{units:number;phone:string;previous?:string}|"resume"|"reset",page?:number){
     if(!enabled||flight.current)return;
+    if(order)historyPage.current=0;
+    if(page!==undefined)historyPage.current=page;
     clearTimeout(timer.current);
     const request=new AbortController();
     flight.current=request;
@@ -42,9 +49,9 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
       const opts={cache:"no-store" as const,signal:request.signal};
       const simulate=(action:string)=>fetch("/api/simulation",{...opts,method:"POST",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action,version:offer?.version,...(order==="resume"?{id:offer?.own?.id}:order)})});
-      let response=simulated?await simulate(!order?"offer":order==="resume"?"complete":"hold"):order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
-      if(order&&response.ok&&(!simulated||offer?.stripe&&"redirect" in await response.clone().json())){
+        body:JSON.stringify({action,version:offer?.version,historyPage:historyPage.current,...(order==="resume"?{id:offer?.own?.id}:typeof order==="object"?order:{})})});
+      let response=simulated?await simulate(!order?"offer":order==="resume"?"complete":order==="reset"?"reset":"hold"):order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
+      if(order&&order!=="reset"&&response.ok&&(!simulated||offer?.stripe&&"redirect" in await response.clone().json())){
         const target=new URL((await response.json()).redirect);
         if(target.origin!=="https://checkout.stripe.com"||!/^\/[cg]\/pay\/cs_test_[A-Za-z0-9]+$/.test(target.pathname)||target.username||target.password)throw Error();
         if(flight.current===request)location.assign(target.href);
@@ -62,8 +69,9 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
         data.limit!==4||!Number.isInteger(data.free)||data.free<0||data.free>(data.version?25:9)||
         data.zone!=="America/Chicago"||!(Date.parse(data.pickupEnd)>Date.parse(data.pickupStart)))throw Error();
       if(flight.current!==request)return;
+      if(data.previousPage!==undefined)historyPage.current=data.previousPage;
       setOffer({...data,sampledAt:performance.now()});
-      if(order||data.own||data.receipt&&!data.receipt.used)setNotice(data.receipt&&!data.receipt.used?"":message);
+      if(order||data.own||data.receipt&&!data.receipt.used)setNotice(data.receipt&&!data.receipt.used&&order!=="reset"?"":message);
       delay=data.own?2500:simulated&&data.receipt&&!data.receipt.used?4000:data.free?15000:5000;
     }catch{
       if(flight.current===request){setOffer(undefined);setNotice("Couldn’t confirm availability. Check again.");}
@@ -109,11 +117,34 @@ export function Reserve({details=false}:{details?:boolean}){
   const r=useContext(Reservation)!;
   const {offer}=r;
   const available=!!(offer?.receipt||offer?.own||offer?.free||offer?.problem);
-  return <button type="button" className={(details?"p1b-action":"p1a-button")+" trial-cta"}
+  return <>{offer?.renewalBlocked&&<p role="status" data-testid="fixture-renewal-status" style={{fontSize:12,color:details?"#6b3026":"white"}}>Test batch needs operator attention. Existing passes are safe.</p>}<button type="button" className={(details?"p1b-action":"p1a-button")+" trial-cta"}
     data-testid={details?"p1b-action":"p1a-action"} disabled={!available&&(r.busy||offer?.soldOut)||!!(offer?.closed&&!offer.own&&!offer.receipt)}
     onClick={available?r.open:()=>void r.update()}>
-    {offer?.receipt?"View pass":offer?.problem?"Check payment":offer?.own?"Continue checkout":offer?.closed?"Back soon":offer?.free?"Claim for "+wholeDollars(offer.cents):offer?.soldOut?"Sold out":r.busy?"Checking availability…":"Check again"}
-  </button>;
+    {offer?.receipt?(offer.rehearsal?"View my pass":"View pass"):offer?.problem?"Check payment":offer?.own?"Continue checkout":offer?.closed?"Back soon":offer?.free?"Claim for "+wholeDollars(offer.cents):offer?.soldOut?"Sold out":r.busy?"Checking availability…":"Check again"}
+  </button></>;
+}
+function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:Offer}){
+  const d=offer.details;
+  const [largeQr,setLargeQr]=useState(false);
+  const when=receipt.pickupStart&&receipt.pickupEnd?pickupSlotText(Date.parse(receipt.pickupStart),Date.parse(receipt.pickupEnd),offer.zone):pickupSlotText(Date.parse(offer.pickupStart),Date.parse(offer.pickupEnd),offer.zone);
+  return <section className="customer-pass" data-testid="customer-pass">
+    <div className="customer-pass-code">
+      <strong>{receipt.used?"Picked up":receipt.expired?"Pickup ended":"Paid"}</strong>
+      <h2>{offer.name}</h2>
+      {receipt.used?<p>Picked up {new Date(receipt.used).toLocaleString("en-US",{timeZone:offer.zone})} CT</p>:receipt.expired?<p>Pickup window ended · contact HelloDrop for help</p>:receipt.pickupCode?<><p>Say this code at the counter</p><output aria-label="Pickup code" data-testid="pickup-code">{[...receipt.pickupCode].map((n,i)=><span key={i}>{n}</span>)}</output></>:<p>Original pass code: <b>{receipt.code}</b></p>}
+    </div>
+    <div className="customer-pass-body">
+      <h3>{receipt.units} × {offer.name} · ${(offer.cents*receipt.units/100).toFixed(2)} paid</h3>
+      {d&&<ul>{d.contents.map(c=><li key={c}>{c}</li>)}</ul>}
+      <dl className="p1b-rows"><div><dt>Pickup</dt><dd>{when} CT</dd></div><div><dt>Restaurant</dt><dd>{offer.seller}</dd></div><div><dt>Address</dt><dd>{d?.address??offer.address}</dd></div></dl>
+      {d&&<nav className="customer-pass-links" aria-label="Pickup help">
+        <a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(d.address)} target="_blank" rel="noreferrer">Directions</a>
+        <a href={"tel:"+d.restaurantPhone}>Call restaurant</a><a href={"sms:"+d.supportPhone+(receipt.reference?"?body="+encodeURIComponent("HelloDrop test order "+receipt.reference):"")}>Text HelloDrop</a>
+      </nav>}
+      <small>Staging sample · test address and contacts only</small>
+      {!receipt.used&&!receipt.expired&&<div className="customer-pass-backup"><strong>Backup</strong><button type="button" className="customer-pass-qr" aria-label={largeQr?"Make QR smaller":"Enlarge backup QR"} aria-expanded={largeQr} onClick={()=>setLargeQr(!largeQr)}><img src={receipt.qr} alt="Pickup QR code" width={largeQr?240:128} height={largeQr?240:128}/></button><small>Staff can also find your order by phone.</small></div>}
+    </div>
+  </section>;
 }
 export function Checkout(){
   const {simulated:pilot,offer,stock,pickup,busy,saving,notice,update}=useContext(Reservation)!;
@@ -127,6 +158,12 @@ export function Checkout(){
   const repeating=!!again&&offer?.receipt?.used&&offer.receipt.code===again;
   const receipt=repeating?undefined:offer?.receipt;
   const money=(n:number)=>"$"+(n/100).toFixed(2);
+  if(offer?.rehearsal&&receipt)return <div className="p1b-details">
+    <PickupPass offer={offer} receipt={receipt}/>
+    <button type="button" className="p1b-small" disabled={busy} onClick={()=>void update("reset")}>Reset my test order</button>
+    <small>Start another test without deleting or cancelling this pass.</small>
+    {notice&&<p role="alert">{notice}</p>}
+  </div>;
   return <div className="p1b-details">
     <h2 className="p1b-title">Biryani Family Tray</h2>
     <p className="p1b-muted">{simulated?"Simulated payment":"Stripe test mode"} · No real charge or pickup</p>
@@ -167,6 +204,7 @@ export function Checkout(){
         <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
         <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(count*offer.cents)}</button>
       </form>:<button className="p1b-action trial-cta" disabled={busy} onClick={()=>void update()}>Check again</button>}
+    {offer?.rehearsal&&!!offer.previousPasses?.length&&<details><summary>Previous test passes</summary>{offer.previousPasses.map(p=><PickupPass key={p.code} offer={offer} receipt={p}/>)}{(offer.previousPage??0)>0&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)-1)}>Newer passes</button>}{offer.previousHasMore&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)+1)}>Older passes</button>}</details>}
     {notice&&<p role="alert">{notice}</p>}
   </div>;
 }
