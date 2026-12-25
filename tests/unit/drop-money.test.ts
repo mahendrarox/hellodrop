@@ -29,7 +29,7 @@ test('[#430 RD-01] P-1 C-3 order quotes and C-30 R-13 settlement fixtures', () =
   const base: Order = {id:'one',units:1,outcome:'pickedUp'};
   check('5% influencer', calculateDrop(single,[{...base,influencer:{percent:500}}]),[4871,0,3825,225,171,0,371,279]);
   const paid = calculateDrop(single,[base]);
-  const reversed = restateDrop(single,[{...base,outcome:'restaurantRefund'}],paid.snapshot,{remitter:'restaurant',previouslyTransferred:4196});
+  const reversed = restateDrop(single,[{...base,outcome:'restaurantRefund'}],paid.snapshot,{remitter:'restaurant',previouslyTransferred:3825,previouslyTransferredTax:371});
   assert.equal(reversed.owed, 4196);
   check('restaurant remitter refund', reversed, [4871,4871,0,0,171,0,0,-171]);
   check('honored dispute', restateDrop(single,[{...base,outcome:'lostDispute',influencer:{fixed:150},disputeFee:1500}],paid.snapshot),[4871,4871,3825,0,171,1500,0,-5496]);
@@ -196,4 +196,17 @@ test('[#430 RD-03] restaurant refunds and late payments retain their original St
   const empty = calculateDrop(single, []);
   const appended = restateDrop(single, [late], empty.snapshot);
   assert.throws(() => restateDrop(single, [refund], appended.snapshot), /late payment classification/);
+});
+
+test('[#430 RD-03] protect tax from older debt and keep picked-up food payable on cancellation', () => {
+  const picked: Order = {id:'one',units:1,outcome:'pickedUp'};
+  const cash = calculateDrop(single,[picked],{remitter:'restaurant',olderDebts:[{id:'old',incurredAt:1,cents:5000}]});
+  assert.deepEqual([cash.transfer,cash.taxTransfer,cash.owed],[0,371,1175]);
+  const before = calculateDrop(terms,[picked,{...picked,id:'two'}]);
+  const after = restateDrop(terms,[picked,{...picked,id:'two',outcome:'restaurantRefund'}],before.snapshot,{wholeDropCancelled:true});
+  assert.deepEqual([after.restaurant,after.charged,after.refunds,after.difference],[3825,0,4871,0]);
+  for (const patch of [{unexpected:'field'},{feesWaivedAfterSettlement:false},{allocations:[{...cash.snapshot.allocations[0],unexpected:1}]}])
+    assert.throws(()=>restateDrop(single,[picked],{...cash.snapshot,...patch} as typeof cash.snapshot));
+  const late: Order = {...picked,id:'late',outcome:'latePayment'};
+  assert.throws(()=>restateDrop(single,[picked,late],{...cash.snapshot,allocations:[...cash.snapshot.allocations,{id:'late',food:4500,commission:675}]}));
 });

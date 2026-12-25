@@ -8,7 +8,7 @@ import type {Order, Terms, Debt, Outcome} from '../../lib/money/calculator.ts';
 // from cumulative debt thresholds. Neither algorithm calls a production helper.
 const refundStates = new Set<Outcome>(['restaurantRefund','latePayment','goodwill','helloDropError','lostDispute']);
 const paidFoodStates = new Set<Outcome>(['pickedUp','noShow','goodwill','helloDropError','lostDispute']);
-type Inputs = {restaurantCredit:number; costDeduction:number; previouslyTransferred:number;
+type Inputs = {restaurantCredit:number; costDeduction:number; previouslyTransferred:number; previouslyTransferredTax:number;
   wholeDropCancelled:boolean; remitter:'restaurant'|'helloDrop'; olderDebts:Debt[]};
 
 function reference(t:Terms, before:Order[], after:Order[], x:Inputs) {
@@ -66,11 +66,14 @@ function reference(t:Terms, before:Order[], after:Order[], x:Inputs) {
     }
   }
   if(x.wholeDropCancelled) charged=0;
+  const taxCash=x.remitter==='restaurant'?tax:0;
+  const taxTransfer=Math.max(0,taxCash-x.previouslyTransferredTax);
+  const taxClawback=Math.max(0,x.previouslyTransferredTax-taxCash);
   const costs=merchantDispute+merchantStripe+merchantTax+x.costDeduction;
   const restaurant=foodPayout+x.restaurantCredit-charged-costs;
   const helloDrop=commission+charged-influencer-stripe+merchantStripe+merchantDispute-dispute-platformRefundCost-x.restaurantCredit+x.costDeduction;
   const difference=payments-refunds-restaurant-influencer-stripe-dispute-tax-helloDrop;
-  const available=foodPayout+x.restaurantCredit+(x.remitter==='restaurant'?tax:0)-x.previouslyTransferred;
+  const available=foodPayout+x.restaurantCredit-x.previouslyTransferred;
   const feeDebt=Math.max(0,charged-Math.max(0,available));
   const older=[...x.olderDebts].sort((a,b)=>a.incurredAt-b.incurredAt);
   let preceding=charged;
@@ -79,11 +82,11 @@ function reference(t:Terms, before:Order[], after:Order[], x:Inputs) {
     preceding+=d.cents;
     return {...d,cents};
   }).filter(d=>d.cents);
-  const costDebt=Math.max(0,costs-Math.max(0,available-preceding))+Math.max(0,-available);
+  const costDebt=Math.max(0,costs+taxClawback-Math.max(0,available-preceding))+Math.max(0,-available);
   const owed=feeDebt+costDebt+sum(remainingDebts.map(d=>d.cents));
-  const transfer=Math.max(0,available-preceding-costs);
+  const transfer=Math.max(0,available-preceding-costs-taxClawback);
   return {totals:{payments,refunds,restaurant,influencer,stripe,dispute,tax,helloDrop,difference,
-    charged,transfer,owed,feeDebt,costDebt,remainingDebts}, commissions:eligible.map((o,i)=>({id:o.id,food:parts(o).food,commission:commissions[i]})),
+    charged,transfer,taxTransfer,owed,feeDebt,costDebt,remainingDebts}, commissions:eligible.map((o,i)=>({id:o.id,food:parts(o).food,commission:commissions[i]})),
     orderFees:!x.wholeDropCancelled&&fee.mode==='order'?eligible.map((o,i)=>({id:o.id,cents:orderFees[i]})):[],flatFee:x.wholeDropCancelled?0:fixed};
 }
 
@@ -101,17 +104,20 @@ test('[#430 RD-03] 10,000 reproducible mixed Drops against independent amount-by
       restaurantPaysStripe:!!next(2),reverseTax:!!next(2),disputeFee:next(2000),additionalDisputeFees:next(2)?[next(600),next(300)]:[]}));
     const after=before.map(o=>paidFoodStates.has(o.outcome)&&next(3)===0?{...o,outcome:'restaurantRefund' as const}:o);
     if (next(2)) after.push({id:'new-late',units:1+next(4),outcome:'latePayment',actualStripeFee:next(250),reverseTax:!!next(2)});
-    const x:Inputs={restaurantCredit:next(400),costDeduction:next(500),previouslyTransferred:next(4000),
+    const x:Inputs={restaurantCredit:next(400),costDeduction:next(500),previouslyTransferred:next(4000),previouslyTransferredTax:0,
       wholeDropCancelled:next(5)===0,remitter:next(2)?'restaurant':'helloDrop',olderDebts:[
         {id:'new',incurredAt:2,cents:next(1000)},{id:'old',incurredAt:1,cents:next(1000)}]};
     const first=calculateDrop(t,before,x);
-    for(const [orders,result] of [[before,first],[after,restateDrop(t,after,first.snapshot,x)]] as const){
-      const expected=reference(t,before,orders,x);
+    const amended={...x,wholeDropCancelled:x.wholeDropCancelled||next(4)===0,restaurantCredit:next(700),
+      previouslyTransferred:x.previouslyTransferred+first.transfer, previouslyTransferredTax:first.taxTransfer};
+    const stored=JSON.parse(JSON.stringify(first.snapshot));
+    for(const [orders,result,options] of [[before,first,x],[after,restateDrop(t,after,stored,amended),amended]] as const){
+      const expected=reference(t,before,orders,options);
       const {snapshot,...totals}=result;
       assert.deepEqual(totals,expected.totals,'generated run '+i);
       assert.deepEqual([...snapshot.allocations].sort((a,b)=>a.id < b.id ? -1 : a.id > b.id ? 1 : 0),expected.commissions);
-      assert.deepEqual(snapshot.perOrderFees,expected.orderFees);
-      assert.equal(snapshot.flatFee,expected.flatFee);
+      assert.deepEqual(snapshot.perOrderFees,reference(t,before,before,x).orderFees);
+      assert.equal(snapshot.flatFee,reference(t,before,before,x).flatFee);
     }
   }
 });

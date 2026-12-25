@@ -109,11 +109,11 @@ function validate(terms: Terms, orders: readonly Order[]) {
 
 export type Debt = Readonly<{ id: string; incurredAt: number; cents: number }>;
 // For a restatement, olderDebts is the opening debt list for this Drop and
-// previouslyTransferred is cumulative cash actually transferred for this Drop.
+// previouslyTransferred is cumulative food cash. previouslyTransferredTax tracks tax cash separately.
 // remainingDebts is a replacement balance, never an additional collection.
 type Options = {
   wholeDropCancelled?: boolean; restaurantCredit?: number; costDeduction?: number;
-  olderDebts?: readonly Debt[]; previouslyTransferred?: number; remitter?: 'restaurant' | 'helloDrop';
+  olderDebts?: readonly Debt[]; previouslyTransferred?: number; previouslyTransferredTax?: number; remitter?: 'restaurant' | 'helloDrop';
 };
 type FeeRow = Readonly<{id: string; cents: number}>;
 export type Settlement = Readonly<{
@@ -155,6 +155,15 @@ function retainsFood(outcome: Outcome) { return outcome !== 'restaurantRefund' &
 
 function validateSnapshot(t: Terms, orders: readonly Order[], s: Settlement) {
   if (!s || s.termsKey !== termsKey(t)) throw new RangeError('settlement terms mismatch');
+  const fields = ['allocations','orderIds','latePaymentIds','perOrderFees','flatFee','termsKey','cancelled','feesWaivedAfterSettlement'];
+  if (Object.keys(s).some(key => !fields.includes(key)) ||
+      ('feesWaivedAfterSettlement' in s && s.feesWaivedAfterSettlement !== true) ||
+      !Array.isArray(s.orderIds) || !Array.isArray(s.allocations) || !Array.isArray(s.perOrderFees) ||
+      ('latePaymentIds' in s && !Array.isArray(s.latePaymentIds)) ||
+      s.allocations.some(row => !row || Object.keys(row).some(key => !['id','food','commission'].includes(key))) ||
+      s.perOrderFees.some(row => !row || Object.keys(row).some(key => !['id','cents'].includes(key)))) {
+    throw new RangeError('invalid stored settlement fields');
+  }
   const all = new Map(orders.map(o => [o.id,o]));
   const originalIds = new Set(s.orderIds);
   if (originalIds.size !== s.orderIds.length ||
@@ -179,7 +188,7 @@ function validateSnapshot(t: Terms, orders: readonly Order[], s: Settlement) {
   const expected = new Map(allocateCommission(s.allocations, t.commissionRate).map(r => [r.id,r.commission]));
   for (const r of s.allocations) {
     const o = all.get(r.id);
-    if (!o || r.food !== quote(t.price,o.units,t.tax).food || expected.get(r.id) !== r.commission)
+    if (!originalIds.has(r.id) || !o || r.food !== quote(t.price,o.units,t.tax).food || expected.get(r.id) !== r.commission)
       throw new RangeError('invalid stored commission allocation');
   }
   if (orders.some(o => retainsFood(o.outcome) && !expected.has(o.id))) throw new RangeError('missing original allocation');
@@ -279,10 +288,16 @@ function summarize(t: Terms, orders: readonly Order[], options: Options, snapsho
   const restaurant=foodPay+credit-merchantCosts-assessed;
   const helloDrop=commission+assessed-influencer-(stripe-merchantStripe)-dispute+merchantDispute-platformRefund-credit+deduction;
   const difference=payments-refunds-restaurant-influencer-stripe-dispute-tax-helloDrop;
-  const cash=payout(foodPay+credit+(remitter==='restaurant'?tax:0n)-transferred,assessed,merchantCosts,options.olderDebts??[]);
+  const sentTax = BigInt(integer(options.previouslyTransferredTax ?? 0,'previously transferred tax'));
+  if (remitter !== 'restaurant' && sentTax !== 0n) throw new RangeError('unexpected restaurant tax transfer');
+  const taxBalance = (remitter === 'restaurant' ? tax : 0n) - sentTax;
+  const taxTransfer = amount(taxBalance > 0n ? taxBalance : 0n);
+  // Reversed tax already sent is recovered only from food proceeds.
+  const taxClawback = taxBalance < 0n ? -taxBalance : 0n;
+  const cash=payout(foodPay+credit-transferred,assessed,merchantCosts+taxClawback,options.olderDebts??[]);
   return {payments:amount(payments),refunds:amount(refunds),restaurant:amount(restaurant),influencer:amount(influencer),
     stripe:amount(stripe),dispute:amount(dispute),tax:amount(tax),helloDrop:amount(helloDrop),difference:amount(difference),
-    charged:amount(assessed),snapshot,...cash};
+    charged:amount(assessed),taxTransfer,snapshot,...cash};
 }
 export function providerDifference(result: {payments:number; refunds:number; stripe:number; dispute:number}, observed: typeof result) {
   function delta(key: keyof typeof result) {
