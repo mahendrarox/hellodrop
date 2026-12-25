@@ -13,7 +13,7 @@ const dollars=(cents:number)=>"$"+(cents/100).toFixed(2);
 const when=(ms:number)=>new Date(ms).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});
 type TextKey = Exclude<keyof Draft,"contains"|"mode"|"remitter">;
 
-export function Setup() {
+export function Setup({hosted=false}:{hosted?:boolean}) {
   const {draft:d,state,saved,update,flush,reload,ready}=useDraft();
   const [customer,showCustomer]=useState(false);
   const [uploading,busy]=useState(false);
@@ -97,7 +97,7 @@ export function Setup() {
       {uploading||state==="saving"?<span>Saving…</span>:<a href="/studio/drops">All Drops</a>}</div></header>
     <main>
       <div className={s.intro}><h1>Set up a Drop</h1><span>Draft</span></div>
-      <p role="status">{state==="saved"?"Saved locally · v"+saved?.revision:state==="saving"?"Saving…":state==="new"?"Autosaves locally as you type":state==="loading"?"Opening draft…":"Not saved"}</p>
+      <p role="status">{state==="saved"?(hosted?"Saved in staging · v":"Saved locally · v")+saved?.revision:state==="saving"?"Saving…":state==="new"?(hosted?"Autosaves to staging":"Autosaves locally as you type"):state==="loading"?"Opening draft…":"Not saved"}</p>
       {state==="conflict"&&<p role="alert">This Drop changed. Your edits have not replaced the newer version. <button onClick={reload}>Discard my edits and reload</button></p>}
       {state==="error"&&<p role="alert">Draft unavailable. <button onClick={ready?flush:reload}>Retry</button></p>}
       <fieldset disabled={!ready||uploading||state==="conflict"}>
@@ -114,7 +114,7 @@ export function Setup() {
           {d.video?<video controls playsInline src={mediaUrl(d.video)} poster={mediaUrl(d.poster)}/>:<img src={mediaUrl(d.poster)} alt={d.name||"Drop photo"}/>}
           <span>{d.video?"Video":"Photo"} attached</span>
           <button onClick={()=>change({poster:"",video:""})}>Remove</button>
-        </div>:<p>JPEG, PNG, WebP or MP4 · Up to 12 MB</p>}
+        </div>:<p>JPEG, PNG, WebP or MP4 · Up to {hosted?4:12} MB</p>}
         {fileError&&<p role="alert">{fileError}</p>}
         {field("feeds","Feeds (people)","4","numeric",3)}
         <fieldset><legend>Allergens</legend><div className={s.chips}>{allergens.map(a=>
@@ -170,7 +170,7 @@ export function Setup() {
         <button disabled={uploading||state!=="saved"} className={s.preview} onClick={()=>advance(3,true)}>Preview as live</button>
         <button disabled={uploading||state!=="saved"} onClick={()=>advance(3)}>Preview checkout</button>
         <button disabled>Send to restaurant</button>
-        <p>Sending is disabled until restaurant approvals are ready.</p><p>Local test only. Drafts clear when this server stops.</p></footer>
+        <p>Sending is disabled until restaurant approvals are ready.</p><p>{hosted?"Private staging. Use test data only.":"Local test only. Drafts clear when this server stops."}</p></footer>
     </main>
     <dialog ref={dialog} aria-labelledby="preview-heading">
       <div className={s.intro}><strong>Checkout preview</strong><button onClick={()=>dialog.current?.close()}>Close</button></div>

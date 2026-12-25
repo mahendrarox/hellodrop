@@ -4,5 +4,5 @@ import { Setup } from "./setup";
 
 export default async function SetupPage() {
   if (!await setupAllowed()) notFound();
-  return <Setup />;
+  return <Setup hosted={process.env.VERCEL_ENV==="preview"} />;
 }

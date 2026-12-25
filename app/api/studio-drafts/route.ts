@@ -1,26 +1,30 @@
 import {NextRequest} from "next/server";
 import {openStudio,retryable,uuid,type Saved} from "../../../lib/drops/studio-db";
 import {isDraft} from "../../../lib/drops/setup";
-import {localDraftRequest,setupAllowed} from "../../../lib/simulation/setup-access";
+import {openStagingStudio} from "../../../lib/drops/staging-db";
+import {hostedDraftRequest,localDraftRequest,setupAllowed} from "../../../lib/simulation/setup-access";
 import {simulation} from "../../../lib/simulation/config";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-const server=globalThis as typeof globalThis & {hdLocalDrafts?:typeof openStudio};
+const server=globalThis as typeof globalThis & {hdLocalDrafts?:typeof openStudio;hdStagingDrafts?:typeof openStudio};
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"private, no-store"}});
 
 type DB=Awaited<ReturnType<typeof openStudio>>;
 function service(handler:(req:NextRequest,db:DB)=>Promise<Response>){
   return async(req:NextRequest)=>{
     const host=req.headers.get("host")??"";
-    if(!localDraftRequest(process.env,host,req.method,req.headers.get("origin")) ||
-       simulation(process.env)!=="loopback" || !await setupAllowed())return json(null,403);
+    const origin=req.headers.get("origin");
+    const hosted=hostedDraftRequest(process.env,host,req.method,origin);
+    const local=localDraftRequest(process.env,host,req.method,origin)&&simulation(process.env)==="loopback";
+    if((!hosted&&!local)||!await setupAllowed())return json(null,403);
     try{
-      const database=server.hdLocalDrafts??=retryable(openStudio);
+      const database=hosted ? (server.hdStagingDrafts??=retryable(openStagingStudio))
+        : (server.hdLocalDrafts??=retryable(openStudio));
       return await handler(req,await database());
     }catch(e){
       if(e instanceof Error && e.message.includes("This Drop changed"))return json(null,409);
-      return json({error:"Local draft storage unavailable. Retry."},503);
+      return json({error:"Draft storage unavailable. Retry."},503);
     }
   };
 }
@@ -70,7 +74,7 @@ function bounded(req:NextRequest,max:number){
   return length>0&&length<=max;
 }
 export const PUT=service(async(req,db)=>{
-  if(!bounded(req,12*1024*1024))return json(null,413);
+  if(!bounded(req,(process.env.VERCEL_ENV?4:12)*1024*1024))return json(null,413);
   const mime=req.headers.get("content-type")??"";
   const bytes=Buffer.from(await req.arrayBuffer());
   const tag=(i:number,n:number)=>bytes.toString("latin1",i,i+n);

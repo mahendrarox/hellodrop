@@ -1,3 +1,4 @@
+import { simulation } from "./config";
 import { cookies, headers } from "next/headers";
 import type { EnvLike } from "../env/guards";
 import { access, cookieName, signedIn } from "./access";
@@ -10,10 +11,28 @@ export function canSetUp(env:EnvLike,host:string,readCookie:(name:string)=>strin
   return signedIn(gate,"studio",readCookie(cookieName(gate,"studio")));
 }
 
+export function hostedStudio(env:EnvLike,host:string) {
+  return host==="staging-studio.hellodrop.ai" && env.HD_STUDIO_SETUP==="1" &&
+    env.VERCEL_ENV==="preview" && !!env.VERCEL_PROJECT_ID &&
+    env.VERCEL_PROJECT_ID===env.HD_STUDIO_PROJECT_ID &&
+    env.HD_LOOPBACK_TEST===undefined && env.LIVE_PAYMENTS==="off" &&
+    env.HELLODROP_ALLOW_SMS==="false" && !env.HD_STRIPE_TEST &&
+    env.HD_STUDIO_REF===env.HELLODROP_STAGING_SUPABASE_REF &&
+    /^[a-z]{20}$/.test(env.HD_STUDIO_REF??"") &&
+    /^aws-\d+-us-west-2\.pooler\.supabase\.com$/.test(env.HD_STUDIO_POOL??"") &&
+    (env.HD_STUDIO_PASSWORD?.length??0)>=32 && simulation(env)==="pilot";
+}
+
+export function hostedDraftRequest(env:EnvLike,host:string,method:string,origin:string|null){
+  return hostedStudio(env,host) &&
+    (method==="GET" || (["POST","PUT"].includes(method)&&origin==="https://"+host));
+}
+
 export async function setupAllowed() {
   const jar=await cookies();
-  if(process.env.LIVE_PAYMENTS!=="off" || process.env.HD_LOOPBACK_TEST!=="1" || process.env.VERCEL || process.env.VERCEL_ENV || process.env.VERCEL_URL || process.env.VERCEL_PROJECT_ID) return false;
-  return canSetUp(process.env,(await headers()).get("host")??"",name=>jar.get(name)?.value);
+  const host=(await headers()).get("host")??"";
+  if(!hostedStudio(process.env,host) && (process.env.LIVE_PAYMENTS!=="off" || process.env.HD_LOOPBACK_TEST!=="1" || process.env.VERCEL || process.env.VERCEL_ENV || process.env.VERCEL_URL || process.env.VERCEL_PROJECT_ID)) return false;
+  return canSetUp(process.env,host,name=>jar.get(name)?.value);
 }
 
 export function localDraftRequest(env:EnvLike,host:string,method:string,origin:string|null){

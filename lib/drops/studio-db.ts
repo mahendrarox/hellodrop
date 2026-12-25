@@ -11,29 +11,43 @@ export async function openStudio() {
   const db=new PGlite();
   // One synthetic Studio workspace. Restaurant identity is draft content until onboarding.
   const scope=randomUUID();
-  await db.exec("CREATE ROLE service_role");
-  await db.exec(await readFile("db/slice1/001_studio.up.sql","utf8"));
-  await db.query("INSERT INTO hd_studio.restaurant(id) VALUES ($1)",[scope]);
-  await db.exec(`
-    CREATE TABLE hd_studio.media(id uuid PRIMARY KEY, mime text NOT NULL, bytes bytea NOT NULL);
-    GRANT SELECT, INSERT ON hd_studio.media TO service_role;
-    CREATE VIEW hd_studio.index AS
-      SELECT d.restaurant_id, d.id, d.revision, v.terms->>'name' AS name, v.terms->>'restaurant' AS restaurant, v.created_at
-      FROM hd_studio.drop_draft d JOIN hd_studio.drop_version v ON v.drop_id=d.id AND v.revision=d.revision;
-    GRANT SELECT ON hd_studio.index TO service_role;
-    SET ROLE service_role;
-  `);
+  try {
+    await db.exec("CREATE ROLE service_role");
+    await db.exec(await readFile("db/slice1/001_studio.up.sql","utf8"));
+    await db.query("INSERT INTO hd_studio.restaurant(id) VALUES ($1)",[scope]);
+    await db.exec(`
+      CREATE TABLE hd_studio.media(id uuid PRIMARY KEY, mime text NOT NULL, bytes bytea NOT NULL);
+      GRANT SELECT, INSERT ON hd_studio.media TO service_role;
+      CREATE VIEW hd_studio.index AS
+        SELECT d.restaurant_id, d.id, d.revision, v.terms->>'name' AS name, v.terms->>'restaurant' AS restaurant, v.created_at
+        FROM hd_studio.drop_draft d JOIN hd_studio.drop_version v ON v.drop_id=d.id AND v.revision=d.revision;
+      GRANT SELECT ON hd_studio.index TO service_role;
+      SET ROLE service_role;
+    `);
+    return draftStore(db,scope);
+  } catch(error) {
+    await db.close().catch(()=>{});
+    throw error;
+  }
+}
+
+export type DraftConnection = {
+  query<T>(sql:string,params:(string|number|Uint8Array)[]):Promise<{rows:T[]}>;
+  close():Promise<void>;
+};
+
+export function draftStore(db:DraftConnection,scope:string) {
   return {
     close:()=>db.close(),
     async list(){
-      return (await db.query("SELECT id,name,restaurant,revision FROM hd_studio.index WHERE restaurant_id=$1 ORDER BY created_at DESC,id",[scope])).rows;
+      return (await db.query<Record<string,unknown>>("SELECT id,name,restaurant,revision FROM hd_studio.index WHERE restaurant_id=$1 ORDER BY created_at DESC,id",[scope])).rows;
     },
     async read(id:string){
       const row=(await db.query<{revision:number; terms:Draft}>("SELECT * FROM hd_studio.read_draft($1,$2)",[scope,id])).rows[0];
       return row ? {id,revision:row.revision,draft:row.terms}:null;
     },
     async save({id,revision,draft}:Saved) {
-      const row=(await db.query<{revision:number}>("SELECT hd_studio.save_draft($1,$2,$3,$4) AS revision",
+      const row=(await db.query<{revision:number}>("SELECT hd_studio.save_draft($1,$2,$3,$4::text::jsonb) AS revision",
         [scope,id,revision,JSON.stringify(draft)])).rows[0];
       return {id,revision:row.revision,draft};
     },

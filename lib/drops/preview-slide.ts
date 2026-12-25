@@ -26,8 +26,8 @@ export function previewSlide({id,draft:d,revision}:Saved):RestaurantSlide {
     prep_lead_minutes:+d.prep,video_url:d.video?media(d.video):null,poster_url:media(d.poster),
     cancelled_at:null,first_sold_out_at:null,final_count_sent_at:null,approved_at:null,approved_by:null,
     studioPreview:{
-      summary:"Serves "+d.feeds+" per "+d.unit+(d.mode==="added"&&price.tax?" · Plus tax":" · Tax included"),
-      price:"$"+(price.total/100).toFixed(2)+" total including tax",
+      summary:"Serves "+d.feeds+" per "+d.unit+(!price.tax?"":d.mode==="added"?" · Plus tax":" · Tax included"),
+      price:"$"+(price.total/100).toFixed(2)+(price.tax?" total including tax":" total"),
       cutoff:new Date(close).toLocaleString("en-US",{timeZone:time_zone,weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"})
     }
   };

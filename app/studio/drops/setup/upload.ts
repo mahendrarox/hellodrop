@@ -1,7 +1,9 @@
 import {api} from "./use-draft";
 
+const limitMB=()=>location.hostname==="staging-studio.hellodrop.ai"?4:12;
+
 async function send(blob:Blob){
-  if(blob.size>12*1024*1024)throw Error("Select a file under 12 MB.");
+  if(blob.size>limitMB()*1024*1024)throw Error("Choose a file up to "+limitMB()+" MB.");
   const res=await fetch(api,{method:"PUT",body:blob});
   if(!res.ok)throw Error("Upload failed. Choose JPEG, PNG, WebP or MP4.");
   return (await res.json()).id as string;
@@ -9,7 +11,7 @@ async function send(blob:Blob){
 
 export async function upload(file:File) {
   if(file.type!=="video/mp4")return {poster:await send(file),video:""};
-  if(file.size>12*1024*1024)throw Error("Select a file under 12 MB.");
+  if(file.size>limitMB()*1024*1024)throw Error("Choose a file up to "+limitMB()+" MB.");
   const clip=document.createElement("video");
   clip.muted=true;
   clip.playsInline=true;
