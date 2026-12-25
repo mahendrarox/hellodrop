@@ -32,7 +32,7 @@ test('[#430 RD-01] P-1 C-3 order quotes and C-30 R-13 settlement fixtures', () =
   const reversed = restateDrop(single,[{...base,outcome:'restaurantRefund'}],paid.snapshot,{remitter:'restaurant',previouslyTransferred:3825,previouslyTransferredTax:371});
   assert.equal(reversed.owed, 4196);
   check('restaurant remitter refund', reversed, [4871,4871,0,0,171,0,0,-171]);
-  check('honored dispute', restateDrop(single,[{...base,outcome:'lostDispute',influencer:{fixed:150},disputeFee:1500}],paid.snapshot),[4871,4871,3825,0,171,1500,0,-5496]);
+  check('honored dispute', restateDrop(single,[{...base,outcome:'lostDispute',influencer:{fixed:150},disputeFee:1500}],paid.snapshot,{previouslyTransferred:paid.transfer,previouslyTransferredTax:paid.taxTransfer}),[4871,4871,3825,0,171,1500,0,-5496]);
   check('whole cancellation', calculateDrop(terms,orders.map(o=>({...o,outcome:'restaurantRefund'})),{wholeDropCancelled:true}),[121775,121775,0,0,4275,0,0,-4275]);
 });
 
