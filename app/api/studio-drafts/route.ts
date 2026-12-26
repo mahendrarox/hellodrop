@@ -1,3 +1,4 @@
+import {rejectUpload} from "../../../lib/drops/upload-limit";
 import {NextRequest} from "next/server";
 import {openStudio,retryable,uuid,type Saved} from "../../../lib/drops/studio-db";
 import {isDraft} from "../../../lib/drops/setup";
@@ -11,17 +12,21 @@ const server=globalThis as typeof globalThis & {hdLocalDrafts?:typeof openStudio
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"private, no-store"}});
 
 type DB=Awaited<ReturnType<typeof openStudio>>;
-function service(handler:(req:NextRequest,db:DB)=>Promise<Response>){
+function service(handler:(req:NextRequest,db:DB,hosted:boolean)=>Promise<Response>){
   return async(req:NextRequest)=>{
     const host=req.headers.get("host")??"";
     const origin=req.headers.get("origin");
     const hosted=hostedDraftRequest(process.env,host,req.method,origin);
     const local=localDraftRequest(process.env,host,req.method,origin)&&simulation(process.env)==="loopback";
     if((!hosted&&!local)||!await setupAllowed())return json(null,403);
+    if(req.method==="PUT"){
+      const rejection=rejectUpload(Number(req.headers.get("content-length")),hosted);
+      if(rejection)return rejection;
+    }
     try{
       const database=hosted ? (server.hdStagingDrafts??=retryable(openStagingStudio))
         : (server.hdLocalDrafts??=retryable(openStudio));
-      return await handler(req,await database());
+      return await handler(req,await database(),hosted);
     }catch(e){
       if(e instanceof Error && e.message.includes("This Drop changed"))return json(null,409);
       return json({error:"Draft storage unavailable. Retry."},503);
@@ -73,10 +78,11 @@ function bounded(req:NextRequest,max:number){
   const length=Number(req.headers.get("content-length"));
   return length>0&&length<=max;
 }
-export const PUT=service(async(req,db)=>{
-  if(!bounded(req,(process.env.VERCEL_ENV?4:12)*1024*1024))return json(null,413);
+export const PUT=service(async(req,db,hosted)=>{
   const mime=req.headers.get("content-type")??"";
   const bytes=Buffer.from(await req.arrayBuffer());
+  const rejection=rejectUpload(bytes.length,hosted);
+  if(rejection)return rejection;
   const tag=(i:number,n:number)=>bytes.toString("latin1",i,i+n);
   const valid=mime==="image/jpeg"&&bytes.subarray(0,3).toString("hex")==="ffd8ff" ||
     mime==="image/png"&&bytes.subarray(0,8).toString("hex")==="89504e470d0a1a0a" ||

@@ -55,3 +55,15 @@ jobs:
             exit 0
           fi
           gh issue create --repo "${{ github.repository }}" --title "ALERT: staging drift - not serving main HEAD" --body "Daily check failed for ${EXPECTED_COMMIT}. ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+  no-pin:
+    name: Staging comparison skipped (no deployment pin)
+    if: github.repository == 'mahendrarox/hellodrop' && github.ref == 'refs/heads/main' && vars.STAGING_DEPLOYMENT_ID == ''
+    permissions: {}
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - name: Report missing pin
+        run: |
+          echo "::notice::Staging drift check skipped because STAGING_DEPLOYMENT_ID is unset."
+          echo "Skipped staging comparison. No staging deployment is pinned." >> "$GITHUB_STEP_SUMMARY"

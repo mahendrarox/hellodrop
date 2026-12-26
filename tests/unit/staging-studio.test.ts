@@ -6,6 +6,7 @@ import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {PGlite} from "@electric-sql/pglite";
 import {draftStore} from "../../lib/drops/studio-db";
+import {rejectUpload,uploadLimitMB} from "../../lib/drops/upload-limit";
 import {empty} from "../../lib/drops/setup";
 import {access,issue} from "../../lib/simulation/access";
 import {canSetUp,hostedDraftRequest} from "../../lib/simulation/setup-access";
@@ -20,6 +21,15 @@ test("[#441 RD-01] S-3 X-7 staging requires the Studio session, staging project 
     NEXT_PUBLIC_SUPABASE_URL:"https://"+ref+".supabase.co",NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:generate(),
     HD_STUDIO_REF:ref,HD_STUDIO_POOL:"aws-0-us-west-2.pooler.supabase.com",HD_STUDIO_PASSWORD:generate()};
   assert.equal(hostedDraftRequest({...env,LIVE_PAYMENTS:undefined},host,"GET",null),true);
+  const hosted=hostedDraftRequest(env,host,"PUT","https://"+host);
+  const mb=1024*1024;
+  assert.equal(uploadLimitMB(hosted),4);
+  assert.equal(rejectUpload(4*mb,hosted),undefined);
+  assert.equal(rejectUpload(4*mb+1,hosted)?.status,413);
+  assert.equal(rejectUpload(0,hosted)?.status,413);
+  assert.equal(uploadLimitMB(false),12);
+  assert.equal(rejectUpload(12*mb,false),undefined);
+  assert.equal(rejectUpload(12*mb+1,false)?.status,413);
   const gate=access(host,env);
   assert.ok(typeof gate==="object");
   assert.equal(canSetUp(env,host,()=>issue(gate,"studio")),true);

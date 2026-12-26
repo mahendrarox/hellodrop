@@ -1,10 +1,9 @@
 import {api} from "./use-draft";
 
-const limitMB=()=>location.hostname==="staging-studio.hellodrop.ai"?4:12;
-
-async function send(blob:Blob){
-  if(blob.size>limitMB()*1024*1024)throw Error("Choose a file up to "+limitMB()+" MB.");
+async function send(blob:Blob,limitMB:number){
+  if(blob.size>limitMB*1024*1024)throw Error("Choose a file up to "+limitMB+" MB.");
   const res=await fetch(api,{method:"PUT",body:blob});
+  if(res.status===413)throw Error("File too large. Reduce the photo or trim the MP4 to "+limitMB+" MB or less.");
   if(!res.ok)throw Error("Upload failed. Choose JPEG, PNG, WebP or MP4.");
   return (await res.json()).id as string;
 }
@@ -35,11 +34,11 @@ async function photo(file:File){
   } finally {URL.revokeObjectURL(src);}
 }
 
-export async function upload(file:File) {
+export async function upload(file:File,limitMB:number) {
   if(file.type.startsWith("video/") && file.type!=="video/mp4")
     throw Error("Export your video as an MP4 and try again.");
-  if(file.type!=="video/mp4")return {poster:await send(await photo(file)),video:""};
-  if(file.size>limitMB()*1024*1024)throw Error("Video too large. Trim or compress your MP4 to "+limitMB()+" MB or less, then try again.");
+  if(file.type!=="video/mp4")return {poster:await send(await photo(file),limitMB),video:""};
+  if(file.size>limitMB*1024*1024)throw Error("Video too large. Trim or compress your MP4 to "+limitMB+" MB or less, then try again.");
   const clip=document.createElement("video");
   clip.muted=true;
   clip.playsInline=true;
@@ -59,6 +58,6 @@ export async function upload(file:File) {
     canvas.getContext("2d")!.drawImage(clip,0,0,canvas.width,canvas.height);
     const cover=await new Promise<Blob|null>(done=>canvas.toBlob(done,"image/jpeg",0.9));
     if(!cover)throw Error("Could not create a video poster.");
-    return {poster:await send(cover),video:await send(file)};
+    return {poster:await send(cover,limitMB),video:await send(file,limitMB)};
   } finally {URL.revokeObjectURL(src);}
 }

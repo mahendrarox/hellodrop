@@ -2,6 +2,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Customer } from "./customer";
 import { Money } from "./money";
+import {uploadLimitMB} from "../../../../lib/drops/upload-limit";
 import { upload } from "./upload";
 import { useDraft,mediaUrl } from "./use-draft";
 import { LogoLockup } from "../../../logo-lockup";
@@ -35,7 +36,7 @@ export function Setup({hosted=false}:{hosted?:boolean}) {
   async function chooseFile(file:File){
     busy(true);
     fail("");
-    try { change(await upload(file)); }
+    try { change(await upload(file,uploadLimitMB(hosted))); }
     catch(e){fail(e instanceof Error?e.message:"Upload failed.");}
     finally {busy(false);}
   }
@@ -114,7 +115,7 @@ export function Setup({hosted=false}:{hosted?:boolean}) {
           {d.video?<video controls playsInline src={mediaUrl(d.video)} poster={mediaUrl(d.poster)}/>:<img src={mediaUrl(d.poster)} alt={d.name||"Drop photo"}/>}
           <span>{d.video?"Video":"Photo"} attached</span>
           <button onClick={()=>change({poster:"",video:""})}>Remove</button>
-        </div>:<p>Photos resize automatically · MP4 up to {hosted?4:12} MB</p>}
+        </div>:<p>Photos resize automatically · MP4 up to {uploadLimitMB(hosted)} MB</p>}
         {fileError&&<p role="alert">{fileError}</p>}
         {field("feeds","Feeds (people)","4","numeric",3)}
         <fieldset><legend>Allergens</legend><div className={s.chips}>{allergens.map(a=>
