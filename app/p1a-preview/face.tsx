@@ -122,7 +122,7 @@ export function FaceSlide({slide,entry,active,next,covered,now,settings,customer
           <PickupDistance label={distance} viewer={viewer} onPrecise={onPrecise}/>
         </>}
       </p>
-      {slide.drops.length===2&&<div className="p1a-pills" data-testid="p1a-pills" aria-label="Drop choices">
+      {(slide.drops.length===2||slide.restaurant.id==="saffron-table"&&slide.drops.some(d=>d.drop.id==="biryani-test-tray"))&&<div className="p1a-pills" data-testid="p1a-pills" aria-label="Drop choices">
         {slide.drops.map(d=><button key={d.drop.id} type="button" className="p1c-pill-target" aria-pressed={entry.drop.id===d.drop.id} data-selected={entry.drop.id===d.drop.id} onClick={()=>onSelect(d.drop.id)}>
           <span className={"p1a-pill"+(entry.drop.id===d.drop.id?" p1a-pill-current":"")}>{d.run.short_name??d.run.name}</span>
         </button>)}
@@ -338,10 +338,14 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
   const city=place?.city??((canonical||showFood)?findCity(area.slug):undefined);
   const mileageOrigin=distanceOrigin(viewer,city,place);
   const neighbour=fixtureTables.areas.find(a=>a.id!==area.id);
-  const reservation=useReservation((settings.trial==="hold"&&!settings.claimsPaused)||settings.trial==="simulate",()=>{
+  const studio=entry?.drop.id==="biryani-test-tray";
+  const checkout=()=>{
     if(sheet==="details")setSheet("checkout");
     else open("checkout");
-  },settings.trial==="simulate");
+  };
+  const ordinary=useReservation(!studio&&((settings.trial==="hold"&&!settings.claimsPaused)||settings.trial==="simulate"),checkout,settings.trial==="simulate");
+  const linked=useReservation(studio&&settings.trial==="simulate",checkout,true,true);
+  const reservation=studio?linked:ordinary;
   return <Reservation.Provider value={reservation}><main className="p1a-shell" data-testid="p1a-shell" style={{"--hd-logo-red":LOGO_RED} as CSSProperties}>
     <div className="p1a-viewport" data-testid="p1a-viewport" ref={viewport}>
       <div inert={!!sheet} aria-hidden={!!sheet} style={{height:"100%"}}>
@@ -401,7 +405,7 @@ export function FixtureFeed(props:FeedProps){
   const [refined,setRefined]=useState<FeedProps>();
   const [precise,setPrecise]=useState<Place>();
   function applyOrigin(place:Place){
-    const request:PreviewRequest={kind:"nearby",place};
+    const request:PreviewRequest={kind:"nearby",place,linked:props.request.linked};
     const result=readPreview(request);
     if(result.kind==="view"){
       window.history.replaceState(window.history.state,"","/nearby"+(props.settings.trial==="marco"?referral:""));

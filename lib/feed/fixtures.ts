@@ -1,4 +1,5 @@
 import { marketTables,nearbyView,marketSlides } from "./markets";
+import type {SlideDrop} from "./model";
 import type { Place } from "./locations";
 import { foodPreviewRun } from "./preview-food";
 import { anonymous, type FaceCustomer } from "./face";
@@ -99,8 +100,17 @@ const routeTables:FeedTables={...markets,drops:[...markets.drops,
   {...drops[0],id:"cancelled-taco",slug:"cancelled-taco",status:"active"},
   {...drops[0],id:"no-run-taco",slug:"no-run-taco",status:"active"},
 ],drop_runs:[...markets.drop_runs,{...drop_runs[0],id:"cancelled-run",drop_id:"cancelled-taco",cancelled_at:stamped}]};
-export type PreviewRequest={kind:"nearby";place:Place}|{kind:"fixture";key:FixtureKey}|{kind:"route";area:string;restaurant?:string;drop?:string};
+export type PreviewRequest={linked?:SlideDrop}&({kind:"nearby";place:Place}|{kind:"fixture";key:FixtureKey}|{kind:"route";area:string;restaurant?:string;drop?:string});
 export function readPreview(request:PreviewRequest,now=FIXTURE_NOW,visitIds?:readonly string[]):RouteResult{
-  if(request.kind==="nearby")return {kind:"view",view:nearbyView(markets,request.place,now,visitIds)};
-  return request.kind==="fixture"?{kind:"view",view:fixtureView(request.key,now,visitIds)}:previewRoute(routeTables,now,request.area,request.restaurant,request.drop,visitIds);
+  if(request.kind==="fixture")return {kind:"view",view:fixtureView(request.key,now,visitIds)};
+  const direct=request.kind==="route"&&request.restaurant==="saffron-table"&&request.drop==="biryani-test-tray"&&request.area==="prosper";
+  const result:RouteResult=request.kind==="nearby"?{kind:"view",view:nearbyView(markets,request.place,now,visitIds)}:
+    previewRoute(routeTables,now,request.area,request.restaurant,direct&&request.linked?"biryani":request.drop,visitIds);
+  if(!request.linked||result.kind!=="view")return result;
+  const view=result.view;
+  const linked=request.linked;
+  const slides=view.snapshot.slides.map(slide=>slide.restaurant.id==="saffron-table"?
+    {...slide,drops:[linked,...slide.drops]}:slide);
+  const select=direct||(slides[view.index]?.restaurant.id==="saffron-table"&&(request.kind==="nearby"||!request.drop));
+  return {kind:"view",view:{...view,snapshot:{...view.snapshot,slides},selectedDrop:select?linked.drop.id:view.selectedDrop}};
 }

@@ -1,3 +1,5 @@
+import {connected,runPin} from "../../../lib/pilot/studio-run";
+import {serveMedia} from "../../../lib/drops/serve-media";
 import {pilotRequest} from "../../../lib/pilot/route";
 import {access,cookieName,signedIn,type Role} from "../../../lib/simulation/access";
 import {NextRequest,NextResponse} from "next/server";
@@ -15,7 +17,18 @@ function matches(value:unknown,expected:string){
   return typeof value==="string"&&/^[a-f0-9]{64}$/.test(value)&&
     timingSafeEqual(Buffer.from(value),Buffer.from(expected));
 }
+export async function GET(req:NextRequest){
+  const host=req.headers.get("host")??"";
+  const gate=access(host);
+  if(typeof gate==="string"||!runPin(process.env,host)||req.nextUrl.searchParams.get("run")!=="studio")return reply({},404);
+  if(!signedIn(gate,"customer",req.cookies.get(cookieName(gate,"customer"))?.value))return reply({},403);
+  try{
+    const item=await (await connected(host)).media(req.nextUrl.searchParams.get("media")??"");
+    return item?serveMedia(req,item):reply({},404);
+  }catch{return reply({},503);}
+}
 export async function POST(req:NextRequest){
+  if(req.nextUrl.searchParams.has("run")&&!runPin(process.env,req.headers.get("host")??""))return reply({},404);
   const mode=simulation(process.env);
   if(!mode)return reply({},404);
   if(mode==="pilot"||process.env.HD_PILOT==="1")return pilotRequest(req);

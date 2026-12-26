@@ -4,8 +4,8 @@ import {useEffect,useRef,useState} from "react";
 import jsQR from "jsqr";
 import css from "../rehearsal/journey.module.css";
 
-async function send(input:Record<string,string|boolean>){
-  const response=await fetch("/api/simulation",{method:"POST",cache:"no-store",
+async function send(input:Record<string,string|boolean>,studio=false){
+  const response=await fetch(studio?"/api/simulation?run=studio":"/api/simulation",{method:"POST",cache:"no-store",
     signal:AbortSignal.timeout(15000),headers:{"Content-Type":"application/json"},body:JSON.stringify(input)});
   const data=await response.json();
   if(!response.ok&&!data.error)throw Error();
@@ -115,7 +115,22 @@ const lookupErrors:Record<string,string>={
   refunded:"Refunded pass. Do not hand over.",refunding:"Refund pending. Do not hand over.",
   cancelled:"Cancelled Drop. Do not hand over.",selection:"Order lookup expired or invalid. Look up the order again before handing over."
 };
-export function RehearsalScanner(){
+export function PickupRuns(){
+  const [studio,choose]=useState(true);
+  return <>
+    <label>Drop
+      <select style={{display:"block",fontSize:17,padding:12,width:"100%",marginBottom:12}} value={studio?"studio":"original"} onChange={e=>choose(e.target.value==="studio")}>
+        <option value="studio">Biryani Test Tray</option>
+        <option value="original">Biryani Family Tray</option>
+      </select>
+    </label>
+    <RehearsalScanner key={String(studio)} studio={studio}/>
+  </>;
+}
+export function RehearsalScanner({studio=false}:{studio?:boolean}){
+  const title=studio?"Biryani Test Tray":"Biryani Family Tray";
+  const request=(input:Record<string,string|boolean>)=>send(input,studio);
+  const [orders,setOrders]=useState<{units:number;reference:string}[]>([]);
   const [method,setMethod]=useState<"code"|"scan"|"phone">("code");
   const [pending,setPending]=useState<number>();
   const [code,setCode]=useState("");
@@ -136,8 +151,8 @@ export function RehearsalScanner(){
       if(checking||document.hidden)return;
       checking=true;
       try{
-        const data=await send({action:"staff"});
-        if(active){setAccess(data.staff?"":"Reopen the private staff link.");setPending(Number.isInteger(data.pendingCount)?data.pendingCount:undefined);}
+        const data=await request({action:"staff"});
+        if(active){setAccess(data.staff?"":"Reopen the private staff link.");setPending(Number.isInteger(data.pendingCount)?data.pendingCount:undefined);setOrders(data.pending??[]);}
       }catch{if(active)setAccess("Couldn’t verify staff access. Reload to try again.");}
       finally{checking=false;}
     };
@@ -153,7 +168,7 @@ export function RehearsalScanner(){
     if(lock.current)return;
     lock.current=true;setBusy(true);setCamera(false);setRows([]);setChoice(undefined);setSuccess(false);setMessage("");
     try{
-      const data=await send({action:"check",method:kind,...(kind==="phone"?{phone:value}:{code:value}),simulatePickup:simulate});
+      const data=await request({action:"check",method:kind,...(kind==="phone"?{phone:value}:{code:value}),simulatePickup:simulate});
       if(data.error)setMessage(error(data));
       else if(Array.isArray(data.matches)&&data.matches.length){setRows(data.matches);if(data.matches.length===1)setChoice(data.matches[0]);}
       else if(data.selection&&data.id)setChoice(data);
@@ -165,9 +180,9 @@ export function RehearsalScanner(){
     if(!choice||lock.current)return;
     lock.current=true;setBusy(true);setMessage("");
     try{
-      const data=await send({action:"redeem",id:choice.id,selection:choice.selection,method,simulatePickup:simulate});
+      const data=await request({action:"redeem",id:choice.id,selection:choice.selection,method,simulatePickup:simulate});
       if(data.error)setMessage(error(data));
-      else if(data.used){setSuccess(true);setMessage("Pickup confirmed · "+data.units+" × Biryani Family Tray · "+time(data.used));setPending(undefined);void send({action:"staff"}).then(s=>{if(Number.isInteger(s.pendingCount))setPending(s.pendingCount);}).catch(()=>{});}
+      else if(data.used){setSuccess(true);setMessage("Pickup confirmed · "+data.units+" × "+title+" · "+time(data.used));setPending(undefined);void request({action:"staff"}).then(s=>{if(Number.isInteger(s.pendingCount))setPending(s.pendingCount);setOrders(s.pending??[]);}).catch(()=>{});}
       else throw Error();
     }catch{setMessage("Couldn’t confirm handover. Look up the order again before handing it over.");}
     finally{
@@ -204,14 +219,16 @@ export function RehearsalScanner(){
   if(access)return <p role="status">{access}</p>;
   return <div className={css.staffV2}>
     <div className={css.staffBar}><strong>HelloDrop Pickup</strong>{pending!==undefined&&<span>{pending} to pick up</span>}</div>
+    {studio&&orders.length>0&&<section aria-label="Pending orders">{orders.map(o=>
+      <p key={o.reference}>Order {o.reference} · {o.units} × {title}</p>)}</section>}
     <label className={css.simulatePickup}><input type="checkbox" checked={simulate} disabled={busy} onChange={e=>{clear();setSimulate(e.target.checked);}}/>Simulate pickup now (staging only)</label>
     {message&&<p role={success?"status":"alert"}>{message}</p>}
-    {choice?<section className={css.staffOrder}><h2>{choice.units} × Biryani Family Tray</h2>
+    {choice?<section className={css.staffOrder}><h2>{choice.units} × {title}</h2>
       <p>Paid · Phone ending {choice.lastFour}</p><p>{time(choice.pickupStart)} – {time(choice.pickupEnd)}</p>
       {choice.pickupCode&&<p>Pickup code: {choice.pickupCode}</p>}
       <button className={css.primary+" "+css.handOver} disabled={busy} onClick={()=>void handover()}>Hand over</button>
       <button disabled={busy} onClick={clear}>Cancel</button>
-    </section>:rows.length>1?<><h3>Select the order</h3>{rows.map(row=><button key={row.id} onClick={()=>setChoice(row)}>{row.units} × Biryani Family Tray · {time(row.pickupStart)} · {row.pickupCode??"Original pass"}</button>)}<button onClick={clear}>Cancel</button></>:<>
+    </section>:rows.length>1?<><h3>Select the order</h3>{rows.map(row=><button key={row.id} onClick={()=>setChoice(row)}>{row.units} × {title} · {time(row.pickupStart)} · {row.pickupCode??"Original pass"}</button>)}<button onClick={clear}>Cancel</button></>:<>
       <nav className={css.staffMethods} aria-label="Pickup lookup">
         {(["code","scan","phone"] as const).map(m=><button key={m} disabled={busy} aria-pressed={method===m} onClick={()=>{clear();setMethod(m);}}>{m==="code"?"Code":m==="scan"?"Scan":"Phone"}</button>)}
       </nav>

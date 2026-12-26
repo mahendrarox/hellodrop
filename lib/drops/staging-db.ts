@@ -1,7 +1,7 @@
 import {rootCertificates} from "node:tls";
 import postgres from "postgres";
 import {draftStore,type DraftConnection} from "./studio-db";
-import {hostedStudio} from "../simulation/setup-access";
+import {hostedStudio,hostedRun} from "../simulation/setup-access";
 
 // Public trust anchor from Supabase prod/ssl/prod-ca-2021.crt.
 // Retain standard roots for shared pooler endpoints with public certificates.
@@ -29,19 +29,20 @@ CMTyZKG3XEu5Ghl1LEnI3QmEKsqaCLv12BnVjbkSeZsMnevJPs1Ye6TjjJwdik5P
 o/bKiIz+Fq8=
 -----END CERTIFICATE-----`;
 
-export async function openStagingStudio(){
+async function openStagingConnection(role:"hd_run_app"|"hd_studio_app"){
   const env=process.env;
-  if(!hostedStudio(env,"staging-studio.hellodrop.ai"))throw Error("Studio disabled");
+  const run=role==="hd_run_app";
+  if(!(run?hostedRun(env,"staging-site.hellodrop.ai"):hostedStudio(env,"staging-studio.hellodrop.ai")))throw Error("Studio disabled");
   // Transaction pooler. Supply separate parameters so no URL contains credentials.
   const sql=postgres({
     host:env.HD_STUDIO_POOL!, port:6543, database:"postgres",
-    user:"hd_studio_app."+env.HD_STUDIO_REF, password:env.HD_STUDIO_PASSWORD!,
+    user:role+"."+env.HD_STUDIO_REF, password:run?env.HD_RUN_PASSWORD!:env.HD_STUDIO_PASSWORD!,
     ssl:{rejectUnauthorized:true,servername:env.HD_STUDIO_POOL,ca:[...rootCertificates,supabaseCA]}, max:2, prepare:false, fetch_types:false,
-    connect_timeout:8, idle_timeout:15
+    connect_timeout:run?3:8, idle_timeout:15
   });
   const db:DraftConnection={
     async query<T>(statement:string,params:(string|number|Uint8Array)[]){
-      // Only fixed statements from draftStore, always with bound values.
+      // Only fixed server statements, always with bound values.
       const rows=await sql.unsafe<T[]>(statement,params.map(p=>p instanceof Uint8Array?Buffer.from(p):p));
       return {rows};
     },
@@ -49,10 +50,16 @@ export async function openStagingStudio(){
   };
   try {
     const [identity]=await sql`SELECT current_user AS role, current_database() AS db`;
-    if(identity.role!=="hd_studio_app"||identity.db!=="postgres")throw Error("Wrong Studio database role");
-    return draftStore(db,"00000000-0000-4000-8000-000000000441");
+    if(identity.role!==role||identity.db!=="postgres")throw Error("Wrong Studio database role");
+    return db;
   } catch(error){
     await db.close().catch(()=>{});
     throw error;
   }
 }
+
+export async function openStagingStudio(){
+  return draftStore(await openStagingConnection("hd_studio_app"),"00000000-0000-4000-8000-000000000441");
+}
+
+export const openRunConnection=()=>openStagingConnection("hd_run_app");

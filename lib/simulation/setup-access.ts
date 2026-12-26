@@ -12,7 +12,13 @@ export function canSetUp(env:EnvLike,host:string,readCookie:(name:string)=>strin
 }
 
 export function hostedStudio(env:EnvLike,host:string) {
-  return host==="staging-studio.hellodrop.ai" && env.HD_STUDIO_SETUP==="1" &&
+  return host==="staging-studio.hellodrop.ai" && (env.HD_STUDIO_PASSWORD?.length??0)>=32 && hostedDatabase(env);
+}
+export function hostedRun(env:EnvLike,host:string) {
+  return host==="staging-site.hellodrop.ai" && (env.HD_RUN_PASSWORD?.length??0)>=32 && hostedDatabase(env);
+}
+function hostedDatabase(env:EnvLike){
+  return env.HD_STUDIO_SETUP==="1" &&
     env.VERCEL_ENV==="preview" && !!env.VERCEL_PROJECT_ID &&
     env.VERCEL_PROJECT_ID===env.HD_STUDIO_PROJECT_ID &&
     env.HD_LOOPBACK_TEST===undefined && (env.LIVE_PAYMENTS??"off")==="off" &&
@@ -20,7 +26,7 @@ export function hostedStudio(env:EnvLike,host:string) {
     env.HD_STUDIO_REF===env.HELLODROP_STAGING_SUPABASE_REF &&
     /^[a-z]{20}$/.test(env.HD_STUDIO_REF??"") &&
     /^aws-\d+-us-west-2\.pooler\.supabase\.com$/.test(env.HD_STUDIO_POOL??"") &&
-    (env.HD_STUDIO_PASSWORD?.length??0)>=32 && simulation(env)==="pilot";
+    simulation(env)==="pilot";
 }
 
 export function hostedDraftRequest(env:EnvLike,host:string,method:string,origin:string|null){

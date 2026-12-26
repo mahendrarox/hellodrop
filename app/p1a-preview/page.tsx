@@ -1,3 +1,4 @@
+import {feedCard,runPin} from "../../lib/pilot/studio-run";
 import {customerRehearsal} from "../../lib/pilot/customer-rehearsal";
 import {requireStageRole} from "../../lib/simulation/page-access";
 import {simulation} from "../../lib/simulation/config";
@@ -35,6 +36,15 @@ async function getView({searchParams}:Props) {
     const key=fixtureKey(selected);if(!key)notFound();
     request={kind:"fixture",key};
   }
+  const host=(await headers()).get("host")??"";
+  const direct=request.kind==="route"&&request.drop==="biryani-test-tray";
+  if(request.kind!=="fixture"&&runPin(process.env,host)){
+    await requireStageRole("customer");
+    try{
+      request.linked=await feedCard(host,direct);
+    }catch{if(direct)notFound();}
+  }
+  if(direct&&!request.linked)notFound();
   const resolved=readPreview(request);
   if(resolved.kind==="redirect")redirect(resolved.path);
   return {request,view:resolved.view};
