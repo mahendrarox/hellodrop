@@ -73,7 +73,17 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
     await expect(button("Milk")).toHaveAttribute("aria-pressed","false");
     await button("Milk").click();
     await button("Wheat").click();
-    await field("Photo or video").setInputFiles("public/feed-preview/biryani.webp");
+    const picker=field("Photo or video");
+    const oversized=Buffer.alloc(13*1024*1024);
+    await picker.setInputFiles({name:"large.mp4",mimeType:"video/mp4",buffer:oversized});
+    await expect(page.getByText(/Video too large. Trim or compress/)).toBeVisible();
+    const large=Buffer.alloc(6*1024*1024);
+    readFileSync("public/feed-preview/biryani.webp").copy(large);
+    const sent=page.waitForRequest(r=>r.method()==="PUT"&&r.url().endsWith("/api/studio-drafts"));
+    await picker.setInputFiles({name:"large.webp",mimeType:"image/webp",buffer:large});
+    const request=await sent;
+    expect(request.headers()["content-type"]).toBe("image/jpeg");
+    expect(request.postDataBuffer()!.length).toBeLessThanOrEqual(4*1024*1024);
     await expect(page.getByText("Photo attached")).toBeVisible({timeout:20000});
     await button("Continue").click();
     await field("Price ($)").fill("32");

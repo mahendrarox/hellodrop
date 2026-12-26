@@ -13,7 +13,7 @@ permissions:
 jobs:
   drift:
     name: Staging serves main HEAD
-    if: github.repository == 'mahendrarox/hellodrop' && github.ref == 'refs/heads/main'
+    if: github.repository == 'mahendrarox/hellodrop' && github.ref == 'refs/heads/main' && vars.STAGING_DEPLOYMENT_ID != ''
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

@@ -105,7 +105,7 @@ export function Setup({hosted=false}:{hosted?:boolean}) {
         {field("restaurant","Restaurant","Restaurant name")}
         {field("name","Drop name","Taco Family Box","text",28)}
         <label>What’s included<textarea rows={3} maxLength={500} placeholder="12 tacos, 16 oz rice, 2 salsas" value={d.contents} onChange={e=>change({contents:e.target.value})}/></label>
-        <label>{d.poster?"Replace photo or video":"Photo or video"}<input className={d.poster?s.replace:undefined} type="file" accept="image/jpeg,image/png,image/webp,video/mp4" onChange={e=>{
+        <label>{d.poster?"Replace photo or video":"Photo or video"}<input className={d.poster?s.replace:undefined} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4" onChange={e=>{
           const file=e.currentTarget.files?.[0];
           e.currentTarget.value="";
           if(file) void chooseFile(file);
@@ -114,7 +114,7 @@ export function Setup({hosted=false}:{hosted?:boolean}) {
           {d.video?<video controls playsInline src={mediaUrl(d.video)} poster={mediaUrl(d.poster)}/>:<img src={mediaUrl(d.poster)} alt={d.name||"Drop photo"}/>}
           <span>{d.video?"Video":"Photo"} attached</span>
           <button onClick={()=>change({poster:"",video:""})}>Remove</button>
-        </div>:<p>JPEG, PNG, WebP or MP4 · Up to {hosted?4:12} MB</p>}
+        </div>:<p>Photos resize automatically · MP4 up to {hosted?4:12} MB</p>}
         {fileError&&<p role="alert">{fileError}</p>}
         {field("feeds","Feeds (people)","4","numeric",3)}
         <fieldset><legend>Allergens</legend><div className={s.chips}>{allergens.map(a=>
