@@ -1,4 +1,4 @@
-import {connected,runPin} from "../../lib/pilot/studio-run";
+import {feedCard,runPin} from "../../lib/pilot/studio-run";
 import {customerRehearsal} from "../../lib/pilot/customer-rehearsal";
 import {requireStageRole} from "../../lib/simulation/page-access";
 import {simulation} from "../../lib/simulation/config";
@@ -41,7 +41,7 @@ async function getView({searchParams}:Props) {
   if(request.kind!=="fixture"&&runPin(process.env,host)){
     await requireStageRole("customer");
     try{
-      request.linked=await (await connected(host)).card(direct);
+      request.linked=await feedCard(host,direct);
     }catch{if(direct)notFound();}
   }
   if(direct&&!request.linked)notFound();

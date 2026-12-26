@@ -1,8 +1,8 @@
 // Single approved synthetic Saffron Table release. No publish path or client keys.
 import type {EnvLike} from "../env/guards";
 import {simulation} from "../simulation/config";
-import {hostedStudio} from "../simulation/setup-access";
-import {openStagingConnection} from "../drops/staging-db";
+import {hostedRun} from "../simulation/setup-access";
+import {openRunConnection} from "../drops/staging-db";
 import {retryable,uuid,type DraftConnection} from "../drops/studio-db";
 import {closeTime,instant,issues,isDraft,localTime,type Draft} from "../drops/setup";
 import {previewSlide} from "../drops/preview-slide";
@@ -13,7 +13,7 @@ export function runPin(env:EnvLike,host:string){
   if(!customerRehearsal(env,host)||env.LIVE_PAYMENTS!=="off"||env.HD_STUDIO_SETUP!=="1")return;
   const mode=simulation(env);
   if(mode==="pilot"){
-    if(host!=="staging-site.hellodrop.ai"||!hostedStudio(env,"staging-studio.hellodrop.ai"))return;
+    if(!hostedRun(env,host))return;
   }else if(mode!=="loopback"||!/^hd-test-[a-zA-Z0-9]{6}$/.test(env.HD_TEST_DIRECTORY??""))return;
   const pin=env.HD_STUDIO_RUN;
   const [id,v]=pin?.split(":")??[];
@@ -30,10 +30,10 @@ async function start():Promise<DraftConnection>{
       import("@electric-sql/pglite"),import("node:os"),import("node:path")
     ]);
     const db=new PGlite(join(tmpdir(),name));
-    await db.exec("SET ROLE hd_studio_app");
+    await db.exec("SET ROLE hd_run_app");
     return db;
   }
-  return openStagingConnection();
+  return openRunConnection();
 }
 export async function connected(host:string){
   const pin=runPin(process.env,host);
@@ -71,11 +71,8 @@ export function studioRun(db:DraftConnection,{id,revision}:Pin){
   });
   return {read,store,
     async media(which:string){
-      const row=await read();
       if(!["poster","video"].includes(which))return;
-      const key=which==="poster"?row.terms.poster:row.terms.video;
-      if(!key)return;
-      return (await db.query<{mime:string;bytes:Uint8Array}>("SELECT mime,bytes FROM hd_studio.media WHERE id=$1",[key])).rows[0];
+      return (await db.query<{mime:string;bytes:Uint8Array}>("SELECT * FROM hd_studio.test_media($1,$2,$3)",[...args,which])).rows[0];
     },
     async card(direct:boolean,now=Date.now()){
       const r=await read(),draft=r.terms;
@@ -91,4 +88,26 @@ export function studioRun(db:DraftConnection,{id,revision}:Pin){
           approved_at:new Date(r.approved_at).toISOString(),approved_by:"staging"}};
     }
   };
+}
+
+// A slow optional lookup must not block unrelated offers. Never cache a card
+// or approval. Suppress repeated connection attempts briefly after a failure.
+export function optionalLookup(timeout=850,cooldown=10000){
+  let retryAfter=0;
+  return async function lookup<T>(read:()=>Promise<T>){
+    if(Date.now()<retryAfter)return;
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    try{
+      return await Promise.race([read(),new Promise<never>((_,reject)=>{
+        timer=setTimeout(()=>reject(Error("Feed lookup timeout")),timeout);
+      })]);
+    }catch{retryAfter=Date.now()+cooldown;return;}
+    finally{clearTimeout(timer);}
+  };
+}
+const discover=optionalLookup();
+export function feedCard(host:string,direct:boolean){
+  const read=async()=>(await connected(host)).card(direct);
+  // The dedicated permalink must not silently redirect to a different offer.
+  return direct||simulation(process.env)==="loopback"?read():discover(read);
 }
