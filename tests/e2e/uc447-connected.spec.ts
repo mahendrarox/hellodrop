@@ -1,3 +1,4 @@
+import {checkPhoneLayouts,expectClockBesidePickup} from "./feed-clock-position";
 import {test,expect,type Page} from "@playwright/test";
 import {spawn} from "node:child_process";
 import {createServer} from "node:net";
@@ -11,10 +12,11 @@ import {PGlite} from "@electric-sql/pglite";
 import {instant} from "../../lib/drops/setup";
 import {seed,approve,scope} from "../connected-fixture";
 
-test("[#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 X-1 X-8 T-33 approved Studio Drop through separate pickup",async({browser})=>{
+test("[#449 RD-01] [#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 X-1 X-8 T-33 approved Studio Drop through separate pickup",async({browser})=>{
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
-  const day=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
+  // Tomorrow at 4 PM Central always falls inside the 48-hour timer window.
+  const day=new Date(Date.now()+86400000).toISOString().slice(0,10);
   const id=await seed(db,day);
   await approve(db,id);
   await db.close();
@@ -56,6 +58,7 @@ test("[#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 
     await expect(claim).toBeEnabled({timeout:25000});
     await expect(slide.getByTestId("p1a-name")).toHaveText("Biryani Test Tray");
     await expect(slide.getByTestId("p1a-fact")).toHaveText("20 left");
+    await checkPhoneLayouts(buyer);
     const media=api+"&media=poster";
     expect((await buyer.request.get(media)).ok()).toBe(true);
     expect((await post(buyer,{action:"staff"})).status()).toBe(403);
@@ -93,12 +96,22 @@ test("[#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 
       expect(fresh.receipt).toBeNull();
       expect(JSON.stringify(fresh)).not.toContain(pass.reference);
     }finally{await second.close();}
+    await buyer.getByLabel("Close checkout").click();
+    const viewPass=slide.getByRole("button",{name:"View my pass"});
+    await expect(viewPass).toBeVisible();
+    await checkPhoneLayouts(buyer);
+    await buyer.reload();
+    await expect(viewPass).toBeVisible();
+    await expectClockBesidePickup(buyer);
     await buyer.goto("about:blank");
     async function stop(){
       const done=once(server,"exit");server.kill();await done;
     }
     const reopen=async()=>{
       await buyer.goto(origin+"/prosper");
+      // These restarts deliberately close claims by time or by revision.
+      await expect(viewPass).toBeVisible();
+      await expect(slide.locator(".drop-clock")).toHaveCount(0);
       await click(buyer,"View my pass");
       await expect(buyer.getByTestId("pickup-code")).toHaveText(code!);
       await buyer.goto("about:blank");

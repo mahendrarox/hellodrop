@@ -169,12 +169,6 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .drop-sections details[open] summary::after {content:"⌄"}
 .drop-allergens {padding:12px 0;border-top:1px solid #e6e3df}
 .drop-detail-price {color:#765400;font-weight:850;font-size:23px}
-.p1a-slide[data-rehearsal=true] .food-pickup:has(.drop-clock) {display:flex;flex-direction:column;align-items:flex-start;gap:6px}
-.p1a-slide[data-rehearsal=true] .food-pickup:has(.drop-clock) button {display:flex;flex-wrap:wrap;width:100%}
-.p1a-slide[data-rehearsal=true] .p1a-content .drop-clock {flex-direction:row;align-items:center;gap:12px}
-.p1a-slide[data-rehearsal=true] .drop-clock-label {font-size:15px;gap:8px}
-.p1a-slide[data-rehearsal=true] .drop-live {font-size:21px;font-weight:900}
-.p1a-slide[data-rehearsal=true] .drop-clock-unit b {font-size:23px}
 .customer-pass {overflow:hidden;border:1px solid #e4ded9;border-radius:15px}
 .customer-pass-code {display:grid;gap:8px;text-align:center;background:#F93A25;color:white;padding:17px 12px}
 .customer-pass-code h2 {font-size:22px}

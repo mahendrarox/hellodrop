@@ -1,10 +1,11 @@
+import {checkPhoneLayouts} from "./feed-clock-position";
 import {test,expect,type Page} from "@playwright/test";
 import {spawn} from "node:child_process";
 import {createServer} from "node:net";
 import {once} from "node:events";
 import {createHash,randomBytes} from "node:crypto";
 
-test("[#443 RD-01] [#443 RD-02] [#443 RD-03] [#443 RD-04] [#443 RD-05] [#443 RD-06] D-13 D-45 T-5 T-33 T-42 X-1 X-3 X-6 X-8 X-9 S-3 NF-13 private loopback customer screens and authenticated staff",async({browser},info)=>{
+test("[#449 RD-01] [#443 RD-01] [#443 RD-02] [#443 RD-03] [#443 RD-04] [#443 RD-05] [#443 RD-06] D-13 D-45 T-5 T-33 T-42 X-1 X-3 X-6 X-8 X-9 S-3 NF-13 private loopback customer screens and authenticated staff",async({browser},info)=>{
   test.setTimeout(90000);
   const probe=createServer().listen(0,"127.0.0.1");await once(probe,"listening");
   const address=probe.address();if(!address||typeof address==="string")throw Error();
@@ -30,6 +31,7 @@ test("[#443 RD-01] [#443 RD-02] [#443 RD-03] [#443 RD-04] [#443 RD-05] [#443 RD-
     const timer=slide.getByRole("timer");
     await expect(timer).toHaveAccessibleName(/Live\. Closes in/);
     await expect(timer.locator(".drop-live")).toHaveCSS("color","rgb(249, 58, 37)");
+    await checkPhoneLayouts(buyer);
     await shot("01-local-before");
     await slide.getByTestId("p1a-quiet").click();
     const details=buyer.getByTestId("p1b-details-content");
@@ -70,6 +72,7 @@ test("[#443 RD-01] [#443 RD-02] [#443 RD-03] [#443 RD-04] [#443 RD-05] [#443 RD-
     await buyer.getByLabel("Close checkout").click();
     await expect(slide.getByRole("button",{name:"View my pass"})).toBeVisible();
     await expect(timer).toBeVisible();await shot("02-local-after");
+    await checkPhoneLayouts(buyer);
     await staff.goto(origin+"/pickup");await sign(staff,1);
     await expect(staff.getByText("Enter the 4-digit code")).toBeVisible();
     await staff.getByLabel("Simulate pickup now (staging only)").check();
