@@ -9,11 +9,15 @@ export function occasionError({occasion="",date,feeds}:Fields){
   if(occasion.length>32||/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(occasion))return "Use one line of 32 characters or fewer.";
   const line=occasion.normalize("NFKC").trim();
   if(!line)return "";
-  const promo=line.replace(/[-–—]/g," ");
-  if(/%|\b(?:percent(?:age)? off|bogo|discounts?|deals?|half price|on sale|save\s+(?:up to\s+)?\d+|buy (?:one|1) get (?:one|1)|(?:two|2) for (?:one|1))\b/i.test(promo))
+  // Preserve descriptive compounds such as "gluten-free" while refusing
+  // prices, incentives and offers. Human review still owns the exact wording.
+  const promo=line.replace(/\b(?:gluten|dairy|nut|sugar|stress|meat|worry)[- ]free\b/gi,"").replace(/[-–—]/g," ");
+  const currency=/\p{Sc}|\b(?:usd|dollars?|bucks?|cents?|eur|gbp|inr)\b|\d+\.\d+|\d(?:usd|eur|gbp|inr|dollars?|bucks?|cents?)\b|\b(?:usd|eur|gbp|inr)\d/iu;
+  const price=/\b(?:price|only|just|costs?|save|take|off)\s*(?:up to\s+)?[:=]?\s*\d|\d+\s*(?:off|percent|each)\b/i;
+  const discount=/%|\b(?:percent(?:age)? off|bogo[f]?|discounts?|deals?|half (?:off|price)|on sale|special offers?|coupons?|promo(?:tions?| code)?|savings?|free|complimentary|(?:two|2) for (?:one|1))\b/i;
+  if(currency.test(line)||price.test(promo)||discount.test(promo)||/\bbuy\b.*\bget\b/i.test(promo))
     return "Leave prices, discounts and promotions out of the occasion.";
-  if(/[!‼❗❕⁉⁈\p{Sc}]/u.test(line)||/\b(?:price|only|just|costs?)\s*[:=]?\s*\d/i.test(line)||/\bfree\s+(?:meal|dinner|lunch|brunch|breakfast|food|tray|feast|pickup)\b|\b(?:usd|dollars?|bucks?|cents?|eur|gbp|inr)\b|\d+\.\d+|\d(?:usd|eur|gbp|inr|dollars?|bucks?|cents?)\b|\b(?:usd|eur|gbp|inr)\d/i.test(line))
-    return "Leave prices and exclamation marks out of the occasion.";
+  if(/[!‼❗❕⁉⁈]/u.test(line))return "Leave out exclamation marks.";
   if(line.toUpperCase()===line&&line.toLowerCase()!==line)return "Use mixed case for the occasion.";
   if(date){
     // Pickup is a Central calendar date, not an instant in the viewer's zone.

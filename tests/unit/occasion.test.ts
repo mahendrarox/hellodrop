@@ -9,11 +9,12 @@ import {seed,approve,scope} from "../connected-fixture";
 
 test("[#451 RD-01] R-25 T-73 strict optional copy, Central date and headcount",()=>{
   const draft={...empty,feeds:"4",date:"2026-12-31"};
-  for(const occasion of ["","   ","New Year's Eve · Dinner for 4","Thu · Serves four","Game 7 · Feeds 4","One Night Only","Game Day · Feeds 4","a".repeat(32)])
+  for(const occasion of ["","   ","New Year's Eve · Dinner for 4","Thu · Serves four","Game 7 · Feeds 4","One Night Only","Gluten-free family dinner","Save the Date","Family Game Night","Game Day · Feeds 4","a".repeat(32)])
     assert.ok(isDraft({...draft,occasion}),occasion);
   for(const occasion of [null,undefined,2,"a".repeat(33),"Game\nDay","Dinner!","GAME DAY","Dinner $4","USD 4","4 dollars",
     "Fri Night","Thursday & Friday","Christmas Eve","Game Day · Feeds 8","Party of two","Dinner for 4–6","8 guests","Dinner for eight","Feeds: 8","8-person meal","Just 4","USD4","Feeds up to 8","For about 6","Four to six people","Dinner for four to six","For 4+","6+ guests","Free dinner","Feeds – 6","Fri\u200bday","Dinner⁉",
-    "Game Day 25% off","Save 10","15 percent off","Buy-one-get-one","Two for one","Dinner deal","Dinner BOGO","2-for-1","Half-price"])
+    "Game Day 25% off","Save 10","15 percent off","Buy-one-get-one","Two for one","Dinner deal","Dinner BOGO","2-for-1","Half-price","Half off","Buy two get one","Buy 3 get 2","Kids eat free","Free dessert",
+    "Free samosas","Coupon night","Special offer","BOGO fries","Promo code","10 off","Save up to 5"])
     assert.equal(isDraft({...draft,occasion}),false,String(occasion));
   assert.ok(isDraft(draft));
   assert.ok(!isDraft({...draft,occasion:"",extra:true}));
@@ -38,6 +39,8 @@ test("[#451 RD-01] [#451 RD-02] R-20 R-25 D-54 T-73 historical approval and dige
   try{
     const id=await seed(db);
     await approve(db,id);
+    const state={orders:[{id:crypto.randomUUID(),paid:123,units:1,pickupCode:"4321",code:crypto.randomUUID()}]};
+    await db.query("UPDATE hd_studio.test_run SET state=$1 WHERE drop_id=$2",[JSON.stringify(state),id]);
     const snapshot=async()=>(await db.query("SELECT r.*,v.terms,c.actor FROM hd_studio.test_run r JOIN hd_studio.drop_version v USING(drop_id,revision) JOIN hd_studio.restaurant_confirmation c USING(drop_id,revision)")).rows;
     const before=await snapshot();
     const source=studioRun(db,{id,revision:2});
@@ -48,9 +51,27 @@ test("[#451 RD-01] [#451 RD-02] R-20 R-25 D-54 T-73 historical approval and dige
     assert.deepEqual(await snapshot(),before);
     const video=crypto.randomUUID();
     await db.query("INSERT INTO hd_studio.media VALUES ($1,'video/mp4',$2)",[video,Buffer.from("fixture")]);
-    await db.query("SELECT hd_studio.save_draft($1,$2,2,$3)",[scope,id,JSON.stringify({video,occasion:"Game Day · Feeds 4"})]);
-    await assert.rejects(approve(db,id,{version:3}),/Approval mismatch/);
+    const changed={...terms,video,occasion:"Game Day · Feeds 4"};
+    const save=(draft:typeof terms)=>db.query("SELECT hd_studio.save_draft($1,$2,2,$3)",[scope,id,JSON.stringify(draft)]);
+    // Compare two branches off identical v2 terms. Roll the rejected edit
+    // back because the database merges changes into the previous revision.
+    await db.exec("BEGIN");
+    await save(changed);
+    const proposed=await db.query("SELECT terms FROM hd_studio.drop_version WHERE drop_id=$1 AND revision=3",[id]);
+    assert.deepEqual(proposed.rows,[{terms:changed}]);
     assert.equal((await source.read()).is_current,false);
+    await assert.rejects(approve(db,id,{version:3}),/Approval mismatch or pending hold/);
+    await db.exec("ROLLBACK");
     assert.deepEqual(await snapshot(),before);
+    await save({...terms,video});
+    await approve(db,id,{version:3});
+    const active=await studioRun(db,{id,revision:3}).read();
+    assert.deepEqual(active.state,state);
+    assert.deepEqual(active.terms,{...terms,video});
+    const archived=await db.query(`SELECT h.terms_digest,h.founder,h.approved_at,c.actor,v.terms
+      FROM hd_studio.test_run_history h JOIN hd_studio.drop_version v USING(drop_id,revision)
+      JOIN hd_studio.restaurant_confirmation c USING(drop_id,revision) WHERE h.drop_id=$1 AND h.revision=2`,[id]);
+    const {terms_digest,founder,approved_at,actor}=before[0] as Record<string,unknown>;
+    assert.deepEqual(archived.rows,[{terms_digest,founder,approved_at,actor,terms}]);
   }finally{await db.close();}
 });

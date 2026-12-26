@@ -53,7 +53,19 @@ test("[#451 RD-02] D-54 T-104 [#449 RD-01] [#447 RD-01] [#447 RD-02] [#447 RD-03
   try{
     await ready();
     expect((await post(buyer,{action:"offer"})).ok()).toBe(false);
-    await buyer.goto(link);await sign(buyer,0);
+    // The staging proxy serves a login page at the original URL. Even
+    // social crawlers must not receive the dish, occasion or image metadata.
+    const anonymous=await buyer.request.get(link,{headers:{"User-Agent":"Twitterbot/1.0"},maxRedirects:0});
+    expect(anonymous.status()).toBe(200);
+    const html=await anonymous.text();
+    expect(html).toContain("Staging password");
+    expect(html).not.toContain(occasion);
+    expect(html).not.toMatch(/Biryani Test Tray|og:title|og:image|twitter:image/i);
+    expect((await buyer.request.get(api+"&media=poster")).ok()).toBe(false);
+    await buyer.goto(link);
+    await expect(buyer).toHaveTitle("HelloDrop · Private staging");
+    await expect(buyer.locator('meta[property^="og:"]')).toHaveCount(0);
+    await sign(buyer,0);
     const slide=buyer.locator('[data-active="true"]');
     const claim=slide.getByRole("button",{name:"Claim for $32"});
     await expect(claim).toBeEnabled({timeout:25000});

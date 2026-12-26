@@ -239,5 +239,16 @@ for(const enabled of [false,true])test("[#451 RD-01] [#451 RD-02] D-54 R-25 T-10
     await buyer.reload();
     await expect(buyer.getByTestId("p1a-name")).toHaveText(draft.name);
     await expect(buyer.getByTestId("drop-occasion")).toHaveCount(0);
+    const future={...draft,price:"34",occasion:"Game Day · Feeds 4",opens:"2099-07-04T08:00"};
+    expect((await page.request.post(drafts,{headers:{origin},data:{id,revision:5,draft:future}})).ok()).toBe(true);
+    expect((await submit(page,"studio","submit",6)).ok()).toBe(true);
+    expect((await submit(chef,"restaurant","confirm",6)).ok()).toBe(true);
+    expect((await (await outbox(6)).json()).outbox).toEqual([]);
+    expect((await submit(page,"studio","publish",6,codes[3])).ok()).toBe(true);
+    await open();
+    await chef.getByText("Refresh",{exact:true}).click();
+    for(const reviewer of [page,chef])
+      await expect(reviewer.getByTestId("approved-text")).toHaveText(expected(future.occasion));
+    expect(await (await buyer.request.get(api+"customer")).json()).toEqual([]);
   }finally{server.kill();await chef.close();await buyer.close();}
 });

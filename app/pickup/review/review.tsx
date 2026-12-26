@@ -4,7 +4,8 @@ import {LogoLockup} from "../../logo-lockup";
 import type {Saved} from "../../../lib/drops/studio-db";
 import s from "../../studio/drops/setup/setup.module.css";
 
-type Row=Saved & {confirmed:boolean;published:boolean};
+type Row=Saved & {confirmed:boolean;published:boolean;text:string|null};
+type ClosedPreview={id:string;revision:number;text:string};
 const api="/api/local-drops?role=restaurant";
 function pay(mode:string,rate:string){
   return mode==="none"?"None":mode==="fixed"?"$"+rate+" per order":rate+"% of food";
@@ -34,6 +35,7 @@ function Offer({row,refresh}:{row:Row;refresh:()=>void}){
     <small>{d.restaurant} · Version {revision}</small>
     <strong style={{overflowWrap:"anywhere"}}>{d.occasion?.trim()||"No occasion line"}</strong>
     <h2>{d.name}</h2>
+    {row.text&&<div><b>New-Drop text · Preview only</b><p data-testid="approved-text">{row.text}</p></div>}
     {d.video?<video controls playsInline poster={media} style={{width:"100%"}} src={api+"&media="+d.video}/>:
       <img style={{width:"100%",height:175,objectFit:"cover",borderRadius:10}} src={media} alt={d.name}/>}
     <p style={{whiteSpace:"pre-line"}}>{d.contents}</p>
@@ -58,7 +60,7 @@ function Offer({row,refresh}:{row:Row;refresh:()=>void}){
 }
 
 export function Review(){
-  const [rows,set]=useState<Row[]>();
+  const [rows,set]=useState<(Row|ClosedPreview)[]>();
   const [failed,fail]=useState(false);
   const [version,load]=useState(0);
   function refresh(){load(v=>v+1);}
@@ -77,7 +79,11 @@ export function Review(){
     <main><div className={s.intro}><h1>Review a Drop</h1><button onClick={refresh}>Refresh</button></div>
       <p>Confirm only if this exact offer works for your kitchen. The founder approves publication separately.</p>
       {failed?<p role="alert">Offers unavailable. Refresh to retry.</p>:!rows?<p>Loading…</p>:rows.length===0?<p>No offers to review.</p>:
-        rows.map(row=><Offer key={row.id+row.revision} row={row} refresh={refresh}/>)}
+        rows.map(row=>"draft" in row?<Offer key={row.id+row.revision} row={row} refresh={refresh}/>:
+          <article className={s.split} key={row.id+row.revision}>
+            <small>Version {row.revision} · Claims closed</small>
+            <b>New-Drop text · Preview only</b><p>{row.text}</p>
+          </article>)}
     </main>
   </div>;
 }
