@@ -5,4 +5,5 @@ DO $$ BEGIN
 END $$;
 DROP FUNCTION hd_studio.save_test(uuid,integer,integer,jsonb,boolean);
 DROP FUNCTION hd_studio.test_snapshot(uuid,integer);
+DROP FUNCTION hd_studio.activate_test(uuid,uuid,integer,text,timestamptz,uuid,uuid);
 DROP TABLE hd_studio.test_run;

@@ -19,7 +19,20 @@ test("[#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 T-33 private run 
       assert.equal(runPin({...env,[k]:v},"127.0.0.1:3100"),undefined);
     await assert.rejects(source.read(),/Unapproved/);
     await db.exec("BEGIN;"+migration("004_test_run.down")+"\nCOMMIT;BEGIN;"+migration("004_test_run.up")+"\nCOMMIT;");
+    for(const wrong of [{owner:id},{target:scope},{version:1},{hash:"0".repeat(64)},{until:new Date(0)},{founder:scope}])
+      await assert.rejects(approve(db,id,wrong),/Approval mismatch/);
+    await db.exec("BEGIN");
+    await db.query("SELECT hd_studio.save_draft($1,$2,2,$3)",[scope,id,JSON.stringify({price:"34"})]);
+    await assert.rejects(approve(db,id),/Approval mismatch/);
+    await db.exec("ROLLBACK");
+    assert.equal((await db.query("select * from hd_studio.restaurant_confirmation")).rows.length,0);
     await approve(db,id);
+    await assert.rejects(approve(db,id),/Approval mismatch/);
+    await db.exec("BEGIN; UPDATE hd_studio.test_run SET terms_digest='wrong'");
+    await assert.rejects(source.read(),/Unapproved/);
+    await db.exec("ROLLBACK; BEGIN; UPDATE hd_studio.test_run SET cutoff=cutoff+interval '1 hour'");
+    await assert.rejects(source.read(),/Unapproved/);
+    await db.exec("ROLLBACK");
     await assert.rejects(db.exec("BEGIN;"+migration("004_test_run.down")+"\nCOMMIT;"),/retained/);
     await db.exec("ROLLBACK");
     for(const role of ["anon","authenticated","service_role"]){
@@ -28,6 +41,7 @@ test("[#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 T-33 private run 
       await db.exec("RESET ROLE");
     }
     await db.exec("SET ROLE hd_studio_app");
+    await assert.rejects(db.query("select hd_studio.activate_test(null,null,null,null,null,null,null)"),/permission denied/);
     await assert.rejects(db.query("select * from hd_studio.test_run"),/permission denied/);
     await assert.rejects(studioRun(db,{id,revision:1}).read(),/Unapproved/);
     const actor={role:"customer" as const,buyer:"a",studioRun:true,rehearsal:true};
@@ -63,4 +77,14 @@ test("[#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 T-33 private run 
       assert.equal(checkPickupCode(pickupCodeFor(n),true),false);
     }
   } finally{await db.close();}
+});
+
+test("[#447 RD-01] R-20 S-3 reject matching approval inputs after the cutoff",async()=>{
+  const db=new PGlite();
+  try{
+    const id=await seed(db,"2021-06-01");
+    await assert.rejects(approve(db,id),/Approval mismatch/);
+    assert.equal((await db.query("select * from hd_studio.restaurant_confirmation")).rows.length,0);
+    assert.equal((await db.query("select * from hd_studio.test_run")).rows.length,0);
+  }finally{await db.close();}
 });

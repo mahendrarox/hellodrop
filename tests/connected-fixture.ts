@@ -13,11 +13,15 @@ export async function seed(db:PGlite,date="2099-07-04"){
   const draft={...empty,restaurant:"Saffron Table",name:"Biryani Test Tray",poster,contents:"Chicken biryani\nCucumber raita",contains:["Milk"],feeds:"4",
     price:"32",stock:"20",unit:"tray",plural:"trays",limit:"2",tax:"8.25",mode:"included",commission:"15",
     address:"123 Sample Way",city:"Prosper",phone:"2145550100",date,start:"18:00",end:"20:00",
-    prep:"60",opens:"2020-01-01T09:00"};
+    prep:"60",cutoff:date+"T16:00",opens:"2020-01-01T09:00"};
   for(const rev of [0,1])await db.query("SELECT hd_studio.save_draft($1,$2,$3,$4)",[scope,id,rev,JSON.stringify(draft)]);
   return id;
 }
-export async function approve(db:PGlite,id:string){
-  await db.query("SELECT hd_studio.confirm_draft($1,$2,2,gen_random_uuid())",[scope,id]);
-  await db.query("INSERT INTO hd_studio.test_run(drop_id,revision,founder) VALUES ($1,2,gen_random_uuid())",[id]);
+export async function approve(db:PGlite,id:string,override:Partial<{owner:string;target:string;version:number;hash:string;until:Date;founder:string}>={}){
+  // Synthetic test fixture only. Operators supply independently recorded values.
+  const [row]=(await db.query<{hash:string;until:Date}>(`SELECT encode(sha256(convert_to(terms::text,'UTF8')),'hex') AS hash,
+    (terms->>'cutoff')::timestamp AT TIME ZONE 'America/Chicago' AS until
+    FROM hd_studio.drop_version WHERE drop_id=$1 AND revision=2`,[id])).rows;
+  const {owner,target,version,hash,until,founder}={owner:scope,target:id,version:2,...row,founder:randomUUID(),...override};
+  await db.query("SELECT hd_studio.activate_test($1,$2,$3,$4,$5,$6,$7)",[owner,target,version,hash,until,scope,founder]);
 }

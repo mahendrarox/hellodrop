@@ -4,7 +4,9 @@ SET LOCAL lock_timeout='3s';
 CREATE TABLE hd_studio.test_run (
   singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
   drop_id uuid NOT NULL,
-  revision integer NOT NULL,
+  revision integer NOT NULL CHECK(revision=2),
+  terms_digest text NOT NULL,
+  cutoff timestamptz NOT NULL,
   founder uuid NOT NULL,
   approved_at timestamptz NOT NULL DEFAULT now(),
   generation integer NOT NULL DEFAULT 0 CHECK(generation>=0),
@@ -13,6 +15,31 @@ CREATE TABLE hd_studio.test_run (
 );
 ALTER TABLE hd_studio.test_run ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON hd_studio.test_run FROM PUBLIC,anon,authenticated,service_role,hd_studio_app;
+
+-- Operator only. Use the previously approved ID and digest, never compute
+-- approval inputs from the latest draft. Both decisions commit together.
+CREATE FUNCTION hd_studio.activate_test(scope_id uuid,target uuid,v integer,approved_digest text,
+  approved_cutoff timestamptz,restaurant_actor uuid,founder_actor uuid)
+RETURNS void LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog AS $$
+BEGIN
+  PERFORM 1 FROM hd_studio.drop_draft d
+    JOIN hd_studio.drop_version t ON t.drop_id=d.id AND t.revision=d.revision
+    WHERE d.id=target AND d.revision=v AND v=2
+    AND d.restaurant_id=scope_id AND scope_id='00000000-0000-4000-8000-000000000441'
+    AND restaurant_actor<>founder_actor
+    AND encode(sha256(convert_to(t.terms::text,'UTF8')),'hex')=approved_digest
+    AND ((t.terms->>'cutoff')::timestamp AT TIME ZONE 'America/Chicago')=approved_cutoff
+    AND clock_timestamp()<approved_cutoff FOR UPDATE OF d;
+  IF NOT FOUND OR clock_timestamp()>=approved_cutoff
+     OR EXISTS(SELECT FROM hd_studio.test_run)
+     OR EXISTS(SELECT FROM hd_studio.restaurant_confirmation WHERE drop_id=target AND revision=v)
+    THEN RAISE EXCEPTION 'Approval mismatch'; END IF;
+  PERFORM hd_studio.confirm_draft(scope_id,target,v,restaurant_actor);
+  INSERT INTO hd_studio.test_run(drop_id,revision,terms_digest,cutoff,founder,approved_at)
+    VALUES(target,v,approved_digest,approved_cutoff,founder_actor,clock_timestamp());
+END $$;
+REVOKE ALL ON FUNCTION hd_studio.activate_test(uuid,uuid,integer,text,timestamptz,uuid,uuid)
+  FROM PUBLIC,anon,authenticated,service_role,hd_studio_app;
 
 CREATE FUNCTION hd_studio.test_snapshot(target uuid,v integer)
 RETURNS TABLE(terms jsonb,approved_at timestamptz,is_current boolean,generation integer,state jsonb)
@@ -23,6 +50,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
  JOIN hd_studio.restaurant_confirmation c USING(drop_id,revision)
  JOIN hd_studio.drop_draft d ON d.id=r.drop_id
  WHERE r.drop_id=target AND r.revision=v AND c.actor<>r.founder AND c.confirmed_at<=r.approved_at
+ AND r.terms_digest=encode(sha256(convert_to(t.terms::text,'UTF8')),'hex')
+ AND r.approved_at<r.cutoff AND ((t.terms->>'cutoff')::timestamp AT TIME ZONE 'America/Chicago')=r.cutoff
  AND d.restaurant_id='00000000-0000-4000-8000-000000000441';
 $$;
 

@@ -101,7 +101,10 @@ test("[#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 
     expect((await staff.request.get(media)).ok()).toBe(false);
     expect((await post(staff,{action:"offer"})).status()).toBe(403);
     const scan={action:"check",method:"scan",code:pass.code,simulatePickup:true};
+    expect((await (await post(staff,{...scan,simulatePickup:false})).json()).error).toBe("window");
     const result=await (await post(staff,scan)).json();
+    const switched=await post(staff,{action:"redeem",id:result.id,selection:result.selection,method:"scan",simulatePickup:false});
+    expect((await switched.json()).error).toBe("selection");
     expect(result.id.slice(-8)).toBe(pass.reference);
     expect(result.pickupCode).toBe(code);
     expect((await post(staff,{action:"redeem",id:result.id,simulatePickup:true})).status()).toBe(409);
