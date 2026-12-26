@@ -83,7 +83,6 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
     await picker.setInputFiles({name:"large.webp",mimeType:"image/webp",buffer:large});
     const request=await sent;
     expect(request.headers()["content-type"]).toBe("image/jpeg");
-    expect(request.postDataBuffer()!.length).toBeLessThanOrEqual(4*1024*1024);
     await expect(page.getByText("Photo attached")).toBeVisible({timeout:20000});
     await button("Continue").click();
     await field("Price ($)").fill("32");
@@ -154,6 +153,11 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
       tax:"8.25",mode:"added",remitter:"restaurant",refundStripe:"restaurant"
     });
     const api=origin+"/api/studio-drafts";
+    // Blob upload bodies are not exposed by all Playwright engines. Check the stored bytes.
+    const photo=await page.request.get(api+"?media="+original.draft.poster);
+    expect(photo.status()).toBe(200);
+    expect(photo.headers()["content-type"]).toBe("image/jpeg");
+    expect((await photo.body()).length).toBeLessThanOrEqual(4*1024*1024);
     const clip=readFileSync("public/feed-preview/biryani.mp4");
     const headers={origin,"Content-Type":"video/mp4"};
     expect((await page.request.put(api,{headers,data:Buffer.from("invalid MP4")})).status()).toBe(415);
