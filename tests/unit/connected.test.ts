@@ -231,3 +231,34 @@ test("[#447 RD-01] [#447 RD-03] R-20 S-3 T-73 T-33 approved video upgrade preser
     assert.ok("error" in again&&again.error==="used");
   }finally{await db.close();}
 });
+
+test("[#447 RD-01] [#447 RD-02] R-20 T-73 S-3 paused Studio claims refuse before expired hold cleanup",async()=>{
+  const db=new PGlite();
+  try{
+    const id=await seed(db);
+    await approve(db,id);
+    await db.exec("BEGIN;"+migration("005_test_video.up")+"\nCOMMIT;");
+    const source=studioRun(db,{id,revision:2}),sale=source.store(true);
+    const actor={role:"customer" as const,buyer:"buyer",studioRun:true,rehearsal:true};
+    const hold={action:"hold",units:1,phone:"2025550101",version:id+":2"};
+    await run(sale,actor,hold);
+    const {batch}=await sale.load();
+    const expired=batch.orders[0].expires+1;
+    const cutoff=batch.pickupSlot!.start-batch.leadMinutes!*60000;
+    assert.ok(expired<cutoff);
+    const check=async(now:number)=>{
+      const before=await source.read();
+      let writes=0;
+      const observed={...sale,save:(...args:Parameters<typeof sale.save>)=>{writes++;return sale.save(...args);}};
+      assert.deepEqual(await run(observed,actor,hold,()=>now),{error:"paused"});
+      assert.equal(writes,0);
+      assert.deepEqual(await source.read(),before);
+    };
+    await db.exec("UPDATE hd_studio.test_run SET sales_enabled=false");
+    await check(expired);
+    await db.exec("UPDATE hd_studio.test_run SET sales_enabled=true");
+    await check(cutoff);
+    await db.query("SELECT hd_studio.save_draft($1,$2,2,$3)",[scope,id,JSON.stringify({price:"34"})]);
+    await check(expired);
+  }finally{await db.close();}
+});

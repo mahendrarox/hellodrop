@@ -242,7 +242,10 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
        role==="restaurant"?["staff","check","redeem"]:[]).includes(x.action))return fail("access");
     if(x.action==="check"&&(!x.method||!["code","scan","phone","legacy"].includes(x.method)))return fail("input");
     if(x.action==="redeem"&&!a.handover)return fail("selection");
-    if(x.action==="complete"&&(a.paused||b.paused||now>=claimCutoff(b)||x.version!==b.version))return fail("paused");
+    // Refuse purchases before cleanup can turn a closed claim into a write.
+    if((x.action==="hold"||x.action==="complete")&&
+       (a.paused||b.paused||!b.opened||b.cancelled||now<b.opened||now>=claimCutoff(b)))return fail("paused");
+    if(x.action==="complete"&&x.version!==b.version)return fail("paused");
   }
   const {action}=x;
   // Expired uncharged holds never became orders or passes. Retain all
