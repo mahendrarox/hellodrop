@@ -12,12 +12,13 @@ import {PGlite} from "@electric-sql/pglite";
 import {instant} from "../../lib/drops/setup";
 import {seed,approve,scope} from "../connected-fixture";
 
-test("[#449 RD-01] [#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 X-1 X-8 T-33 approved Studio Drop through separate pickup",async({browser})=>{
+test("[#451 RD-02] D-54 T-104 [#449 RD-01] [#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 X-1 X-8 T-33 approved Studio Drop through separate pickup",async({browser})=>{
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
   // Tomorrow at 4 PM Central always falls inside the 48-hour timer window.
   const day=new Date(Date.now()+86400000).toISOString().slice(0,10);
-  const id=await seed(db,day);
+  const occasion="Game Day · Feeds 4";
+  const id=await seed(db,day,"32","current",occasion);
   await approve(db,id);
   await db.close();
   test.setTimeout(150000);
@@ -52,13 +53,32 @@ test("[#449 RD-01] [#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 
   try{
     await ready();
     expect((await post(buyer,{action:"offer"})).ok()).toBe(false);
-    await buyer.goto(link);await sign(buyer,0);
+    // The staging proxy serves a login page at the original URL. Even
+    // social crawlers must not receive the dish, occasion or image metadata.
+    const anonymous=await buyer.request.get(link,{headers:{"User-Agent":"Twitterbot/1.0"},maxRedirects:0});
+    expect(anonymous.status()).toBe(200);
+    const html=await anonymous.text();
+    expect(html).toContain("Staging password");
+    expect(html).not.toContain(occasion);
+    expect(html).not.toMatch(/Biryani Test Tray|og:title|og:image|twitter:image/i);
+    expect((await buyer.request.get(api+"&media=poster")).ok()).toBe(false);
+    await buyer.goto(link);
+    await expect(buyer).toHaveTitle("HelloDrop · Private staging");
+    await expect(buyer.locator('meta[property^="og:"]')).toHaveCount(0);
+    await sign(buyer,0);
     const slide=buyer.locator('[data-active="true"]');
     const claim=slide.getByRole("button",{name:"Claim for $32"});
     await expect(claim).toBeEnabled({timeout:25000});
     await expect(slide.getByTestId("p1a-name")).toHaveText("Biryani Test Tray");
     await expect(slide.getByTestId("p1a-fact")).toHaveText("20 left");
     await checkPhoneLayouts(buyer);
+    await expect(slide.getByTestId("drop-occasion")).toHaveText(occasion);
+    await expect(buyer.locator('meta[property="og:title"]')).toHaveAttribute("content",occasion+" · Biryani Test Tray at Saffron Table");
+    await slide.getByTestId("p1a-quiet").click();
+    const sheet=buyer.getByRole("dialog");
+    await expect(sheet.locator(".drop-occasion")).toHaveText(occasion);
+    await expect(sheet.getByTestId("p1b-name")).toHaveText("Biryani Test Tray");
+    await buyer.getByTestId("p1b-handle").click();
     const media=api+"&media=poster";
     expect((await buyer.request.get(media)).ok()).toBe(true);
     expect((await post(buyer,{action:"staff"})).status()).toBe(403);

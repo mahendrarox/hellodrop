@@ -1,4 +1,5 @@
 "use client";
+import {dropTitle,newDropText} from "../../lib/drops/occasion";
 import { SheetLogo } from "../logo-lockup";
 import {showClaimClock,DropClock,ClockReading} from "./drop-clock";
 import {Checkout,Reserve,useTray} from "./reservation";
@@ -80,6 +81,7 @@ function Details({slide,entry,now,settings,customer}:{slide:RestaurantSlide;entr
   const tray=useTray(entry);
   const face=presentFace(entry.run,now,slide.area.time_zone,settings,customer);
   return <div className="p1b-details" data-testid="p1b-details-content">
+    {entry.run.occasion&&<span className="drop-occasion">{entry.run.occasion}</span>}
     <h2 className="p1b-title" data-testid="p1b-name">{entry.run.name}</h2>
     {showClaimClock(face.action,!!tray,settings.trial==="marco")&&<DropClock key={entry.run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>}
     <p className="p1b-muted" data-testid="p1b-description">{entry.run.description}</p>
@@ -93,7 +95,7 @@ function Details({slide,entry,now,settings,customer}:{slide:RestaurantSlide;entr
         </a>
         <small>Sample pickup point for testing only</small>
       </div>}
-    { !entry.run.studioPreview && <Share title={entry.run.name} path={dropPath(slide,entry)}/>}
+    { !entry.run.studioPreview && <Share title={dropTitle(entry.run)} path={dropPath(slide,entry)}/>}
     {tray?<Reserve details/>:settings.trial==="invite"&&face.state==="live"?<TestInvite entry={entry} slide={slide} settings={settings}/>:settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings} sheet/>:face.plainStatus?<p className="p1b-status" data-testid="p1b-action">{face.action}</p>:<button type="button" className="p1b-action" data-testid="p1b-action" disabled>{face.action}</button>}
   </div>;
 }
@@ -125,6 +127,7 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
       <div className="drop-headline">
         {preview&&<p className="p1b-muted"><strong>PREVIEW · Not for sale</strong></p>}
         <p className="p1b-muted">{slide.restaurant.name} · {slide.area.name}</p>
+        {run.occasion&&<span className="drop-occasion">{run.occasion}</span>}
         <h2 className="p1b-title" data-testid="p1b-name">{run.name}</h2>
         <p data-testid="p1b-description">{run.description}</p>
         <strong className="drop-detail-price">{face.price}</strong>
@@ -151,9 +154,13 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
           {tray&&<div><dt>Available</dt><dd>{tray.stock}</dd></div>}
         </dl>
       </details>
+      {preview&&run.occasion&&<details><summary>Sharing preview</summary>
+        <h3>Link preview</h3><p>{dropTitle(run)} at {slide.restaurant.name}</p>
+        <h3>New-Drop text · Preview only</h3><p>{newDropText(run.name,run.occasion,"[Drop link]")}</p>
+      </details>}
       {!preview&&<div className="drop-detail-links">
         {tray?.offer?.details&&<a className="p1b-outline" target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address)}>Directions (test)</a>}
-        <Share title={run.name} path={dropPath(slide,entry)}/>
+        <Share title={dropTitle(run)} path={dropPath(slide,entry)}/>
       </div>}
     </div>
   </SheetFrame>;

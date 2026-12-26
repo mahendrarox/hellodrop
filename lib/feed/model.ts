@@ -13,6 +13,7 @@ export type Drop = RecordFields & {
 };
 export type Allergen = "milk" | "egg" | "wheat" | "soy" | "peanut" | "tree nut" | "fish" | "shellfish" | "sesame" | "None declared";
 export type DropRun = RecordFields & {
+  occasion?: string;
   studioPreview?: {summary:string; price:string; cutoff:string};
   drop_id: string; run_number: number; name: string; short_name: string | null;
   description: string; includes: readonly string[]; allergens: readonly Allergen[];

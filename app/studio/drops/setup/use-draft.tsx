@@ -1,11 +1,12 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import {occasionError} from "../../../../lib/drops/occasion";
 import {empty,type Draft} from "../../../../lib/drops/setup";
 import type {Saved} from "../../../../lib/drops/studio-db";
 
 export const api="/api/studio-drafts";
 export const mediaUrl=(id:string)=>api+"?media="+id;
-type State="loading"|"new"|"saving"|"saved"|"conflict"|"error";
+type State="invalid"|"loading"|"new"|"saving"|"saved"|"conflict"|"error";
 export function useDraft(){
   const [draft,set]=useState(empty);
   const [state,status]=useState<State>("loading");
@@ -54,6 +55,7 @@ export function useDraft(){
     try{
       while(pending.current){
         const draft=pending.current;
+        if(occasionError(draft)){status("invalid");return;}
         pending.current=null;
         try{
           const res=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},
@@ -77,7 +79,7 @@ export function useDraft(){
     if(!session.current||conflict.current)return;
     set(next);
     pending.current=next;
-    status("saving");
+    status(occasionError(next)?"invalid":"saving");
     if(timer.current)clearTimeout(timer.current);
     timer.current=setTimeout(flush,350);
   }

@@ -266,6 +266,8 @@ D-12. Show the Drop name in large, extra-bold white type on at most two lines. B
 
 D-13. Below a fine divider, place the pickup day and time on the left and the current status on the right. When the primary action omits price, show the same whole-dollar price in this offer-facts row, separate from the status. Use the weekday within six days and calendar date later. Show the countdown per D-45, allowing wrapping without overlap.
 
+D-54. When an approved Drop has an occasion, show it directly above the dish name as plain bold gold text (#FFDA75, about 16px). The dish remains the headline. On the white Details sheet, use darker gold (#815500) for readable contrast. Show the same words with the dish in Details, the shared-link preview and the new-Drop text. An omitted or blank occasion adds no line, space or separator. The pickup timer and Claim stay in place. Staging previews the new-Drop text only. The local test outbox derives it from the current version after both approvals. No text is sent.
+
 D-14. Keep one wide, rounded primary action. The live action reads “Claim for ${price}” in dark type on white, in whole dollars without a crossed-out or per-person price. Follow the state table for other actions. When the action omits price, show it in the offer facts.
 
 D-15. Centre the persistent “View details” control with its upward chevron below the main action. The whole row responds to a tap, click or upward swipe. Keep it available when claiming is disabled.
@@ -813,7 +815,7 @@ R-4. A restaurant is activated only when it has accepted the terms, which includ
 
 R-5. Until FILTER_MODE_RELEASED, activation is refused if the area already has a restaurant with that cuisine, or already has MAX_RESTAURANTS_PER_AREA restaurants.
 
-R-20. Approval belongs to the exact content approved. Any later change to an approved run before it opens clears approved_at: name, short name, description, what you get, allergens, display group, variant label, serving count, price, format, times, preparation time, video, poster, or a higher quantity. Lowering quantity or the per-phone limit does not. An unapproved run is never shown and does not open, even after its opening time has passed, until it is approved again.
+R-20. Approval belongs to the exact content approved. Any later change to an approved run before it opens clears approved_at: name, short name, occasion, description, what you get, allergens, display group, variant label, serving count, price, format, times, preparation time, video, poster, or a higher quantity. Lowering quantity or the per-phone limit does not. An unapproved run is never shown and does not open, even after its opening time has passed, until it is approved again.
 
 Drops and runs
 
@@ -854,6 +856,8 @@ R-22. A goodwill refund, a HelloDrop error or a chargeback on an order the resta
 R-23. If a restaurant has no later settlement within 30 days, an outstanding adjustment is invoiced. The agreement in R-4 states this.
 
 R-24. A failed settlement transfer is recovered exactly as a creator payout is (E-7): reconcile first, retry with the same id and key, never create a second transfer for the same run.
+
+R-25. Studio accepts one optional Occasion line up to 32 characters. The help reads “Why would someone order this? Example: Game Day · Feeds 8”. No price or discount offers, exclamation marks or all-capital copy. Named days must match the pickup date and headcounts must match Serves. Studio checks common price and sale wording, full weekdays, short days in calendar or meal contexts, and explicit serving counts. The two reviewers verify meaning, including unusual wording, names and dates. Both restaurant and founder approve the exact line with the offer. An edit or removal requires both decisions again. Treat a missing field as empty without writing to old versions or changing their digests. No occasion pages, filters, automatic holiday suggestions or generated copy.
 
 ## 13. Admin, operations and launch gates
 
