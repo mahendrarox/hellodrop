@@ -21,6 +21,10 @@
 [data-food=true] .p1a-pills { gap:8px; }
 [data-food=true] .p1a-pill { background:#10090570; border-color:#fffc; padding-inline:14px; }
 [data-food=true] .p1a-pill-current { background:#fff; border-color:#fff; }
+.p1a-content .drop-occasion, .p1b-details .drop-occasion {
+  display:block; margin:0; color:#FFDA75; font-size:16px; font-weight:750;
+  line-height:1.2; overflow-wrap:anywhere;
+}
 .food-copy { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; column-gap:8px; }
 .food-copy button { font:inherit; text-shadow:inherit; padding:0; background:none; color:inherit; border:none; text-align:left; cursor:pointer; }
 .food-copy button:focus-visible { outline:2px solid white; outline-offset:-2px; border-radius:4px; }

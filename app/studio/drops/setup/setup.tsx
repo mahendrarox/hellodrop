@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import {occasionError} from "../../../../lib/drops/occasion";
 import { Approval } from "./approval";
 import type {Saved} from "../../../../lib/drops/studio-db";
 import {validTrial} from "../../../../lib/drops/studio-trial";
@@ -40,6 +41,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
   const dialog=useRef<HTMLDialogElement>(null);
   const headings=useRef<(HTMLButtonElement|null)[]>([]);
   const errors=issues(d,now|| (saved?Date.now():0));
+  const occasionProblem=occasionError(d);
   const cutoff=latestCutoff(d);
   const q=priceFor(d,qty);
   function change(patch:Partial<Draft>) {
@@ -101,7 +103,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
       </button></h2>
       <div id={"step-"+i} hidden={!expanded} className={s.body}>
         {children}
-        {tried.includes(i)&&errors[i]&&<p role="alert">{errors[i]}</p>}
+        {tried.includes(i)&&errors[i]&&errors[i]!==occasionProblem&&<p role="alert">{errors[i]}</p>}
         {i<3&&<button type="button" className={s.next} onClick={()=>advance(i)}>Continue <span aria-hidden>→</span></button>}
       </div>
     </section>;
@@ -115,12 +117,17 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
       <p role="status">{state==="saved"?(hosted?"Saved in staging · v":"Saved locally · v")+saved?.revision:state==="saving"?"Saving…":state==="new"?(hosted?"Autosaves to staging":"Autosaves locally as you type"):state==="loading"?"Opening draft…":"Not saved"}</p>
       {saved && state==="saved" && !uploading && target===saved.id+":"+saved.revision &&
         <TestLink saved={saved}/>}
+      {occasionProblem&&<p role="alert" id="occasion-error">Occasion · {occasionProblem} Changes have not been saved.</p>}
       {state==="conflict"&&<p role="alert">This Drop changed. Your edits have not replaced the newer version. <button onClick={reload}>Discard my edits and reload</button></p>}
       {state==="error"&&<p role="alert">Draft unavailable. <button onClick={ready?flush:reload}>Retry</button></p>}
       <fieldset disabled={!ready||uploading||state==="conflict"}>
       {card(0,<>
         {field("restaurant","Restaurant","Restaurant name")}
         {field("name","Drop name","Taco Family Box","text",28)}
+        <label>Occasion<input maxLength={32} value={d.occasion??""} placeholder="Optional"
+          aria-invalid={!!occasionProblem} aria-describedby={occasionProblem?"occasion-help occasion-error":"occasion-help"}
+          onChange={e=>change({occasion:e.target.value})}/></label>
+        <p id="occasion-help">Why would someone order this? Example: Game Day · Feeds 8</p>
         <label>What’s included<textarea rows={3} maxLength={500} placeholder="12 tacos, 16 oz rice, 2 salsas" value={d.contents} onChange={e=>change({contents:e.target.value})}/></label>
         <label>{d.poster?"Replace photo or video":"Photo or video"}<input className={d.poster?s.replace:undefined} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4" onChange={e=>{
           const file=e.currentTarget.files?.[0];

@@ -1,3 +1,4 @@
+import {dropTitle} from "../../lib/drops/occasion";
 import {feedCard,runPin} from "../../lib/pilot/studio-run";
 import {customerRehearsal} from "../../lib/pilot/customer-rehearsal";
 import {requireStageRole} from "../../lib/simulation/page-access";
@@ -55,7 +56,7 @@ export async function generateMetadata(props:Props):Promise<Metadata> {
   const slide=view.snapshot.slides[view.index];
   if(!slide)return {title:"HelloDrop · "+view.area.name,description:"No Drops near "+view.area.name+" right now",robots:{index:false,follow:false}};
   const {run}=slide.drops.find(d=>d.drop.id===view.selectedDrop)!;
-  const title=run.name+" at "+slide.restaurant.name;
+  const title=dropTitle(run)+" at "+slide.restaurant.name;
   const description=wholeDollars(run.price_cents)+". Limited batch.";
   return {title,description,robots:{index:false,follow:false},openGraph:{title,description,images:[{url:run.poster_url.replace(/\.webp$/,"-og.jpg"),width:1200,height:630,alt:run.name}]}};
 }

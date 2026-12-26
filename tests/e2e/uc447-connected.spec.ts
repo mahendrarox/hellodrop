@@ -12,12 +12,13 @@ import {PGlite} from "@electric-sql/pglite";
 import {instant} from "../../lib/drops/setup";
 import {seed,approve,scope} from "../connected-fixture";
 
-test("[#449 RD-01] [#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 X-1 X-8 T-33 approved Studio Drop through separate pickup",async({browser})=>{
+test("[#451 RD-02] D-54 T-104 [#449 RD-01] [#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 X-1 X-8 T-33 approved Studio Drop through separate pickup",async({browser})=>{
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
   // Tomorrow at 4 PM Central always falls inside the 48-hour timer window.
   const day=new Date(Date.now()+86400000).toISOString().slice(0,10);
-  const id=await seed(db,day);
+  const occasion="Game Day · Feeds 4";
+  const id=await seed(db,day,"32","current",occasion);
   await approve(db,id);
   await db.close();
   test.setTimeout(150000);
@@ -59,6 +60,13 @@ test("[#449 RD-01] [#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 
     await expect(slide.getByTestId("p1a-name")).toHaveText("Biryani Test Tray");
     await expect(slide.getByTestId("p1a-fact")).toHaveText("20 left");
     await checkPhoneLayouts(buyer);
+    await expect(slide.getByTestId("drop-occasion")).toHaveText(occasion);
+    await expect(buyer.locator('meta[property="og:title"]')).toHaveAttribute("content",occasion+" · Biryani Test Tray at Saffron Table");
+    await slide.getByTestId("p1a-quiet").click();
+    const sheet=buyer.getByRole("dialog");
+    await expect(sheet.locator(".drop-occasion")).toHaveText(occasion);
+    await expect(sheet.getByTestId("p1b-name")).toHaveText("Biryani Test Tray");
+    await buyer.getByTestId("p1b-handle").click();
     const media=api+"&media=poster";
     expect((await buyer.request.get(media)).ok()).toBe(true);
     expect((await post(buyer,{action:"staff"})).status()).toBe(403);

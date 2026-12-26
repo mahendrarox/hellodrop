@@ -36,6 +36,7 @@ export function Approval({saved,valid}:{saved:Saved;valid:boolean}){
   }
   return <div className={s.split}>
     <b>Local approvals · v{revision}</b>
+    {saved.draft.occasion?.trim()&&<p>{saved.draft.occasion.trim()} · {saved.draft.name}</p>}
     {status?.published?<p>Published locally · Both approvals recorded</p>:status?.confirmed?<form onSubmit={e=>{e.preventDefault();void act("publish");}}>
       <p>Restaurant confirmed v{revision}. Publishing shows this version in the local feed during its claim window.</p>
       <label>Founder code<input type="password" autoComplete="off" maxLength={100} value={code} onChange={e=>enter(e.target.value)}/></label>

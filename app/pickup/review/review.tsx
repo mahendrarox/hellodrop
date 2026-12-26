@@ -32,6 +32,7 @@ function Offer({row,refresh}:{row:Row;refresh:()=>void}){
   }
   return <article className={s.split}>
     <small>{d.restaurant} · Version {revision}</small>
+    {d.occasion?.trim()&&<strong>{d.occasion.trim()}</strong>}
     <h2>{d.name}</h2>
     {d.video?<video controls playsInline poster={media} style={{width:"100%"}} src={api+"&media="+d.video}/>:
       <img style={{width:"100%",height:175,objectFit:"cover",borderRadius:10}} src={media} alt={d.name}/>}
