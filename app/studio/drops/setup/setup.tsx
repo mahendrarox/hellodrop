@@ -42,6 +42,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
   const headings=useRef<(HTMLButtonElement|null)[]>([]);
   const errors=issues(d,now|| (saved?Date.now():0));
   const occasionProblem=occasionError(d);
+  const occasionField=useRef<HTMLInputElement>(null);
   const cutoff=latestCutoff(d);
   const q=priceFor(d,qty);
   function change(patch:Partial<Draft>) {
@@ -66,6 +67,14 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
   function advance(i:number,asCustomer=false) {
     const time=Date.now();
     clock(time);
+    if(occasionProblem){
+      open(0);
+      requestAnimationFrame(()=>{
+        occasionField.current?.focus({preventScroll:true});
+        occasionField.current?.scrollIntoView({block:"center"});
+      });
+      return;
+    }
     const preview=i===3;
     mark(preview?[0,1,2,3]:[...new Set([...tried,i])]);
     const invalid=issues(d,time);
@@ -117,16 +126,17 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
       <p role="status">{state==="saved"?(hosted?"Saved in staging · v":"Saved locally · v")+saved?.revision:state==="saving"?"Saving…":state==="new"?(hosted?"Autosaves to staging":"Autosaves locally as you type"):state==="loading"?"Opening draft…":"Not saved"}</p>
       {saved && state==="saved" && !uploading && target===saved.id+":"+saved.revision &&
         <TestLink saved={saved}/>}
-      {occasionProblem&&<p role="alert" id="occasion-error">Occasion · {occasionProblem} Changes have not been saved.</p>}
+      {active!==0&&occasionProblem&&<p role="alert">Occasion · {occasionProblem} Changes have not been saved.</p>}
       {state==="conflict"&&<p role="alert">This Drop changed. Your edits have not replaced the newer version. <button onClick={reload}>Discard my edits and reload</button></p>}
       {state==="error"&&<p role="alert">Draft unavailable. <button onClick={ready?flush:reload}>Retry</button></p>}
       <fieldset disabled={!ready||uploading||state==="conflict"}>
       {card(0,<>
         {field("restaurant","Restaurant","Restaurant name")}
         {field("name","Drop name","Taco Family Box","text",28)}
-        <label>Occasion<input maxLength={32} value={d.occasion??""} placeholder="Optional"
+        <label>Occasion<input ref={occasionField} maxLength={32} value={d.occasion??""} placeholder="Optional"
           aria-invalid={!!occasionProblem} aria-describedby={occasionProblem?"occasion-help occasion-error":"occasion-help"}
           onChange={e=>change({occasion:e.target.value})}/></label>
+        {occasionProblem&&<p role="alert" id="occasion-error">{occasionProblem} Changes have not been saved.</p>}
         <p id="occasion-help">Why would someone order this? Example: Game Day · Feeds 8</p>
         <label>What’s included<textarea rows={3} maxLength={500} placeholder="12 tacos, 16 oz rice, 2 salsas" value={d.contents} onChange={e=>change({contents:e.target.value})}/></label>
         <label>{d.poster?"Replace photo or video":"Photo or video"}<input className={d.poster?s.replace:undefined} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4" onChange={e=>{

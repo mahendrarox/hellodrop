@@ -147,7 +147,12 @@ for(const enabled of [false,true])test("[#451 RD-01] [#451 RD-02] D-54 R-25 T-10
           await page.setViewportSize({width,height});
           await fits(error,width);
           await fits(field,width);
-          await fits(page.getByRole("button",{name:"Continue",exact:true}),width);
+          const next=page.getByRole("button",{name:"Continue",exact:true});
+          await fits(next,width);
+          await next.click();
+          await expect(field).toBeFocused();
+          await expect(error).toBeInViewport({ratio:0.99});
+          await expect(field).toBeInViewport({ratio:0.99});
           expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         }
         await field.fill(occasion);
