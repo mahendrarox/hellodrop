@@ -115,7 +115,7 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
     {clock}
     <span className="drop-ribbon-inactive">{preview?"PICKUP":tray?.offer?.closed?"Back soon":tray?.offer?.soldOut?"Sold out":tray?.offer?.free===0?"All being claimed":face.fact}</span>
   </div>;
-  const action=preview?<button type="button" className={"p1b-action"+(live?" preview-claim":"")} disabled data-testid="p1b-action">{live?"Claim for "+face.price:face.action}</button>:
+  const action=preview?<button type="button" className={"p1b-action"+(live?" preview-claim":"")} disabled={!live||!settings.studioTest} onClick={settings.studioTest?.open} data-testid="p1b-action">{settings.studioTest?.paid?"View my pass":live?"Claim for "+face.price:face.action}</button>:
     tray?<Reserve details/>:settings.trial==="invite"&&face.state==="live"?<TestInvite entry={entry} slide={slide} settings={settings}/>:
     settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings} sheet/>:
     face.plainStatus?<p className="p1b-status" data-testid="p1b-action">{face.action}</p>:
