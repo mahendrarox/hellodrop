@@ -25,6 +25,8 @@
   display:block; margin:0; color:#FFDA75; font-size:16px; font-weight:750;
   line-height:1.2; overflow-wrap:anywhere;
 }
+/* The white Details sheet needs a darker gold than the video overlay. */
+.p1b-details .drop-occasion { color:#815500; }
 .food-copy { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:baseline; column-gap:8px; }
 .food-copy button { font:inherit; text-shadow:inherit; padding:0; background:none; color:inherit; border:none; text-align:left; cursor:pointer; }
 .food-copy button:focus-visible { outline:2px solid white; outline-offset:-2px; border-radius:4px; }

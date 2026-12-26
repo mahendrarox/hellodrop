@@ -157,6 +157,7 @@ for(const enabled of [false,true])test("[#451 RD-01] [#451 RD-02] D-54 R-25 T-10
       await expect(details.getByTestId("p1b-name")).toHaveText(draft.name);
       await expect(details.locator(".drop-occasion")).toHaveCount(populated?1:0);
       if(populated){
+        await expect(details.locator(".drop-occasion")).toHaveCSS("color","rgb(129, 85, 0)");
         await details.getByText("Sharing preview").click();
         await expect(details.getByText(occasion+" · "+draft.name+" at "+restaurant)).toBeVisible();
         await expect(details.getByText("HelloDrop: "+occasion+" · "+draft.name+" is live.",{exact:false})).toBeVisible();

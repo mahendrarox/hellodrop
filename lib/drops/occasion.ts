@@ -3,12 +3,13 @@ type Fields={occasion?:string;date:string;feeds:string};
 const days=["sun","mon","tue","wed","thu","fri","sat"];
 const counts="zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty".split(" ");
 const number="(?:[0-9]+|"+counts.join("|")+"|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|dozen)";
-const people=new RegExp("\\b(?:for|feeds?|serves?|seats?|of|serving|servings?|party size|group size)\\s*[:=]?\\s*("+number+")\\b|\\b("+number+")[ -]*(?:people|guests?|persons?|pax|diners?|servings?|adults?|kids?|friends?|children|portions?|seats?)\\b","gi");
+const people=new RegExp("\\b(?:for|feeds?|serves?|seats?|of|serving|servings?|party size|group size)\\s*[:=]?\\s*("+number+")\\b|\\b("+number+")[ +–—-]*(?:people|guests?|persons?|pax|diners?|servings?|adults?|kids?|friends?|children|portions?|seats?|serves|plates?|eaters?)\\b","gi");
+const range=new RegExp("\\b"+number+"\\s*(?:[-–—+&]|to\\b|and\\b)\\s*"+number+"\\b|\\b"+number+"\\s*\\+","i");
 export function occasionError({occasion="",date,feeds}:Fields){
-  if(occasion.length>32||/[\p{Cc}\p{Zl}\p{Zp}]/u.test(occasion))return "Use one line of 32 characters or fewer.";
+  if(occasion.length>32||/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(occasion))return "Use one line of 32 characters or fewer.";
   const line=occasion.normalize("NFKC").trim();
   if(!line)return "";
-  if(/[!‼❗❕\p{Sc}]/u.test(line)||/\b(?:price|only|just|costs?)\s*[:=]?\s*\d/i.test(line)||/\b(?:usd|dollars?|bucks?|cents?|eur|gbp|inr)\b|\d+\.\d+|\d(?:usd|eur|gbp|inr|dollars?|bucks?|cents?)\b|\b(?:usd|eur|gbp|inr)\d/i.test(line))
+  if(/[!‼❗❕⁉⁈\p{Sc}]/u.test(line)||/\b(?:price|only|just|costs?)\s*[:=]?\s*\d/i.test(line)||/\bfree\s+(?:meal|dinner|lunch|brunch|breakfast|food|tray|feast|pickup)\b|\b(?:usd|dollars?|bucks?|cents?|eur|gbp|inr)\b|\d+\.\d+|\d(?:usd|eur|gbp|inr|dollars?|bucks?|cents?)\b|\b(?:usd|eur|gbp|inr)\d/i.test(line))
     return "Leave prices and exclamation marks out of the occasion.";
   if(line.toUpperCase()===line&&line.toLowerCase()!==line)return "Use mixed case for the occasion.";
   if(date){
@@ -25,12 +26,12 @@ export function occasionError({occasion="",date,feeds}:Fields){
   // A partial draft can be typed in any order. Approval requires both fields.
   if(feeds){
     // Numbers outside a headcount can identify an event ("Game 7", "July 4th").
-    const headcounts=line.replace(/\b(?:feeds?|serves?|for)\s+(?:up to|about|around|approx\.?)\s+/gi,"for ");
+    const headcounts=line.replace(/\b(?:for|feeds?|serves?)\s*[-–—]\s*/gi,"for ").replace(/\b(?:feeds?|serves?|for)\s+(?:up to|about|around|approx\.?)\s+/gi,"for ");
     for(const match of headcounts.matchAll(people)){
       const raw=(match[1]??match[2]).toLowerCase();
       const n=/^\d+$/.test(raw)?Number(raw):raw==="dozen"?12:counts.indexOf(raw);
       if(n<0)return "Use digits for the number of people.";
-      if(n!==Number(feeds)||/\d\s*(?:[-–—+&]|to)\s*\d|\d\s*\+|\b(?:twenty|hundred)[ -]+[a-z]+/i.test(line))
+      if(n!==Number(feeds)||range.test(line)||/\b(?:twenty|hundred)[ -]+[a-z]+/i.test(line))
         return "Match the occasion to the number of people served.";
     }
   }
