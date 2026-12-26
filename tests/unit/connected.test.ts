@@ -45,7 +45,13 @@ test("[#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 T-33 private run 
     assert.equal(checkPickupCode(sold.pickupCode),false);
     assert.deepEqual(await run(sale,{...actor,buyer:"other"},hold),{error:"limit"});
     await db.query("SELECT hd_studio.save_draft($1,$2,2,$3)",[scope,id,JSON.stringify({price:"34"})]);
-    assert.equal(await source.card(false),undefined);
+    for(const now of [Date.now(),cutoff+1,batch.pickupSlot!.start]){
+      assert.equal((await source.card(false,now))?.run.name,"Biryani Test Tray");
+      const offer=await run(sale,{...actor,buyer:o.buyer},{action:"offer"},()=>now);
+      assert.ok("closed" in offer&&offer.closed&&offer.receipt&&"pickupCode" in offer.receipt&&offer.receipt.pickupCode===sold.pickupCode);
+    }
+    assert.equal(await source.card(false,batch.pickupSlot!.end),undefined);
+    assert.ok(await source.media("poster"));
     assert.deepEqual(await run(sale,{...actor,buyer:"c"},{...hold,phone:"2025550102"}),{error:"paused"});
     assert.equal(await sale.save((await sale.load()).batch,2),false);
     const hand={role:"restaurant" as const,buyer:"",studioRun:true,rehearsal:true,handover:true};

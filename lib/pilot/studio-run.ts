@@ -1,7 +1,4 @@
 // Single approved synthetic Saffron Table release. No publish path or client keys.
-import {PGlite} from "@electric-sql/pglite";
-import {tmpdir} from "node:os";
-import {join} from "node:path";
 import type {EnvLike} from "../env/guards";
 import {simulation} from "../simulation/config";
 import {hostedStudio} from "../simulation/setup-access";
@@ -29,6 +26,9 @@ async function start():Promise<DraftConnection>{
   if(simulation(process.env)==="loopback"){
     const name=process.env.HD_TEST_DIRECTORY!;
     if(!/^hd-test-[a-zA-Z0-9]{6}$/.test(name))throw Error("Test store unavailable");
+    const [{PGlite},{tmpdir},{join}]=await Promise.all([
+      import("@electric-sql/pglite"),import("node:os"),import("node:path")
+    ]);
     const db=new PGlite(join(tmpdir(),name));
     await db.exec("SET ROLE hd_studio_app");
     return db;
@@ -72,16 +72,16 @@ export function studioRun(db:DraftConnection,{id,revision}:Pin){
   return {read,store,
     async media(which:string){
       const row=await read();
-      if(!row.is_current||!["poster","video"].includes(which))return;
+      if(!["poster","video"].includes(which))return;
       const key=which==="poster"?row.terms.poster:row.terms.video;
       if(!key)return;
       return (await db.query<{mime:string;bytes:Uint8Array}>("SELECT mime,bytes FROM hd_studio.media WHERE id=$1",[key])).rows[0];
     },
-    async card(direct:boolean){
+    async card(direct:boolean,now=Date.now()){
       const r=await read(),draft=r.terms;
-      // Existing buyers can reopen the exact paid version from its permalink.
-      // No stale offer in discovery or new holds after an edit.
-      if(!direct&&(!r.is_current||Date.now()<localTime(draft.opens)!||Date.now()>=closeTime(draft)!))return;
+      // Keep the approved card and its original media through pickup, even
+      // after edits. The sale window and current revision gate purchases only.
+      if(!direct&&(now<localTime(draft.opens)!||now>=instant(draft.date,draft.end)!))return;
       const {drop,run}=previewSlide({id,revision,draft}).drops[0];
       const media="/api/simulation?run=studio&media=";
       delete run.studioPreview;

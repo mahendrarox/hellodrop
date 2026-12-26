@@ -4,16 +4,18 @@ import {createServer} from "node:net";
 import {once} from "node:events";
 import {createHash,randomBytes} from "node:crypto";
 
-import {mkdtempSync,rmSync} from "node:fs";
+import {mkdtempSync,rmSync,writeFileSync} from "node:fs";
 import {basename,join} from "node:path";
 import {tmpdir} from "node:os";
 import {PGlite} from "@electric-sql/pglite";
-import {seed,approve} from "../connected-fixture";
+import {instant} from "../../lib/drops/setup";
+import {seed,approve,scope} from "../connected-fixture";
 
 test("[#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 X-1 X-8 T-33 approved Studio Drop through separate pickup",async({browser})=>{
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
-  const id=await seed(db);
+  const day=new Date(Date.now()+2*86400000).toISOString().slice(0,10);
+  const id=await seed(db,day);
   await approve(db,id);
   await db.close();
   test.setTimeout(150000);
@@ -23,7 +25,12 @@ test("[#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 
   const origin="http://127.0.0.1:"+address.port;
   const codes=Array.from({length:3},()=>randomBytes(20).toString("base64url"));
   const signingKey=randomBytes(32).toString("hex");
-  const start=()=>spawn(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(address.port)],{
+  // Advance only the restarted test process to 30 minutes before pickup,
+  // after the claim cutoff. No clock override exists in the application.
+  const clock=join(dir,"after-cutoff.cjs");
+  const offset=instant(day,"17:30")!-Date.now();
+  writeFileSync(clock,"const wall=Date.now;Date.now=()=>wall()+"+offset+";");
+  const start=(afterCutoff=false)=>spawn(process.execPath,[...(afterCutoff?["--require",clock]:[]),"node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(address.port)],{
     stdio:"inherit",env:{PATH:process.env.PATH,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
       HELLODROP_STAGING:"1",HELLODROP_ENV:"staging",LIVE_PAYMENTS:"off",HELLODROP_ALLOW_SMS:"false",HD_PILOT:"1",HD_LOOPBACK_TEST:"1",HD_CUSTOMER_REHEARSAL_V2:"1",
       HD_STUDIO_RUN:id+":2",HD_STUDIO_SETUP:"1",HD_TEST_DIRECTORY:basename(dir),
@@ -70,9 +77,25 @@ test("[#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 
     const reference=await buyer.getByText(/^Order [a-f0-9]{8}$/).textContent();
     const pass=(await (await post(buyer,{action:"offer"})).json()).receipt;
     await buyer.goto("about:blank");
-    const done=once(server,"exit");
-    server.kill();await done;
+    async function stop(){
+      const done=once(server,"exit");server.kill();await done;
+    }
+    const reopen=async()=>{
+      await buyer.goto(origin+"/prosper");
+      await click(buyer,"View my pass");
+      await expect(buyer.getByTestId("pickup-code")).toHaveText(code!);
+      await buyer.goto("about:blank");
+    };
+    await stop();
+    server=start(true);await ready();
+    await reopen();
+    await stop();
+    const edit=new PGlite(dir);
+    try{
+      await edit.query("SELECT hd_studio.save_draft($1,$2,2,$3)",[scope,id,JSON.stringify({price:"34"})]);
+    }finally{await edit.close();}
     server=start();await ready();
+    await reopen();
     await staff.goto(origin+"/pickup");await sign(staff,1);
     await expect(staff.getByText(/2 × Biryani Test Tray/)).toContainText(reference!,{timeout:20000});
     expect((await staff.request.get(media)).ok()).toBe(false);

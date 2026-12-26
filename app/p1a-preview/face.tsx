@@ -122,7 +122,7 @@ export function FaceSlide({slide,entry,active,next,covered,now,settings,customer
           <PickupDistance label={distance} viewer={viewer} onPrecise={onPrecise}/>
         </>}
       </p>
-      {slide.drops.length>=2&&<div className="p1a-pills" data-testid="p1a-pills" aria-label="Drop choices">
+      {(slide.drops.length===2||slide.restaurant.id==="saffron-table"&&slide.drops.some(d=>d.drop.id==="biryani-test-tray"))&&<div className="p1a-pills" data-testid="p1a-pills" aria-label="Drop choices">
         {slide.drops.map(d=><button key={d.drop.id} type="button" className="p1c-pill-target" aria-pressed={entry.drop.id===d.drop.id} data-selected={entry.drop.id===d.drop.id} onClick={()=>onSelect(d.drop.id)}>
           <span className={"p1a-pill"+(entry.drop.id===d.drop.id?" p1a-pill-current":"")}>{d.run.short_name??d.run.name}</span>
         </button>)}

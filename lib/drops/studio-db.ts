@@ -1,6 +1,5 @@
 // Server-only, disposable single-process PostgreSQL for local Studio rehearsals.
 // No driver configuration, remote URL, service key or hosted migration path.
-import { PGlite } from "@electric-sql/pglite";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import {closeTime,issues,type Draft} from "./setup";
@@ -10,6 +9,7 @@ export interface Saved {id:string; revision:number; draft:Draft}
 export type Decision="submit"|"confirm"|"publish";
 export type Offer=Saved & {sent_at:Date|null;confirmed_at:Date|null;approved_at:Date|null};
 export async function openStudio() {
+  const {PGlite}=await import("@electric-sql/pglite");
   const db=new PGlite();
   // One synthetic Studio workspace. Restaurant identity is draft content until onboarding.
   const scope=randomUUID();

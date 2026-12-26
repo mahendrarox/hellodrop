@@ -5,14 +5,14 @@ import {empty} from "../lib/drops/setup";
 
 export const migration=(name:string)=>readFileSync("db/slice1/"+name+".sql","utf8");
 export const scope="00000000-0000-4000-8000-000000000441";
-export async function seed(db:PGlite){
+export async function seed(db:PGlite,date="2099-07-04"){
   await db.exec("CREATE ROLE service_role; CREATE ROLE anon; CREATE ROLE authenticated;");
   for(const n of ["001_studio.up","002_staging.up","004_test_run.up"])await db.exec("BEGIN;"+migration(n)+"\nCOMMIT;");
   const id=randomUUID(),poster=randomUUID();
   await db.query("INSERT INTO hd_studio.media VALUES ($1,'image/webp',$2)",[poster,readFileSync("public/feed-preview/biryani.webp")]);
   const draft={...empty,restaurant:"Saffron Table",name:"Biryani Test Tray",poster,contents:"Chicken biryani\nCucumber raita",contains:["Milk"],feeds:"4",
     price:"32",stock:"20",unit:"tray",plural:"trays",limit:"2",tax:"8.25",mode:"included",commission:"15",
-    address:"123 Sample Way",city:"Prosper",phone:"2145550100",date:"2099-07-04",start:"18:00",end:"20:00",
+    address:"123 Sample Way",city:"Prosper",phone:"2145550100",date,start:"18:00",end:"20:00",
     prep:"60",opens:"2020-01-01T09:00"};
   for(const rev of [0,1])await db.query("SELECT hd_studio.save_draft($1,$2,$3,$4)",[scope,id,rev,JSON.stringify(draft)]);
   return id;
