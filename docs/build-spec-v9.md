@@ -857,7 +857,7 @@ R-23. If a restaurant has no later settlement within 30 days, an outstanding adj
 
 R-24. A failed settlement transfer is recovered exactly as a creator payout is (E-7): reconcile first, retry with the same id and key, never create a second transfer for the same run.
 
-R-25. Studio accepts one optional Occasion line up to 32 characters. The help reads “Why would someone order this? Example: Game Day · Feeds 8”. No price or discount offers, exclamation marks or all-capital copy. Named days must match the pickup date and headcounts must match Serves. Both restaurant and founder approve the exact line with the offer. An edit or removal requires both decisions again. Treat a missing field as empty without writing to old versions or changing their digests. No occasion pages, filters, automatic holiday suggestions or generated copy.
+R-25. Studio accepts one optional Occasion line up to 32 characters. The help reads “Why would someone order this? Example: Game Day · Feeds 8”. No price or discount offers, exclamation marks or all-capital copy. Named days must match the pickup date and headcounts must match Serves. Studio checks common price and sale wording, full weekdays, short days in calendar or meal contexts, and explicit serving counts. The two reviewers verify meaning, including unusual wording, names and dates. Both restaurant and founder approve the exact line with the offer. An edit or removal requires both decisions again. Treat a missing field as empty without writing to old versions or changing their digests. No occasion pages, filters, automatic holiday suggestions or generated copy.
 
 ## 13. Admin, operations and launch gates
 

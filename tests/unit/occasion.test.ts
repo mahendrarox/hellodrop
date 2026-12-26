@@ -9,12 +9,18 @@ import {seed,approve,scope} from "../connected-fixture";
 
 test("[#451 RD-01] R-25 T-73 strict optional copy, Central date and headcount",()=>{
   const draft={...empty,feeds:"4",date:"2026-12-31"};
-  for(const occasion of ["","   ","New Year's Eve · Dinner for 4","Thu · Serves four","Game 7 · Feeds 4","One Night Only","Gluten-free family dinner","Save the Date","Family Game Night","Game Day · Feeds 4","a".repeat(32)])
+  for(const occasion of ["","   ","New Year's Eve · Dinner for 4","Thu · Serves four","Game 7 · Feeds 4","One Night Only","Gluten-free family dinner","Save the Date",
+    "Sun-dried tomato night","Mon Cheri","Game 3-2 · Feeds 4","Best of 2026 · Feeds 4","May 2–4 · Dinner for 4","4 people · Game 3-2",
+    "Dairy-free dinner","Sunny family picnic","Early dinner","Happy birthday","Salem family party","Bird watching","Freeport reunion",
+    "Family Game Night","Game Day · Feeds 4","a".repeat(32)])
     assert.ok(isDraft({...draft,occasion}),occasion);
   for(const occasion of [null,undefined,2,"a".repeat(33),"Game\nDay","Dinner!","GAME DAY","Dinner $4","USD 4","4 dollars",
     "Fri Night","Thursday & Friday","Christmas Eve","Game Day · Feeds 8","Party of two","Dinner for 4–6","8 guests","Dinner for eight","Feeds: 8","8-person meal","Just 4","USD4","Feeds up to 8","For about 6","Four to six people","Dinner for four to six","For 4+","6+ guests","Free dinner","Feeds – 6","Fri\u200bday","Dinner⁉",
     "Game Day 25% off","Save 10","15 percent off","Buy-one-get-one","Two for one","Dinner deal","Dinner BOGO","2-for-1","Half-price","Half off","Buy two get one","Buy 3 get 2","Kids eat free","Free dessert",
-    "Free samosas","Coupon night","Special offer","BOGO fries","Promo code","10 off","Save up to 5"])
+    "Free samosas","Coupon night","Special offer","BOGO fries","Promo code","10 off","Save up to 5",
+    "Flash Sale","Summer Sale","Clearance","Cheap eats","Bargain","Reduced","Markdown","Early bird","Early-bird supper",
+    "Happy Hour","Freebie","On the house","No charge","Fri · Brunch","Fri-Thu","Fri-Sat","Table of six","Fri.","Sat dinner","Mon, 5 PM",
+    "Dinner for 4 to 6","2-4 guests","Four to six people","2 to four people","For 4/6","Feeds four + six"])
     assert.equal(isDraft({...draft,occasion}),false,String(occasion));
   assert.ok(isDraft(draft));
   assert.ok(!isDraft({...draft,occasion:"",extra:true}));
