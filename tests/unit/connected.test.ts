@@ -19,7 +19,8 @@ test("[#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 T-33 private run 
     for(const [k,v] of Object.entries({HD_STUDIO_RUN:"",HD_STRIPE_TEST:"1",LIVE_PAYMENTS:"on",HELLODROP_ALLOW_SMS:"true",HELLODROP_STAGING:"0"}))
       assert.equal(runPin({...env,[k]:v},"127.0.0.1:3100"),undefined);
     await assert.rejects(source.read(),/Unapproved/);
-    await db.exec("BEGIN;"+migration("004_test_run.down")+"\nCOMMIT;BEGIN;"+migration("004_test_run.up")+"\nCOMMIT;");
+    for(const step of ["005_test_video.down","004_test_run.down","004_test_run.up","005_test_video.up"])
+      await db.exec("BEGIN;"+migration(step)+"\nCOMMIT;");
     for(const wrong of [{owner:id},{target:scope},{version:1},{hash:"0".repeat(64)},{until:new Date(0)},{founder:scope}])
       await assert.rejects(approve(db,id,wrong),/Approval mismatch/);
     await db.exec("BEGIN");
@@ -173,7 +174,7 @@ test("[#447 RD-01] S-3 hosted run requires its independent login on the customer
 test("[#447 RD-01] [#447 RD-03] R-20 S-3 T-73 T-33 approved video upgrade preserves paid passes and inventory",async()=>{
   const db=new PGlite();
   try{
-    const id=await seed(db);
+    const id=await seed(db,undefined,undefined,"004");
     await approve(db,id);
     const prev=studioRun(db,{id,revision:2}),sale=prev.store(true),version=id+":2";
     const actor={role:"customer" as const,buyer:"test",studioRun:true,rehearsal:true};
@@ -190,19 +191,56 @@ test("[#447 RD-01] [#447 RD-03] R-20 S-3 T-73 T-33 approved video upgrade preser
     const video=crypto.randomUUID();
     await db.query("INSERT INTO hd_studio.media VALUES ($1,'video/mp4',$2)",[video,Buffer.from("fixture")]);
     const edit=(changes:object)=>db.query("SELECT hd_studio.save_draft($1,$2,2,$3)",[scope,id,JSON.stringify(changes)]);
+    const poster=crypto.randomUUID();
+    await db.query("INSERT INTO hd_studio.media VALUES ($1,'image/webp',$2)",[poster,Buffer.from("replacement")]);
+    // Each refusal must leave the exact existing run, both decisions and stock
+    // unchanged, even inside a larger operator transaction.
+    const snapshot=async()=>({
+      run:(await db.query("SELECT * FROM hd_studio.test_run")).rows,
+      decisions:(await db.query("SELECT * FROM hd_studio.restaurant_confirmation")).rows,
+      history:(await db.query("SELECT * FROM hd_studio.test_run_history")).rows,
+      stock:(await sale.load()).batch.quantity
+    });
+    const refused=async(target:string,options:Parameters<typeof approve>[2],error=/Approval mismatch/)=>{
+      const original=await snapshot();
+      assert.deepEqual(original.history,[]);
+      await db.exec("SAVEPOINT decision");
+      await assert.rejects(approve(db,target,options),error);
+      await db.exec("ROLLBACK TO decision; RELEASE decision");
+      assert.deepEqual(await snapshot(),original);
+    };
     await db.exec("BEGIN");
-    await edit({video,contents:"different raita"});
-    await assert.rejects(approve(db,id,{version:3}),/Approval mismatch/);
+    await refused(id,{version:2});
+    await db.exec("ROLLBACK");
+    for(const changes of [
+      {poster},{video:""},{video:before.terms.video},{video:crypto.randomUUID()},
+      {video,contents:"different raita"},{video,price:"33"},{video,stock:"21"},
+      {video,date:"2099-07-05",cutoff:"2099-07-05T16:00"},{video,cutoff:"2099-07-04T15:00"},
+      {video,start:"17:00"},{video,end:"21:00"}
+    ]){
+      await db.exec("BEGIN");
+      await edit(changes);
+      await refused(id,{version:3});
+      await db.exec("ROLLBACK");
+    }
+    await db.exec("BEGIN");
+    const other=crypto.randomUUID();
+    for(const rev of [0,1,2])await db.query("SELECT hd_studio.save_draft($1,$2,$3,$4)",
+      [scope,other,rev,JSON.stringify({...before.terms,video})]);
+    await refused(other,{version:3});
     await db.exec("ROLLBACK");
     await edit({video});
     const next=studioRun(db,{id,revision:3});
     await assert.rejects(next.read(),/Unapproved/);
     assert.ok((await sale.load()).batch.paused);
-    for(const override of [{hash:"0".repeat(64)},{founder:scope},{until:new Date(0)},{version:2}])
-      await assert.rejects(approve(db,id,{version:3,...override}),/Approval mismatch/);
-    await db.exec(`BEGIN; UPDATE hd_studio.test_run SET state=jsonb_set(state,'{orders}',(state->'orders')||'[{"expires":4102444800000}]')`);
-    await assert.rejects(approve(db,id,{version:3}),/pending hold/);
+    await db.exec("BEGIN");
+    // The fixture always supplies scope as the restaurant actor.
+    for(const override of [{hash:"0".repeat(64)},{founder:scope},{until:new Date(0)},{version:2},{version:1}])
+      await refused(id,{version:3,...override});
+    await db.exec(`UPDATE hd_studio.test_run SET state=jsonb_set(state,'{orders}',(state->'orders')||'[{"expires":4102444800000}]')`);
+    await refused(id,{version:3},/pending hold/);
     await db.exec("ROLLBACK");
+    assert.deepEqual((await prev.read()).state,before.state);
     for(const role of ["anon","authenticated","service_role","hd_studio_app","hd_run_app"]){
       await db.exec("SET ROLE "+role);
       await assert.rejects(db.query("SELECT * FROM hd_studio.test_run_history"),/permission denied/);
@@ -237,7 +275,6 @@ test("[#447 RD-01] [#447 RD-02] R-20 T-73 S-3 paused Studio claims refuse before
   try{
     const id=await seed(db);
     await approve(db,id);
-    await db.exec("BEGIN;"+migration("005_test_video.up")+"\nCOMMIT;");
     const source=studioRun(db,{id,revision:2}),sale=source.store(true);
     const actor={role:"customer" as const,buyer:"buyer",studioRun:true,rehearsal:true};
     const hold={action:"hold",units:1,phone:"2025550101",version:id+":2"};
@@ -260,5 +297,41 @@ test("[#447 RD-01] [#447 RD-02] R-20 T-73 S-3 paused Studio claims refuse before
     await check(cutoff);
     await db.query("SELECT hd_studio.save_draft($1,$2,2,$3)",[scope,id,JSON.stringify({price:"34"})]);
     await check(expired);
+  }finally{await db.close();}
+});
+
+test("[#447 RD-01] [#447 RD-03] R-20 S-3 T-73 T-33 fresh installation approves v3 first, then sells and redeems once",async()=>{
+  const db=new PGlite();
+  try{
+    const id=await seed(db),video=crypto.randomUUID();
+    await db.query("INSERT INTO hd_studio.media VALUES ($1,'video/mp4',$2)",[video,Buffer.from("v3")]);
+    await db.query("SELECT hd_studio.save_draft($1,$2,2,$3)",[scope,id,JSON.stringify({video})]);
+    const source=studioRun(db,{id,revision:3});
+    await assert.rejects(source.read(),/Unapproved/);
+    await assert.rejects(approve(db,id,{version:3,founder:scope}),/Approval mismatch/);
+    await approve(db,id,{version:3});
+    assert.deepEqual((await db.query("SELECT revision FROM hd_studio.restaurant_confirmation")).rows,[{revision:3}]);
+    assert.deepEqual((await db.query("SELECT * FROM hd_studio.test_run_history")).rows,[]);
+    await db.exec("SET ROLE hd_run_app");
+    await assert.rejects(db.query("SELECT * FROM hd_studio.test_run"),/permission denied/);
+    await assert.rejects(db.query("SELECT hd_studio.activate_test(null,null,null,null,null,null,null)"),/permission denied/);
+    assert.equal((await source.read()).generation,0);
+    assert.equal((await source.read()).is_current,true);
+    assert.equal((await source.media("poster"))?.mime,"image/webp");
+    assert.equal(Buffer.from((await source.media("video"))!.bytes).toString(),"v3");
+    const sale=source.store(true),version=id+":3";
+    assert.deepEqual((await sale.load()).batch.orders,[]);
+    const customer={role:"customer" as const,buyer:"new",studioRun:true,rehearsal:true};
+    await run(sale,customer,{action:"hold",version,units:1,phone:"2025550101"});
+    const {id:order}=(await sale.load()).batch.orders[0];
+    await run(sale,customer,{action:"complete",version,id:order});
+    const paid=(await sale.load()).batch.orders[0];
+    assert.ok(paid.paid&&paid.code&&paid.pickupCode);
+    const staff={role:"restaurant" as const,buyer:"",studioRun:true,rehearsal:true,handover:true};
+    const redeem={action:"redeem",simulatePickup:true,id:order};
+    await run(source.store(false),staff,redeem);
+    assert.ok((await sale.load()).batch.orders[0].used);
+    const duplicate=await run(source.store(false),staff,redeem);
+    assert.ok("error" in duplicate&&duplicate.error==="used");
   }finally{await db.close();}
 });
