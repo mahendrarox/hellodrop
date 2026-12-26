@@ -37,7 +37,7 @@ export function initial():Batch{
 }
 export type Input={action:string;version?:string;quantity?:unknown;leadMinutes?:unknown;units?:unknown;phone?:unknown;
   id?:string;previous?:string;code?:string;creator?:unknown;ticket?:string;method?:"code"|"scan"|"legacy"|"phone";selection?:string;simulatePickup?:boolean;historyPage?:unknown};
-export type Actor={role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean;rehearsal?:boolean;handover?:boolean;fixtureBootstrapVersion?:string};
+export type Actor={studioRun?:boolean;role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean;rehearsal?:boolean;handover?:boolean;fixtureBootstrapVersion?:string};
 const iso=(t:number)=>new Date(t).toISOString();
 const fail=(error:string)=>({error});
 const sum=(orders:Order[])=>orders.reduce((s,c)=>s+c.units,0);
@@ -55,12 +55,12 @@ const storageLimit=800000;
 const fixtureCreated=(b:Batch)=>b.audit.some(e=>e.role==="staging_fixture"&&e.action==="synthetic-renewal"&&e.version===b.version);
 type RenewalBlock="earnings"|"storage"|"codes";
 const bufferedOverlap=(a:Batch,b:Batch)=>pickupStart(a)-2*hour<pickupEnd(b)+day&&pickupStart(b)-2*hour<pickupEnd(a)+day;
-function reservationCode(b:Batch,now:number){
+function reservationCode(b:Batch,now:number,studio=false){
   const allocated=b.orders.filter(o=>o.pickupCode&&reserved(o,now)).length;
   if(allocated>=Math.ceil(b.quantity*1.2))return undefined;
   const used=new Set(allRuns(b).filter(r=>bufferedOverlap(b,r)||codeLookupOpen(r,now)).flatMap(r=>
     r.orders.filter(o=>o.pickupCode&&reserved(o,now)).map(o=>o.pickupCode!)));
-  return allocatePickupCode(used);
+  return allocatePickupCode(used,studio);
 }
 // Only the explicitly authorized private synthetic fixture is renewed.
 // Archive the original batch, including every existing order and pass, rather
@@ -159,7 +159,7 @@ function rehearsalStaff(b:Batch,a:Actor,x:Input,now:number){
     const orders=matches.map(row=>staffOrder(row,now,simulate)).filter(v=>!("error" in v));
     return orders.length?{matches:orders}:staffOrder(matches[0],now,simulate);
   }
-  if(x.method==="code"&&(!x.code||!checkPickupCode(x.code)))return wrong();
+  if(x.method==="code"&&(!x.code||!checkPickupCode(x.code,a.studioRun)))return wrong();
   const rows=paid.filter(({run,order:o})=>x.method==="code"?
     o.pickupCode===x.code&&codeLookupOpen(run,now):o.code===x.code);
   if(!x.code||rows.length!==1)return wrong();
@@ -236,6 +236,14 @@ export function acceptPayment(b:Batch,mine:Order,now:number){
 }
 function apply(b:Batch,a:Actor,x:Input,now:number){
   const {role,buyer}=a;
+  const limit=a.studioRun?2:4;
+  if(a.studioRun){
+    if(!a.rehearsal||a.stripe||!(role==="customer"?["offer","hold","complete","reset"]:
+       role==="restaurant"?["staff","check","redeem"]:[]).includes(x.action))return fail("access");
+    if(x.action==="check"&&(!x.method||!["code","scan","phone","legacy"].includes(x.method)))return fail("input");
+    if(x.action==="redeem"&&!a.handover)return fail("selection");
+    if(x.action==="complete"&&(a.paused||b.paused||now>=claimCutoff(b)||x.version!==b.version))return fail("paused");
+  }
   const {action}=x;
   // Expired uncharged holds never became orders or passes. Retain all
   // paid, refunded, used and provider records, including archived passes.
@@ -243,7 +251,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     b.orders=b.orders.filter(o=>!expiredUnpaidHold(o,now));
   if(role==="customer"&&a.rehearsal&&!a.stripe&&["offer","hold","complete","reset"].includes(action))pruneResetMarkers(b,now);
   // Renew only through an authenticated buyer's availability request.
-  const renewalBlock=role==="customer"&&action==="offer"?renewFixture(b,a,now):undefined;
+  const renewalBlock=role==="customer"&&action==="offer"&&!a.studioRun?renewFixture(b,a,now):undefined;
   const storageFull=role==="customer"&&a.rehearsal&&!a.stripe&&Buffer.byteLength(JSON.stringify(b))>storageLimit;
   const mismatch=!!b.quantity&&!!b.mode!==!!a.stripe;
   if(mismatch&&["hold","complete","publish","retry-refund"].includes(action))return fail("mode");
@@ -253,7 +261,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   const closed=mismatch||!open||a.paused||b.paused||storageFull||false;
   const record=(order?:Order)=>b.audit.push({at:now,role,action,version:b.version,quantity:b.quantity,order:order?.id});
   if(action==="report"&&role!=="customer")return summary(b,now,role);
-  if(action==="staff"&&role==="restaurant")return {staff:true,...(a.rehearsal?{pendingCount:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!run.cancelled&&now<pickupEnd(run)).length}:{})};
+  if(action==="staff"&&role==="restaurant")return {staff:true,...(a.rehearsal?{...(a.studioRun?{pending:b.orders.filter(o=>o.paid&&!o.used&&!o.refund&&now<end).map(o=>({units:o.units,reference:o.id.slice(-8)}))}:{}),pendingCount:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!run.cancelled&&now<pickupEnd(run)).length}:{})};
   if(isCreator(role))return fail("access");
   if(role==="studio"||action==="confirm"){
     if(x.version!==b.version)return fail("stale");
@@ -392,12 +400,12 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     if(b.orders.length>=maxOrders)return fail("limit");
     if(x.version!==b.version||x.previous!==mine?.code)return fail("expired");
     const phone=fixturePhone(x.phone),units=x.units;
-    if(!phone||typeof units!=="number"||!Number.isInteger(units)||units<1||units>4)return fail("input");
+    if(!phone||typeof units!=="number"||!Number.isInteger(units)||units<1||units>limit)return fail("input");
     const same=active.filter(o=>o.phone===phone);
     if(same.some(o=>!o.paid))return fail("wait");
-    if(sum(same)+units>4)return fail("limit");
+    if(sum(same)+units>limit)return fail("limit");
     if(sum(active)+units>b.quantity)return fail("capacity");
-    const pickupCode=a.rehearsal?reservationCode(b,now):undefined;
+    const pickupCode=a.rehearsal?reservationCode(b,now,a.studioRun):undefined;
     if(a.rehearsal&&!pickupCode)return fail("capacity");
     const visit=v&&sharing(b,v.creator,now)&&now>=v.at&&now<v.at+day&&!b.orders.some(o=>o.visit?.id===v.id)?v:undefined;
     mine={id:randomUUID(),stripe:a.stripe?{}:undefined,buyer,phone,units,expires:now+300000,visit,pickupCode};
@@ -418,11 +426,11 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   const requestedPage=typeof x.historyPage==="number"&&Number.isSafeInteger(x.historyPage)&&x.historyPage>=0?x.historyPage:0;
   const previousPage=Math.min(requestedPage,Math.max(0,Math.ceil(prior.length/pageSize)-1));
   const start=b.opened?pickupStart(b):now;
-  return {claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:"Biryani Family Tray",seller:"Saffron Table",address:"Prosper",zone:"America/Chicago",
+  return {claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:a.studioRun?"Biryani Test Tray":"Biryani Family Tray",seller:"Saffron Table",address:"Prosper",zone:"America/Chicago",
     pickupStart:iso(start),pickupEnd:iso(b.opened?end:start+day),version:b.opened?b.version:undefined,
-    limit:4,cents,closed,free:b.opened&&!b.cancelled?b.quantity-sum(active):0,
+    limit,cents,closed,free:b.opened&&!b.cancelled?b.quantity-sum(active):0,
     soldOut:!!b.opened&&!b.cancelled&&sum(active.filter(o=>o.paid))===b.quantity,
-    own:mine&&!mine.paid?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:mismatch||!!mine.stripe&&now>=mine.expires}:null,
+    own:mine&&!mine.paid&&!(a.studioRun&&closed)?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:mismatch||!!mine.stripe&&now>=mine.expires}:null,
     receipt:a.rehearsal?(selected?receiptFor(selected,now):null):mine?.paid&&!mine.stripe?.refundDue&&(now<end||mine.used)?{units:mine.units,code:mine.code!,used:mine.used?iso(mine.used):null}:null,
     ...(a.rehearsal?{rehearsal:true,renewalBlocked:storageFull?"storage":renewalBlock,previousPasses:prior.slice(previousPage*pageSize,(previousPage+1)*pageSize),previousPage,previousHasMore:(previousPage+1)*pageSize<prior.length}:{})};
 }

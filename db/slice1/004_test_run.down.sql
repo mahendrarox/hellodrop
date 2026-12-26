@@ -1,0 +1,8 @@
+-- Turn off the switch for a populated run. Never discard decisions or orders.
+LOCK TABLE hd_studio.test_run IN ACCESS EXCLUSIVE MODE;
+DO $$ BEGIN
+  IF EXISTS(SELECT FROM hd_studio.test_run) THEN RAISE EXCEPTION 'Run must be retained'; END IF;
+END $$;
+DROP FUNCTION hd_studio.save_test(uuid,integer,integer,jsonb,boolean);
+DROP FUNCTION hd_studio.test_snapshot(uuid,integer);
+DROP TABLE hd_studio.test_run;

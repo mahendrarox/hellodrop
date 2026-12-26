@@ -9,11 +9,14 @@ const table=[
   [9,4,3,8,6,1,7,2,0,5],[2,5,8,1,4,3,6,7,9,0]
 ];
 function state(s:string) {return [...s].reduce((n,d)=>table[n][Number(d)],0);}
-export function checkPickupCode(value:string){return /^\d{4}$/.test(value)&&state(value)===0;}
-export function pickupCodeFor(n:number){
-  const s=String(n).padStart(3,"0");return s+state(s);
+// Disjoint check digits keep a test-run code from ever matching the legacy batch.
+export function checkPickupCode(value:string,studio=false){
+  return /^\d{4}$/.test(value)&&pickupCodeFor(Number(value.slice(0,3)),studio)===value;
 }
-export function allocatePickupCode(used:ReadonlySet<string>){
-  const free=Array.from({length:1000},(_,i)=>pickupCodeFor(i)).filter(c=>!used.has(c));
+export function pickupCodeFor(n:number,studio=false){
+  const s=String(n).padStart(3,"0");return s+table[state(s)].indexOf(studio?1:0);
+}
+export function allocatePickupCode(used:ReadonlySet<string>,studio=false){
+  const free=Array.from({length:1000},(_,i)=>pickupCodeFor(i,studio)).filter(c=>!used.has(c));
   return free.length?free[randomInt(free.length)]:undefined;
 }

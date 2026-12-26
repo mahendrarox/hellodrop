@@ -4,14 +4,14 @@ import {createContext, useContext, useEffect, useRef, useState} from "react";
 import type {CheckoutOffer} from "../../scripts/direct-checkout/commerce";
 import {remaining} from "../../lib/feed/window";
 import {pickupSlotText,wholeDollars} from "../../lib/feed/face";
-import type {rehearsalOffer} from "../../lib/pilot/customer-rehearsal";
+
 import type {SlideDrop} from "../../lib/feed/model";
 
 type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string};
 type Offer=CheckoutOffer & {
   sampledAt?:number;stripe?:boolean;version?:string;
   own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
-  receipt?:PickupReceipt; rehearsal?:boolean;renewalBlocked?:"earnings"|"storage"|"codes";previousPasses?:PickupReceipt[];previousPage?:number;previousHasMore?:boolean;details?:typeof rehearsalOffer;
+  receipt?:PickupReceipt; rehearsal?:boolean;renewalBlocked?:"earnings"|"storage"|"codes";previousPasses?:PickupReceipt[];previousPage?:number;previousHasMore?:boolean;details?:{address:string;contents:readonly string[];restaurantPhone?:string;supportPhone?:string};
 };
 const refusals:Record<string,string>={
   expired:"Checkout expired. Start a new claim.",
@@ -26,7 +26,7 @@ const refusals:Record<string,string>={
   "fixture-reset-storage":"Test reset is unavailable until the batch storage is reviewed. Your existing pass is safe."
 };
 
-export function useReservation(enabled:boolean, open:()=>void, simulated=false) {
+export function useReservation(enabled:boolean, open:()=>void, simulated=false, studio=false) {
   const [offer,setOffer]=useState<Offer>();
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
@@ -47,7 +47,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
     let delay=10000;
     try{
       const opts={cache:"no-store" as const,signal:request.signal};
-      const simulate=(action:string)=>fetch("/api/simulation",{...opts,method:"POST",
+      const simulate=(action:string)=>fetch(studio?"/api/simulation?run=studio":"/api/simulation",{...opts,method:"POST",
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify({action,version:offer?.version,historyPage:historyPage.current,...(order==="resume"?{id:offer?.own?.id}:typeof order==="object"?order:{})})});
       let response=simulated?await simulate(!order?"offer":order==="resume"?"complete":order==="reset"?"reset":"hold"):order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
@@ -65,8 +65,8 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
       }
       if(!response.ok)throw Error();
       const data:Offer=await response.json();
-      if(data.name!=="Biryani Family Tray"||data.seller!=="Saffron Table"||data.cents!==3200||
-        data.limit!==4||!Number.isInteger(data.free)||data.free<0||data.free>(data.version?25:9)||
+      if(data.name!==(studio?"Biryani Test Tray":"Biryani Family Tray")||data.seller!=="Saffron Table"||data.cents!==3200||
+        data.limit!==(studio?2:4)||!Number.isInteger(data.free)||data.free<0||data.free>(studio?20:data.version?25:9)||
         data.zone!=="America/Chicago"||!(Date.parse(data.pickupEnd)>Date.parse(data.pickupStart)))throw Error();
       if(flight.current!==request)return;
       if(data.previousPage!==undefined)historyPage.current=data.previousPage;
@@ -106,11 +106,12 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false) 
   if(!enabled)return null;
   const stock=!offer?(notice?"Unavailable":"Checking…"):offer.free?offer.free+" left":offer.soldOut?"Sold out":"All being claimed";
   const pickup=offer?.closed&&!offer.version&&!offer.receipt?"Back soon":offer?pickupSlotText(Date.parse(offer.pickupStart),Date.parse(offer.pickupEnd),offer.zone):"—";
-  return {simulated,offer,stock,pickup,busy,saving,notice,update,open:()=>{setNotice("");open();void update();}};
+  return {studio,simulated,offer,stock,pickup,busy,saving,notice,update,open:()=>{setNotice("");open();void update();}};
 }
 export const Reservation=createContext<ReturnType<typeof useReservation>>(null);
 export function useTray(entry:SlideDrop){
   const value=useContext(Reservation);
+  if(value?.studio)return entry.drop.id==="biryani-test-tray"&&entry.drop.restaurant_id==="saffron-table"?value:null;
   return entry.drop.id==="biryani"&&entry.drop.restaurant_id==="saffron-table"&&entry.run.id==="run-biryani"?value:null;
 }
 export function Reserve({details=false}:{details?:boolean}){
@@ -137,17 +138,18 @@ function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:Offer}){
       <h3>{receipt.units} × {offer.name} · ${(offer.cents*receipt.units/100).toFixed(2)} paid</h3>
       {d&&<ul>{d.contents.map(c=><li key={c}>{c}</li>)}</ul>}
       <dl className="p1b-rows"><div><dt>Pickup</dt><dd>{when} CT</dd></div><div><dt>Restaurant</dt><dd>{offer.seller}</dd></div><div><dt>Address</dt><dd>{d?.address??offer.address}</dd></div></dl>
-      {d&&<nav className="customer-pass-links" aria-label="Pickup help">
+      {d?.restaurantPhone&&d.supportPhone&&<nav className="customer-pass-links" aria-label="Pickup help">
         <a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(d.address)} target="_blank" rel="noreferrer">Directions</a>
         <a href={"tel:"+d.restaurantPhone}>Call restaurant</a><a href={"sms:"+d.supportPhone+(receipt.reference?"?body="+encodeURIComponent("HelloDrop test order "+receipt.reference):"")}>Text HelloDrop</a>
       </nav>}
+      {receipt.reference&&<b>Order {receipt.reference}</b>}
       <small>Staging sample · test address and contacts only</small>
       {!receipt.used&&!receipt.expired&&<div className="customer-pass-backup"><strong>Backup</strong><button type="button" className="customer-pass-qr" aria-label={largeQr?"Make QR smaller":"Enlarge backup QR"} aria-expanded={largeQr} onClick={()=>setLargeQr(!largeQr)}><img src={receipt.qr} alt="Pickup QR code" width={largeQr?240:128} height={largeQr?240:128}/></button><small>Staff can also find your order by phone.</small></div>}
     </div>
   </section>;
 }
 export function Checkout(){
-  const {simulated:pilot,offer,stock,pickup,busy,saving,notice,update}=useContext(Reservation)!;
+  const {studio,simulated:pilot,offer,stock,pickup,busy,saving,notice,update}=useContext(Reservation)!;
   const simulated=pilot&&!offer?.stripe;
   const [units,setUnits]=useState(1);
   const max=offer?Math.min(offer.limit,offer.free):0;
@@ -165,7 +167,7 @@ export function Checkout(){
     {notice&&<p role="alert">{notice}</p>}
   </div>;
   return <div className="p1b-details">
-    <h2 className="p1b-title">Biryani Family Tray</h2>
+    <h2 className="p1b-title">{studio?"Biryani Test Tray":"Biryani Family Tray"}</h2>
     <p className="p1b-muted">{simulated?"Simulated payment":"Stripe test mode"} · No real charge or pickup</p>
     {offer&&<dl className="p1b-rows">
       <div><dt>Where</dt><dd>{offer.seller} · Prosper</dd></div>
@@ -200,7 +202,7 @@ export function Checkout(){
           aria-describedby="fictional" placeholder="202-555-0100" defaultValue="202-555-0100"
           style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:13,marginTop:6}}/></label>
         <small id="fictional">Test numbers only · 202-555-0100 to 0199</small>
-        <strong>Total {money(count*offer.cents)} · No fees</strong>
+        <strong>Total {money(count*offer.cents)} · {studio?"Tax included":"No fees"}</strong>
         <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
         <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(count*offer.cents)}</button>
       </form>:<button className="p1b-action trial-cta" disabled={busy} onClick={()=>void update()}>Check again</button>}

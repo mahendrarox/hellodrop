@@ -7,6 +7,7 @@ import {creatorCode,access,cookieName,privateHeaders,signedIn,type Role} from ".
 import {readLaunchSettings} from "../env/launch-settings";
 import {isCreator,newId,run,type Input} from "./run";
 import {mac,valid} from "./ticket";
+import {connected,runPin} from "./studio-run";
 import {pilotStore} from "./store";
 
 const selection=(id:string,session:string,simulate:boolean,until=Date.now()+120000)=>{
@@ -25,6 +26,9 @@ export async function pilotRequest(req:NextRequest){
   if(typeof g==="string"||process.env.HD_PILOT!=="1")return reply({},404);
   if(req.headers.get("origin")!==(g.local?"http://":"https://")+g.host||
      req.headers.get("content-type")!=="application/json")return reply({},403);
+  const runs=req.nextUrl.searchParams.getAll("run");
+  const studioRun=runs.length===1&&runs[0]==="studio";
+  if(runs.length&&(!studioRun||!runPin(process.env,g.host)))return reply({},404);
   const text=await req.text();
   if(text.length>1024)return reply({},413);
   let input:Input;
@@ -37,22 +41,24 @@ export async function pilotRequest(req:NextRequest){
   if(!session||!signedIn(g,role,session))return reply({error:"access"},403);
   if(input.action==="visit"&&(!isCreator(input.creator)||!valid(input.ticket,input.creator,session)))
     return reply({error:"expired"},409);
-  const name=(g.local?"":"__Host-")+"hd-pilot-buyer";
+  const name=(g.local?"":"__Host-")+(studioRun?"hd-studio-buyer":"hd-pilot-buyer");
   const cookie=req.cookies.get(name)?.value;
   const visitor=cookie&&/^[0-9a-f]{64}$/.test(cookie)?cookie:undefined;
   if(role==="customer"&&!visitor&&!["offer","visit"].includes(input.action))return reply({error:"retry"},409);
   const key=visitor??newId()+newId();
   try{
-    const store=pilotStore();
-    const buyer=mac("buyer:"+key);
-    const provider=ready(process.env)?gateway(store,process.env):undefined;
+    const source=studioRun?await connected(g.host):undefined;
+    const store=source?source.store(["hold","complete"].includes(input.action)):pilotStore();
+    const buyer=mac((studioRun?"studio-buyer:":"buyer:")+key);
+    const provider=!studioRun&&ready(process.env)?gateway(store,process.env):undefined;
     const rehearsal=customerRehearsal(process.env,g.host)&&!provider;
+    const selectionSession=studioRun?"studio:"+session:session;
     const handover=rehearsal&&role==="restaurant"&&input.action==="redeem"&&
-      validSelection(input.selection,input.id,session,input.simulatePickup===true);
+      validSelection(input.selection,input.id,selectionSession,input.simulatePickup===true);
     if(rehearsal&&role==="restaurant"&&input.action==="redeem"&&!handover&&(input.method!==undefined||input.selection!==undefined))
       return reply({error:"selection"},409);
     const bootstrap=process.env.HD_CUSTOMER_REHEARSAL_BOOTSTRAP_VERSION;
-    const actor={role,buyer,paused:readLaunchSettings(process.env).claimsPaused,stripe:!!provider,rehearsal,handover,
+    const actor={role,studioRun,buyer,paused:readLaunchSettings(process.env).claimsPaused,stripe:!!provider,rehearsal,handover,
       fixtureBootstrapVersion:rehearsal&&/^[a-f0-9]{32}$/.test(bootstrap??"")?bootstrap:undefined};
     if(provider&&input.action==="complete"){
       if(!input.id)return reply({error:"input"},400);
@@ -79,7 +85,7 @@ export async function pilotRequest(req:NextRequest){
       }
     }
     if(rehearsal&&role==="restaurant"&&input.action==="check"){
-      const sign=<T extends {id:string}>(row:T)=>({...row,selection:selection(row.id,session,input.simulatePickup===true)});
+      const sign=<T extends {id:string}>(row:T)=>({...row,selection:selection(row.id,selectionSession,input.simulatePickup===true)});
       if("matches" in result&&result.matches)return reply({matches:result.matches.filter(row=>"id" in row&&typeof row.id==="string").map(row=>sign(row as typeof row & {id:string}))});
       if("id" in result&&typeof result.id==="string")return reply(sign(result as typeof result & {id:string}));
     }
@@ -88,8 +94,11 @@ export async function pilotRequest(req:NextRequest){
     const receipt="receipt" in result?result.receipt:null;
     const previous=rehearsal&&"previousPasses" in result&&result.previousPasses?
       await Promise.all(result.previousPasses.filter(row=>row!==null).map(addQr)):undefined;
+    const d=source&&previous?(await source.read()).terms:undefined;
+    const details=d?{name:d.name,restaurant:d.restaurant,city:d.city,contents:d.contents.split("\n"),
+      address:d.address+", "+d.city+", TX (test address)"}:rehearsalOffer;
     const res=reply({...result,...(receipt?{receipt:await addQr(receipt)}:{}),
-      ...(previous?{previousPasses:previous,details:rehearsalOffer}:{})});
+      ...(previous?{previousPasses:previous,details}:{})});
     if(role==="customer"&&!visitor)res.cookies.set(name,key,{httpOnly:true,sameSite:"lax",secure:!g.local,path:"/",maxAge:2592000});
     return res;
   }catch{return reply({error:"retry"},503);}

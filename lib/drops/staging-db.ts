@@ -29,7 +29,7 @@ CMTyZKG3XEu5Ghl1LEnI3QmEKsqaCLv12BnVjbkSeZsMnevJPs1Ye6TjjJwdik5P
 o/bKiIz+Fq8=
 -----END CERTIFICATE-----`;
 
-export async function openStagingStudio(){
+export async function openStagingConnection(){
   const env=process.env;
   if(!hostedStudio(env,"staging-studio.hellodrop.ai"))throw Error("Studio disabled");
   // Transaction pooler. Supply separate parameters so no URL contains credentials.
@@ -50,9 +50,13 @@ export async function openStagingStudio(){
   try {
     const [identity]=await sql`SELECT current_user AS role, current_database() AS db`;
     if(identity.role!=="hd_studio_app"||identity.db!=="postgres")throw Error("Wrong Studio database role");
-    return draftStore(db,"00000000-0000-4000-8000-000000000441");
+    return db;
   } catch(error){
     await db.close().catch(()=>{});
     throw error;
   }
+}
+
+export async function openStagingStudio(){
+  return draftStore(await openStagingConnection(),"00000000-0000-4000-8000-000000000441");
 }

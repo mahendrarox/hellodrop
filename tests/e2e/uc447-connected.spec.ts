@@ -1,0 +1,103 @@
+import {test,expect,type Page} from "@playwright/test";
+import {spawn} from "node:child_process";
+import {createServer} from "node:net";
+import {once} from "node:events";
+import {createHash,randomBytes} from "node:crypto";
+
+import {mkdtempSync,rmSync} from "node:fs";
+import {basename,join} from "node:path";
+import {tmpdir} from "node:os";
+import {PGlite} from "@electric-sql/pglite";
+import {seed,approve} from "../connected-fixture";
+
+test("[#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 X-1 X-8 T-33 approved Studio Drop through separate pickup",async({browser})=>{
+  const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
+  const db=new PGlite(dir);
+  const id=await seed(db);
+  await approve(db,id);
+  await db.close();
+  test.setTimeout(150000);
+  const probe=createServer().listen(0,"127.0.0.1");await once(probe,"listening");
+  const address=probe.address();if(!address||typeof address==="string")throw Error();
+  await new Promise<void>(resolve=>probe.close(()=>resolve()));
+  const origin="http://127.0.0.1:"+address.port;
+  const codes=Array.from({length:3},()=>randomBytes(20).toString("base64url"));
+  const signingKey=randomBytes(32).toString("hex");
+  const start=()=>spawn(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(address.port)],{
+    stdio:"inherit",env:{PATH:process.env.PATH,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
+      HELLODROP_STAGING:"1",HELLODROP_ENV:"staging",LIVE_PAYMENTS:"off",HELLODROP_ALLOW_SMS:"false",HD_PILOT:"1",HD_LOOPBACK_TEST:"1",HD_CUSTOMER_REHEARSAL_V2:"1",
+      HD_STUDIO_RUN:id+":2",HD_STUDIO_SETUP:"1",HD_TEST_DIRECTORY:basename(dir),
+      HD_ACCESS_DIGESTS:codes.map(code=>createHash("sha256").update(code).digest("hex")).join("."),
+      HD_REHEARSAL_KEY:signingKey,NEXT_PUBLIC_SUPABASE_URL:"http://127.0.0.1",HELLODROP_PRODUCTION_SUPABASE_REF:"productionref"}
+  });
+  let server=start();
+  const buyer=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:"reduce"});
+  const staff=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+  buyer.setDefaultTimeout(15000);staff.setDefaultTimeout(15000);
+  const sign=async(p:Page,i:number)=>{await p.getByLabel("Staging password").fill(codes[i]);await p.getByRole("button",{name:"Sign in"}).click();};
+  const click=(p:Page,name:string)=>p.getByRole("button",{name,exact:true}).click();
+  const link=origin+"/prosper/saffron-table/biryani-test-tray";
+  const api=origin+"/api/simulation?run=studio";
+  const post=(p:Page,data:object)=>p.request.post(api,{headers:{origin},data});
+  const ready=()=>expect.poll(()=>fetch(link).then(r=>r.status).catch(()=>0),{timeout:30000}).toBe(200);
+  try{
+    await ready();
+    expect((await post(buyer,{action:"offer"})).ok()).toBe(false);
+    await buyer.goto(link);await sign(buyer,0);
+    const slide=buyer.locator('[data-active="true"]');
+    const claim=slide.getByRole("button",{name:"Claim for $32"});
+    await expect(claim).toBeEnabled({timeout:25000});
+    await expect(slide.getByTestId("p1a-name")).toHaveText("Biryani Test Tray");
+    await expect(slide.getByTestId("p1a-fact")).toHaveText("20 left");
+    const media=api+"&media=poster";
+    expect((await buyer.request.get(media)).ok()).toBe(true);
+    expect((await post(buyer,{action:"staff"})).status()).toBe(403);
+    const offer=await (await post(buyer,{action:"offer"})).json();
+    expect(offer.limit).toBe(2);
+    expect(JSON.stringify(offer)).not.toMatch(/commission|newPay|remitter|hd_studio/);
+    expect((await post(buyer,{action:"hold",phone:"2025550100",version:offer.version,units:3})).status()).toBe(409);
+    await buyer.goto(origin+"/prosper");
+    await expect(buyer.getByRole("button",{name:"Test Tray",exact:true})).toBeVisible();
+    await buyer.goto(link);
+    await claim.click();
+    await click(buyer,"Add one");
+    await expect(buyer.getByRole("button",{name:"Add one"})).toBeDisabled();
+    await click(buyer,"Pay $64.00");
+    await click(buyer,"Confirm test payment · $64.00");
+    const code=await buyer.getByTestId("pickup-code").textContent();
+    expect(code).toMatch(/^\d{4}$/);
+    await buyer.getByAltText("Pickup QR code").evaluate((el:HTMLImageElement)=>el.decode());
+    const reference=await buyer.getByText(/^Order [a-f0-9]{8}$/).textContent();
+    const pass=(await (await post(buyer,{action:"offer"})).json()).receipt;
+    await buyer.goto("about:blank");
+    const done=once(server,"exit");
+    server.kill();await done;
+    server=start();await ready();
+    await staff.goto(origin+"/pickup");await sign(staff,1);
+    await expect(staff.getByText(/2 × Biryani Test Tray/)).toContainText(reference!,{timeout:20000});
+    expect((await staff.request.get(media)).ok()).toBe(false);
+    expect((await post(staff,{action:"offer"})).status()).toBe(403);
+    const scan={action:"check",method:"scan",code:pass.code,simulatePickup:true};
+    const result=await (await post(staff,scan)).json();
+    expect(result.id.slice(-8)).toBe(pass.reference);
+    expect(result.pickupCode).toBe(code);
+    expect((await post(staff,{action:"redeem",id:result.id,simulatePickup:true})).status()).toBe(409);
+    await staff.getByLabel(/Simulate pickup/).check();
+    const lookup=async()=>{for(const digit of code!)await click(staff,digit);};
+    await lookup();await click(staff,"Hand over");
+    await expect(staff.getByText(/Pickup confirmed/)).toBeVisible();
+    await lookup();
+    await expect(staff.getByText(/Already picked up/)).toBeVisible();
+    expect((await (await post(staff,scan)).json()).error).toBe("used");
+    await buyer.goto(link);
+    await click(buyer,"View my pass");
+    await expect(buyer.getByText("Picked up",{exact:true})).toBeVisible();
+    await buyer.goto(origin+"/prosper/saffron-table/biryani");
+    await expect(slide.getByTestId("p1a-name")).toHaveText("Biryani Family Tray");
+    await expect(claim).toBeEnabled();
+  }finally{
+    await buyer.close();await staff.close();
+    if(server.exitCode===null&&server.signalCode===null){const done=once(server,"exit");server.kill();await done;}
+    rmSync(dir,{recursive:true,force:true});
+  }
+});

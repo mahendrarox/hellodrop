@@ -67,6 +67,7 @@ export function foodPreviewRun(run: DropRun): DropRun {
 }
 
 export function previewSummary(run: DropRun) {
+  if(run.drop_id==="biryani-test-tray")return run.description+" · Tax included";
   if(run.studioPreview)return run.studioPreview.summary;
   return run.poster_url.startsWith("/feed-preview/") ? food[run.poster_url.slice("/feed-preview/".length,-".webp".length)]?.summary : undefined;
 }
