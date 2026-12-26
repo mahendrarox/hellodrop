@@ -12,6 +12,7 @@ function pay(mode:string,rate:string){
 function Offer({row,refresh}:{row:Row;refresh:()=>void}){
   const {id,revision,draft:d}=row;
   const [message,say]=useState("");
+  const [stale,markStale]=useState(false);
   const [busy,lock]=useState(false);
   const media=api+"&media="+d.poster;
   async function confirm(){
@@ -19,9 +20,14 @@ function Offer({row,refresh}:{row:Row;refresh:()=>void}){
     try{
       const res=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({action:"confirm",id,revision})});
-      if(!res.ok){say("This version cannot be confirmed. Refresh and review the latest offer.");return;}
+      if(res.status===409||res.status===422){
+        markStale(true);
+        say("This version cannot be confirmed. Refresh and review the latest offer.");
+        return;
+      }
+      if(!res.ok){say("Confirmation failed. Try again or refresh to check.");return;}
       refresh();
-    }catch{say("Could not verify confirmation. Refresh to check.");}
+    }catch{say("Could not verify confirmation. Refresh to check or try again.");}
     finally{lock(false);}
   }
   return <article className={s.split}>
@@ -45,8 +51,8 @@ function Offer({row,refresh}:{row:Row;refresh:()=>void}){
       <p>{d.refundStripe==="restaurant"?"Restaurant":"HelloDrop"} covers Stripe on restaurant refunds.</p>
     </details>
     {row.confirmed?<b>{row.published?"Published locally":"Confirmed · Waiting for founder"}</b>:
-      <button className={s.preview} disabled={busy||!!message} onClick={confirm}>Confirm version {revision}</button>}
-    {message&&<p role="alert">{message}</p>}
+      <button className={s.preview} disabled={busy||stale} onClick={confirm}>Confirm version {revision}</button>}
+    {!row.confirmed&&message&&<p role="alert">{message}</p>}
   </article>;
 }
 

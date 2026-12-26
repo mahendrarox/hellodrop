@@ -74,12 +74,19 @@ for(const enabled of [false,true])test("[#439 RD-01] [#439 RD-02] [#439 RD-03] R
     await save(1,"33");
     await chef.getByText("Confirm version 1").click();
     await expect(chef.getByRole("alert").filter({hasText:"This version cannot be confirmed"})).toBeVisible();
+    await expect(chef.getByText("Confirm version 1")).toBeDisabled();
     await open();
     await page.getByText("Send to restaurant").click();
     await expect(page.getByText(/Waiting for restaurant/)).toBeVisible();
     await chef.getByText("Refresh",{exact:true}).click();
     await expect(chef.getByText(/20 trays at .33/)).toBeVisible();
-    await chef.getByText("Confirm version 2").click();
+    const confirm=chef.getByRole("button",{name:"Confirm version 2"});
+    await chef.route(api+"restaurant",route=>route.request().method()==="POST"
+      ? route.fulfill({status:503,json:null}) : route.continue(),{times:1});
+    await confirm.click();
+    await expect(chef.getByRole("alert").filter({hasText:"Confirmation failed"})).toBeVisible();
+    await expect(confirm).toBeEnabled();
+    await confirm.click();
     await expect(chef.getByText(/Waiting for founder/)).toBeVisible();
     expect(await (await buyer.request.get(api+"customer")).json()).toEqual([]);
     expect((await submit(page,"studio","publish",2,codes[2])).status()).toBe(403);
