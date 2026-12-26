@@ -1,8 +1,10 @@
 import { notFound } from "next/navigation";
-import { setupAllowed } from "../../../../lib/simulation/setup-access";
+import {headers} from "next/headers";
+import { hostedStudio, setupAllowed } from "../../../../lib/simulation/setup-access";
 import { Setup } from "./setup";
 
 export default async function SetupPage() {
   if (!await setupAllowed()) notFound();
-  return <Setup />;
+  const host=(await headers()).get("host")??"";
+  return <Setup hosted={hostedStudio(process.env,host)} />;
 }

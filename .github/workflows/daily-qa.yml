@@ -102,8 +102,9 @@ jobs:
         continue-on-error: true
         working-directory: target
         run: |
-          npm run build
+          HELLODROP_ENV=staging HELLODROP_STAGING=1 npm run build
           node scripts/verify-startup-refusal.mjs
+          npm run build
       - name: Install Playwright Chromium
         id: browser
         if: steps.install.outcome == 'success'

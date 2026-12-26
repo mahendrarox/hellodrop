@@ -1,15 +1,44 @@
 import {api} from "./use-draft";
 
-async function send(blob:Blob){
-  if(blob.size>12*1024*1024)throw Error("Select a file under 12 MB.");
+async function send(blob:Blob,limitMB:number){
+  if(blob.size>limitMB*1024*1024)throw Error("Choose a file up to "+limitMB+" MB.");
   const res=await fetch(api,{method:"PUT",body:blob});
+  if(res.status===413)throw Error("File too large. Reduce the photo or trim the MP4 to "+limitMB+" MB or less.");
   if(!res.ok)throw Error("Upload failed. Choose JPEG, PNG, WebP or MP4.");
   return (await res.json()).id as string;
 }
 
-export async function upload(file:File) {
-  if(file.type!=="video/mp4")return {poster:await send(file),video:""};
-  if(file.size>12*1024*1024)throw Error("Select a file under 12 MB.");
+async function photo(file:File){
+  const heic=/^image\/hei[cf]$/i.test(file.type)||/\.hei[cf]$/i.test(file.name);
+  if(!heic && file.size<=4*1024*1024)return file;
+  if(file.size>32*1024*1024)throw Error("Choose a photo under 32 MB.");
+  const src=URL.createObjectURL(file);
+  try {
+    const img=new Image();
+    img.src=src;
+    await img.decode().catch(()=>{throw Error("Cannot open this photo. Export it as a JPEG and try again.");});
+    const canvas=document.createElement("canvas");
+    const ctx=canvas.getContext("2d");
+    if(!ctx)throw Error("Cannot resize this photo. Try a smaller JPEG.");
+    for(const edge of [2048,1536,1024]){
+      const scale=Math.min(1,edge/Math.max(img.naturalWidth,img.naturalHeight));
+      canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));
+      canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));
+      ctx.fillStyle="#fff";
+      ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.drawImage(img,0,0,canvas.width,canvas.height);
+      const jpeg=await new Promise<Blob|null>(done=>canvas.toBlob(done,"image/jpeg",0.86));
+      if(jpeg && jpeg.size<=4*1024*1024)return jpeg;
+    }
+    throw Error("Could not shrink this photo. Choose a smaller JPEG.");
+  } finally {URL.revokeObjectURL(src);}
+}
+
+export async function upload(file:File,limitMB:number) {
+  if(file.type.startsWith("video/") && file.type!=="video/mp4")
+    throw Error("Export your video as an MP4 and try again.");
+  if(file.type!=="video/mp4")return {poster:await send(await photo(file),limitMB),video:""};
+  if(file.size>limitMB*1024*1024)throw Error("Video too large. Trim or compress your MP4 to "+limitMB+" MB or less, then try again.");
   const clip=document.createElement("video");
   clip.muted=true;
   clip.playsInline=true;
@@ -29,6 +58,6 @@ export async function upload(file:File) {
     canvas.getContext("2d")!.drawImage(clip,0,0,canvas.width,canvas.height);
     const cover=await new Promise<Blob|null>(done=>canvas.toBlob(done,"image/jpeg",0.9));
     if(!cover)throw Error("Could not create a video poster.");
-    return {poster:await send(cover),video:await send(file)};
+    return {poster:await send(cover,limitMB),video:await send(file,limitMB)};
   } finally {URL.revokeObjectURL(src);}
 }
