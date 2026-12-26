@@ -6,7 +6,7 @@ import {createHash,randomBytes,randomUUID} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {empty} from "../../lib/drops/setup";
 
-for(const enabled of [false,true])test("[#451 RD-01] [#451 RD-02] D-54 R-25 T-104 [#439 RD-01] [#439 RD-02] [#439 RD-03] R-1 R-20 O-9 S-3 D-1 T-73 T-33 T-5 local two-gate publication "+(enabled?"on":"off"),async({browser,page})=>{
+for(const enabled of [false,true])test("[#451 RD-01] [#451 RD-02] D-54 R-25 T-104 T-48 [#439 RD-01] [#439 RD-02] [#439 RD-03] R-1 R-20 O-9 S-3 D-1 T-73 T-33 T-5 local two-gate publication "+(enabled?"on":"off"),async({browser,page})=>{
   test.setTimeout(120000);
   const probe=createServer().listen(0,"127.0.0.1");
   await once(probe,"listening");
@@ -120,7 +120,19 @@ for(const enabled of [false,true])test("[#451 RD-01] [#451 RD-02] D-54 R-25 T-10
     await expect(field).toHaveValue("");
     await expect(field).toHaveAttribute("maxlength","32");
     await expect(page.getByText("Saved locally · v3")).toBeVisible();
-    const occasion="Game Day · Feeds 4";
+    // Long unbroken text tests the widest glyphs at the character limit.
+    const occasion="W".repeat(31)+"w";
+    const sizes=[[320,568],[390,844]];
+    const fits=async(locator:ReturnType<Page["locator"]>,width:number)=>{
+      await locator.scrollIntoViewIfNeeded();
+      await expect(locator).toBeInViewport();
+      const box=(await locator.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(-1);
+      expect(box.x+box.width).toBeLessThanOrEqual(width+1);
+      expect(await locator.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    };
+    const outbox=async(revision:number)=>await page.request.get(api+"studio&id="+id+"&revision="+revision);
+    const expected=(line:string)=>"HelloDrop: "+(line?line+" · ":"")+draft.name+" is live. [Drop link] Reply STOP to opt out";
     const stamp=page.getByTestId("drop-occasion");
     const name=page.getByTestId("p1a-name");
     const positions=new Map<number,number>();
@@ -128,6 +140,16 @@ for(const enabled of [false,true])test("[#451 RD-01] [#451 RD-02] D-54 R-25 T-10
       if(populated){
         await field.fill("Game Day · Feeds 8");
         await expect(page.locator("#occasion-error")).toContainText("number of people");
+        await field.fill("Game Day 10% off");
+        const error=page.locator("#occasion-error");
+        await expect(error).toContainText("discounts");
+        for(const [width,height] of sizes){
+          await page.setViewportSize({width,height});
+          await fits(error,width);
+          await fits(field,width);
+          await fits(page.getByRole("button",{name:"Continue",exact:true}),width);
+          expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        }
         await field.fill(occasion);
         await expect(page.getByText("Saved locally · v4")).toBeVisible();
         await open();
@@ -147,7 +169,11 @@ for(const enabled of [false,true])test("[#451 RD-01] [#451 RD-02] D-54 R-25 T-10
           await expect(stamp).toHaveCSS("color","rgb(255, 218, 117)");
           await expect(stamp).toHaveCSS("font-size","16px");
           const line=(await stamp.boundingBox())!;
+          expect(line.height).toBeGreaterThan(30);
           expect(line.y+line.height).toBeLessThanOrEqual(y+1);
+          expect(y-line.y-line.height).toBeLessThanOrEqual(16);
+          expect(await stamp.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+          await expect(page.getByTestId("p1a-action")).toBeInViewport({ratio:0.99});
           expect(line.x+line.width).toBeLessThanOrEqual(width);
           expect(Math.abs(positions.get(width)!-y)).toBeLessThan(1);
         }
@@ -158,6 +184,16 @@ for(const enabled of [false,true])test("[#451 RD-01] [#451 RD-02] D-54 R-25 T-10
       await expect(details.locator(".drop-occasion")).toHaveCount(populated?1:0);
       if(populated){
         await expect(details.locator(".drop-occasion")).toHaveCSS("color","rgb(129, 85, 0)");
+        for(const [width,height] of sizes){
+          await page.setViewportSize({width,height});
+          const text=details.locator(".drop-occasion");
+          await fits(text,width);
+          const line=(await text.boundingBox())!;
+          expect(line.height).toBeGreaterThan(30);
+          expect((await details.getByTestId("p1b-name").boundingBox())!.y).toBeGreaterThanOrEqual(line.y+line.height-1);
+          await expect(details.getByTestId("p1b-action")).toBeInViewport();
+          expect(await details.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+        }
         await details.getByText("Sharing preview").click();
         await expect(details.getByText(occasion+" · "+draft.name+" at "+restaurant)).toBeVisible();
         await expect(details.getByText("HelloDrop: "+occasion+" · "+draft.name+" is live.",{exact:false})).toBeVisible();
@@ -168,12 +204,16 @@ for(const enabled of [false,true])test("[#451 RD-01] [#451 RD-02] D-54 R-25 T-10
     await page.getByText("Send to restaurant").click();
     await expect(page.getByText(/Waiting for restaurant/)).toBeVisible();
     await chef.getByText("Refresh",{exact:true}).click();
-    await expect(chef.getByText(occasion,{exact:true})).toBeVisible();
+    await fits(chef.getByText(occasion,{exact:true}),390);
     await chef.getByText("Confirm version 4").click();
     await expect(chef.getByText(/Waiting for founder/)).toBeVisible();
     await page.getByText("Refresh approvals").click();
     await page.getByLabel("Founder code").fill(codes[3]);
+    expect((await (await outbox(4)).json()).outbox).toEqual([]);
+    await expect(page.getByText(occasion,{exact:true})).toBeVisible();
     await page.getByText("Approve and publish v4").click();
+    await expect(page.getByTestId("approved-text")).toHaveText(expected(occasion));
+    expect((await (await outbox(4)).json()).outbox).toEqual([{revision:4,body:expected(occasion)}]);
     await expect(page.getByText(/Published locally/)).toBeVisible();
     await buyer.reload();
     await expect(buyer.getByTestId("drop-occasion")).toHaveText(occasion);
@@ -181,5 +221,23 @@ for(const enabled of [false,true])test("[#451 RD-01] [#451 RD-02] D-54 R-25 T-10
     await expect(page.getByText("Saved locally · v5")).toBeVisible();
     expect((await submit(page,"studio","publish",5,codes[3])).status()).toBe(409);
     expect(await (await buyer.request.get(api+"customer")).json()).toEqual([]);
+    expect((await outbox(4)).status()).toBe(409);
+    expect((await (await outbox(5)).json()).outbox).toEqual([]);
+    await expect(page.getByText("No occasion line",{exact:true})).toBeVisible();
+    await page.getByText("Send to restaurant").click();
+    await expect(page.getByText(/Waiting for restaurant/)).toBeVisible();
+    await chef.getByText("Refresh",{exact:true}).click();
+    await expect(chef.getByText("No occasion line",{exact:true})).toBeVisible();
+    await chef.getByText("Confirm version 5").click();
+    await expect(chef.getByText(/Waiting for founder/)).toBeVisible();
+    await page.getByText("Refresh approvals").click();
+    await page.getByLabel("Founder code").fill(codes[3]);
+    await expect(page.getByText("No occasion line",{exact:true})).toBeVisible();
+    expect((await (await outbox(5)).json()).outbox).toEqual([]);
+    await page.getByText("Approve and publish v5").click();
+    await expect(page.getByTestId("approved-text")).toHaveText(expected(""));
+    await buyer.reload();
+    await expect(buyer.getByTestId("p1a-name")).toHaveText(draft.name);
+    await expect(buyer.getByTestId("drop-occasion")).toHaveCount(0);
   }finally{server.kill();await chef.close();await buyer.close();}
 });

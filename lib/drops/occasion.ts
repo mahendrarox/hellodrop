@@ -9,6 +9,9 @@ export function occasionError({occasion="",date,feeds}:Fields){
   if(occasion.length>32||/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(occasion))return "Use one line of 32 characters or fewer.";
   const line=occasion.normalize("NFKC").trim();
   if(!line)return "";
+  const promo=line.replace(/[-–—]/g," ");
+  if(/%|\b(?:percent(?:age)? off|bogo|discounts?|deals?|half price|on sale|save\s+(?:up to\s+)?\d+|buy (?:one|1) get (?:one|1)|(?:two|2) for (?:one|1))\b/i.test(promo))
+    return "Leave prices, discounts and promotions out of the occasion.";
   if(/[!‼❗❕⁉⁈\p{Sc}]/u.test(line)||/\b(?:price|only|just|costs?)\s*[:=]?\s*\d/i.test(line)||/\bfree\s+(?:meal|dinner|lunch|brunch|breakfast|food|tray|feast|pickup)\b|\b(?:usd|dollars?|bucks?|cents?|eur|gbp|inr)\b|\d+\.\d+|\d(?:usd|eur|gbp|inr|dollars?|bucks?|cents?)\b|\b(?:usd|eur|gbp|inr)\d/i.test(line))
     return "Leave prices and exclamation marks out of the occasion.";
   if(line.toUpperCase()===line&&line.toLowerCase()!==line)return "Use mixed case for the occasion.";

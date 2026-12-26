@@ -376,19 +376,3 @@ test("[#323 RD-01] M-3 M-13 T-48 five restaurants, followed then purchased then 
   assert.equal(await service.notify(q, []), 3);
   assert.equal(await service.notify(q, []), 0);
 });
-
-test("[#451 RD-02] D-54 T-48 new-Drop copy uses the occasion and dish in the disposable outbox",async()=>{
-  // Model a run with the optional field in this in-memory fixture only.
-  await db.exec("ALTER TABLE hd_inventory.drop_runs ADD COLUMN occasion text DEFAULT 'Game Day'");
-  try{
-    await atHour(12);
-    const p=phone(39),browser=await login(p);
-    await service.join(p,"heart",seller,true,randomUUID(),browser);
-    const eligible=await rows("select b.id,b.name from hd_inventory.drop_runs b join hd_inventory.drops d on d.id=b.drop_id where d.restaurant_id=$1",seller);
-    await service.notify(p,eligible.map(r=>String(r.id)));
-    const sent=(await messages(p)).find(m=>m.kind==="marketing");
-    assert.ok(sent);
-    const dish=eligible.find(r=>r.id===sent.run_id)!.name;
-    assert.ok(String(sent.body).startsWith("HelloDrop: Game Day · "+dish+" is live. "));
-  }finally{await db.exec("ALTER TABLE hd_inventory.drop_runs DROP COLUMN occasion");}
-});

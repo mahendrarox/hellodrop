@@ -3,6 +3,7 @@ import {studioDatabase,uuid,type Decision,type Offer} from "../../../lib/drops/s
 import {serveMedia} from "../../../lib/drops/serve-media";
 import {localPublishing,isFounder} from "../../../lib/drops/local-publication";
 import {closeTime,localTime} from "../../../lib/drops/setup";
+import {newDropText} from "../../../lib/drops/occasion";
 import {previewSlide} from "../../../lib/drops/preview-slide";
 import {access,cookieName,privateHeaders,signedIn} from "../../../lib/simulation/access";
 import {localDraftRequest} from "../../../lib/simulation/setup-access";
@@ -33,7 +34,13 @@ export async function GET(req:NextRequest){
     const params=req.nextUrl.searchParams;
     if(role==="studio"){
       const row=offers.find(o=>o.id===params.get("id")&&String(o.revision)===params.get("revision"));
-      return row?json({sent:!!row.sent_at,confirmed:!!row.confirmed_at,published:!!row.approved_at}):json(null,409);
+      if(!row)return json(null,409);
+      // Local synthetic outbox, derived from the same approved current_offer
+      // as the feed. No recipients, delivery provider or write to an SMS queue.
+      const outbox=visible(row,Date.now())?[{
+        revision:row.revision, body:newDropText(row.draft.name,row.draft.occasion,"[Drop link]")
+      }]:[];
+      return json({sent:!!row.sent_at,confirmed:!!row.confirmed_at,published:!!row.approved_at,outbox});
     }
     const now=Date.now();
     const allowed=offers.filter(o=>role==="customer"?visible(o,now):o.sent_at&&now<closeTime(o.draft)!);

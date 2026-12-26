@@ -11,7 +11,6 @@ import {
   type EnvLike,
 } from "../env/guards";
 import type { SqlCandidateConnection as Connection } from "../commerce/sql-checkout-store-candidate";
-import { newDropText } from "../drops/occasion";
 import { disclosure, passPrompt, prompt, samplePhone, stoppedCopy } from "./copy";
 
 type Store = { transaction<T>(run: (tx: Connection) => Promise<T>): Promise<T> };
@@ -401,7 +400,7 @@ export function testDropList(store: Store, env: EnvLike) {
           count = 0;
         const matches = await s.query(
           `with eligible as (
-          select b.id,b.name,to_jsonb(b)->>'occasion' as occasion,a.slug||'/'||r.slug||'/'||d.slug as path,
+          select b.id,b.name,a.slug||'/'||r.slug||'/'||d.slug as path,
             extract(hour from $2::timestamptz at time zone a.time_zone) as local_hour,
             array_position($3::uuid[],b.id) as rank,
             exists(select 1 from hd_list.entries where customer=u.id and scope='run' and target=b.id) as reminder,
@@ -435,7 +434,7 @@ export function testDropList(store: Store, env: EnvLike) {
             key: "live:" + row.id,
             consent: row.reminder === true || row.followed === true || row.nearby === true,
             run: String(row.id),
-            body: newDropText(String(row.name),typeof row.occasion==="string"?row.occasion:undefined,"https://hellodrop.ai/"+row.path),
+            body: `HelloDrop: ${row.name} is live. https://hellodrop.ai/${row.path} Reply STOP to opt out`,
           });
           if (delivered) {
             count++;

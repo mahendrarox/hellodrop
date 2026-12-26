@@ -12,7 +12,8 @@ test("[#451 RD-01] R-25 T-73 strict optional copy, Central date and headcount",(
   for(const occasion of ["","   ","New Year's Eve · Dinner for 4","Thu · Serves four","Game 7 · Feeds 4","One Night Only","Game Day · Feeds 4","a".repeat(32)])
     assert.ok(isDraft({...draft,occasion}),occasion);
   for(const occasion of [null,undefined,2,"a".repeat(33),"Game\nDay","Dinner!","GAME DAY","Dinner $4","USD 4","4 dollars",
-    "Fri Night","Thursday & Friday","Christmas Eve","Game Day · Feeds 8","Party of two","Dinner for 4–6","8 guests","Dinner for eight","Feeds: 8","8-person meal","Just 4","USD4","Feeds up to 8","For about 6","Four to six people","Dinner for four to six","For 4+","6+ guests","Free dinner","Feeds – 6","Fri\u200bday","Dinner⁉"])
+    "Fri Night","Thursday & Friday","Christmas Eve","Game Day · Feeds 8","Party of two","Dinner for 4–6","8 guests","Dinner for eight","Feeds: 8","8-person meal","Just 4","USD4","Feeds up to 8","For about 6","Four to six people","Dinner for four to six","For 4+","6+ guests","Free dinner","Feeds – 6","Fri\u200bday","Dinner⁉",
+    "Game Day 25% off","Save 10","15 percent off","Buy-one-get-one","Two for one","Dinner deal","Dinner BOGO","2-for-1","Half-price"])
     assert.equal(isDraft({...draft,occasion}),false,String(occasion));
   assert.ok(isDraft(draft));
   assert.ok(!isDraft({...draft,occasion:"",extra:true}));
