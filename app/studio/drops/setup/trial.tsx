@@ -2,7 +2,8 @@
 import {useEffect,useRef,useState} from "react";
 import QRCode from "qrcode";
 import type {Saved} from "../../../../lib/drops/studio-db";
-import {issues,priceFor,instant,isDraft} from "../../../../lib/drops/setup";
+import {priceFor,instant} from "../../../../lib/drops/setup";
+import {validTrial} from "../../../../lib/drops/studio-trial";
 import {pickupSlotText} from "../../../../lib/feed/face";
 import {SheetFrame} from "../../../p1a-preview/sheets";
 import {Customer} from "./customer";
@@ -19,7 +20,7 @@ async function current(id:string,revision:number){
   const response=await fetch(api+"?id="+encodeURIComponent(id),{cache:"no-store",redirect:"error"});
   if(!response.ok)throw Error();
   const row:Saved=await response.json();
-  if(row.id!==id||row.revision!==revision||!isDraft(row.draft)||issues(row.draft,Date.now()).some(Boolean))throw Error();
+  if(row.id!==id||row.revision!==revision||!validTrial(row,Date.now()))throw Error();
   return row;
 }
 

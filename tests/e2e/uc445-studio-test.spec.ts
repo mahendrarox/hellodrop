@@ -6,7 +6,7 @@ import {createHash,randomBytes,randomUUID} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {empty} from "../../lib/drops/setup";
 
-test("[#445 RD-01] [#445 RD-02] [#445 RD-03] R-20 S-3 D-1 C-6 C-11 X-1 X-8 T-5 T-33 private Studio test of one saved revision",async({page})=>{
+for(const mode of ["missing","expired","valid"])test("[#445 RD-01] [#445 RD-02] [#445 RD-03] R-20 S-3 D-1 C-6 C-11 X-1 X-8 T-5 T-33 private Studio test of one saved revision · "+mode,async({page})=>{
   const id=randomUUID();
   await page.setViewportSize({width:390,height:844});
   test.setTimeout(120000);
@@ -22,7 +22,7 @@ test("[#445 RD-01] [#445 RD-02] [#445 RD-03] R-20 S-3 D-1 C-6 C-11 X-1 X-8 T-5 T
   const server=spawn(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(addr.port)],{
     stdio:"inherit",env:{PATH:process.env.PATH,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
       HELLODROP_STAGING:"1",HELLODROP_ENV:"staging",LIVE_PAYMENTS:"off",HELLODROP_ALLOW_SMS:"false",HD_LOOPBACK_TEST:"1",
-      HD_STUDIO_SETUP:"1",HD_STUDIO_TRIAL:id+":2",
+      HD_STUDIO_SETUP:"1",...(mode==="missing"?{}:{HD_STUDIO_TRIAL:id+":2"}),
       HD_ACCESS_DIGESTS:codes.slice(0,3).map(digest).join("."),HD_REHEARSAL_KEY:randomBytes(32).toString("hex"),
       NEXT_PUBLIC_SUPABASE_URL:"http://127.0.0.1",HELLODROP_PRODUCTION_SUPABASE_REF:"productionref"}
   });
@@ -32,19 +32,51 @@ test("[#445 RD-01] [#445 RD-02] [#445 RD-03] R-20 S-3 D-1 C-6 C-11 X-1 X-8 T-5 T
   try{
     await expect.poll(()=>fetch(trial).then(r=>r.status).catch(()=>0),{timeout:30000}).toBe(200);
     await page.goto(trial);
+    await expect(page.getByRole("heading",{name:"Studio"})).toBeVisible();
+    await expect(page.getByTestId("p1a-action")).toHaveCount(0);
     await page.getByLabel("Staging password").fill(codes[2]);
     await button("Sign in").click();
     await expect(page.getByRole("heading",{name:"Set up a Drop"})).toBeVisible();
     const poster=(await (await page.request.put(drafts,{headers:{origin,"Content-Type":"image/webp"},data:readFileSync("public/feed-preview/biryani.webp")})).json()).id;
     const draft={...empty,restaurant,poster,name:"Private Test Tray",contents:"Biryani with raita",contains:["Milk"],feeds:"4",
       price:"32",stock:"20",unit:"tray",plural:"trays",limit:"2",tax:"8.25",mode:"included",commission:"15",
-      address:"123 Sample Way",city:"Prosper",phone:"2145550100",date:"2099-07-04",start:"18:00",end:"20:00",
+      address:"123 Sample Way",city:"Prosper",phone:"2145550100",date:mode==="expired"?"2022-07-04":"2099-07-04",start:"18:00",end:"20:00",
       prep:"60",opens:"2020-01-01T09:00"};
     const save=async(revision:number,price:string)=>expect((await page.request.post(drafts,{headers:{origin},data:{id,revision,draft:{...draft,price}}})).ok()).toBe(true);
     await save(0,"32");
-    await page.goto(trial);
-    await expect(page.locator('p[role="alert"]')).toContainText("changed");
+    const edit=trial.split("&")[0];
+    const link=page.getByRole("link",{name:/Test Claim and pickup/});
+    await page.goto(edit);
+    await expect(page.getByText("Saved locally · v1")).toBeVisible();
+    await expect(link).toHaveCount(0);
+    if(mode!=="missing"){
+      await page.goto(trial);
+      await expect(page.locator('p[role="alert"]')).toContainText("changed");
+    }
     await save(1,"31");
+    await page.goto(edit);
+    await expect(page.getByText("Saved locally · v2")).toBeVisible();
+    if(mode!=="valid")await expect(link).toHaveCount(0);
+    if(mode==="expired"){
+      await page.goto(trial);
+      await expect(page.locator('p[role="alert"]')).toContainText("changed");
+      await expect(page.getByTestId("p1a-action")).toHaveCount(0);
+      return;
+    }
+    if(mode==="valid")await expect(link).toHaveAttribute("href","?draft="+id+"&test=2");
+    await button("Preview as live").click();
+    await expect(page.getByTestId("p1a-action")).toBeDisabled();
+    await page.getByTestId("p1a-quiet").click();
+    await expect(page.getByTestId("p1b-action")).toBeDisabled();
+    if(mode==="missing"){
+      await page.goto(trial);
+      await expect(page.getByText(/This page could not be found/)).toBeVisible();
+      return;
+    }
+    for(const url of [trial+"&test=2",trial+"&draft="+id,trial.replace("test=2","test=two")]){
+      await page.goto(url);
+      await expect(page.getByText(/This page could not be found/)).toBeVisible();
+    }
     await page.goto(trial.replace("test=2","test=1"));
     await expect(page.getByText(/This page could not be found/)).toBeVisible();
     const writes:string[]=[];

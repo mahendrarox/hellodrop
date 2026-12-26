@@ -1,0 +1,20 @@
+import type {EnvLike} from "../env/guards";
+import {stagingEnabled} from "../env/staging-switch";
+import {issues,isDraft} from "./setup";
+import type {Saved} from "./studio-db";
+
+// A second, narrower filter after the signed-in Studio setup gate.
+export function trialTarget(env:EnvLike){
+  if(!stagingEnabled(env)||env.LIVE_PAYMENTS!=="off"||env.HELLODROP_ALLOW_SMS!=="false"||
+    (env.CLAIMS_PAUSED??"off")!=="off"||env.HD_STUDIO_SETUP!=="1"||
+    [env.HD_STRIPE_TEST,env.STRIPE_SECRET_KEY,env.HD_VERIFY_PILOT,env.HD_TEST_WEBHOOK].some(v=>v!==undefined))return;
+  const target=env.HD_STUDIO_TRIAL;
+  if(target&&/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}:[1-9]\d{0,8}$/.test(target))return target;
+}
+export function selectedTrial(target:string|undefined,id:unknown,test:unknown){
+  if(typeof id!=="string"||typeof test!=="string"||!/^[1-9]\d{0,8}$/.test(test)||id+":"+test!==target)return;
+  return {id,revision:Number(test)};
+}
+export function validTrial(row:Saved,now:number){
+  return isDraft(row.draft)&&!issues(row.draft,now).some(Boolean);
+}

@@ -1,6 +1,8 @@
 "use client";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Approval } from "./approval";
+import type {Saved} from "../../../../lib/drops/studio-db";
+import {validTrial} from "../../../../lib/drops/studio-trial";
 import { Customer } from "./customer";
 import { Money } from "./money";
 import {uploadLimitMB} from "../../../../lib/drops/upload-limit";
@@ -14,6 +16,17 @@ const steps=["What you are selling","How it is sold","How they get it","Money"];
 const dollars=(cents:number)=>"$"+(cents/100).toFixed(2);
 const when=(ms:number)=>new Date(ms).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});
 type TextKey = Exclude<keyof Draft,"contains"|"mode"|"remitter">;
+
+function TestLink({saved}:{saved:Saved}){
+  const [now,tick]=useState(Date.now);
+  useEffect(()=>{
+    const refresh=()=>tick(Date.now());
+    const timer=setInterval(refresh,1000);
+    window.addEventListener("pageshow",refresh);
+    return ()=>{clearInterval(timer);window.removeEventListener("pageshow",refresh);};
+  },[]);
+  return validTrial(saved,now)?<a style={{display:"block",background:"#c82316",color:"white",textAlign:"center",padding:15,borderRadius:14,fontWeight:750,textDecoration:"none"}} href={"?draft="+saved.id+"&test="+saved.revision}>Test Claim and pickup · v{saved.revision}</a>:null;
+}
 
 export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:boolean;publishing:boolean}) {
   const {draft:d,state,saved,update,flush,reload,ready}=useDraft();
@@ -101,7 +114,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
       <div className={s.intro}><h1>Set up a Drop</h1><span>Draft</span></div>
       <p role="status">{state==="saved"?(hosted?"Saved in staging · v":"Saved locally · v")+saved?.revision:state==="saving"?"Saving…":state==="new"?(hosted?"Autosaves to staging":"Autosaves locally as you type"):state==="loading"?"Opening draft…":"Not saved"}</p>
       {saved && state==="saved" && !uploading && target===saved.id+":"+saved.revision &&
-        <a style={{display:"block",background:"#c82316",color:"white",textAlign:"center",padding:15,borderRadius:14,fontWeight:750,textDecoration:"none"}} href={"?draft="+saved.id+"&test="+saved.revision}>Test Claim and pickup · v{saved.revision}</a>}
+        <TestLink saved={saved}/>}
       {state==="conflict"&&<p role="alert">This Drop changed. Your edits have not replaced the newer version. <button onClick={reload}>Discard my edits and reload</button></p>}
       {state==="error"&&<p role="alert">Draft unavailable. <button onClick={ready?flush:reload}>Retry</button></p>}
       <fieldset disabled={!ready||uploading||state==="conflict"}>
