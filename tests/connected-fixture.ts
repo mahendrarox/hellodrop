@@ -21,7 +21,7 @@ export async function approve(db:PGlite,id:string,override:Partial<{owner:string
   // Synthetic test fixture only. Operators supply independently recorded values.
   const [row]=(await db.query<{hash:string;until:Date}>(`SELECT encode(sha256(convert_to(terms::text,'UTF8')),'hex') AS hash,
     (terms->>'cutoff')::timestamp AT TIME ZONE 'America/Chicago' AS until
-    FROM hd_studio.drop_version WHERE drop_id=$1 AND revision=2`,[id])).rows;
+    FROM hd_studio.drop_version WHERE drop_id=$1 AND revision=$2`,[id,override.version??2])).rows;
   const {owner,target,version,hash,until,founder}={owner:scope,target:id,version:2,...row,founder:randomUUID(),...override};
   await db.query("SELECT hd_studio.activate_test($1,$2,$3,$4,$5,$6,$7)",[owner,target,version,hash,until,scope,founder]);
 }

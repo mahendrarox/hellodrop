@@ -140,7 +140,7 @@ test("[#447 RD-02] D-1 optional Studio outage leaves original feed available wit
   assert.ok(Date.now()-start<1500);
 });
 
-test("[#447 RD-01] S-3 hosted run requires its independent login on the customer staging host",()=>{
+test("[#447 RD-01] S-3 hosted run requires its independent login on the customer staging host",async()=>{
   const ref="a".repeat(20),host="staging-site.hellodrop.ai";
   const id="00000000-0000-4000-8000-000000000447";
   const env={HD_STUDIO_SETUP:"1",HD_CUSTOMER_REHEARSAL_V2:"1",HD_STUDIO_RUN:id+":2",HELLODROP_ENV:"staging",
@@ -150,8 +150,84 @@ test("[#447 RD-01] S-3 hosted run requires its independent login on the customer
     NEXT_PUBLIC_SUPABASE_URL:"https://"+ref+".supabase.co",NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"t".repeat(64),
     HD_STUDIO_REF:ref,HD_STUDIO_POOL:"aws-0-us-west-2.pooler.supabase.com",HD_RUN_PASSWORD:"x".repeat(32)};
   assert.deepEqual(runPin(env,host),{id,revision:2});
+  const {NextRequest}=await import("next/server");
+  const {POST}=await import("../../app/access/route");
+  const original=process.env;
+  try{
+    process.env={...original,...env,HD_ACCESS_DIGESTS:["a","b","c"].map(c=>c.repeat(64)).join(".")};
+    const origin="https://"+host;
+    const res=await POST(new NextRequest(origin+"/access",{method:"POST",body:"action=logout",
+      headers:{host,origin,"content-type":"application/x-www-form-urlencoded",cookie:"__Host-hd-studio-buyer=old; hd-studio-buyer=old"}}));
+    assert.equal(res.status,303);
+    for(const name of ["__Host-hd-studio-buyer","hd-studio-buyer"]){
+      const cookie=res.cookies.get(name);
+      assert.ok(cookie&&cookie.value===""&&cookie.maxAge===0&&cookie.secure&&cookie.httpOnly&&cookie.path==="/"&&!cookie.domain);
+    }
+  }finally{process.env=original;}
   for(const h of ["www.hellodrop.ai","studio.hellodrop.ai","staging-studio.hellodrop.ai"])assert.equal(runPin(env,h),undefined);
   assert.equal(runPin({...env,HD_RUN_PASSWORD:undefined,HD_STUDIO_PASSWORD:"z".repeat(32)},host),undefined);
   for(const [k,v] of Object.entries({VERCEL_ENV:"production",HD_STUDIO_REF:"wrong",HD_STUDIO_PROJECT_ID:"other",
     HELLODROP_ALLOW_SMS:"true",LIVE_PAYMENTS:"on",HD_STRIPE_TEST:"1"}))assert.equal(runPin({...env,[k]:v},host),undefined);
+});
+
+test("[#447 RD-01] [#447 RD-03] R-20 S-3 T-73 T-33 approved video upgrade preserves paid passes and inventory",async()=>{
+  const db=new PGlite();
+  try{
+    const id=await seed(db);
+    await approve(db,id);
+    const prev=studioRun(db,{id,revision:2}),sale=prev.store(true),version=id+":2";
+    const actor={role:"customer" as const,buyer:"test",studioRun:true,rehearsal:true};
+    const hold={action:"hold",units:2,phone:"2025550101",version};
+    await run(sale,actor,hold);
+    const order=(await sale.load()).batch.orders[0];
+    await run(sale,actor,{action:"complete",id:order.id,version});
+    const before=await prev.read();
+    const paid=(await sale.load()).batch.orders[0];
+    assert.ok(paid.paid&&paid.pickupCode&&paid.code);
+    const install=async(direction:string)=>db.exec("BEGIN;"+migration("005_test_video."+direction)+"\nCOMMIT;");
+    await install("up");await install("down");await install("up");
+    assert.deepEqual(await prev.read(),before);
+    const video=crypto.randomUUID();
+    await db.query("INSERT INTO hd_studio.media VALUES ($1,'video/mp4',$2)",[video,Buffer.from("fixture")]);
+    const edit=(changes:object)=>db.query("SELECT hd_studio.save_draft($1,$2,2,$3)",[scope,id,JSON.stringify(changes)]);
+    await db.exec("BEGIN");
+    await edit({video,contents:"different raita"});
+    await assert.rejects(approve(db,id,{version:3}),/Approval mismatch/);
+    await db.exec("ROLLBACK");
+    await edit({video});
+    const next=studioRun(db,{id,revision:3});
+    await assert.rejects(next.read(),/Unapproved/);
+    assert.ok((await sale.load()).batch.paused);
+    for(const override of [{hash:"0".repeat(64)},{founder:scope},{until:new Date(0)},{version:2}])
+      await assert.rejects(approve(db,id,{version:3,...override}),/Approval mismatch/);
+    await db.exec(`BEGIN; UPDATE hd_studio.test_run SET state=jsonb_set(state,'{orders}',(state->'orders')||'[{"expires":4102444800000}]')`);
+    await assert.rejects(approve(db,id,{version:3}),/pending hold/);
+    await db.exec("ROLLBACK");
+    for(const role of ["anon","authenticated","service_role","hd_studio_app","hd_run_app"]){
+      await db.exec("SET ROLE "+role);
+      await assert.rejects(db.query("SELECT * FROM hd_studio.test_run_history"),/permission denied/);
+      await assert.rejects(db.query("SELECT hd_studio.activate_test(null,null,null,null,null,null,null)"),/permission denied/);
+      await db.exec("RESET ROLE");
+    }
+    await approve(db,id,{version:3});
+    assert.deepEqual((await db.query("SELECT revision FROM hd_studio.test_run_history")).rows,[{revision:2}]);
+    await assert.rejects(install("down"),/retained/);
+    await db.exec("ROLLBACK; SET ROLE hd_run_app");
+    await assert.rejects(prev.read(),/Unapproved/);
+    assert.equal(await sale.save((await next.store(true).load()).batch,before.generation),false);
+    const after=await next.read();
+    assert.equal(after.generation,before.generation+1);
+    assert.deepEqual(after.state,before.state);
+    assert.equal(after.is_current,true);
+    assert.equal((await next.media("video"))?.mime,"video/mp4");
+    const offer=await run(next.store(true),actor,{action:"offer"});
+    assert.ok("receipt" in offer&&offer.receipt&&offer.receipt.code===paid.code&&
+      "pickupCode" in offer.receipt&&offer.receipt.pickupCode===paid.pickupCode);
+    assert.deepEqual(await run(next.store(true),{...actor,buyer:"new"},{...hold,version:id+":3"}),{error:"limit"});
+    const staff={role:"restaurant" as const,buyer:"",studioRun:true,rehearsal:true,handover:true};
+    const redeem={action:"redeem",simulatePickup:true,id:paid.id};
+    await run(next.store(false),staff,redeem);
+    const again=await run(next.store(false),staff,redeem);
+    assert.ok("error" in again&&again.error==="used");
+  }finally{await db.close();}
 });

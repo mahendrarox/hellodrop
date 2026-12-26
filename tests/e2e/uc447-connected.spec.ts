@@ -76,6 +76,23 @@ test("[#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 
     await buyer.getByAltText("Pickup QR code").evaluate((el:HTMLImageElement)=>el.decode());
     const reference=await buyer.getByText(/^Order [a-f0-9]{8}$/).textContent();
     const pass=(await (await post(buyer,{action:"offer"})).json()).receipt;
+    // A second signed-in browser represents the same pass before logout.
+    // Signing out there must leave the original browser and paid order intact.
+    const second=await browser.newPage({storageState:await buyer.context().storageState()});
+    try{
+      await second.goto(link);
+      await expect(second.getByRole("button",{name:"View my pass"})).toBeVisible();
+      const logout=await second.request.post(origin+"/access",{headers:{origin},form:{action:"logout"},maxRedirects:0});
+      expect(logout.status()).toBe(303);
+      expect((await second.context().cookies()).some(c=>c.name==="hd-studio-buyer")).toBe(false);
+      expect((await post(second,{action:"offer"})).status()).toBe(401);
+      await second.goto(link);await sign(second,0);
+      await expect(second.getByRole("button",{name:"Claim for $32"})).toBeEnabled();
+      await expect(second.getByRole("button",{name:"View my pass"})).toHaveCount(0);
+      const fresh=await (await post(second,{action:"offer"})).json();
+      expect(fresh.receipt).toBeNull();
+      expect(JSON.stringify(fresh)).not.toContain(pass.reference);
+    }finally{await second.close();}
     await buyer.goto("about:blank");
     async function stop(){
       const done=once(server,"exit");server.kill();await done;
