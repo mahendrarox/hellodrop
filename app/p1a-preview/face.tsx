@@ -146,7 +146,7 @@ export function FaceSlide({slide,entry,active,next,covered,now,settings,customer
       <h1 className="p1a-name" data-testid="p1a-name">{entry.run.name}</h1>
       <p className="p1a-facts" data-testid="p1a-facts"><strong data-testid="p1a-price">{face.price}</strong><span key={stock} data-testid="p1a-fact">{stock}</span></p>
       </>}
-      {preview?<button type="button" className="p1a-button preview-claim" data-testid="p1a-action" disabled>Claim for {face.price}</button>:tray?<Reserve/>:summary&&active&&settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings}/>:face.plainStatus?<span className="p1a-plain-status" data-testid="p1a-action">{face.action}</span>:<button type="button" className="p1a-button" data-testid="p1a-action" disabled>{face.action}</button>}
+      {preview?<button type="button" className={settings.studioTest?"p1a-button trial-cta":"p1a-button preview-claim"} data-testid="p1a-action" disabled={!settings.studioTest} onClick={settings.studioTest?.open}>{settings.studioTest?.paid?"View my pass":"Claim for "+face.price}</button>:tray?<Reserve/>:summary&&active&&settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings}/>:face.plainStatus?<span className="p1a-plain-status" data-testid="p1a-action">{face.action}</span>:<button type="button" className="p1a-button" data-testid="p1a-action" disabled>{face.action}</button>}
       {summary?details:<div className="still-pickup" data-testid="still-pickup">{details}{clock}</div>}
     </div>
   </section>;
