@@ -1,0 +1,42 @@
+name: Private staging sign-out smoke
+on:
+  push:
+    branches: ['review-once/448-logout-smoke-fbbce29ce']
+permissions: {}
+jobs:
+  signout:
+    if: github.repository == 'mahendrarox/hellodrop' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check the exact staging build, sign-in gates and both cookie expirations
+        shell: python
+        run: |
+          import http.client, json, http.cookies
+          for host, path in (("staging-site.hellodrop.ai", "/prosper/saffron-table/biryani-test-tray"), ("staging-studio.hellodrop.ai","/studio/drops/setup")):
+              def request(method, route, body=None, headers=None):
+                  conn = http.client.HTTPSConnection(host, timeout=20)
+                  conn.request(method, route, body, headers or {})
+                  resp=conn.getresponse()
+                  data=resp.read()
+                  conn.close()
+                  return resp.status, resp.headers, data
+              status, _, data = request("GET", "/api/version")
+              assert status == 200 and json.loads(data) == {"environment":"staging","commit":"fbbce29ce26458832cc8063775f5d7ebc951500e"}
+              status, _, data = request("GET", path)
+              assert status == 200 and b"Staging password" in data
+              # Anonymous sign-out only, no session or credentials supplied.
+              status, headers, _ = request("POST", "/access", "action=logout", {
+                  "Origin":"https://"+host,"Content-Type":"application/x-www-form-urlencoded"})
+              assert status == 303
+              expired=set()
+              for line in headers.get_all("Set-Cookie", []):
+                  jar=http.cookies.SimpleCookie()
+                  jar.load(line)
+                  for name, item in jar.items():
+                      if name not in ("hd-studio-buyer","__Host-hd-studio-buyer"): continue
+                      assert not item.value and item["max-age"]=="0" and item["path"]=="/"
+                      assert item["secure"] and item["httponly"] and not item["domain"]
+                      expired.add(name)
+              assert len(expired)==2
+              print("PASS",host,"verified protected build, sign-out redirect and both Studio buyer cookie expirations")
