@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState, type ReactNode } from "react";
+import { Approval } from "./approval";
 import { Customer } from "./customer";
 import { Money } from "./money";
 import {uploadLimitMB} from "../../../../lib/drops/upload-limit";
@@ -14,7 +15,7 @@ const dollars=(cents:number)=>"$"+(cents/100).toFixed(2);
 const when=(ms:number)=>new Date(ms).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});
 type TextKey = Exclude<keyof Draft,"contains"|"mode"|"remitter">;
 
-export function Setup({hosted=false}:{hosted?:boolean}) {
+export function Setup({hosted=false,publishing}:{hosted?:boolean;publishing:boolean}) {
   const {draft:d,state,saved,update,flush,reload,ready}=useDraft();
   const [customer,showCustomer]=useState(false);
   const [uploading,busy]=useState(false);
@@ -170,8 +171,10 @@ export function Setup({hosted=false}:{hosted?:boolean}) {
       <footer>
         <button disabled={uploading||state!=="saved"} className={s.preview} onClick={()=>advance(3,true)}>Preview as live</button>
         <button disabled={uploading||state!=="saved"} onClick={()=>advance(3)}>Preview checkout</button>
+        {publishing&&state==="saved"&&saved&&!uploading?
+          <Approval key={saved.id+saved.revision} saved={saved} valid={!errors.some(Boolean)}/>:<>
         <button disabled>Send to restaurant</button>
-        <p>Sending is disabled until restaurant approvals are ready.</p><p>{hosted?"Private staging. Use test data only.":"Local test only. Drafts clear when this server stops."}</p></footer>
+        <p>{publishing?"Save a complete draft first.":"Sending is disabled until restaurant approvals are ready."}</p></>}<p>{hosted?"Private staging. Use test data only.":"Local test only. Drafts clear when this server stops."}</p></footer>
     </main>
     <dialog ref={dialog} aria-labelledby="preview-heading">
       <div className={s.intro}><strong>Checkout preview</strong><button onClick={()=>dialog.current?.close()}>Close</button></div>

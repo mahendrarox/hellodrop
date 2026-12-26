@@ -3,17 +3,22 @@
 import { PGlite } from "@electric-sql/pglite";
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import type { Draft } from "./setup";
+import {closeTime,issues,type Draft} from "./setup";
 
 export const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export interface Saved {id:string; revision:number; draft:Draft}
+export type Decision="submit"|"confirm"|"publish";
+export type Offer=Saved & {sent_at:Date|null;confirmed_at:Date|null;approved_at:Date|null};
 export async function openStudio() {
   const db=new PGlite();
   // One synthetic Studio workspace. Restaurant identity is draft content until onboarding.
   const scope=randomUUID();
+  // One test principal per separately authenticated role for the life of this DB.
+  const actors={submit:randomUUID(),confirm:randomUUID(),publish:randomUUID()};
   try {
     await db.exec("CREATE ROLE service_role");
     await db.exec(await readFile("db/slice1/001_studio.up.sql","utf8"));
+    await db.exec(await readFile("db/slice1/003_publication.up.sql","utf8"));
     await db.query("INSERT INTO hd_studio.restaurant(id) VALUES ($1)",[scope]);
     await db.exec(`
       CREATE TABLE hd_studio.media(id uuid PRIMARY KEY, mime text NOT NULL, bytes bytea NOT NULL);
@@ -24,11 +29,22 @@ export async function openStudio() {
       GRANT SELECT ON hd_studio.index TO service_role;
       SET ROLE service_role;
     `);
-    return draftStore(db,scope);
-  } catch(error) {
-    await db.close().catch(()=>{});
-    throw error;
-  }
+  }catch(error){await db.close().catch(()=>{});throw error;}
+  return {
+    async offers(restaurant:string){
+      return (await db.query<Offer>("SELECT * FROM hd_studio.current_offer WHERE restaurant_id=$1 AND draft->>'restaurant'=$2 ORDER BY sent_at DESC,id",[scope,restaurant])).rows;
+    },
+    async audit(id:string){
+      return (await db.query<{actor:string;decided_at:Date;channel:string;revision:number}>("SELECT * FROM hd_studio.decision_audit WHERE drop_id=$1 ORDER BY decided_at",[id])).rows;
+    },
+    async decide(restaurant:string,id:string,revision:number,action:Decision){
+      const row=(await db.query<Offer>("SELECT * FROM hd_studio.current_offer WHERE restaurant_id=$1 AND id=$2 AND revision=$3",[scope,id,revision])).rows[0];
+      if(!row||row.draft.restaurant!==restaurant)throw Error("This Drop changed. Reload.");
+      if(issues(row.draft,Date.now()).some(Boolean))throw Error("Invalid offer");
+      await db.query("SELECT hd_studio.decide($1,$2,$3,$4,$5,$6)",[scope,id,revision,action,actors[action],new Date(closeTime(row.draft)!).toISOString()]);
+    },
+    ...draftStore(db,scope)
+  };
 }
 
 export type DraftConnection = {
@@ -67,3 +83,6 @@ export function retryable<T>(start:()=>Promise<T>){
   let current:Promise<T>|undefined;
   return ()=>current??=start().catch(error=>{current=undefined;throw error;});
 }
+
+const server=globalThis as typeof globalThis & {hdLocalDrafts?:typeof openStudio};
+export function studioDatabase(){return (server.hdLocalDrafts??=retryable(openStudio))();}
