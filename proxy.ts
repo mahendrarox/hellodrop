@@ -16,6 +16,7 @@ export function proxy(req:NextRequest){
     return req.headers.get("stripe-signature")?.trim() ? pass() : deny(401);
   if(path==="/checkout/return"&&read&&gate.host==="staging-site.hellodrop.ai")
     return process.env.HD_STRIPE_TEST==="1" && allowed("customer") ? pass() : deny(401);
+  if(path==="/api/local-drops")return ["studio","restaurant","customer"].some(role=>allowed(role as Role))?pass():deny(401);
   if(path==="/api/studio-drafts")return allowed("studio")?pass():deny(401);
   if(path==="/api/verify-pilot")return allowed("customer")?pass():deny(401);
   if(path==="/access")return pass();

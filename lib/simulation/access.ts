@@ -64,6 +64,8 @@ export function signedIn(g:Gate,role:Role,value?:string,now=Date.now()){
 export function destination(path:string):Role|undefined {
   if(path==="/creator/maya")return "maya";
   if(path==="/creator/leo")return "leo";
+  if(path==="/local-feed")return "customer";
+  if(path==="/pickup/review")return "restaurant";
   if(path==="/passes")return "customer";
   if(path==="/pickup/offer")return "restaurant";
   if(path==="/from/maya"||path==="/from/leo")return "customer";

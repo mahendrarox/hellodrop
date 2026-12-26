@@ -1,6 +1,7 @@
 import {rejectUpload} from "../../../lib/drops/upload-limit";
 import {NextRequest} from "next/server";
-import {openStudio,retryable,uuid,type Saved} from "../../../lib/drops/studio-db";
+import {serveMedia} from "../../../lib/drops/serve-media";
+import {studioDatabase,retryable,uuid,type Saved} from "../../../lib/drops/studio-db";
 import {isDraft} from "../../../lib/drops/setup";
 import {openStagingStudio} from "../../../lib/drops/staging-db";
 import {hostedDraftRequest,localDraftRequest,setupAllowed} from "../../../lib/simulation/setup-access";
@@ -8,10 +9,10 @@ import {simulation} from "../../../lib/simulation/config";
 
 export const runtime="nodejs";
 export const dynamic="force-dynamic";
-const server=globalThis as typeof globalThis & {hdLocalDrafts?:typeof openStudio;hdStagingDrafts?:typeof openStudio};
+const server=globalThis as typeof globalThis & {hdStagingDrafts?:typeof openStagingStudio};
 const json=(data:unknown,status=200)=>Response.json(data,{status,headers:{"Cache-Control":"private, no-store"}});
 
-type DB=Awaited<ReturnType<typeof openStudio>>;
+type DB=Awaited<ReturnType<typeof openStagingStudio>>;
 function service(handler:(req:NextRequest,db:DB,hosted:boolean)=>Promise<Response>){
   return async(req:NextRequest)=>{
     const host=req.headers.get("host")??"";
@@ -25,7 +26,7 @@ function service(handler:(req:NextRequest,db:DB,hosted:boolean)=>Promise<Respons
     }
     try{
       const database=hosted ? (server.hdStagingDrafts??=retryable(openStagingStudio))
-        : (server.hdLocalDrafts??=retryable(openStudio));
+        : studioDatabase;
       return await handler(req,await database(),hosted);
     }catch(e){
       if(e instanceof Error && e.message.includes("This Drop changed"))return json(null,409);
@@ -39,21 +40,7 @@ export const GET=service(async(req,db)=>{
   if(media!==null){
     const item=uuid.test(media)&&await db.media(media);
     if(!item)return json(null,404);
-    const bytes=new Uint8Array(item.bytes);
-    const headers=new Headers({"Content-Type":item.mime,"X-Content-Type-Options":"nosniff",
-      "Cache-Control":"private, no-store","Content-Security-Policy":"default-src 'none'","Accept-Ranges":"bytes"});
-    const range=req.headers.get("range");
-    if(!range)return new Response(bytes,{headers});
-    // Mobile video players request a small initial byte range before playback.
-    const match=/^bytes=(\d*)-(\d*)$/.exec(range);
-    const start=match?.[1]?Number(match[1]):Math.max(0,bytes.length-Number(match?.[2]));
-    const end=match?.[1]&&match[2]?Math.min(Number(match[2]),bytes.length-1):bytes.length-1;
-    if(!match||start>end||!Number.isSafeInteger(start)){
-      headers.set("Content-Range","bytes */"+bytes.length);
-      return new Response(null,{status:416,headers});
-    }
-    headers.set("Content-Range","bytes "+start+"-"+end+"/"+bytes.length);
-    return new Response(bytes.slice(start,end+1),{headers,status:206});
+    return serveMedia(req,item);
   }
   if(id===null)return json(await db.list());
   const row=uuid.test(id)&&await db.read(id);
