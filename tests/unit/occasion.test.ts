@@ -22,6 +22,23 @@ test("[#451 RD-01] R-25 T-73 strict optional copy, Central date and headcount",(
     "Happy Hour","Freebie","On the house","No charge","Fri · Brunch","Fri-Thu","Fri-Sat","Table of six","Fri.","Sat dinner","Mon, 5 PM",
     "Dinner for 4 to 6","2-4 guests","Four to six people","2 to four people","For 4/6","Feeds four + six"])
     assert.equal(isDraft({...draft,occasion}),false,String(occasion));
+  // Descriptive copy and pickup times must survive promotional wording checks.
+  for(const occasion of ["Egg-free brunch","Soy free dinner","Fat-free meal","Lactose‑free lunch",
+    "Peanut-free picnic","Shellfish-free dinner","Sesame-free meal",
+    "Just two of us","Only one night","From 6 PM","Starting at 6:30 pm","Save the Date","Thu. dinner",
+    "Dinner for 4","Game 7 · Dinner for 4","Game 3-2 · Feeds 4","4 people · July 4th",
+    "Holiday gathering","Family reunion","Dinner for four people"])
+    assert.ok(isDraft({...draft,occasion}),occasion);
+  for(const occasion of ["Discounted dinner","Offering a discount","Offered tonight","Savers night",
+    "Slashed prices","Prices slashed","Price slash","Reduced prices","Price reductions","Savings today",
+    "Three for two","3-for-2","Three for 2","4 for 10","2for1","Two for one","3 for $9",
+    "Starting at 12","Starts at 10","From 15","From ten","Priced from 5","Only five",
+    "Weds night","Weds.","Weds · Dinner","Weds-Thu","Weds family meal","Free eggs","Egg-free sale","Soy-free · Free pie","Price:20","Just 9",
+    "Feeds four hundred","Dinner for four hundred","Four hundred guests","Twenty-four people"])
+    assert.equal(isDraft({...draft,occasion}),false,occasion);
+  assert.ok(isDraft({...draft,date:"2026-12-30",occasion:"Weds dinner"}));
+  assert.ok(!isDraft({...draft,feeds:"20",occasion:"Twenty-four guests"}));
+  assert.ok(!isDraft({...draft,feeds:"4",occasion:"Twenty-four guests"}));
   assert.ok(isDraft(draft));
   assert.ok(!isDraft({...draft,occasion:"",extra:true}));
   const {name,...missing}=draft;
