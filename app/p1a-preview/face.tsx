@@ -1,5 +1,6 @@
 "use client";
 
+import {dropTitle} from "../../lib/drops/occasion";
 import { useMemo,useEffect,useRef,useState,type CSSProperties,type PointerEvent } from "react";
 import {showClaimClock,DropClock,PreviewClock,ClockReading} from "./drop-clock";
 import {Reservation,Reserve,useReservation,useTray} from "./reservation";
@@ -127,6 +128,7 @@ export function FaceSlide({slide,entry,active,next,covered,now,settings,customer
           <span className={"p1a-pill"+(entry.drop.id===d.drop.id?" p1a-pill-current":"")}>{d.run.short_name??d.run.name}</span>
         </button>)}
       </div>}
+      {entry.run.occasion&&<span className="drop-occasion" data-testid="drop-occasion">{entry.run.occasion}</span>}
       {summary?<div className="food-copy">
         <h1 className="p1a-name" data-testid="p1a-name">
           <button type="button" onClick={onDetails}>{entry.run.name}</button>
@@ -247,7 +249,7 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
   },[canonical,slide,entry,activeId,place]);
 
   useEffect(()=>{
-    if(slide&&entry)document.title=entry.run.name+" at "+slide.restaurant.name;
+    if(slide&&entry)document.title=dropTitle(entry.run)+" at "+slide.restaurant.name;
   },[slide,entry]);
   function address(s:RestaurantSlide,d:SlideDrop){
     if(place)return; // Keep the saved radius on refresh. Sharing uses the dish permalink.

@@ -1,9 +1,11 @@
+import { occasionError } from "./occasion";
 import { quote, type Tax } from "../money/calculator";
 
 export const allergens = ["Milk","Egg","Wheat","Soy","Peanut","Tree nut","Fish","Shellfish","Sesame","None declared"] as const;
 export type Allergen = typeof allergens[number];
 export type PayMode="none"|"fixed"|"percent";
 export type Draft = {
+  occasion?:string;
   address:string; city:string; poster:string; video:string; opens:string; cutoff:string;
   commission:string; feeMode:"none"|"drop"|"order"; fee:string;
   newPay:PayMode; newRate:string; returningPay:PayMode; returningRate:string;
@@ -85,14 +87,17 @@ export function moneyError(d:Draft){
 export function isDraft(input:unknown):input is Draft {
   if(!input||typeof input!=="object"||Array.isArray(input))return false;
   const d=input as Draft;
-  if(Object.keys(d).length!==Object.keys(empty).length)return false;
+  // Never add the optional key to old terms. Their exact JSON is signed.
+  const hasOccasion=Object.hasOwn(d,"occasion");
+  if(Object.keys(d).length!==Object.keys(empty).length+Number(hasOccasion))return false;
+  if(hasOccasion&&typeof d.occasion!=="string")return false;
   for(const key of Object.keys(empty) as (keyof Draft)[]){
     if(!Object.hasOwn(d,key))return false;
     if(key==="contains")continue;
     const v=d[key];
     if(typeof v!=="string"||v.length>(key==="contents"?500:180)||v.includes("\0"))return false;
   }
-  return Array.isArray(d.contains)&&new Set(d.contains).size===d.contains.length&&
+  return !occasionError(d)&&Array.isArray(d.contains)&&new Set(d.contains).size===d.contains.length&&
     d.contains.every(a=>allergens.includes(a))&&(!d.contains.includes("None declared")||d.contains.length===1)&&
     ["added","included"].includes(d.mode)&&["none","drop","order"].includes(d.feeMode)&&
     [d.newPay,d.returningPay].every(m=>["none","fixed","percent"].includes(m))&&
@@ -107,10 +112,10 @@ export function issues(d:Draft,now:number) {
     !d.restaurant.trim() ? "Enter a restaurant." :
     !name || name.length>28 || name.split(/\s+/).length>4 || /[$!]/.test(name) || name.toUpperCase()===name ?
       "Use a short Drop name in mixed case, up to four words, without a price or exclamation mark." :
-    !d.contents.trim() ? "List the items and portions." :
+    occasionError(d) || (!d.contents.trim() ? "List the items and portions." :
     !whole(d.feeds,1,999) ? "Enter a whole number of people served." :
     !d.poster ? "Choose a photo or video." :
-    !d.contains.length ? "Choose allergens or explicitly select None declared." : "",
+    !d.contains.length ? "Choose allergens or explicitly select None declared." : ""),
     !whole(d.price,5,200) ? "Use a whole-dollar price from $5 to $200." :
     !whole(d.stock,5,500) ? "Enter a batch of 5 to 500 units." :
     !d.unit.trim() || !d.plural.trim() ? "Enter both unit labels." :

@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 import type {Saved} from "../../../../lib/drops/studio-db";
 import s from "./setup.module.css";
 
-type State={sent:boolean;confirmed:boolean;published:boolean};
+type State={sent:boolean;confirmed:boolean;published:boolean;outbox:{revision:number;body:string}[]};
 const api="/api/local-drops?role=studio";
 export function Approval({saved,valid}:{saved:Saved;valid:boolean}){
   const {id,revision}=saved;
@@ -36,6 +36,9 @@ export function Approval({saved,valid}:{saved:Saved;valid:boolean}){
   }
   return <div className={s.split}>
     <b>Local approvals · v{revision}</b>
+    <p><strong>{saved.draft.occasion?.trim()||"No occasion line"}</strong> · {saved.draft.name}</p>
+    {status?.outbox.filter(item=>item.revision===revision).map(item=>
+      <div key={item.revision}><b>New-Drop text · Preview only</b><p data-testid="approved-text">{item.body}</p></div>)}
     {status?.published?<p>Published locally · Both approvals recorded</p>:status?.confirmed?<form onSubmit={e=>{e.preventDefault();void act("publish");}}>
       <p>Restaurant confirmed v{revision}. Publishing shows this version in the local feed during its claim window.</p>
       <label>Founder code<input type="password" autoComplete="off" maxLength={100} value={code} onChange={e=>enter(e.target.value)}/></label>
