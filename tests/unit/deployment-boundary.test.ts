@@ -47,3 +47,18 @@ test("[#456 RD-02] S-3 M-23 T-34 hosted rehearsal refuses messaging and an unrec
   }finally{process.env=previous;}
   assert.doesNotThrow(()=>assertDeployment({HELLODROP_ENV:"staging"}));
 });
+
+test("[#456 RD-02] isolated mobile builds include the shared deployment check", async()=>{
+  const {mkdtempSync,cpSync,readFileSync,rmSync}=await import("node:fs");
+  const {tmpdir}=await import("node:os");
+  const {join}=await import("node:path");
+  const dir=mkdtempSync(join(tmpdir(),"isolated-config-"));
+  try{
+    const script=readFileSync("scripts/isolate-clock-build.mjs","utf8");
+    for(const file of ["next.config.mjs","lib/env/deployment.mjs"]){
+      assert.ok(script.includes('"'+file+'"'));
+      cpSync(file,join(dir,file));
+    }
+    assert.ok((await import(join(dir,"next.config.mjs"))).default.pageExtensions);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
