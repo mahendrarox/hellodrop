@@ -1,3 +1,5 @@
+import { assertDeployment } from "./lib/env/deployment.mjs";
+assertDeployment(process.env);
 function isStaging() {
   const canonical = process.env.HELLODROP_ENV;
   const legacy = process.env.DEALSPRO_ENV;
