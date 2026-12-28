@@ -5,7 +5,7 @@ import {createServer} from "node:net";
 import {once} from "node:events";
 import {createHash,randomBytes} from "node:crypto";
 
-for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] S-3 X-7 T-33 R-1 T-5 Studio draft "+(enabled?"on":"off"),async({page},info)=>{
+for(const enabled of [false,true]) test("[#458 RD-02] K-7 K-9 T-62 [#437 RD-01] [#437 RD-02] [#437 RD-03] S-3 X-7 T-33 R-1 T-5 Studio draft "+(enabled?"on":"off"),async({page},info)=>{
   test.setTimeout(120000);
   const probe=createServer().listen(0,"127.0.0.1");
   await once(probe,"listening");
@@ -74,9 +74,9 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
     await button("Milk").click();
     await button("Wheat").click();
     const picker=field("Photo or video");
-    const oversized=Buffer.alloc(13*1024*1024);
+    const oversized=Buffer.alloc(4_000_000);
     await picker.setInputFiles({name:"large.mp4",mimeType:"video/mp4",buffer:oversized});
-    await expect(page.getByText(/Video too large. Trim or compress/)).toBeVisible();
+    await expect(page.getByText("Video is too big. Use a file under 4 MB.",{exact:true})).toBeVisible();
     const large=Buffer.alloc(6*1024*1024);
     readFileSync("public/feed-preview/biryani.webp").copy(large);
     const sent=page.waitForRequest(r=>r.method()==="PUT"&&r.url().endsWith("/api/studio-drafts"));
@@ -161,6 +161,7 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
     const clip=readFileSync("public/feed-preview/biryani.mp4");
     const headers={origin,"Content-Type":"video/mp4"};
     expect((await page.request.put(api,{headers,data:Buffer.from("invalid MP4")})).status()).toBe(415);
+    expect((await page.request.put(api,{headers,data:oversized})).status()).toBe(413);
     const upload=await page.request.put(api,{headers,data:clip});
     expect(upload.ok()).toBe(true);
     const media=api+"?media="+(await upload.json()).id;
@@ -263,15 +264,15 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
         if(document.createElement("video").canPlayType('video/mp4; codecs="avc1.42E01E"'))return null;
         // Unbranded Chromium can decode VP9 without an H.264 license.
         const canvas=document.createElement("canvas");
-        canvas.width=canvas.height=64;
+        canvas.width=72;canvas.height=128;
         const stream=canvas.captureStream(12);
         const recorder=new MediaRecorder(stream,{mimeType:"video/mp4;codecs=vp9"});
         const result=new Promise<number[]>(resolve=>recorder.ondataavailable=async e=>
           resolve(Array.from(new Uint8Array(await e.data.arrayBuffer()))));
         recorder.start();
-        for(let i=0;i<12;i++){
-          canvas.getContext("2d")!.fillRect(0,0,i*4,64);
-          await new Promise(resolve=>setTimeout(resolve,50));
+        for(let i=0;i<66;i++){
+          canvas.getContext("2d")!.fillRect(i,0,1,128);
+          await new Promise(resolve=>setTimeout(resolve,100));
         }
         recorder.stop();
         stream.getTracks().forEach(track=>track.stop());
@@ -290,6 +291,13 @@ for(const enabled of [false,true]) test("[#437 RD-01] [#437 RD-02] [#437 RD-03] 
       await p.getByText("Preview as live").click();
       await expect(p.locator(".p1a-poster")).toHaveAttribute("src", "/api/studio-drafts?media="+stored.poster);
       await expect(p.locator(".p1a-media video")).toHaveAttribute("data-ready","true",{timeout:15000});
+      const clipElement=p.locator(".p1a-media video");
+      await expect(clipElement).toHaveJSProperty("loop",true);
+      await expect(clipElement).toHaveJSProperty("muted",true);
+      await expect(clipElement).toHaveJSProperty("paused",false);
+      const sound=p.getByRole("button",{name:"Unmute video"});
+      if(mobile)await sound.tap();else await sound.click();
+      await expect(clipElement).toHaveJSProperty("muted",false);
       await expect(p.getByTestId("p1a-action")).toBeDisabled();
     }finally{await browser.close();}
   } finally {server.kill();}

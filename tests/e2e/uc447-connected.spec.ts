@@ -13,7 +13,7 @@ import {instant} from "../../lib/drops/setup";
 import {earlierTray} from "../next-test-fixture";
 import {seed,scope} from "../connected-fixture";
 
-test("[#453 RD-02] [#451 RD-02] D-54 T-104 [#449 RD-01] [#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 X-1 X-8 T-33 approved Studio Drop through separate pickup",async({browser})=>{
+test("[#460 RD-01] [#460 RD-02] [#453 RD-02] [#451 RD-02] D-54 T-104 [#449 RD-01] [#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 X-1 X-8 T-33 approved Studio Drop through separate pickup",async({browser})=>{
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
   // Tomorrow at 4 PM Central always falls inside the 48-hour timer window.
@@ -39,7 +39,7 @@ test("[#453 RD-02] [#451 RD-02] D-54 T-104 [#449 RD-01] [#447 RD-01] [#447 RD-02
   const start=(afterCutoff=false)=>spawn(process.execPath,[...(afterCutoff?["--require",clock]:[]),"node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(address.port)],{
     stdio:"inherit",env:{PATH:process.env.PATH,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
       HELLODROP_STAGING:"1",HELLODROP_ENV:"staging",LIVE_PAYMENTS:"off",HELLODROP_ALLOW_SMS:"false",HD_PILOT:"1",HD_LOOPBACK_TEST:"1",HD_CUSTOMER_REHEARSAL_V2:"1",
-      HD_STUDIO_RUN:id+":2",HD_STUDIO_SETUP:"1",HD_TEST_DIRECTORY:basename(dir),
+      HD_SMS_PREVIEW:"1",HD_STUDIO_RUN:id+":2",HD_STUDIO_SETUP:"1",HD_TEST_DIRECTORY:basename(dir),
       HD_ACCESS_DIGESTS:codes.map(code=>createHash("sha256").update(code).digest("hex")).join("."),
       HD_REHEARSAL_KEY:signingKey,NEXT_PUBLIC_SUPABASE_URL:"http://127.0.0.1",HELLODROP_PRODUCTION_SUPABASE_REF:"productionref"}
   });
@@ -100,6 +100,9 @@ test("[#453 RD-02] [#451 RD-02] D-54 T-104 [#449 RD-01] [#447 RD-01] [#447 RD-02
     await expect(buyer.getByRole("button",{name:"Add one"})).toBeDisabled();
     await click(buyer,"Pay $64.00");
     await click(buyer,"Confirm test payment · $64.00");
+    await buyer.getByText("Text preview · Nothing sent",{exact:true}).click();
+    await expect(buyer.getByTestId("buyer-text-preview")).toContainText("Paid for 2 x Biryani Test Tray at Saffron Table");
+    await expect(buyer.getByTestId("kitchen-text-preview")).toHaveCount(0);
     const code=await buyer.getByTestId("pickup-code").textContent();
     expect(code).toMatch(/^\d{4}$/);
     await buyer.getByAltText("Pickup QR code").evaluate((el:HTMLImageElement)=>el.decode());
@@ -120,6 +123,7 @@ test("[#453 RD-02] [#451 RD-02] D-54 T-104 [#449 RD-01] [#447 RD-01] [#447 RD-02
       await expect(second.getByRole("button",{name:"View my pass"})).toHaveCount(0);
       const fresh=await (await post(second,{action:"offer"})).json();
       expect(fresh.receipt).toBeNull();
+      expect(fresh.passSms).toBeUndefined();
       expect(JSON.stringify(fresh)).not.toContain(pass.reference);
     }finally{await second.close();}
     await buyer.getByLabel("Close checkout").click();
@@ -144,6 +148,13 @@ test("[#453 RD-02] [#451 RD-02] D-54 T-104 [#449 RD-01] [#447 RD-01] [#447 RD-02
     };
     await stop();
     server=start(true);await ready();
+    const kitchen=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+    try{
+      await kitchen.goto(origin+"/pickup");await sign(kitchen,1);
+      await kitchen.getByText("Kitchen text preview · Nothing sent",{exact:true}).click({timeout:25000});
+      await expect(kitchen.getByTestId("kitchen-text-preview")).toContainText("Final count: 2 x Biryani Test Tray");
+      await expect(kitchen.getByTestId("buyer-text-preview")).toHaveCount(0);
+    }finally{await kitchen.close();}
     await reopen();
     await stop();
     const edit=new PGlite(dir);
@@ -174,6 +185,7 @@ test("[#453 RD-02] [#451 RD-02] D-54 T-104 [#449 RD-01] [#447 RD-01] [#447 RD-02
     await buyer.goto(link);
     await click(buyer,"View my pass");
     await expect(buyer.getByText("Picked up",{exact:true})).toBeVisible();
+    await expect(buyer.getByTestId("buyer-text-preview")).toHaveCount(0);
     await buyer.goto(origin+"/prosper/saffron-table/biryani");
     await expect(slide.getByTestId("p1a-name")).toHaveText("Biryani Family Tray");
     await expect(claim).toBeEnabled();

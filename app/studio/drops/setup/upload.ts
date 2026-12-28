@@ -1,9 +1,10 @@
+import {videoMaxBytes,videoSizeMessage,videoProblem} from "../../../../lib/drops/upload-limit";
 import {api} from "./use-draft";
 
 async function send(blob:Blob,limitMB:number){
   if(blob.size>limitMB*1024*1024)throw Error("Choose a file up to "+limitMB+" MB.");
   const res=await fetch(api,{method:"PUT",body:blob});
-  if(res.status===413)throw Error("File too large. Reduce the photo or trim the MP4 to "+limitMB+" MB or less.");
+  if(res.status===413)throw Error(blob.type==="video/mp4"?videoSizeMessage:"File too large. Reduce the photo to "+limitMB+" MB or less.");
   if(!res.ok)throw Error("Upload failed. Choose JPEG, PNG, WebP or MP4.");
   return (await res.json()).id as string;
 }
@@ -38,8 +39,9 @@ export async function upload(file:File,limitMB:number) {
   if(file.type.startsWith("video/") && file.type!=="video/mp4")
     throw Error("Export your video as an MP4 and try again.");
   if(file.type!=="video/mp4")return {poster:await send(await photo(file),limitMB),video:""};
-  if(file.size>limitMB*1024*1024)throw Error("Video too large. Trim or compress your MP4 to "+limitMB+" MB or less, then try again.");
+  if(file.size>=videoMaxBytes)throw Error(videoSizeMessage);
   const clip=document.createElement("video");
+  clip.preload="auto";
   clip.muted=true;
   clip.playsInline=true;
   const src=URL.createObjectURL(file);
@@ -51,10 +53,19 @@ export async function upload(file:File,limitMB:number) {
       clip.src=src;
       clip.load();
     });
+    const problem=videoProblem(file.size,clip.duration,clip.videoWidth,clip.videoHeight);
+    if(problem)throw Error(problem);
+    // Capture the same point in the approved clip as the offline cover.
+    await new Promise<void>((resolve,reject)=>{
+      const timer=setTimeout(()=>reject(Error("Could not create a video poster.")),10000);
+      clip.onseeked=()=>{clearTimeout(timer);resolve();};
+      clip.onerror=()=>{clearTimeout(timer);reject(Error("Choose a playable MP4."));};
+      clip.currentTime=clip.duration/3;
+    });
     const canvas=document.createElement("canvas");
-    const scale=Math.min(1,1200/Math.max(clip.videoWidth,clip.videoHeight));
-    canvas.width=clip.videoWidth*scale;
-    canvas.height=clip.videoHeight*scale;
+    const scale=Math.min(1,1280/Math.max(clip.videoWidth,clip.videoHeight));
+    canvas.width=Math.round(clip.videoWidth*scale);
+    canvas.height=Math.round(clip.videoHeight*scale);
     canvas.getContext("2d")!.drawImage(clip,0,0,canvas.width,canvas.height);
     const cover=await new Promise<Blob|null>(done=>canvas.toBlob(done,"image/jpeg",0.9));
     if(!cover)throw Error("Could not create a video poster.");
