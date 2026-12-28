@@ -2,6 +2,7 @@
 // No driver configuration, remote URL, service key or hosted migration path.
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
+import {practiceRun} from "./practice-run";
 import {closeTime,issues,type Draft} from "./setup";
 
 export const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -27,10 +28,18 @@ export async function openStudio() {
         SELECT d.restaurant_id, d.id, d.revision, v.terms->>'name' AS name, v.terms->>'restaurant' AS restaurant, v.created_at
         FROM hd_studio.drop_draft d JOIN hd_studio.drop_version v ON v.drop_id=d.id AND v.revision=d.revision;
       GRANT SELECT ON hd_studio.index TO service_role;
+      CREATE TABLE hd_studio.practice_runs(
+        restaurant_id uuid NOT NULL, drop_id uuid NOT NULL, revision integer NOT NULL,
+        approved jsonb NOT NULL, state jsonb NOT NULL,
+        PRIMARY KEY (restaurant_id,drop_id,revision),
+        FOREIGN KEY (drop_id,revision) REFERENCES hd_studio.publication(drop_id,revision)
+      );
+      GRANT SELECT, INSERT, UPDATE(state) ON hd_studio.practice_runs TO service_role;
       SET ROLE service_role;
     `);
   }catch(error){await db.close().catch(()=>{});throw error;}
   return {
+    practice:(id:string,revision:number)=>practiceRun(db,scope,id,revision),
     async offers(restaurant:string){
       return (await db.query<Offer>("SELECT * FROM hd_studio.current_offer WHERE restaurant_id=$1 AND draft->>'restaurant'=$2 ORDER BY sent_at DESC,id",[scope,restaurant])).rows;
     },

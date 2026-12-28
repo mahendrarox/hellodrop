@@ -1,5 +1,6 @@
 // One private, synthetic DFW run. No production grants, SMS or real money.
 import {randomBytes,randomUUID} from "node:crypto";
+import {quote,type Tax} from "../money/calculator";
 import {fixturePhone} from "../commerce/direct-checkout";
 import {allocatePickupCode,checkPickupCode} from "./pickup-code";
 export const creators=["maya","leo"] as const;
@@ -18,6 +19,9 @@ type Audit={at:number;role:string;action:string;version:string;quantity:number;o
 import {buyerPreview,kitchenPreview,type MessageTerms} from "./message-preview";
 export type Batch={
   messageTerms?:MessageTerms;
+  // Disposable, approved Studio exercises only. The hosted test pin cannot set this.
+  practice?:{price:number;tax:Tax;limit:number;name:string;seller:string;address:string;unit:string;plural:string;feeds:number;
+    contents:string;contains:string[];poster:string;video:string;occasion?:string};
   leadMinutes?:number;
   pickupSlot?:{start:number;end:number};
   pickupUntil?:number;lastCustomerSweep?:number;mode?:"test";version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;cancelled?:number;
@@ -113,6 +117,12 @@ function renewFixture(b:Batch,a:Actor,now:number):RenewalBlock|undefined{
 }
 type Located={run:Batch;order:Order};
 const located=(b:Batch):Located[]=>allRuns(b).flatMap(run=>run.orders.map(order=>({run,order})));
+function item(run:Batch,units:number){
+  const p=run.practice;
+  if(!p)return {};
+  return {name:p.name,seller:p.seller,contents:p.contents,contains:[...p.contains],
+    unit:units===1?p.unit:p.plural,feeds:units*p.feeds,total:quote(p.price,units,p.tax).total};
+}
 function staffOrder(row:Located,now:number,simulate:boolean){
   const {run,order:o}=row;
   if(o.refund)return fail("refunded");
@@ -120,7 +130,7 @@ function staffOrder(row:Located,now:number,simulate:boolean){
   if(o.used)return {error:"used",used:iso(o.used)};
   if(run.cancelled)return fail("cancelled");
   if(!run.opened||now<run.opened||now>=pickupEnd(run)||(!simulate&&now<pickupStart(run)))return fail("window");
-  return {id:o.id,units:o.units,total:o.units*cents,pickupCode:o.pickupCode,
+  return {id:o.id,units:o.units,total:o.units*cents,...item(run,o.units),pickupCode:o.pickupCode,
     lastFour:o.phone.slice(-4),pickupStart:iso(pickupStart(run)),pickupEnd:iso(pickupEnd(run)),used:null};
 }
 function rehearsalStaff(b:Batch,a:Actor,x:Input,now:number){
@@ -182,7 +192,7 @@ function pruneResetMarkers(b:Batch,now:number){
 function receiptFor(row:Located,now:number){
   const {run,order:o}=row;
   return o.paid&&!o.refund&&!o.stripe?.refundDue&&o.code?
-    {units:o.units,code:o.code,pickupCode:o.pickupCode,used:o.used?iso(o.used):null,pickupStart:iso(pickupStart(run)),
+    {...item(run,o.units),units:o.units,code:o.code,pickupCode:o.pickupCode,used:o.used?iso(o.used):null,pickupStart:iso(pickupStart(run)),
       pickupEnd:iso(pickupEnd(run)),expired:now>=pickupEnd(run)&&!o.used,version:run.version,reference:o.id.slice(-8)}:null;
 }
 function earnings(o:Order,now:number,end:number){
@@ -238,7 +248,8 @@ export function acceptPayment(b:Batch,mine:Order,now:number){
 }
 function apply(b:Batch,a:Actor,x:Input,now:number){
   const {role,buyer}=a;
-  const limit=a.studioRun?2:4;
+  const practice=a.studioRun?b.practice:undefined;
+  const limit=practice?.limit??(a.studioRun?2:4);
   if(a.studioRun){
     if(!a.rehearsal||a.stripe||!(role==="customer"?["offer","hold","complete","reset"]:
        role==="restaurant"?["staff","check","redeem"]:[]).includes(x.action))return fail("access");
@@ -404,7 +415,9 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   if(action==="hold"&&(!mine||mine.used)){
     if(storageFull)return fail("fixture-storage");
     if(closed)return fail("paused");
-    if(b.orders.length>=maxOrders)return fail("limit");
+    // Keep the original pilot cap. The disposable Studio path uses its
+    // approved stock ceiling, code pool and serialized-state budget.
+    if(!practice&&b.orders.length>=maxOrders)return fail("limit");
     if(x.version!==b.version||x.previous!==mine?.code)return fail("expired");
     const phone=fixturePhone(x.phone),units=x.units;
     if(!phone||typeof units!=="number"||!Number.isInteger(units)||units<1||units>limit)return fail("input");
@@ -435,9 +448,13 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   const start=b.opened?pickupStart(b):now;
   const passSms=a.studioRun&&a.messagePreview&&a.rehearsal&&mine&&selected?.run===b
     ?buyerPreview(b,mine,buyer,now):undefined;
-  return {...(passSms?{passSms}:{}),claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:a.studioRun?"Biryani Test Tray":"Biryani Family Tray",seller:"Saffron Table",address:"Prosper",zone:"America/Chicago",
+  return {...(passSms?{passSms}:{}),claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:practice?.name??(a.studioRun?"Biryani Test Tray":"Biryani Family Tray"),
+    seller:practice?.seller??"Saffron Table",address:practice?.address??"Prosper",zone:"America/Chicago",
     pickupStart:iso(start),pickupEnd:iso(b.opened?end:start+day),version:b.opened?b.version:undefined,
-    limit,cents,closed,free:b.opened&&!b.cancelled?b.quantity-sum(active):0,
+    ...(practice?{unit:practice.unit,plural:practice.plural,feeds:practice.feeds,
+      contents:practice.contents,contains:[...practice.contains],poster:practice.poster,video:practice.video,occasion:practice.occasion,
+      prices:Array.from({length:limit},(_,i)=>quote(practice.price,i+1,practice.tax))}:{}),
+    limit,cents:practice?.price??cents,closed,free:b.opened&&!b.cancelled?b.quantity-sum(active):0,
     soldOut:!!b.opened&&!b.cancelled&&sum(active.filter(o=>o.paid))===b.quantity,
     own:mine&&!mine.paid&&!(a.studioRun&&closed)?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:mismatch||!!mine.stripe&&now>=mine.expires}:null,
     receipt:a.rehearsal?(selected?receiptFor(selected,now):null):mine?.paid&&!mine.stripe?.refundDue&&(now<end||mine.used)?{units:mine.units,code:mine.code!,used:mine.used?iso(mine.used):null}:null,

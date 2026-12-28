@@ -57,7 +57,7 @@ export function studioRun(db:DraftConnection,{id,revision}:Pin){
     async load(){
       const row=await read(),d=row.terms;
       const start=instant(d.date,d.start)!,end=instant(d.date,d.end)!;
-      const batch:Batch={...initial(),...row.state,
+      const batch:Batch={...initial(),...row.state,practice:undefined,
         messageTerms:{name:d.name,restaurant:d.restaurant},version:id+":"+revision,quantity:+d.stock,
         confirmed:new Date(row.approved_at).getTime(),opened:localTime(d.opens)!,pickupSlot:{start,end},
         leadMinutes:(start-closeTime(d)!)/60000,paused:!row.is_current};

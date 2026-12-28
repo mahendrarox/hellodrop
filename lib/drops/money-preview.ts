@@ -1,5 +1,14 @@
 import {calculateDrop,type Order,type Terms,type Pay} from "../money/calculator";
-import {decimal,issues,type Draft} from "./setup";
+import {decimal,issues,moneyError,type Draft} from "./setup";
+
+export function settlementTerms(d:Draft):Terms{
+  if(moneyError(d))throw Error("Invalid terms");
+  return {
+    price:Number(d.price)*100,commissionRate:decimal(d.commission,100)!,
+    tax:{mode:d.mode,rate:decimal(d.tax,100)!},stripeRate:290,stripeFlat:30,
+    restaurantFee:{mode:d.feeMode,cents:d.feeMode==="none"?0:decimal(d.fee,99999)!,shortfall:"waive"}
+  };
+}
 
 export function previewMoney(d:Draft,kind:"new"|"returning"){
   const errors=issues(d,0);
@@ -8,11 +17,7 @@ export function previewMoney(d:Draft,kind:"new"|"returning"){
   const rate=kind==="new"?d.newRate:d.returningRate;
   const pay:Pay|undefined=mode==="none"?undefined:mode==="fixed"?
     {fixed:decimal(rate,99999)!}:{percent:decimal(rate,100)!};
-  const terms:Terms={
-    price:Number(d.price)*100,commissionRate:decimal(d.commission,100)!,
-    tax:{mode:d.mode,rate:decimal(d.tax,100)!},stripeRate:290,stripeFlat:30,
-    restaurantFee:{mode:d.feeMode,cents:d.feeMode==="none"?0:decimal(d.fee,99999)!,shortfall:"waive"}
-  };
+  const terms=settlementTerms(d);
   const orders:Order[]=Array.from({length:Number(d.stock)},(_,i)=>({
     id:"preview-"+i,units:1,outcome:"pickedUp",influencer:pay,restaurantPaysStripe:d.refundStripe==="restaurant"
   }));
