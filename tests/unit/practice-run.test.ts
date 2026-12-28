@@ -1,3 +1,8 @@
+import {PGlite} from "@electric-sql/pglite";
+import {approve,seed} from "../connected-fixture";
+import {studioRun} from "../../lib/pilot/studio-run";
+import {run} from "../../lib/pilot/run";
+import {pickupCodeFor} from "../../lib/pilot/pickup-code";
 import {randomUUID} from "node:crypto";
 import {test} from "node:test";
 import assert from "node:assert/strict";
@@ -5,7 +10,7 @@ import {empty,instant,type Draft} from "../../lib/drops/setup";
 import {openStudio} from "../../lib/drops/studio-db";
 import {previewSlide} from "../../lib/drops/preview-slide";
 
-test("[#462 RD-01] [#462 RD-02] R-1 R-20 C-2 C-3 X-1 X-8 R-13 R-14 T-5 T-73 T-33 T-38 different approved Studio prices to balanced test closeout",async()=>{
+test("[#462 RD-01] [#462 RD-02] R-1 R-20 C-2 C-3 X-1 X-8 R-13 R-14 T-5 T-73 T-33 T-38 approved Studio prices and consistency of a supplied synthetic settlement export",async()=>{
   const db=await openStudio();
   try{
     const poster=await db.upload("image/png",new Uint8Array([1]));
@@ -51,6 +56,19 @@ test("[#462 RD-01] [#462 RD-02] R-1 R-20 C-2 C-3 X-1 X-8 R-13 R-14 T-5 T-73 T-33
       }
       const one=await pay("first","2025550100",max),two=await pay("other","2025550101",1);
       assert.notEqual(one.code,two.code);
+      for(const action of ["staff","check","redeem"]){
+        assert.throws(()=>shop.buyer("first",{action,method:"code",code:one.code,id:one.order}));
+      }
+      await assert.rejects(shop.handOver(one.order));
+      await assert.rejects(shop.handOver(randomUUID()));
+      const t=Date.now();
+      const wrong=[0,1,2].map(i=>pickupCodeFor(i,true)).find(code=>code!==one.code&&code!==two.code)!;
+      for(let i=0;i<5;i++)assert.deepEqual(await shop.lookup(wrong,()=>t),{error:"invalid"});
+      assert.deepEqual(await shop.lookup(one.code,()=>t+59999),{error:"rate"});
+      const timed=await shop.lookup(one.code,()=>t+60000);
+      assert.ok("selection" in timed);
+      await assert.rejects(shop.handOver(timed.selection,()=>t+60000+120000));
+      await assert.rejects(shop.handOver(timed.selection,()=>t+60000+120001));
       await shop.simulateRefund(two.order);
       await assert.rejects(shop.simulateRefund(two.order));
       const revoked=await shop.lookup(two.code);
@@ -72,17 +90,23 @@ test("[#462 RD-01] [#462 RD-02] R-1 R-20 C-2 C-3 X-1 X-8 R-13 R-14 T-5 T-73 T-33
       const duplicate=await shop.lookup(one.code);
       assert.ok("error" in duplicate&&duplicate.error==="used");
       await assert.rejects(shop.handOver(picked.selection));
-      const rows=[{order:one.order,payment:one.payment,refund:0,fee:87},{order:two.order,payment:two.payment,refund:two.payment,fee:75}];
+      const rows=[{order:one.order,payment:one.payment,refund:0,fee:max===2?175:100},{order:two.order,payment:two.payment,refund:two.payment,fee:max===2?103:100}];
       const close=()=>instant(draft.date,draft.end)!+48*3600000;
       await assert.rejects(shop.statement(rows));
       await assert.rejects(shop.statement(rows.slice(0,1),close));
       await assert.rejects(shop.statement([{...rows[0],payment:one.payment+1},rows[1]],close));
+      for(const fee of [one.payment+1,rows[0].fee+1,-1]){
+        await assert.rejects(shop.statement([{...rows[0],fee},rows[1]],close));
+      }
+      await assert.rejects(shop.statement([{...rows[0],fee:rows[0].fee+1},{...rows[1],fee:rows[1].fee-1}],close));
+      await assert.rejects(shop.statement([{...rows[0],refund:one.payment},rows[1]],close));
+      await assert.rejects(shop.statement([rows[0],{...rows[1],refund:two.payment-1}],close));
       const {result,csv}=await shop.statement(rows,close);
       assert.equal(csv.trim().split("\r\n").length,3);
       assert.ok(csv.includes(",pickedUp,")&&csv.includes(",restaurantRefund,")&&!csv.includes("202555"));
       assert.equal(result.payments,one.payment+two.payment);
       assert.equal(result.refunds,two.payment);
-      assert.equal(result.stripe,162);
+      assert.equal(result.stripe,max===2?278:200);
       assert.equal(result.difference,0);
     }
   }finally{await db.close();}
@@ -143,5 +167,35 @@ test("[#462 RD-02] C-8 C-16 T-20 T-27 50 simultaneous requests for five units an
     const statement=await last.shop.statement([{order:held.own.id,payment:1299,fee:68,refund:0}],()=>end+172800000);
     assert.match(statement.csv,/,noShow,1299,0,68/);
     assert.equal(statement.result.difference,0);
+  }finally{await db.close();}
+});
+
+test("[#462 RD-01] [#462 RD-02] R-20 C-2 X-1 T-73 hosted loader discards rehearsal terms and enforces staff boundaries and the 50-order cap",async()=>{
+  const db=new PGlite();
+  try{
+    const id=await seed(db);
+    await approve(db,id);
+    const source=studioRun(db,{id,revision:2}),store=source.store(true);
+    const version=id+":2",buyer={role:"customer",buyer:"shopper",rehearsal:true,studioRun:true} as const;
+    const staff={...buyer,role:"restaurant",buyer:""} as const;
+    const hold={action:"hold",phone:"2025550100",version,units:1};
+    const practice={price:100,limit:4,name:"Other item",tax:{mode:"included",rate:0}};
+    const inject=async(orders:unknown[])=>db.query("UPDATE hd_studio.test_run SET state=$1::jsonb WHERE drop_id=$2",[JSON.stringify({practice,orders}),id]);
+    await inject([]);
+    assert.equal((await store.load()).batch.practice,undefined);
+    const offer=await run(store,buyer,{action:"offer"});
+    assert.ok("cents" in offer&&offer.cents===3200&&offer.limit===2&&offer.name==="Biryani Test Tray");
+    assert.deepEqual(await run(store,buyer,{...hold,units:3}),{error:"input"});
+    for(const action of ["staff","check","redeem"]){
+      assert.deepEqual(await run(store,buyer,{action,method:"code",code:"1234"}),{error:"access"});
+    }
+    assert.deepEqual(await run(store,staff,hold),{error:"access"});
+    assert.deepEqual(await run(store,staff,{action:"redeem",method:"code",id:randomUUID()}),{error:"selection"});
+    const refunded=Array.from({length:50},(_,i)=>({id:randomUUID(),buyer:"old"+i,phone:"2025550101",units:1,expires:1,paid:1,refund:2}));
+    await inject(refunded);
+    assert.deepEqual(await run(store,buyer,hold),{error:"limit"});
+    await inject(refunded.slice(1));
+    const accepted=await run(store,buyer,hold);
+    assert.ok("own" in accepted&&accepted.own);
   }finally{await db.close();}
 });

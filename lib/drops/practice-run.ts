@@ -119,11 +119,14 @@ export function practiceRun(db:PGlite,scope:string,id:string,revision:number){
         const observed={payments:0,refunds:0,stripe:0,dispute:0};
         const ledger=paid.map((o):Order=>{
           const row=evidence.get(o.id),expected=quote(terms.price,o.units,terms.tax);
+          // Synthetic export only. Compute fees independently from the frozen
+          // terms, both per row and in the ledger, never from the export.
+          const fee=Math.round(expected.total*terms.stripeRate/10000)+terms.stripeFlat;
           requireState(row&&row.payment===expected.total&&row.refund===(o.refund?expected.total:0)&&
-            Number.isSafeInteger(row.fee)&&row.fee>=0);
+            row.fee===fee&&fee<=expected.total);
           observed.payments+=row.payment;observed.refunds+=row.refund;observed.stripe+=row.fee;
           return {id:o.id,units:o.units,outcome:o.refund?"restaurantRefund":o.used?"pickedUp":"noShow",
-            restaurantPaysStripe:draft.refundStripe==="restaurant",actualStripeFee:row.fee};
+            restaurantPaysStripe:draft.refundStripe==="restaurant"};
         });
         const result=calculateDrop(terms,ledger,{remitter:draft.remitter,wholeDropCancelled:!!batch.cancelled});
         requireState(result.difference===0&&providerDifference(result,observed).balanced);
