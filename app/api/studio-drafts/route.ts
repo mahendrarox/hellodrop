@@ -21,7 +21,7 @@ function service(handler:(req:NextRequest,db:DB,hosted:boolean)=>Promise<Respons
     const local=localDraftRequest(process.env,host,req.method,origin)&&simulation(process.env)==="loopback";
     if((!hosted&&!local)||!await setupAllowed())return json(null,403);
     if(req.method==="PUT"){
-      const rejection=rejectUpload(Number(req.headers.get("content-length")),hosted);
+      const rejection=rejectUpload(Number(req.headers.get("content-length")),hosted,req.headers.get("content-type"));
       if(rejection)return rejection;
     }
     try{
@@ -68,7 +68,7 @@ function bounded(req:NextRequest,max:number){
 export const PUT=service(async(req,db,hosted)=>{
   const mime=req.headers.get("content-type")??"";
   const bytes=Buffer.from(await req.arrayBuffer());
-  const rejection=rejectUpload(bytes.length,hosted);
+  const rejection=rejectUpload(bytes.length,hosted,mime);
   if(rejection)return rejection;
   const tag=(i:number,n:number)=>bytes.toString("latin1",i,i+n);
   const valid=mime==="image/jpeg"&&bytes.subarray(0,3).toString("hex")==="ffd8ff" ||
