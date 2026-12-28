@@ -9,8 +9,10 @@ type Evidence = {id:string;livemode:false;kind:"paid"|"notice"|"incident";claimI
 const object=(v:unknown):Record<string,unknown>=>v!==null&&typeof v==="object"&&!Array.isArray(v)?v as Record<string,unknown>:{};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function testOnly(env:EnvLike){if(assertStripeKeyMode(env)!=="staging")throw new Error("Test payment worker is staging-only");}
-function normalize(raw:unknown):Evidence {
+function normalize(raw:unknown,expectedVersion?:string):Evidence {
   const e=object(raw);
+  if(expectedVersion&&(e.api_version!==expectedVersion||typeof e.type!=="string"))
+    throw new Error("Test event contract mismatch");
   if(typeof e.id!=="string"||!/^evt_[A-Za-z0-9_]+$/.test(e.id)||e.livemode!==false)throw new Error("Not a test event");
   const base={id:e.id,livemode:false as const};
   if(!["checkout.session.completed","checkout.session.async_payment_succeeded","checkout.session.expired"].includes(String(e.type)))return {...base,kind:"notice"};
@@ -29,7 +31,7 @@ function normalize(raw:unknown):Evidence {
     sessionId:s.id,intentId:s.payment_intent,amountCents:s.amount_total,currency:s.currency,
     completedAt:new Date(e.created*1000).toISOString(),...(typeof email==="string"&&email.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?{email}:{})};
 }
-export function verifyTestWebhook(env:EnvLike,secret:string,raw:Buffer,header:string,now=Date.now()):Evidence {
+export function verifyTestWebhook(env:EnvLike,secret:string,raw:Buffer,header:string,now=Date.now(),expectedVersion?:string):Evidence {
   testOnly(env);
   if(!secret.startsWith("whsec_")||!raw.length||raw.length>1_000_000||header.length>4096)throw new Error("Invalid webhook input");
   const pairs=header.split(",").map(v=>v.trim().split("="));
@@ -38,7 +40,7 @@ export function verifyTestWebhook(env:EnvLike,secret:string,raw:Buffer,header:st
   if(stamps.length!==1||!stamp||!/^\d{1,12}$/.test(stamp)||!Number.isFinite(now)||Math.abs(now/1000-Number(stamp))>300)throw new Error("Webhook timestamp outside tolerance");
   const expected=createHmac("sha256",secret).update(stamp+".").update(raw).digest();
   if(!pairs.some(([k,v])=>k==="v1"&&typeof v==="string"&&/^[0-9a-f]{64}$/.test(v)&&timingSafeEqual(expected,Buffer.from(v,"hex"))))throw new Error("Invalid webhook signature");
-  return normalize(JSON.parse(raw.toString("utf8")));
+  return normalize(JSON.parse(raw.toString("utf8")),expectedVersion);
 }
 
 export function paymentCandidate(db:SqlCandidateConnection){
@@ -75,23 +77,34 @@ export async function ingestWebhook(env:EnvLike,secret:string,raw:Buffer,signatu
  * evidence of completion, NOT a precise charge timestamp. Ambiguous cases alert.
  */
 export async function recoverPaymentEvidence(env:EnvLike,claim:HeldClaim,sessionId:string,store:PaymentCandidate,request:typeof fetch){
+  const matches=await testPaymentHistory(env,claim,sessionId,request);
+  for(const e of matches){await store.enqueue(e);await store.process(e.id);}
+}
+
+// Authenticated provider lookup only. Keep the untrusted webhook parser private.
+export async function testPaymentHistory(env:EnvLike,claim:HeldClaim,sessionId:string,request:typeof fetch,expectedVersion?:string){
   testOnly(env);
   if(!/^cs_test_[A-Za-z0-9]+$/.test(sessionId))throw new Error("Invalid test session");
   const q=new URLSearchParams({"types[0]":"checkout.session.completed","types[1]":"checkout.session.async_payment_succeeded",
     "created[gte]":String(Math.max(0,Math.floor(Date.parse(claim.createdAt)/1000)-1)),limit:"100"});
   const matches:Evidence[]=[];
   for(let page=0;page<10;page++){
-    const response=await request("https://api.stripe.com/v1/events?"+q,{headers:{"Stripe-Version":"2025-03-31.basil",Authorization:"Bearer "+env.STRIPE_SECRET_KEY},signal:AbortSignal.timeout(15000),redirect:"error"});
+    testOnly(env);
+    const response=await request("https://api.stripe.com/v1/events?"+q,{cache:"no-store",headers:{"Stripe-Version":"2025-03-31.basil",Authorization:"Bearer "+env.STRIPE_SECRET_KEY},signal:AbortSignal.timeout(15000),redirect:"error"});
     if(!response.ok)throw new Error("Test payment history unavailable");
     const body=object(await response.json());
     if(!Array.isArray(body.data)||typeof body.has_more!=="boolean")throw new Error("Invalid test event history");
     // Choose the earliest paid completion event for this session; do not use array order or arrival time.
-    matches.push(...body.data.filter(v=>object(object(object(v).data).object).id===sessionId).map(normalize).filter(e=>e.kind==="paid"));
+    for(const value of body.data){
+      if(object(object(object(value).data).object).id!==sessionId)continue;
+      const evidence=normalize(value,expectedVersion);
+      if(expectedVersion&&evidence.kind==="incident")throw Error("Ambiguous test payment");
+      if(evidence.kind==="paid")matches.push(evidence);
+    }
     if(!body.has_more){
       if(!matches.length)throw new Error("No authoritative completion event found");
       matches.sort((a,b)=>a.completedAt!.localeCompare(b.completedAt!));
-      for(const e of matches){await store.enqueue(e);await store.process(e.id);}
-      return;
+      return matches;
     }
     const last=object(body.data.at(-1)).id;
     if(typeof last!=="string"||!/^evt_[A-Za-z0-9_]+$/.test(last)||q.get("starting_after")===last)throw new Error("Invalid test event cursor");
