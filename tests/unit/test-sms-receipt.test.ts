@@ -14,24 +14,21 @@ const config={HELLODROP_ENV:"staging",HELLODROP_STAGING:"1",VERCEL_ENV:"preview"
   HELLODROP_ALLOW_SMS:"true",HELLODROP_ALLOW_TRANSACTIONAL_SMS:"true",HELLODROP_SMS_ALLOWLIST:destination};
 test("[#463 RD-01] M-17 M-19 C-15 T-39 T-43 T-50 test pass purpose, opt-out and one synthetic recipient",async()=>{
   const lease={attemptId:crypto.randomUUID(),leaseId:crypto.randomUUID(),destination,channel:"sms" as const,token:"a".repeat(64)};
-  let lookups=0;
-  const queue={current:async()=>true,leaseDelivery:async()=>lease,pass:async()=>{lookups++;return {available:true}},finishDelivery:async()=>false};
-  for(const change of [{HELLODROP_ENV:"production"},{VERCEL_ENV:"production"},{LIVE_PAYMENTS:"on"},
-    {HELLODROP_ALLOW_SMS:"false"},{HELLODROP_ALLOW_TRANSACTIONAL_SMS:"false"},{HELLODROP_ALLOW_MARKETING_SMS:"true"},
-    {HELLODROP_ALLOW_AUTH_SMS:"true"},{HELLODROP_SMS_ALLOWLIST:"+12025550102"}]){
-    await assert.rejects(exercisePassSms(queue,lease,{...config,...change},options));
-  }
-  const external="+13035550101";
-  await assert.rejects(exercisePassSms(queue,{...lease,destination:external},{...config,HELLODROP_SMS_ALLOWLIST:external},options));
-  await assert.rejects(exercisePassSms(queue,{...lease,channel:"email"},config,options));
-  assert.deepEqual(await exercisePassSms(queue,lease,config,{...options,optedOut:true}),{fallback:"screen-and-email"});
-  assert.equal(lookups,0);
-  await assert.rejects(exercisePassSms({...queue,pass:async()=>({available:false})},lease,config,options));
-  const offered=await exercisePassSms(queue,lease,config,options);
-  assert.ok(offered.form);
-  assert.ok(offered.form.get("Body")?.endsWith("/pass-preview/"+lease.token));
-  assert.equal(offered.form.get("To"),destination);
-  assert.ok(!offered.form.get("StatusCallback")?.includes(lease.token));
+  const db=new PGlite();
+  try{
+    let transactions=0;
+    const original=db.transaction.bind(db);
+    db.transaction=(...args)=>{transactions++;return original(...args);};
+    for(const change of [{HELLODROP_ENV:"production"},{VERCEL_ENV:"production"},{LIVE_PAYMENTS:"on"},
+      {HELLODROP_ALLOW_SMS:"false"},{HELLODROP_ALLOW_TRANSACTIONAL_SMS:"false"},{HELLODROP_ALLOW_MARKETING_SMS:"true"},
+      {HELLODROP_ALLOW_AUTH_SMS:"true"},{HELLODROP_SMS_ALLOWLIST:"+12025550102"}]){
+      await assert.rejects(exercisePassSms(db,lease,{...config,...change},options));
+    }
+    const external="+13035550101";
+    await assert.rejects(exercisePassSms(db,{...lease,destination:external},{...config,HELLODROP_SMS_ALLOWLIST:external},options));
+    await assert.rejects(exercisePassSms(db,{...lease,channel:"email"},config,options));
+    assert.equal(transactions,0);
+  }finally{await db.close();}
 });
 
 test("[#463 RD-02] O-12 C-15 T-39 signed SMS receipt bound to a disposable queue lease, retry and replay",async()=>{
@@ -50,25 +47,19 @@ test("[#463 RD-02] O-12 C-15 T-39 signed SMS receipt bound to a disposable queue
     await db.query("insert into hd_inventory.claims values($1,$2)",[key,destination]);
     await db.query("insert into hd_inventory.private_passes values($1,$2)",[key,"b".repeat(64)]);
     await db.query("insert into hd_inventory.pass_delivery_jobs(claim_id) values($1)",[key]);
-    const worker=paymentCandidate({query:(sql,args)=>db.query(sql,args)});
-    const queue={...worker,pass:async()=>({available:true}),
-      async current(lease:NonNullable<Awaited<ReturnType<typeof worker.leaseDelivery>>>){
-        return (await db.query(`select 1 from hd_inventory.pass_delivery_jobs j
-          join hd_inventory.pass_delivery_attempts a using(claim_id,step)
-          join hd_inventory.claims c on c.id=j.claim_id
-          join hd_inventory.private_passes p on p.claim_id=j.claim_id
-          where j.result='pending' and j.lease_id=$1 and j.lease_until>clock_timestamp()
-            and a.attempt_id=$2 and a.channel='sms' and c.phone=$3 and p.token=$4`,
-          [lease.leaseId,lease.attemptId,lease.destination,lease.token])).rows.length===1;
-      }};
-
+    const queue=paymentCandidate({query:(sql,args)=>db.query(sql,args)});
+    await db.exec(`create function hd_inventory.get_test_pass(text) returns jsonb
+      language sql as $$ select '{"available":true}'::jsonb $$`);
     async function attempt(){
       const lease=await queue.leaseDelivery();
       assert.ok(lease);
       const messageId="SM"+randomBytes(16).toString("hex");
-      const result=await exercisePassSms(queue,lease,config,{...options,messageId});
+      const result=await exercisePassSms(db,lease,config,{...options,messageId});
       assert.ok(result.receive&&result.form);
       const url=result.form.get("StatusCallback")!;
+      assert.equal(result.form.get("To"),destination);
+      assert.ok(result.form.get("Body")?.endsWith("/pass-preview/"+lease.token));
+      assert.ok(!url.includes(lease.token));
       return {lease,receive:result.receive,notice(status:string,extra:Record<string,string>={},origin=url){
         const fields={AccountSid:options.account,To:destination,MessageSid:messageId,MessageStatus:status,ExtraField:"a + b",...extra};
         const raw=new URLSearchParams(fields).toString();
@@ -77,6 +68,16 @@ test("[#463 RD-02] O-12 C-15 T-39 signed SMS receipt bound to a disposable queue
       }};
     }
     const initial=await attempt(), [body,sig]=initial.notice("delivered");
+    await db.exec(`create or replace function hd_inventory.get_test_pass(text) returns jsonb
+      language sql as $$ select '{"available":false}'::jsonb $$`);
+    await assert.rejects(exercisePassSms(db,initial.lease,config,options),/Test message refused/);
+    await db.exec(`create or replace function hd_inventory.get_test_pass(text) returns jsonb
+      language sql as $$ select '{"available":true}'::jsonb $$`);
+    await assert.rejects(exercisePassSms(db,{...initial.lease,token:"f".repeat(64)},config,options));
+    await assert.rejects(exercisePassSms(db,{...initial.lease,attemptId:crypto.randomUUID()},config,options));
+    await db.exec("update hd_inventory.claims set phone='+12025550102'");
+    assert.equal(await initial.receive(body,sig),"unchanged");
+    await db.query("update hd_inventory.claims set phone=$1",[destination]);
     await assert.rejects(initial.receive(body+"&To=bad",sig));
     await assert.rejects(initial.receive(body.replace("ExtraField","AddedField"),sig));
     await assert.rejects(initial.receive(...initial.notice("delivered",{},"https://example.invalid")));
@@ -86,7 +87,8 @@ test("[#463 RD-02] O-12 C-15 T-39 signed SMS receipt bound to a disposable queue
     for(const status of ["queued","sent"])assert.equal(await initial.receive(...initial.notice(status)),"unchanged");
     assert.equal(await queue.leaseDelivery(),null);
     await db.exec("update hd_inventory.pass_delivery_jobs set lease_until=now()-interval '1 second'");
-    await assert.rejects(exercisePassSms(queue,initial.lease,config,options));
+    await assert.rejects(exercisePassSms(db,initial.lease,config,options));
+    await assert.rejects(exercisePassSms(db,initial.lease,config,{...options,optedOut:true}));
     assert.equal(await initial.receive(body,sig),"unchanged");
     const renewed=await attempt();
     assert.equal(await initial.receive(body,sig),"unchanged");
@@ -100,5 +102,30 @@ test("[#463 RD-02] O-12 C-15 T-39 signed SMS receipt bound to a disposable queue
     assert.deepEqual(replies.sort(),["delivered","unchanged"]);
     assert.equal(await fresh.receive(...fresh.notice("failed")),"unchanged");
     assert.deepEqual((await db.query("select result,step from hd_inventory.pass_delivery_jobs")).rows,[{result:"sent",step:1}]);
+    await db.exec("drop function hd_inventory.get_test_pass(text)");
+    // Any pass lookup now throws. Opt-out must skip directly to email.
+    for(const email of ["fixture@example.invalid",null]){
+      const claim=crypto.randomUUID();
+      await db.query("insert into hd_inventory.claims values($1,$2)",[claim,destination]);
+      await db.query("insert into hd_inventory.private_passes values($1,$2)",[claim,"c".repeat(64)]);
+      await db.query("insert into hd_inventory.pass_delivery_jobs(claim_id,provider_email) values($1,$2)",[claim,email]);
+      const sms=await queue.leaseDelivery();
+      assert.ok(sms&&sms.channel==="sms");
+      const skip=()=>exercisePassSms(db,sms,config,{...options,optedOut:true});
+      assert.deepEqual(await skip(),{fallback:"screen-and-email"});
+      await assert.rejects(skip());
+      const attempt=await db.query("select succeeded,finished_at is not null as done from hd_inventory.pass_delivery_attempts where claim_id=$1",[claim]);
+      assert.deepEqual(attempt.rows,[{succeeded:false,done:true}]);
+      const next=await queue.leaseDelivery();
+      if(email){
+        assert.ok(next&&next.channel==="email"&&next.destination===email);
+        assert.equal(await queue.finishDelivery(next.attemptId,next.leaseId,true),true);
+      }else{
+        assert.equal(next,null);
+        assert.equal((await db.query<{result:string}>("select result from hd_inventory.pass_delivery_jobs where claim_id=$1",[claim])).rows[0].result,"failed");
+        assert.equal((await db.query("select * from hd_inventory.payment_incidents where incident_key=$1",["delivery:"+claim])).rows.length,1);
+      }
+      assert.equal(await queue.leaseDelivery(),null);
+    }
   }finally{await db.close();}
 });
