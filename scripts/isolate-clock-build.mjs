@@ -8,7 +8,7 @@ const root = resolve("node_modules/.cache");
 mkdirSync(root, { recursive: true });
 const dir = mkdtempSync(join(root, "drop-clock-"));
 renameSync(".next", join(dir, ".next"));
-for (const file of ["next.config.mjs", "public", "package.json"])
+for (const file of ["next.config.mjs", "lib/env/deployment.mjs", "public", "package.json"])
   cpSync(file, join(dir, file), { recursive: true });
 const server = spawn(process.execPath, [
   resolve("node_modules/next/dist/bin/next"), "start", dir, "-H", "127.0.0.1",
