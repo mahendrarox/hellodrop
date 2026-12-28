@@ -10,16 +10,19 @@ import {basename,join} from "node:path";
 import {tmpdir} from "node:os";
 import {PGlite} from "@electric-sql/pglite";
 import {instant} from "../../lib/drops/setup";
-import {seed,approve,scope} from "../connected-fixture";
+import {earlierTray} from "../next-test-fixture";
+import {seed,scope} from "../connected-fixture";
 
-test("[#451 RD-02] D-54 T-104 [#449 RD-01] [#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 X-1 X-8 T-33 approved Studio Drop through separate pickup",async({browser})=>{
+test("[#453 RD-02] [#451 RD-02] D-54 T-104 [#449 RD-01] [#447 RD-01] [#447 RD-02] [#447 RD-03] R-1 R-20 S-3 T-73 D-1 C-6 C-11 T-5 X-1 X-8 T-33 approved Studio Drop through separate pickup",async({browser})=>{
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
   // Tomorrow at 4 PM Central always falls inside the 48-hour timer window.
   const day=new Date(Date.now()+86400000).toISOString().slice(0,10);
   const occasion="Game Day · Feeds 4";
-  const id=await seed(db,day,"32","current",occasion);
-  await approve(db,id);
+  const id=await seed(db,day,"32","current",occasion,true);
+  const prior=await earlierTray(db,id);
+  await prior.upgrade("up");
+  await prior.next();
   await db.close();
   test.setTimeout(150000);
   const probe=createServer().listen(0,"127.0.0.1");await once(probe,"listening");
@@ -71,6 +74,9 @@ test("[#451 RD-02] D-54 T-104 [#449 RD-01] [#447 RD-01] [#447 RD-02] [#447 RD-03
     await expect(claim).toBeEnabled({timeout:25000});
     await expect(slide.getByTestId("p1a-name")).toHaveText("Biryani Test Tray");
     await expect(slide.getByTestId("p1a-fact")).toHaveText("20 left");
+    const clip=await buyer.request.get(api+"&media=video");
+    expect(clip.status()).toBe(200);
+    expect(clip.headers()["content-type"]).toContain("video/mp4");
     await checkPhoneLayouts(buyer);
     await expect(slide.getByTestId("drop-occasion")).toHaveText(occasion);
     await expect(buyer.locator('meta[property="og:title"]')).toHaveAttribute("content",occasion+" · Biryani Test Tray at Saffron Table");

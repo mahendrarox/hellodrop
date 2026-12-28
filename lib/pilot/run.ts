@@ -58,7 +58,7 @@ const bufferedOverlap=(a:Batch,b:Batch)=>pickupStart(a)-2*hour<pickupEnd(b)+day&
 function reservationCode(b:Batch,now:number,studio=false){
   const allocated=b.orders.filter(o=>o.pickupCode&&reserved(o,now)).length;
   if(allocated>=Math.ceil(b.quantity*1.2))return undefined;
-  const used=new Set(allRuns(b).filter(r=>bufferedOverlap(b,r)||codeLookupOpen(r,now)).flatMap(r=>
+  const used=new Set(allRuns(b).filter(r=>studio||bufferedOverlap(b,r)||codeLookupOpen(r,now)).flatMap(r=>
     r.orders.filter(o=>o.pickupCode&&reserved(o,now)).map(o=>o.pickupCode!)));
   return allocatePickupCode(used,studio);
 }
@@ -381,7 +381,9 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   const ownRows=(a.rehearsal?located(b):b.orders.map(order=>({run:b,order}))).reverse()
     .filter(({order:o})=>o.buyer===buyer&&!o.refund&&reserved(o,now))
     .sort((x,y)=>y.order.expires-x.order.expires);
-  let selected:Located|undefined=ownRows[0];
+  // A picked-up receipt from an earlier Studio date belongs in previous
+  // passes. It must not take over the next Drop's Claim button.
+  let selected:Located|undefined=a.studioRun?ownRows.find(row=>row.run===b):ownRows[0];
   if(a.rehearsal&&selected&&(b.rehearsalReset?.[buyer]===selected.order.id||selected.order.paid&&(!receiptFor(selected,now)||now>=pickupEnd(selected.run)&&!selected.order.used)))selected=undefined;
   let mine:Order|undefined=selected?.order;
   if(action==="reset"){
