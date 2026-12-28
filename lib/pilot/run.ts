@@ -10,10 +10,17 @@ export const day=86400000;
 type Visit={id:string;at:number;creator:Creator;review:boolean};
 export type Order={
   id:string;buyer:string;phone:string;units:number;expires:number;visit?:Visit;
-  stripe?:{failed?:boolean;attempt?:number;checked?:number;session?:string;intent?:string;refundDue?:boolean;event?:string;refundId?:string};
+  stripe?:{failed?:boolean;attempt?:number;checked?:number;session?:string;intent?:string;refundDue?:boolean;refundRequestedAt?:number;event?:string;refundId?:string};
   paid?:number;code?:string;pickupCode?:string;used?:number;refund?:number;fee?:number;
   reason?:"suspended"|"duplicate"|"self"|"review";verified?:number;settled?:number;
 };
+// The original operation's clock must survive process restarts, polling
+// and cancellation. Unknown legacy timestamps never authorize a fresh POST.
+export function needsRefundReview(o:Order,now:number){
+  const start=o.stripe?.refundRequestedAt;
+  return !!o.stripe?.refundDue&&!o.refund&&!o.stripe.failed&&
+    (start===undefined||!Number.isSafeInteger(start)||!Number.isSafeInteger(now)||now<start||now-start>=22*3600000);
+}
 type Audit={at:number;role:string;action:string;version:string;quantity:number;order?:string};
 import {buyerPreview,kitchenPreview,type MessageTerms} from "./message-preview";
 export type Batch={
@@ -216,7 +223,7 @@ function summary(b:Batch,now:number,role:Actor["role"]){
   if(role==="restaurant")return info;
   const gross=sum(paid)*cents,refunds=sum(paid.filter(o=>o.refund))*cents;
   return {...info,creators:{maya:stats(b,"maya"),leo:stats(b,"leo")},gross,refunds,restaurant:(gross-refunds)*85/100,
-    orders:paid.map(o=>({id:o.id,units:o.units,used:o.used,refund:o.refund,refunding:o.stripe?.refundDue,failed:o.stripe?.failed,attempt:o.stripe?.attempt??0,creator:o.visit?.creator,
+    orders:paid.map(o=>({id:o.id,units:o.units,used:o.used,refund:o.refund,refunding:o.stripe?.refundDue,reviewRefund:needsRefundReview(o,now),failed:o.stripe?.failed,attempt:o.stripe?.attempt??0,creator:o.visit?.creator,
       amount:o.fee??0,state:o.visit?earnings(o,now,end):undefined,reason:o.reason})),audit:b.audit.length};
 }
 export function acceptPayment(b:Batch,mine:Order,now:number){
@@ -320,7 +327,11 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
       b.cancelled=now;
       b.orders=b.orders.filter(o=>o.paid||o.stripe);
       for(const o of b.orders){
-        if(o.stripe){if(o.paid&&!o.refund)o.stripe.refundDue=true;}
+        if(o.stripe){
+          if(o.paid&&!o.refund&&!o.stripe.refundDue){
+            o.stripe.refundDue=true;o.stripe.refundRequestedAt=now;
+          }
+        }
         else o.refund??=now;
       }
     }else{
@@ -329,9 +340,9 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
       if(action==="retry-refund"&&o.stripe?.failed&&o.stripe.refundDue&&
         x.previous===String(o.stripe.attempt??0)&&(o.stripe.attempt??0)<3){
         o.stripe.attempt=(o.stripe.attempt??0)+1;
-        o.stripe.failed=false;delete o.stripe.refundId;delete o.stripe.checked;
+        o.stripe.refundRequestedAt=now;o.stripe.failed=false;delete o.stripe.refundId;delete o.stripe.checked;
       }else if(action==="refund"&&!o.used&&!o.stripe?.refundDue){
-        if(o.stripe)o.stripe.refundDue=true;
+        if(o.stripe){o.stripe.refundDue=true;o.stripe.refundRequestedAt=now;}
         else o.refund=now;
       }
       else if(action==="verify"&&o.visit&&earnings(o,now,end)==="held")o.verified=now;
