@@ -1,3 +1,4 @@
+import { assertDeployment } from "./lib/env/deployment.mjs";
 import { serverNow } from "./lib/time/server-clock";
 /**
  * Next.js instrumentation — the real server startup path.
@@ -19,11 +20,12 @@ export function register(): void {
   // no startup of its own to gate.
   if (process.env.NEXT_RUNTIME && process.env.NEXT_RUNTIME !== "nodejs") return;
 
-  const { environment, supabaseRef, smsLive } = assertStartupSafety(process.env);
+  assertDeployment(process.env);
+  const { environment, smsLive } = assertStartupSafety(process.env);
   serverNow();
-  // Deliberately terse and secret-free: environment, project ref and
+  // Deliberately terse and secret-free: environment and
   // whether SMS can leave the building. No keys, no URLs.
   console.log(
-    `[hellodrop] startup guards passed — env=${environment} supabase=${supabaseRef} sms=${smsLive ? "LIVE" : "off"}`,
+    `[hellodrop] startup guards passed — env=${environment} sms=${smsLive ? "LIVE" : "off"}`,
   );
 }
