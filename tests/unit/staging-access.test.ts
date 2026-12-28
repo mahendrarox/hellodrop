@@ -93,7 +93,7 @@ test("[#425 RD-01] S-3 T-34 isolated test webhook signature and customer return 
       HD_PILOT_SERVER:randomBytes(32).toString("hex"),NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"synthetic"};
     const gate=access(host);
     assert.ok(typeof gate==="object");
-    const body=JSON.stringify({id:"evt_test",livemode:false,type:"test.notice"});
+    const body=JSON.stringify({id:"evt_test",livemode:false,type:"test.notice",api_version:"2025-03-31.basil"});
     const stamp=Math.floor(Date.now()/1000);
     const mac=createHmac("sha256",secret).update(stamp+"."+body).digest("hex");
     const post=(signature:string,target=host)=>new NextRequest("https://"+target+"/api/pilot-stripe",

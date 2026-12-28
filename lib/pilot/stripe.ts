@@ -1,10 +1,11 @@
 import {stagingEnabled} from "../env/staging-switch";
 import {enabled} from "./verify";
 import {stripeTestProvider,type HeldClaim} from "../commerce/test-checkout-candidate";
-import {verifyTestWebhook} from "../commerce/payment-pass-candidate";
+import {verifyTestWebhook,testPaymentHistory} from "../commerce/payment-pass-candidate";
 import {assertStripeKeyMode,type EnvLike} from "../env/guards";
 import {pickupEnd,acceptPayment,type Batch,type Order,type Store} from "./run";
 
+const contract="2025-03-31.basil";
 const origin="https://staging-site.hellodrop.ai";
 export function ready(env:EnvLike){
   try{return stagingEnabled(env)&&env.HD_STRIPE_TEST==="1"&&env.HELLODROP_ENV==="staging"&&env.LIVE_PAYMENTS==="off"&&
@@ -69,6 +70,7 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
     });
   }
   async function sync(id:string,visitor?:string):Promise<string|undefined>{
+    if(!ready(env))throw Error("Test account unavailable");
     const {batch}=await db.load();
     const o=batch.orders.find(o=>o.id===id);
     if(!o?.stripe||batch.mode!=="test"||o.refund)return;
@@ -93,6 +95,17 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
       await provider.expire(held);
       session=await provider.retrieve(held);
     }
+    if(session.status==="complete"&&session.paymentStatus==="paid"){
+      // A paid session does not supply the completion time. Consult event
+      // history only on a missing notice. Never infer it from a redirect.
+      const events=await testPaymentHistory(env,held,session.id,request,contract);
+      const first=events[0];
+      if(!first||!session.intent||events.some(e=>e.claimId!==id||e.intentId!==session.intent||
+         e.currency!=="usd"||e.amountCents!==held.unitCents*held.units||e.completedAt!==first.completedAt))
+        throw Error("Manual reconciliation required");
+      await settle(first);
+      return;
+    }
     if(session.status==="expired"&&session.paymentStatus==="unpaid"){
       await update(id,(c,b)=>{
         if(!c.paid&&c.stripe?.session===session.id)b.orders=b.orders.filter(r=>r.id!==id);
@@ -102,8 +115,14 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
     // A successful return URL alone never authorizes a pass.
   }
   async function receive(raw:Buffer,signature:string){
-    const e=verifyTestWebhook(env,env.HD_TEST_WEBHOOK!,raw,signature,clock());
+    if(!ready(env))throw Error("Test account unavailable");
+    const e=verifyTestWebhook(env,env.HD_TEST_WEBHOOK!,raw,signature,clock(),contract);
     if(e.kind==="notice")return;
+    await settle(e);
+  }
+  // No public entry point can submit pre-parsed evidence.
+  async function settle(e:ReturnType<typeof verifyTestWebhook>){
+    if(!ready(env))throw Error("Test account unavailable");
     if(e.kind!=="paid"||!e.claimId||!e.intentId||!e.completedAt)throw Error("Unmatched payment");
     const {batch}=await db.load();
     const o=batch.orders.find(c=>c.id===e.claimId);
@@ -116,8 +135,10 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
     const session=await provider.retrieve(claim(o));
     if(session.status!=="complete"||session.paymentStatus!=="paid"||session.intent!==e.intentId)throw Error("Unconfirmed");
     const at=Date.parse(e.completedAt);
+    if(!Number.isSafeInteger(at)||at>clock())throw Error("Invalid completion time");
     await update(o.id,(current,b)=>{
-      if(current.stripe!.session!==session.id||current.stripe!.intent&&current.stripe!.intent!==e.intentId||
+      if(current.expires!==o.expires||current.units!==o.units||current.buyer!==o.buyer||
+        current.stripe!.session!==session.id||current.stripe!.intent&&current.stripe!.intent!==e.intentId||
         b.orders.some(c=>c.id!==o.id&&c.stripe?.intent===e.intentId))throw Error("Duplicate payment");
       if(current.paid)return;
       current.stripe!.intent=e.intentId;current.stripe!.event=e.id;

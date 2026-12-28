@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {createHmac,randomBytes} from "node:crypto";
 import {acceptPayment,initial,run,type Store,type Actor,type Input} from "../../lib/pilot/run";
 import {gateway,ready,sweep} from "../../lib/pilot/stripe";
+import {POST} from "../../app/api/pilot-stripe/route";
 import {simulation} from "../../lib/simulation/config";
 
 const env={HELLODROP_ENV:"staging",HELLODROP_ALLOW_SMS:"false",LIVE_PAYMENTS:"off",HD_PILOT:"1",
@@ -11,8 +12,8 @@ const env={HELLODROP_ENV:"staging",HELLODROP_ALLOW_SMS:"false",LIVE_PAYMENTS:"of
   NEXT_PUBLIC_SUPABASE_URL:"https://stagingref.supabase.co",NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"fixture",
   VERCEL_ENV:"preview",HELLODROP_STAGING:"1",
   HD_REHEARSAL_KEY:"a".repeat(64),HD_PILOT_SERVER:"b".repeat(64)};
-async function setup(){
-  let state={batch:initial(),revision:0},now=1800000000000;
+async function setup(start=1800000000000){
+  let state={batch:initial(),revision:0},now=start;
   const db:Store={
     async load(){return structuredClone(state);},
     async save(batch,revision){
@@ -34,9 +35,24 @@ async function setup(){
     status:"open",payment_status:"unpaid",url:"https://checkout.stripe.com/c/pay/cs_test_Example"};
   const receipt={object:"refund",id:"re_Test",payment_intent:"pi_Test",amount:6400,currency:"usd",status:"succeeded"};
   const keys:string[]=[];
+  const history:unknown[]=[];
+  function completion(at=now){
+    session.status="complete";session.payment_status="paid";
+    return {type:"checkout.session.completed",api_version:"2025-03-31.basil",livemode:false,id:"evt_Test",
+      created:Math.floor(at/1000),data:{object:{...session}}};
+  }
   const api=gateway(db,env,async(url,opts)=>{
     const path=new URL(String(url));
     assert.equal(path.origin,"https://api.stripe.com");
+    if(path.pathname==="/v1/events"){
+      assert.equal(new Headers(opts?.headers).get("Stripe-Version"),"2025-03-31.basil");
+      assert.equal(opts?.redirect,"error");
+      assert.equal(opts?.cache,"no-store");
+      const cursor=path.searchParams.get("starting_after");
+      if(!cursor)return Response.json({data:[{id:"evt_elsewhere",data:{object:{id:"cs_test_Else"}}}],has_more:true});
+      assert.equal(cursor,"evt_elsewhere");
+      return Response.json({data:history,has_more:false});
+    }
     const key=new Headers(opts?.headers).get("Idempotency-Key");
     if(path.pathname==="/v1/refunds/re_Test")return Response.json(receipt);
     if(path.pathname==="/v1/refunds"){
@@ -56,12 +72,12 @@ async function setup(){
   const pay=async(overrides={},bad=false)=>{
     session.status="complete";session.payment_status="paid";
     const stamp=Math.floor(now/1000);
-    const body=Buffer.from(JSON.stringify({type:"checkout.session.completed",livemode:false,
+    const body=Buffer.from(JSON.stringify({type:"checkout.session.completed",api_version:"2025-03-31.basil",livemode:false,
       id:"evt_Test",created:stamp,data:{object:{...session,...overrides}}}));
     const signature=createHmac("sha256",bad?"wrong":env.HD_TEST_WEBHOOK).update(stamp+".").update(body).digest("hex");
     await api.receive(body,"t="+stamp+",v1="+signature);
   };
-  return {send,id,api,keys,db,session,pay,receipt,advance:(n:number)=>now+=n,orders:()=>state.batch.orders};
+  return {send,id,api,keys,db,session,pay,receipt,completion,history,advance:(n:number)=>now+=n,orders:()=>state.batch.orders};
 }
 test("[#401 RD-01] S-3 C-6 T-32 T-117 Stripe test is opt-in on one staging branch only",async()=>{
   assert.ok(ready(env));assert.equal(simulation(env),"pilot");
@@ -188,4 +204,107 @@ test("[#401 RD-02] [#403 RD-03] A-13 E-1 T-42 only an accepted pass consumes the
       assert.equal(next.reason,accepted&&!archived?"duplicate":undefined);
     }
   }
+});
+
+test("[#464 RD-01] C-13 C-14 T-24 T-25 T-74 missing notice after browser close uses the original event, not poll time",async()=>{
+  const {api,id,completion,advance,orders,db,history}=await setup();
+  await api.sync(id,"a");
+  const event=completion();
+  advance(301000);
+  await assert.rejects(api.sync(id),/authoritative/);
+  assert.equal(orders().length,1);
+  assert.equal(orders()[0].paid,undefined);
+  history.push(event);
+  assert.equal(await sweep(db,api.sync,false,()=>1800000301000),true);
+  assert.equal(orders()[0].paid,event.created*1000);
+  const {code,fee}=orders()[0];
+  assert.ok(code);assert.equal(fee,150);
+  await api.sync(id);
+  assert.equal(orders()[0].code,code);
+  assert.equal((await db.load()).batch.audit.filter(a=>a.action==="payment-confirmed").length,1);
+});
+
+test("[#464 RD-01] C-13 C-14 T-24 T-25 matching session required even with authoritative history and concurrent webhook",async()=>{
+  const {api,id,completion,pay,orders,history,db}=await setup();
+  await api.sync(id,"a");
+  const e=completion();
+  for(const incompatible of [
+    {...e,api_version:"other"}, {...e,api_version:undefined}, {...e,livemode:true}, {...e,created:e.created+10},
+    ...[{amount_total:1},{currency:"eur"},{payment_intent:"pi_other"},{client_reference_id:"wrong"},{metadata:{}}]
+      .map(patch=>({...e,data:{object:{...e.data.object,...patch}}}))
+  ]){
+    history.splice(0,history.length,incompatible);
+    await assert.rejects(api.sync(id));
+    assert.equal(orders()[0].code,undefined);
+  }
+  history.splice(0,history.length,e,{...e,id:"evt_conflict",created:e.created-1});
+  await assert.rejects(api.sync(id),/reconciliation/);
+  history.splice(0,history.length,e);
+  await Promise.all([api.sync(id),api.sync(id),pay()]);
+  assert.equal(orders().length,1);
+  assert.ok(orders()[0].code);
+  assert.equal((await db.load()).batch.audit.filter(a=>a.action==="payment-confirmed").length,1);
+});
+
+test("[#464 RD-01] C-16 T-27 T-74 late, cancelled and deadline-overlapping recovered events cannot grant a pass",async()=>{
+  for(const scenario of ["late","cancel","overlap"]){
+    const {api,id,completion,history,orders,advance,send,keys}=await setup(1800000000500);
+    await api.sync(id,"a");
+    if(scenario==="cancel")await send("studio","cancel");
+    else advance(scenario==="late"?301000:299900);
+    history.push(completion());
+    await api.sync(id);await api.sync(id);
+    assert.ok(orders()[0].refund);
+    assert.equal(orders()[0].code,undefined);
+    assert.equal(keys.length,1);
+  }
+});
+
+test("[#464 RD-02] S-3 O-12 T-24 T-32 real route rejects disabled, wrong host, invalid envelope, unavailable storage; valid replay is safe",async t=>{
+  const now=Date.now();
+  const {id,api,db,completion,session,orders}=await setup(now);
+  await api.sync(id,"a");
+  const event=completion();
+  const stamp=Math.floor(now/1000);
+  const saved=process.env;
+  const host="staging-site.hellodrop.ai";
+  let outage=true,calls=0;
+  t.mock.method(globalThis,"fetch",async(input:string|URL,init:RequestInit={})=>{
+    calls++;
+    const url=new URL(String(input));
+    if(url.origin==="https://api.stripe.com"&&url.pathname==="/v1/checkout/sessions/"+session.id)return Response.json(session);
+    assert.equal(url.origin,"https://stagingref.supabase.co");
+    if(outage)return new Response(null,{status:503});
+    if(init.method==="PATCH"){
+      const {batch,revision}=JSON.parse(String(init.body));
+      if(!await db.save(batch,revision-1))return Response.json([]);
+    }
+    return Response.json([await db.load()]);
+  });
+  async function post(code:number,body=JSON.stringify(event),headers:Record<string,string>={}){
+    const signature=createHmac("sha256",env.HD_TEST_WEBHOOK).update(stamp+".").update(body).digest("hex");
+    const response=await POST(new Request("https://"+host+"/api/pilot-stripe",{method:"POST",body,
+      headers:{host,"stripe-signature":"t="+stamp+",v1="+signature,...headers}}));
+    assert.equal(response.status,code);
+    assert.equal(await response.text(),"");
+  }
+  try{
+    process.env={NODE_ENV:"test",...env,HD_STRIPE_TEST:"0"};await post(404);
+    process.env={NODE_ENV:"test",...env,VERCEL_ENV:"production"};await post(404);
+    process.env={NODE_ENV:"test",...env};
+    await post(404,undefined,{host:"www.hellodrop.ai"});
+    await post(400,undefined,{"stripe-signature":""});
+    await post(400,undefined,{"stripe-signature":"invalid"});
+    await post(400,undefined,{"content-length":"1000001"});
+    await post(413,"x".repeat(1000001));
+    await post(400,JSON.stringify({...event,api_version:"wrong"}));
+    await post(400,JSON.stringify({...event,api_version:undefined}));
+    assert.equal(calls,0);
+    await post(400);assert.ok(calls>0);assert.equal(orders()[0].code,undefined);
+    outage=false;await post(200);
+    const code=orders()[0].code;assert.ok(code);
+    await post(200);
+    assert.equal(orders()[0].code,code);
+    assert.equal((await db.load()).batch.audit.filter(a=>a.action==="payment-confirmed").length,1);
+  }finally{process.env=saved;}
 });
