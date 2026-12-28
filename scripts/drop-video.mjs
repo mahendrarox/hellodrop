@@ -18,13 +18,17 @@ export function plan(stream,bytes,brief){
     width*height<=12_000_000&&width*3>=height&&(!sar||sar==="1:1"||sar==="N/A"),"Use a portrait clip with square pixels");
   check(Number.isFinite(Number(duration))&&Number(duration)>=6,"At least six seconds of footage required");
   const start=brief?.start??0;
-  check(Number.isFinite(start)&&start>=0&&start+6<=Number(duration),"Start leaves less than six seconds");
+  check(Number.isFinite(start)&&start>=0,"Supply a non-negative start time");
+  // Round down once, allowing only a few nanoseconds of decimal noise.
+  // The six-second gate and both outputs must use the same frame count.
+  const frames=Math.floor((Number(duration)-start)*30+1e-7);
+  check(Number.isSafeInteger(frames)&&frames>=180,"Start leaves less than six seconds");
   check(brief?.rights===true,"Confirm rights for both channels");
   for(const [field,max] of [["dish",28],["location",30],["disclosure",32],["action",28]]){
     const s=brief[field];
     check(typeof s==="string"&&s===s.trim()&&s.length>0&&s.length<=max&&/^[\x20-\x7e]+$/.test(s),"Supply short, single-line copy for "+field);
   }
-  const available=Math.floor((Number(duration)-start)*30)/30;
+  const available=frames/30;
   const web=Math.min(8,available), footage=Math.min(16,available);
   return {start,web,footage,social:Math.max(10,footage+3)};
 }

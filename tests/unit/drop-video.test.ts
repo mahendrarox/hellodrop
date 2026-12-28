@@ -5,6 +5,10 @@ const portrait={duration:"8.00",width:396,height:792};
 const copy={rights:true,dish:"Biryani Test Tray",location:"Prosper, TX",disclosure:"Private demo",action:"Open the private test link"};
 test("[#458 RD-01] K-7 K-8 N-2 T-7 T-9 portrait timing, rotation and size limits",()=>{
   assert.deepEqual(plan(portrait,30000000,copy),{start:0,web:8,footage:8,social:11});
+  const fractional={...copy,start:2.2};
+  assert.deepEqual(plan({...portrait,duration:"8.200000"},1234,fractional),
+    {start:2.2,web:6,footage:6,social:10});
+  assert.throws(()=>plan({...portrait,duration:"8.199999"},1234,fractional),/less than six seconds/);
   const rotated={width:1280,height:720,duration:"42",side_data_list:[{rotation:-90}]};
   assert.equal(plan(rotated,1000,{...copy,start:36}).web,6);
   for(const change of [{duration:5.99},{width:792},{height:100},{sample_aspect_ratio:"2:1"},
