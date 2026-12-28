@@ -58,7 +58,9 @@ export async function pilotRequest(req:NextRequest){
     if(rehearsal&&role==="restaurant"&&input.action==="redeem"&&!handover&&(input.method!==undefined||input.selection!==undefined))
       return reply({error:"selection"},409);
     const bootstrap=process.env.HD_CUSTOMER_REHEARSAL_BOOTSTRAP_VERSION;
-    const actor={role,studioRun,buyer,paused:readLaunchSettings(process.env).claimsPaused,stripe:!!provider,rehearsal,handover,
+    const actor={role,studioRun,buyer,
+      messagePreview:studioRun&&rehearsal&&process.env.HD_SMS_PREVIEW==="1"&&process.env.HELLODROP_ALLOW_SMS==="false",
+      paused:readLaunchSettings(process.env).claimsPaused,stripe:!!provider,rehearsal,handover,
       fixtureBootstrapVersion:rehearsal&&/^[a-f0-9]{32}$/.test(bootstrap??"")?bootstrap:undefined};
     if(provider&&input.action==="complete"){
       if(!input.id)return reply({error:"input"},400);

@@ -15,7 +15,9 @@ export type Order={
   reason?:"suspended"|"duplicate"|"self"|"review";verified?:number;settled?:number;
 };
 type Audit={at:number;role:string;action:string;version:string;quantity:number;order?:string};
+import {buyerPreview,kitchenPreview,type MessageTerms} from "./message-preview";
 export type Batch={
+  messageTerms?:MessageTerms;
   leadMinutes?:number;
   pickupSlot?:{start:number;end:number};
   pickupUntil?:number;lastCustomerSweep?:number;mode?:"test";version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;cancelled?:number;
@@ -37,7 +39,7 @@ export function initial():Batch{
 }
 export type Input={action:string;version?:string;quantity?:unknown;leadMinutes?:unknown;units?:unknown;phone?:unknown;
   id?:string;previous?:string;code?:string;creator?:unknown;ticket?:string;method?:"code"|"scan"|"legacy"|"phone";selection?:string;simulatePickup?:boolean;historyPage?:unknown};
-export type Actor={studioRun?:boolean;role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean;rehearsal?:boolean;handover?:boolean;fixtureBootstrapVersion?:string};
+export type Actor={messagePreview?:boolean;studioRun?:boolean;role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean;rehearsal?:boolean;handover?:boolean;fixtureBootstrapVersion?:string};
 const iso=(t:number)=>new Date(t).toISOString();
 const fail=(error:string)=>({error});
 const sum=(orders:Order[])=>orders.reduce((s,c)=>s+c.units,0);
@@ -264,7 +266,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   const closed=mismatch||!open||a.paused||b.paused||storageFull||false;
   const record=(order?:Order)=>b.audit.push({at:now,role,action,version:b.version,quantity:b.quantity,order:order?.id});
   if(action==="report"&&role!=="customer")return summary(b,now,role);
-  if(action==="staff"&&role==="restaurant")return {staff:true,...(a.rehearsal?{...(a.studioRun?{pending:b.orders.filter(o=>o.paid&&!o.used&&!o.refund&&now<end).map(o=>({units:o.units,reference:o.id.slice(-8)}))}:{}),pendingCount:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!run.cancelled&&now<pickupEnd(run)).length}:{})};
+  if(action==="staff"&&role==="restaurant")return {staff:true,...(a.rehearsal?{...(a.studioRun?{kitchenSms:a.messagePreview?kitchenPreview(b,now,closesAt):undefined,pending:b.orders.filter(o=>o.paid&&!o.used&&!o.refund&&now<end).map(o=>({units:o.units,reference:o.id.slice(-8)}))}:{}),pendingCount:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!run.cancelled&&now<pickupEnd(run)).length}:{})};
   if(isCreator(role))return fail("access");
   if(role==="studio"||action==="confirm"){
     if(x.version!==b.version)return fail("stale");
@@ -431,7 +433,9 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   const requestedPage=typeof x.historyPage==="number"&&Number.isSafeInteger(x.historyPage)&&x.historyPage>=0?x.historyPage:0;
   const previousPage=Math.min(requestedPage,Math.max(0,Math.ceil(prior.length/pageSize)-1));
   const start=b.opened?pickupStart(b):now;
-  return {claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:a.studioRun?"Biryani Test Tray":"Biryani Family Tray",seller:"Saffron Table",address:"Prosper",zone:"America/Chicago",
+  const passSms=a.studioRun&&a.messagePreview&&a.rehearsal&&mine&&selected?.run===b
+    ?buyerPreview(b,mine,buyer,now):undefined;
+  return {...(passSms?{passSms}:{}),claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:a.studioRun?"Biryani Test Tray":"Biryani Family Tray",seller:"Saffron Table",address:"Prosper",zone:"America/Chicago",
     pickupStart:iso(start),pickupEnd:iso(b.opened?end:start+day),version:b.opened?b.version:undefined,
     limit,cents,closed,free:b.opened&&!b.cancelled?b.quantity-sum(active):0,
     soldOut:!!b.opened&&!b.cancelled&&sum(active.filter(o=>o.paid))===b.quantity,

@@ -132,6 +132,7 @@ export function RehearsalScanner({studio=false}:{studio?:boolean}){
   const request=(input:Record<string,string|boolean>)=>send(input,studio);
   const [orders,setOrders]=useState<{units:number;reference:string}[]>([]);
   const [method,setMethod]=useState<"code"|"scan"|"phone">("code");
+  const [kitchenSms,setKitchenSms]=useState<string>();
   const [pending,setPending]=useState<number>();
   const [code,setCode]=useState("");
   const [phone,setPhone]=useState("");
@@ -152,13 +153,13 @@ export function RehearsalScanner({studio=false}:{studio?:boolean}){
       checking=true;
       try{
         const data=await request({action:"staff"});
-        if(active){setAccess(data.staff?"":"Reopen the private staff link.");setPending(Number.isInteger(data.pendingCount)?data.pendingCount:undefined);setOrders(data.pending??[]);}
-      }catch{if(active)setAccess("Couldn’t verify staff access. Reload to try again.");}
+        if(active){setKitchenSms(data.staff&&studio?data.kitchenSms:undefined);setAccess(data.staff?"":"Reopen the private staff link.");setPending(Number.isInteger(data.pendingCount)?data.pendingCount:undefined);setOrders(data.pending??[]);}
+      }catch{if(active){setKitchenSms(undefined);setAccess("Couldn’t verify staff access. Reload to try again.");}}
       finally{checking=false;}
     };
     void sync();const interval=setInterval(()=>void sync(),15000);
     return ()=>{active=false;clearInterval(interval);};
-  },[]);
+  },[studio]);
   const clear=()=>{setRows([]);setChoice(undefined);setMessage("");setSuccess(false);setCode("");setPhone("");setLegacy("");setCamera(false);};
   function error(data:{error?:string;used?:string}){
     if(data.error==="used"&&data.used)return "Already picked up · "+time(data.used)+". Do not hand over again.";
@@ -219,6 +220,10 @@ export function RehearsalScanner({studio=false}:{studio?:boolean}){
   if(access)return <p role="status">{access}</p>;
   return <div className={css.staffV2}>
     <div className={css.staffBar}><strong>HelloDrop Pickup</strong>{pending!==undefined&&<span>{pending} to pick up</span>}</div>
+    {studio&&kitchenSms&&<details>
+      <summary>Kitchen text preview · Nothing sent</summary>
+      <p data-testid="kitchen-text-preview">{kitchenSms}</p>
+    </details>}
     {studio&&orders.length>0&&<section aria-label="Pending orders">{orders.map(o=>
       <p key={o.reference}>Order {o.reference} · {o.units} × {title}</p>)}</section>}
     <label className={css.simulatePickup}><input type="checkbox" checked={simulate} disabled={busy} onChange={e=>{clear();setSimulate(e.target.checked);}}/>Simulate pickup now (staging only)</label>

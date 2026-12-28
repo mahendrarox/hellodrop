@@ -9,7 +9,7 @@ import type {SlideDrop} from "../../lib/feed/model";
 
 type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string};
 type Offer=CheckoutOffer & {
-  sampledAt?:number;stripe?:boolean;version?:string;
+  sampledAt?:number;passSms?:string;stripe?:boolean;version?:string;
   own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
   receipt?:PickupReceipt; rehearsal?:boolean;renewalBlocked?:"earnings"|"storage"|"codes";previousPasses?:PickupReceipt[];previousPage?:number;previousHasMore?:boolean;details?:{address:string;contents:readonly string[];restaurantPhone?:string;supportPhone?:string};
 };
@@ -164,6 +164,10 @@ export function Checkout(){
     <PickupPass offer={offer} receipt={receipt}/>
     <button type="button" className="p1b-small" disabled={busy} onClick={()=>void update("reset")}>Reset my test order</button>
     <small>Start another test without deleting or cancelling this pass.</small>
+    {studio&&offer.passSms&&!receipt.used&&!receipt.expired&&<details>
+      <summary>Text preview · Nothing sent</summary>
+      <p data-testid="buyer-text-preview">{offer.passSms}</p>
+    </details>}
     {notice&&<p role="alert">{notice}</p>}
   </div>;
   return <div className="p1b-details">
