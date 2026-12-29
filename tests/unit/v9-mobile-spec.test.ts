@@ -28,12 +28,15 @@ test("[#312 RD-01] v9 records dish discovery and one selected offer across media
   check("T-105", /1, 2, 4, 5, 10 and 11/);
 });
 
-test("[#312 RD-02] v9 specifies View details parity, thresholds and restoring the selected Drop", () => {
-  check("D-30", /Tap or click View details/, /swipe up/, /50 CSS pixels/, /D-38/);
+test("[#312 RD-02] [#480 RD-01] D-30 T-8 Studio scroll and return semantics, legacy sheet parity", () => {
+  check("D-15", /Swiping up scrolls without opening it/);
+  check("D-30", /swipe sideways between Drops/, /scroll vertically to the guide/,
+    /View details opens the exact Drop page/, /Back restores the same Drop and filter/);
   check("D-38", /scrollable sheet/, /Contains/, /Where, How, When and Price/);
   check("D-52", /details_opened/, /never initiates a claim/);
   check("D-53", /Return focus/, /video position/, /previously playing/);
-  check("T-8", /49 px/, /50 px/, /sideways/);
+  check("T-8", /scroll vertically from the video without navigation/, /swipe sideways once/,
+    /only the active video plays/, /return to the same Drop/);
   check("T-104", /tap and by swipe/, /zero holds or purchases/);
 });
 

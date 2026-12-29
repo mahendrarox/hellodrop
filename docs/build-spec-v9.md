@@ -270,7 +270,7 @@ D-54. When an approved Drop has an occasion, show it directly above the dish nam
 
 D-14. Keep one wide, rounded primary action. The live action reads “Claim for ${price}” in dark type on white, in whole dollars without a crossed-out or per-person price. Follow the state table for other actions. When the action omits price, show it in the offer facts.
 
-D-15. Centre the persistent “View details” control with its upward chevron below the main action. The whole row responds to a tap, click or upward swipe. Keep it available when claiming is disabled.
+D-15. On the Studio homepage, View details is a link above Claim. Swiping up scrolls without opening it. Only in the legacy test harness, centre the persistent “View details” control with its upward chevron below the main action. The whole row responds to a tap, click or upward swipe. Keep it available when claiming is disabled.
 
 D-16. Keep the video visible around these controls. No additional navigation, promotional badges or automatic switching. LIVE is an availability status, shown only for an open, claimable Drop with free stock. Use a red recording dot and LIVE text. Only the dot pulses gently, and it stays still under Reduce Motion.
 
@@ -363,11 +363,11 @@ D-37. A sold-out, closed or paused drop shows its video grey, dimmed and still.
 
 Details sheet
 
-D-38. Open one scrollable sheet over the paused feed. In order, show drop name; description and servings; "What you get" (the run's includes list); "Contains" (the run's allergens list) with the line "Ask the restaurant about other allergies"; rows for Where, How, When and Price ("$32 total. No fees."); "Shared by" with up to 5 creators who have an approved video on this drop; a DropList heart for the restaurant; a share icon; the same button as the face. A "Your pass" row sits above the drop name when this customer holds a pass for this run.
+D-38. Legacy test sheet only. Open one scrollable sheet over the paused feed. In order, show drop name; description and servings; "What you get" (the run's includes list); "Contains" (the run's allergens list) with the line "Ask the restaurant about other allergies"; rows for Where, How, When and Price ("$32 total. No fees."); "Shared by" with up to 5 creators who have an approved video on this drop; a DropList heart for the restaurant; a share icon; the same button as the face. A "Your pass" row sits above the drop name when this customer holds a pass for this run.
 
-D-52. Present the complete offer on first open with no second expansion. Keep the sheet scrollable to its last action. Omit gated controls under section 1. Opening details records one details_opened event and never initiates a claim.
+D-52. Legacy test sheet only. Present the complete offer on first open with no second expansion. Keep the sheet scrollable to its last action. Omit gated controls under section 1. Opening details records one details_opened event and never initiates a claim.
 
-D-53. Close with the close button, handle, backdrop, Escape or a downward swipe at the top of the sheet. Return focus to the opener and keep the area, dish, restaurant, selected thumbnail and video position. Resume only if previously playing and still permitted. Respect reduced motion.
+D-53. Legacy test sheet only. Close with the close button, handle, backdrop, Escape or a downward swipe at the top of the sheet. Return focus to the opener and keep the area, dish, restaurant, selected thumbnail and video position. Resume only if previously playing and still permitted. Respect reduced motion.
 
 D-39. Share opens the device share sheet with the address currently shown in the address bar (L-11). No raw link is shown anywhere.
 
@@ -1096,7 +1096,7 @@ T-102. Select Goat, Paneer and Egg quickly, then choose Chicken from comparison.
 
 T-103. Compare two restaurants offering Chicken in display-only fixtures (not pilot activation data). Check distinguishing labels, all three sorts and the selected marker. Tap anywhere on the other row. The sheet closes and D-50 updates once. Dismiss without selecting and confirm the same Drop stays visible.
 
-T-104. Open details by tap and by swipe for the same Drop. Compare all D-38 fields, pass and feature gates, and the action against the face. Scroll to the bottom without moving the feed. Close by each D-53 path. Check focus, selection, pause state and zero holds or purchases.
+T-104. On the Studio homepage, tap View details and return to the selected Drop with zero holds or purchases. A vertical swipe scrolls the page. In the legacy test harness, open details by tap and by swipe for the same Drop. Compare all D-38 fields, pass and feature gates, and the action against the face. Scroll to the bottom without moving the feed. Close by each D-53 path. Check focus, selection, pause state and zero holds or purchases.
 
 T-105. Use fixtures with 1, 2, 4, 5, 10 and 11 choices. Verify D-51, distinct counts, duplicate variants and no hidden selected option. Test keyboard and reduced motion, short phones and safe areas. Check a direct link and its creator credit after switching choices.
 
