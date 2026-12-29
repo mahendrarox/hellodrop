@@ -49,6 +49,13 @@ export const GET=service(async(req,db)=>{
 
 export const POST=service(async(req,db)=>{
   if(req.headers.get("content-type")!=="application/json" || !bounded(req,32768))return json(null,400);
+  if(req.nextUrl.searchParams.has("archive")){
+    const data=await req.json().catch(()=>null);
+    if(req.nextUrl.search!=="?archive=1"||!data||typeof data.id!=="string"||!uuid.test(data.id)||
+      Object.keys(data).length!==2||!Number.isSafeInteger(data.revision)||data.revision<1||data.revision>=2147483647)
+      return json(null,400);
+    return await db.archive(data.id,data.revision)?json({archived:true}):json({archived:false},409);
+  }
   const data:Saved|null=await req.json().catch(()=>null);
   if(!data||typeof data.id!=="string"||!uuid.test(data.id)||!Number.isSafeInteger(data.revision)||
     data.revision<0 || data.revision>=2147483647 || !isDraft(data.draft))return json(null,400);

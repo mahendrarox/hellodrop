@@ -64,6 +64,10 @@ export type DraftConnection = {
 export function draftStore(db:DraftConnection,scope:string,singleWindow=false) {
   return {
     close:()=>db.close(),
+    async archive(id:string,revision:number){
+      const result=await db.query<{archived:boolean}>("SELECT hd_studio.archive_drop($1,$2,$3) AS archived",[scope,id,revision]);
+      return result.rows[0]?.archived===true;
+    },
     async list(){
       return (await db.query<Record<string,unknown>>("SELECT id,name,restaurant,revision FROM hd_studio.index WHERE restaurant_id=$1 ORDER BY created_at DESC,id",[scope])).rows;
     },

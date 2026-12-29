@@ -14,7 +14,7 @@ export default async function DropsPage() {
       <div style={{maxWidth:660,padding:"18px 20px",margin:"auto"}}>
         <h1>Studio</h1>
         <a href="/studio/drops/setup" style={{display:"inline-block",padding:"15px 22px",background:"#ba281b",color:"white",borderRadius:32,textDecoration:"none",fontWeight:700}}>Set up a Drop</a>
-        <DraftList/>
+        <DraftList archive/>
       </div>
     </main>;
   }
