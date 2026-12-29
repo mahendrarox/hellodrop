@@ -26,7 +26,7 @@ type Audit={at:number;role:string;action:string;version:string;quantity:number;o
 import {buyerPreview,kitchenPreview,type MessageTerms} from "./message-preview";
 export type Batch={
   messageTerms?:MessageTerms;
-  // Disposable, approved Studio exercises only. The hosted test pin cannot set this.
+  // Immutable approved Studio terms from the server-side snapshot only.
   practice?:{price:number;tax:Tax;limit:number;name:string;seller:string;address:string;unit:string;plural:string;feeds:number;
     contents:string;contains:string[];poster:string;video:string;occasion?:string};
   leadMinutes?:number;
@@ -127,7 +127,7 @@ const located=(b:Batch):Located[]=>allRuns(b).flatMap(run=>run.orders.map(order=
 function item(run:Batch,units:number){
   const p=run.practice;
   if(!p)return {};
-  return {name:p.name,seller:p.seller,contents:p.contents,contains:[...p.contains],
+  return {name:p.name,seller:p.seller,address:p.address,contents:p.contents,contains:[...p.contains],
     unit:units===1?p.unit:p.plural,feeds:units*p.feeds,total:quote(p.price,units,p.tax).total};
 }
 function staffOrder(row:Located,now:number,simulate:boolean){
@@ -139,6 +139,14 @@ function staffOrder(row:Located,now:number,simulate:boolean){
   if(!run.opened||now<run.opened||now>=pickupEnd(run)||(!simulate&&now<pickupStart(run)))return fail("window");
   return {id:o.id,units:o.units,total:o.units*cents,...item(run,o.units),pickupCode:o.pickupCode,
     lastFour:o.phone.slice(-4),pickupStart:iso(pickupStart(run)),pickupEnd:iso(pickupEnd(run)),used:null};
+}
+// A second block of 100 fictional numbers lets a one-per-phone
+// Studio window exhaust its stock. Other pilots retain their old scope.
+function testPhone(phone:unknown,flexible:boolean){
+  const existing=fixturePhone(phone);
+  if(existing||!flexible||typeof phone!=="string"||phone.length>24)return existing;
+  const digits=phone.replace(/[(). -]/g,"");
+  if(/^(?:[+]?1)?21455501[0-9]{2}$/.test(digits))return "+1"+digits.slice(-10);
 }
 function rehearsalStaff(b:Batch,a:Actor,x:Input,now:number){
   if(x.action!=="check"&&x.action!=="redeem")return fail("access");
@@ -171,7 +179,7 @@ function rehearsalStaff(b:Batch,a:Actor,x:Input,now:number){
     return {units:row.order.units,total:row.order.units*cents,used:iso(now)};
   }
   if(x.method==="phone"){
-    const phone=fixturePhone(x.phone);
+    const phone=testPhone(x.phone,!!b.practice);
     if(!phone)return wrong();
     const matches=paid.filter(row=>row.order.phone===phone&&now<pickupEnd(row.run)&&now>=row.run.opened!);
     if(!matches.length)return wrong();
@@ -275,16 +283,16 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   if(role==="customer"&&a.rehearsal&&!a.stripe&&["offer","hold","complete","reset"].includes(action))pruneResetMarkers(b,now);
   // Renew only through an authenticated buyer's availability request.
   const renewalBlock=role==="customer"&&action==="offer"&&!a.studioRun?renewFixture(b,a,now):undefined;
-  const storageFull=role==="customer"&&a.rehearsal&&!a.stripe&&Buffer.byteLength(JSON.stringify(b))>storageLimit;
+  const storageFull=role==="customer"&&a.rehearsal&&!a.stripe&&Buffer.byteLength(JSON.stringify(practice?{...b,history:undefined}:b))>storageLimit;
   const mismatch=!!b.quantity&&!!b.mode!==!!a.stripe;
   if(mismatch&&["hold","complete","publish","retry-refund"].includes(action))return fail("mode");
   const end=pickupEnd(b);
   const closesAt=claimCutoff(b);
   const open=!!b.opened&&!b.cancelled&&now>=b.opened&&now<closesAt;
-  const closed=mismatch||!open||a.paused||b.paused||storageFull||false;
+  const closed=mismatch||!open||a.paused||b.paused||storageFull;
   const record=(order?:Order)=>b.audit.push({at:now,role,action,version:b.version,quantity:b.quantity,order:order?.id});
   if(action==="report"&&role!=="customer")return summary(b,now,role);
-  if(action==="staff"&&role==="restaurant")return {staff:true,...(a.rehearsal?{...(a.studioRun?{kitchenSms:a.messagePreview?kitchenPreview(b,now,closesAt):undefined,pending:b.orders.filter(o=>o.paid&&!o.used&&!o.refund&&now<end).map(o=>({units:o.units,reference:o.id.slice(-8)}))}:{}),pendingCount:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!run.cancelled&&now<pickupEnd(run)).length}:{})};
+  if(action==="staff"&&role==="restaurant")return {staff:true,...(a.rehearsal?{...(a.studioRun?{kitchenSms:a.messagePreview?kitchenPreview(b,now,closesAt):undefined,pending:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!o.stripe?.refundDue&&!run.cancelled&&now<pickupEnd(run)).map(({run,order:o})=>({...(run.practice?{name:run.practice.name}:{}),units:o.units,reference:o.id.slice(-8)}))}:{}),pendingCount:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!o.stripe?.refundDue&&!run.cancelled&&now<pickupEnd(run)).length}:{})};
   if(isCreator(role))return fail("access");
   if(role==="studio"||action==="confirm"){
     if(x.version!==b.version)return fail("stale");
@@ -427,11 +435,11 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   if(action==="hold"&&(!mine||mine.used)){
     if(storageFull)return fail("fixture-storage");
     if(closed)return fail("paused");
-    // Keep the original pilot cap. The disposable Studio path uses its
+    // Keep the original pilot cap. The flexible Studio path uses its
     // approved stock ceiling, code pool and serialized-state budget.
-    if(!practice&&b.orders.length>=maxOrders)return fail("limit");
+    if(b.orders.length>=(practice?200:maxOrders))return fail("limit");
     if(x.version!==b.version||x.previous!==mine?.code)return fail("expired");
-    const phone=fixturePhone(x.phone),units=x.units;
+    const phone=testPhone(x.phone,!!practice),units=x.units;
     if(!phone||typeof units!=="number"||!Number.isInteger(units)||units<1||units>limit)return fail("input");
     const same=active.filter(o=>o.phone===phone);
     if(same.some(o=>!o.paid))return fail("wait");
@@ -463,10 +471,10 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   return {...(passSms?{passSms}:{}),claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:practice?.name??(a.studioRun?"Biryani Test Tray":"Biryani Family Tray"),
     seller:practice?.seller??"Saffron Table",address:practice?.address??"Prosper",zone:"America/Chicago",
     pickupStart:iso(start),pickupEnd:iso(b.opened?end:start+day),version:b.opened?b.version:undefined,
-    ...(practice?{unit:practice.unit,plural:practice.plural,feeds:practice.feeds,
+    ...(practice?{taxMode:practice.tax.mode,quantity:b.quantity,unit:practice.unit,plural:practice.plural,feeds:practice.feeds,
       contents:practice.contents,contains:[...practice.contains],poster:practice.poster,video:practice.video,occasion:practice.occasion,
       prices:Array.from({length:limit},(_,i)=>quote(practice.price,i+1,practice.tax))}:{}),
-    limit,cents:practice?.price??cents,closed,free:b.opened&&!b.cancelled?b.quantity-sum(active):0,
+    limit,cents:practice?.price??cents,closed,free:b.opened&&!b.cancelled&&!storageFull&&(!practice||b.orders.length<200)?b.quantity-sum(active):0,
     soldOut:!!b.opened&&!b.cancelled&&sum(active.filter(o=>o.paid))===b.quantity,
     own:mine&&!mine.paid&&!(a.studioRun&&closed)?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:mismatch||!!mine.stripe&&now>=mine.expires}:null,
     receipt:a.rehearsal?(selected?receiptFor(selected,now):null):mine?.paid&&!mine.stripe?.refundDue&&(now<end||mine.used)?{units:mine.units,code:mine.code!,used:mine.used?iso(mine.used):null}:null,

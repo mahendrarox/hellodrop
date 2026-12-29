@@ -100,9 +100,24 @@ const routeTables:FeedTables={...markets,drops:[...markets.drops,
   {...drops[0],id:"cancelled-taco",slug:"cancelled-taco",status:"active"},
   {...drops[0],id:"no-run-taco",slug:"no-run-taco",status:"active"},
 ],drop_runs:[...markets.drop_runs,{...drop_runs[0],id:"cancelled-run",drop_id:"cancelled-taco",cancelled_at:stamped}]};
-export type PreviewRequest={linked?:SlideDrop}&({kind:"nearby";place:Place}|{kind:"fixture";key:FixtureKey}|{kind:"route";area:string;restaurant?:string;drop?:string});
+export type PreviewRequest={linked?:SlideDrop&{studioSeller?:Omit<import("./model").RestaurantSlide,"drops">}}&({kind:"nearby";place:Place}|{kind:"fixture";key:FixtureKey}|{kind:"route";area:string;restaurant?:string;drop?:string});
 export function readPreview(request:PreviewRequest,now=FIXTURE_NOW,visitIds?:readonly string[]):RouteResult{
   if(request.kind==="fixture")return {kind:"view",view:fixtureView(request.key,now,visitIds)};
+  const seller=request.linked?.studioSeller;
+  if(seller&&request.linked&&request.kind==="route"&&request.restaurant==="studio"&&
+     request.area===seller.area.slug&&request.drop===request.linked.drop.slug){
+    return {kind:"view",view:{snapshot:{now,slides:[{...seller,drops:[request.linked]}]},index:0,
+      selectedDrop:request.linked.drop.id,paused:false,area:seller.area}};
+  }
+  if(seller&&request.linked&&request.kind==="route"&&!request.restaurant&&request.area===seller.area.slug){
+    const result=previewRoute(routeTables,now,request.area,undefined,undefined,visitIds);
+    if(result.kind==="view"){
+      const {view}=result;
+      const slides=[{...seller,drops:[request.linked]},...view.snapshot.slides];
+      return {kind:"view",view:{...view,snapshot:{now,slides},selectedDrop:request.linked.drop.id,index:0}};
+    }
+  }
+  if(seller)request={...request,linked:undefined};
   const direct=request.kind==="route"&&request.restaurant==="saffron-table"&&request.drop==="biryani-test-tray"&&request.area==="prosper";
   const result:RouteResult=request.kind==="nearby"?{kind:"view",view:nearbyView(markets,request.place,now,visitIds)}:
     previewRoute(routeTables,now,request.area,request.restaurant,direct&&request.linked?"biryani":request.drop,visitIds);

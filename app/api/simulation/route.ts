@@ -23,6 +23,9 @@ export async function GET(req:NextRequest){
   if(typeof gate==="string"||!runPin(process.env,host)||req.nextUrl.searchParams.get("run")!=="studio")return reply({},404);
   if(!signedIn(gate,"customer",req.cookies.get(cookieName(gate,"customer"))?.value))return reply({},403);
   try{
+    const version=req.nextUrl.searchParams.get("version");
+    const pin=runPin(process.env,host);
+    if(version!==null&&version!==pin?.id+":"+pin?.revision)return reply({},404);
     const item=await (await connected(host)).media(req.nextUrl.searchParams.get("media")??"");
     return item?serveMedia(req,item):reply({},404);
   }catch{return reply({},503);}

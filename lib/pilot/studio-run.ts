@@ -1,10 +1,12 @@
-// Single approved synthetic Saffron Table release. No publish path or client keys.
+// One operator-pinned private staging offer. Decisions stay outside application logins.
+import {settlementTerms} from "../drops/money-preview";
+import {privatePath} from "../drops/private-path";
 import type {EnvLike} from "../env/guards";
 import {simulation} from "../simulation/config";
 import {hostedRun} from "../simulation/setup-access";
 import {openRunConnection} from "../drops/staging-db";
 import {retryable,uuid,type DraftConnection} from "../drops/studio-db";
-import {closeTime,instant,issues,isDraft,localTime,type Draft} from "../drops/setup";
+import {closeTime,instant,readyOffer,localTime,decimal,type Draft} from "../drops/setup";
 import {previewSlide} from "../drops/preview-slide";
 import {customerRehearsal} from "./customer-rehearsal";
 import {initial,type Batch,type Store} from "./run";
@@ -20,7 +22,7 @@ export function runPin(env:EnvLike,host:string){
   if(id&&uuid.test(id)&&v&&/^[1-9]\d{0,8}$/.test(v)&&pin===id+":"+v)return {id,revision:Number(v)};
 }
 type Pin=NonNullable<ReturnType<typeof runPin>>;
-type Row={terms:Draft;approved_at:Date;is_current:boolean;generation:number;state:Partial<Batch>};
+type Row={terms:Draft;approved_at:Date;is_current:boolean;generation:number;state:Partial<Batch>&{flexible?:boolean}};
 const server=globalThis as typeof globalThis & {hdConnected?:()=>Promise<DraftConnection>};
 async function start():Promise<DraftConnection>{
   if(simulation(process.env)==="loopback"){
@@ -41,15 +43,38 @@ export async function connected(host:string){
   return studioRun(await (server.hdConnected??=retryable(start))(),pin);
 }
 
+function approvedItem(d:Draft){
+  if(!readyOffer(d))throw Error("Invalid approved offer");
+  const {price,tax}=settlementTerms(d);
+  return {price,tax,name:d.name,limit:Number(d.limit),seller:d.restaurant,
+    address:d.address+", "+d.city,unit:d.unit,plural:d.plural,feeds:Number(d.feeds),
+    contents:d.contents,contains:d.contains,poster:d.poster,video:d.video,occasion:d.occasion};
+}
+// Old receipts do not depend on today's activation rules, phone format,
+// commission, display copy, or media. Never invent a price or pickup time.
+// Isolate an unreadable archive without deleting its stored orders.
+function archive(h:Batch&{archivedTerms?:Draft}):Batch[]{
+  const {archivedTerms:d,...past}=h;
+  if(!Object.hasOwn(h,"archivedTerms"))return [past]; // 006/007 snapshots
+  if(!d||![d.price,d.tax,d.feeds,d.start,d.end,d.date,d.name,d.restaurant,d.address,d.city,d.contents,d.unit,d.plural].every(
+    v=>typeof v==="string"&&v.trim())||!Array.isArray(d.contains)||!d.contains.every(a=>typeof a==="string"))return [];
+  const start=instant(d.date,d.start),end=instant(d.date,d.end),price=Number(d.price),rate=decimal(d.tax,100);
+  if(start===null||end===null||end<=start||!Number.isInteger(price)||price<5||price>200||rate===null||
+     !["added","included"].includes(d.mode)||!Number.isInteger(+d.feeds)||+d.feeds<1||+d.feeds>999)return [];
+  return [{...past,quantity:typeof d.stock==="string"&&Number.isSafeInteger(+d.stock)?+d.stock:0,pickupSlot:{start,end},
+    practice:{price:price*100,tax:{rate,mode:d.mode},limit:typeof d.limit==="string"?+d.limit:0,name:d.name,seller:d.restaurant,
+      address:d.address+", "+d.city,unit:d.unit,plural:d.plural,feeds:+d.feeds,contents:d.contents,
+      contains:d.contains,poster:d.poster,video:d.video,occasion:d.occasion}}];
+}
 export function studioRun(db:DraftConnection,{id,revision}:Pin){
   const args=[id,revision];
   async function read(){
     const row=(await db.query<Row>("SELECT * FROM hd_studio.test_snapshot($1,$2)",args)).rows[0];
     if(!row)throw Error("Unapproved");
     const d=row.terms;
-    // Explicitly reject anything outside this one tax-inclusive test contract.
-    if(!isDraft(d)||issues(d,0).some(Boolean)||d.restaurant!=="Saffron Table"||d.city!=="Prosper"||
-      d.name!=="Biryani Test Tray"||d.price!=="32"||d.mode!=="included"||d.limit!=="2"||d.stock!=="20")
+    // A general offer must be identified by the operator-only migration, never a client flag.
+    if(!readyOffer(d)||row.state.flexible!==true&&(d.restaurant!=="Saffron Table"||d.city!=="Prosper"||
+      d.name!=="Biryani Test Tray"||d.price!=="32"||d.mode!=="included"||d.limit!=="2"||d.stock!=="20"))
       throw Error("Unsupported offer");
     return row;
   }
@@ -57,7 +82,8 @@ export function studioRun(db:DraftConnection,{id,revision}:Pin){
     async load(){
       const row=await read(),d=row.terms;
       const start=instant(d.date,d.start)!,end=instant(d.date,d.end)!;
-      const batch:Batch={...initial(),...row.state,practice:undefined,
+      const history=row.state.history?.flatMap(archive);
+      const batch:Batch={...initial(),...row.state,history,practice:row.state.flexible?approvedItem(d):undefined,
         messageTerms:{name:d.name,restaurant:d.restaurant},version:id+":"+revision,quantity:+d.stock,
         confirmed:new Date(row.approved_at).getTime(),opened:localTime(d.opens)!,pickupSlot:{start,end},
         leadMinutes:(start-closeTime(d)!)/60000,paused:!row.is_current};
@@ -80,9 +106,22 @@ export function studioRun(db:DraftConnection,{id,revision}:Pin){
       // Keep the approved card and its original media through pickup, even
       // after edits. The sale window and current revision gate purchases only.
       if(!direct&&(now<localTime(draft.opens)!||now>=instant(draft.date,draft.end)!))return;
-      const {drop,run}=previewSlide({id,revision,draft}).drops[0];
-      const media="/api/simulation?run=studio&media=";
+      const slide=previewSlide({id,revision,draft});
+      const {drop,run}=slide.drops[0];
+      const media="/api/simulation?run=studio"+(r.state.flexible?"&version="+id+":"+revision:"")+"&media=";
       delete run.studioPreview;
+      if(r.state.flexible){
+        const {area,slug}=privatePath(draft.city,id,revision);
+        const seller="studio-"+id;
+        return {studioSeller:{
+            restaurant:{...slide.restaurant,status:"active" as const,id:seller,slug:"studio"},
+            area:{...slide.area,slug:area},cuisine:slide.cuisine},
+          drop:{...drop,id:slug,slug,restaurant_id:seller,status:"active" as const},
+          run:{...run,drop_id:slug,id:"studio-"+id+"-"+revision,
+            description:run.description+(draft.mode==="added"&&+draft.tax>0?" · Plus tax":" · Tax included"),
+            poster_url:media+"poster",video_url:draft.video?media+"video":null,
+            approved_at:new Date(r.approved_at).toISOString(),approved_by:"staging"}};
+      }
       return {drop:{...drop,id:"biryani-test-tray",slug:"biryani-test-tray",restaurant_id:"saffron-table",status:"active" as const},
         run:{...run,id:"studio-"+id+"-"+revision,short_name:"Test Tray",drop_id:"biryani-test-tray",
           poster_url:media+"poster",video_url:draft.video?media+"video":null,

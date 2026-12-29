@@ -38,14 +38,15 @@ async function getView({searchParams}:Props) {
     request={kind:"fixture",key};
   }
   const host=(await headers()).get("host")??"";
-  const direct=request.kind==="route"&&request.drop==="biryani-test-tray";
+  const direct=request.kind==="route"&&(request.drop==="biryani-test-tray"||request.restaurant==="studio");
   if(request.kind!=="fixture"&&runPin(process.env,host)){
     await requireStageRole("customer");
     try{
       request.linked=await feedCard(host,direct);
     }catch{if(direct)notFound();}
   }
-  if(direct&&!request.linked)notFound();
+  if(direct&&request.kind==="route"&&(!request.linked||request.linked.drop.slug!==request.drop||
+    (request.restaurant==="studio"&&request.linked.studioSeller?.area.slug!==request.area)))notFound();
   const resolved=readPreview(request);
   if(resolved.kind==="redirect")redirect(resolved.path);
   return {request,view:resolved.view};

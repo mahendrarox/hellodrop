@@ -3,7 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import {practiceRun} from "./practice-run";
-import {closeTime,issues,type Draft} from "./setup";
+import {closeTime,issues,readyOffer,type Draft} from "./setup";
 
 export const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export interface Saved {id:string; revision:number; draft:Draft}
@@ -61,7 +61,7 @@ export type DraftConnection = {
   close():Promise<void>;
 };
 
-export function draftStore(db:DraftConnection,scope:string) {
+export function draftStore(db:DraftConnection,scope:string,singleWindow=false) {
   return {
     close:()=>db.close(),
     async list(){
@@ -72,7 +72,11 @@ export function draftStore(db:DraftConnection,scope:string) {
       return row ? {id,revision:row.revision,draft:row.terms}:null;
     },
     async save({id,revision,draft}:Saved) {
-      const row=(await db.query<{revision:number}>("SELECT hd_studio.save_draft($1,$2,$3,$4::text::jsonb) AS revision",
+      // Only the server chooses this operation, never a request flag.
+      const statement=singleWindow&&readyOffer(draft)
+        ?"SELECT hd_studio.save_checked_offer($1,$2,$3,$4::text::jsonb) AS revision"
+        :"SELECT hd_studio.save_draft($1,$2,$3,$4::text::jsonb) AS revision";
+      const row=(await db.query<{revision:number}>(statement,
         [scope,id,revision,JSON.stringify(draft)])).rows[0];
       return {id,revision:row.revision,draft};
     },
