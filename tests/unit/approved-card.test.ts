@@ -2,10 +2,15 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {createHmac,randomBytes} from "node:crypto";
 import {PGlite} from "@electric-sql/pglite";
+import {paymentLine} from "../../lib/money/payment-line";
 import {differentOffer} from "../approved-offer-fixture";
 import {studioRun} from "../../lib/pilot/studio-run";
 import {studioTestGateway,sweep} from "../../lib/pilot/stripe";
 import {run,type Input} from "../../lib/pilot/run";
+test("[#474 RD-01] C-2 C-3 T-5 included tax stays within the displayed and charged total",()=>{
+  assert.equal(paymentLine(2,2700,"included",{tax:412,total:5400}),
+    "2 × $27.00 = $54.00 · Tax included $4.12 · Total $54.00");
+});
 type OfflineProvider={respond:(path:string,method:string,body:URLSearchParams,key:string|null)=>Promise<Response>;secret:string};
 function simulated(){
   const secret="whsec_"+randomBytes(32).toString("hex");
@@ -24,6 +29,9 @@ function simulated(){
       const id="cs_test_"+randomBytes(8).toString("hex");
       const cents=Number(body.get("line_items[0][price_data][unit_amount]")),units=Number(body.get("line_items[0][quantity]"));
       const name=body.get("line_items[0][price_data][product_data][name]")!;
+      assert.equal(body.get("custom_text[submit][message]"),cents===5846
+        ?"2 × $27.00 = $54.00 · Tax $4.46 · Total $58.46"
+        :"1 × $27.00 = $27.00 · Tax $2.23 · Total $29.23");
       lines.push({name,units,total:cents*units});
       const s={id,object:"checkout.session",payment_intent:"pi_"+id,amount_total:cents*units,mode:"payment",currency:"usd",livemode:false,
         status:"open",payment_status:"unpaid",url:"https://checkout.stripe.com/c/pay/"+id,metadata:{claim_id:order},client_reference_id:order};
@@ -52,16 +60,16 @@ function simulated(){
     else assert.equal(method,"GET");
     return Response.json(s);
   }};
-  function confirm(id:string,now:number){
+  function confirm(id:string,now:number,version="2025-03-31.basil"){
     const item=[...sessions.values()].find(s=>s.client_reference_id===id)!;
     assert.equal(item.status,"open");
     item.status="complete";item.payment_status="paid";
-    const event={id:"evt_"+randomBytes(8).toString("hex"),api_version:"2025-03-31.basil",livemode:false,created:Math.floor(now/1000),
-      type:"checkout.session.completed",data:{object:{...item}}};
+    const event={id:"evt_"+randomBytes(8).toString("hex"),api_version:version,livemode:false,created:Math.floor(now/1000),
+      type:"checkout.session.completed",data:{object:{id:item.id,object:"checkout.session"}}};
     events.push(event);
     return (changes:Record<string,unknown>={})=>{
       const t=Math.floor(now/1000);
-      const bytes=Buffer.from(JSON.stringify({...event,data:{object:{...item,...changes}}}));
+      const bytes=Buffer.from(JSON.stringify({...event,data:{object:{...event.data.object,...changes}}}));
       const header="t="+t+",v1="+createHmac("sha256",secret).update(t+".").update(bytes).digest("hex");
       return [bytes,header] as const;
     };
@@ -119,7 +127,14 @@ test("[#474 RD-01] [#474 RD-02] C-13 C-14 X-8 T-5 T-24 T-25 T-27 T-31 T-33 signe
       assert.deepEqual(fake.lines.at(-1),{name:units+" × Garden Taco Box",units:1,total:cents});
       now+=4000;
       const notice=fake.confirm(target,now);
-      await assert.rejects(payments.receive(...notice({amount_total:cents+1})));
+      const live=fake.sessions.get((await store.load()).batch.orders.find(o=>o.id===target)!.stripe!.session!)!;
+      live.payment_status="unpaid";
+      await assert.rejects(payments.receive(...notice({payment_status:"paid"})),/Unconfirmed/);
+      live.payment_status="paid";
+      live.amount_total=cents+1;
+      await assert.rejects(payments.receive(...notice({amount_total:cents})));
+      live.amount_total=cents;
+      assert.equal((await store.load()).batch.orders.find(o=>o.id===target)!.paid,undefined);
       await Promise.all([payments.receive(...notice()),payments.receive(...notice())]);
       const paid=await act(buyer,{action:"offer"});
       assert.ok("receipt" in paid&&paid.receipt&&"total" in paid.receipt&&paid.receipt.pickupCode);
@@ -197,6 +212,8 @@ test("[#474 RD-03] S-3 O-12 T-32 T-73 T-74 private API, browser return and webho
     server.hdConnected=async()=>db;
     globalThis.fetch=async(url,opts)=>{
       const u=new URL(String(url));assert.equal(u.origin,"https://api.stripe.com");
+      if(u.pathname.startsWith("/v1/checkout/sessions/")||u.pathname==="/v1/events")
+        assert.equal(new Headers(opts?.headers).get("Stripe-Version"),"2025-03-31.basil");
       return fake.fixture.respond(u.pathname+u.search,opts?.method??"GET",new URLSearchParams(String(opts?.body??"")),new Headers(opts?.headers).get("Idempotency-Key"));
     };
     assert.ok(runPin(process.env,host)?.card);
@@ -233,7 +250,8 @@ test("[#474 RD-03] S-3 O-12 T-32 T-73 T-74 private API, browser return and webho
     assert.equal(returnTo.headers.get("location"),"/frisco/studio/drop-"+id+"-3#checkout");
     assert.equal(unpaid.receipt,null);
     const order=unpaid.own.id;
-    const [body,sig]=fake.confirm(order,Date.now())();
+    // A signed event from a different API rendering has no usable financial snapshot.
+    const [body,sig]=fake.confirm(order,Date.now(),"2024-06-20")();
     const webhook=(signature:string)=>notice(new Request(origin+"/api/pilot-stripe",{method:"POST",headers:{host,"stripe-signature":signature},body:body.toString()}));
     assert.equal((await webhook("bad")).status,400);
     assert.equal((await webhook(sig)).status,200);
@@ -255,7 +273,8 @@ test("[#474 RD-03] S-3 O-12 T-32 T-73 T-74 private API, browser return and webho
     const pending=await (await send("customer","offer",{checkReturn:true})).json();
     assert.equal(pending.receipt,null);
     assert.ok(pending.own.id);
-    const missing=fake.confirm(pending.own.id,Date.now());
+    // The webhook is lost. History uses another version, with only a session ID.
+    const missing=fake.confirm(pending.own.id,Date.now(),"2025-09-30.clover");
     const recovered=await (await send("customer","offer",{checkReturn:true})).json();
     assert.equal(recovered.receipt.total,5846);
     const [later,signature]=missing();
@@ -263,6 +282,11 @@ test("[#474 RD-03] S-3 O-12 T-32 T-73 T-74 private API, browser return and webho
     assert.equal(replay.status,200);
     const receipt=await (await send("customer","offer")).json();
     assert.equal(receipt.receipt.pickupCode,recovered.receipt.pickupCode);
+    const {batch}=await studioRun(db,{id,revision:3,card:true}).store(false).load();
+    for(const target of [order,pending.own.id]){
+      assert.equal(batch.orders.filter(o=>o.id===target&&o.paid&&o.code).length,1);
+      assert.equal(batch.audit.filter(a=>a.order===target&&a.action==="payment-confirmed").length,1);
+    }
     const lookup=await (await send("restaurant","check",{method:"code",code:receipt.receipt.pickupCode,simulatePickup:true})).json();
     assert.equal(lookup.id,pending.own.id);
     assert.equal((await send("restaurant","redeem",{id:lookup.id,method:"code",simulatePickup:true})).status,409);
@@ -323,7 +347,7 @@ test("[#474 RD-01] [#474 RD-02] T-24 T-25 T-31 T-33 expiry, late payment, menu e
    // Simulate Stripe accepting a late payment and refund, then dropping the response.
    const late=await start("2025550121",2);
    now+=301000;
-   const lateNotice=fake.confirm(late,now);
+   const lateNotice=fake.confirm(late,now,"2024-06-20");
    fake.nextRefund("interrupt");
    await assert.rejects(payments.receive(...lateNotice()),/Response lost/);
    const owed=await read(late);

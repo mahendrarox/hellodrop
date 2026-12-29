@@ -1,12 +1,13 @@
+import {paymentLine} from "../money/payment-line";
 import {quote,type Tax} from "../money/calculator";
 import {stagingEnabled} from "../env/staging-switch";
 import {enabled} from "./verify";
 import {stripeTestProvider,type HeldClaim} from "../commerce/test-checkout-candidate";
-import {verifyTestWebhook,testPaymentHistory} from "../commerce/payment-pass-candidate";
+import {verifyCheckoutSignal,testPaymentHistory,type CheckoutSignal} from "../commerce/payment-pass-candidate";
 import {assertStripeKeyMode,type EnvLike} from "../env/guards";
 import {pickupEnd,acceptPayment,needsRefundReview,type Batch,type Order,type Store} from "./run";
 
-const contract="2025-03-31.basil";
+
 const origin="https://staging-site.hellodrop.ai";
 export function ready(env:EnvLike){
   try{return stagingEnabled(env)&&env.HD_STRIPE_TEST==="1"&&env.HELLODROP_ENV==="staging"&&env.LIVE_PAYMENTS==="off"&&
@@ -23,7 +24,8 @@ function amount(o:Order,menu?:FrozenMenu){
 function claim(o:Order,menu?:FrozenMenu):HeldClaim{
   // Order-level tax can split unevenly across units. A single line for
   // the full named bundle keeps the exact cent total and visible quantity.
-  const line=menu?{name:o.units+" × "+menu.name,unitCents:amount(o,menu),units:1}:
+  const line=menu?{name:o.units+" × "+menu.name,unitCents:amount(o,menu),units:1,
+    paymentLine:paymentLine(o.units,menu.price,menu.tax.mode,quote(menu.price,o.units,menu.tax))}:
     {name:"Biryani Family Tray",unitCents:3200,units:o.units};
   return {id:o.id,...line,
     createdAt:new Date(o.expires-300000).toISOString(),expiresAt:new Date(o.expires).toISOString(),
@@ -163,10 +165,9 @@ function buildGateway(db:Store,env:EnvLike,request:typeof fetch,clock:()=>number
     if(session.status==="complete"&&session.paymentStatus==="paid"){
       // A paid session does not supply the completion time. Consult event
       // history only on a missing notice. Never infer it from a redirect.
-      const events=await testPaymentHistory(env,held,session.id,request,contract);
+      const events=await testPaymentHistory(env,held,session.id,request);
       const first=events[0];
-      if(!first||!session.intent||events.some(e=>e.claimId!==id||e.intentId!==session.intent||
-         e.currency!=="usd"||e.amountCents!==held.unitCents*held.units||e.completedAt!==first.completedAt))
+      if(!first||events.some(e=>e.sessionId!==session.id||e.completedAt!==first.completedAt))
         throw Error("Manual reconciliation required");
       await settle(first);
       return;
@@ -181,33 +182,35 @@ function buildGateway(db:Store,env:EnvLike,request:typeof fetch,clock:()=>number
   }
   async function receive(raw:Buffer,signature:string){
     if(!ready(env))throw Error("Test account unavailable");
-    const e=verifyTestWebhook(env,env.HD_TEST_WEBHOOK!,raw,signature,clock(),contract);
-    if(e.kind==="notice")return;
-    await settle(e);
+    const signal=verifyCheckoutSignal(env,env.HD_TEST_WEBHOOK!,raw,signature,clock());
+    if(signal)await settle(signal);
   }
-  // No public entry point can submit pre-parsed evidence.
-  async function settle(e:ReturnType<typeof verifyTestWebhook>){
+  async function settle(e:CheckoutSignal){
     if(!ready(env))throw Error("Test account unavailable");
-    if(e.kind!=="paid"||!e.claimId||!e.intentId||!e.completedAt)throw Error("Unmatched payment");
     const {batch}=await db.load();
-    const o=batch.orders.find(c=>c.id===e.claimId);
     if(menu?batch.version!==menu.version:!!batch.practice)throw Error("Different order revision");
-    if(!o?.stripe||batch.mode!=="test"||o.stripe.session!==e.sessionId||e.amountCents!==amount(o,menu)||
-      e.currency!=="usd")throw Error("Unmatched payment");
-    if(o.paid&&o.stripe.intent===e.intentId){
+    const matches=batch.orders.filter(c=>c.stripe?.session===e.sessionId);
+    const o=matches[0];
+    if(matches.length!==1||!o?.stripe||batch.mode!=="test")throw Error("Unmatched payment");
+    // validateSession checks both claim references, test mode, the exact
+    // session, currency and the frozen order total using our pinned API.
+    const session=await provider.retrieve(claim(o,menu));
+    const intent=session.intent;
+    if(session.status!=="complete"||session.paymentStatus!=="paid"||!intent||!/^pi_[A-Za-z0-9_]+$/.test(intent))
+      throw Error("Unconfirmed");
+    if(o.paid){
+      if(o.stripe.intent!==intent)throw Error("Different payment");
       if(o.stripe.refundDue)await refund(o);
       return;
     }
-    const session=await provider.retrieve(claim(o,menu));
-    if(session.status!=="complete"||session.paymentStatus!=="paid"||session.intent!==e.intentId)throw Error("Unconfirmed");
-    const at=Date.parse(e.completedAt);
+    const at=e.completedAt;
     if(!Number.isSafeInteger(at)||at>clock())throw Error("Invalid completion time");
     await update(o.id,(current,b)=>{
       if(current.expires!==o.expires||current.units!==o.units||current.buyer!==o.buyer||
-        current.stripe!.session!==session.id||current.stripe!.intent&&current.stripe!.intent!==e.intentId||
-        b.orders.some(c=>c.id!==o.id&&c.stripe?.intent===e.intentId))throw Error("Duplicate payment");
+        current.stripe!.session!==session.id||current.stripe!.intent&&current.stripe!.intent!==intent||
+        b.orders.some(c=>c.id!==o.id&&c.stripe?.intent===intent))throw Error("Duplicate payment");
       if(current.paid)return;
-      current.stripe!.intent=e.intentId;current.stripe!.event=e.id;
+      current.stripe!.intent=intent;current.stripe!.event=e.id;
       // The test provider reports whole seconds. An overlapping deadline
       // second is treated conservatively as a refund, never as a second pass.
       if(b.cancelled||at+1000>o.expires||at+1000<=o.expires-300000||clock()>=pickupEnd(b)){

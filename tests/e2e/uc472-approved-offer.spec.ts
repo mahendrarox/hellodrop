@@ -114,6 +114,7 @@ test("[#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax
     await claim.click();
     await expect(buyer.getByText(/Use Stripe test details only/)).toBeVisible();
     await click(buyer,"Add one");
+    await expect(buyer.getByText("2 × $27.00 = $54.00 · Tax $4.46 · Total $58.46",{exact:true})).toBeVisible();
     await click(buyer,"Pay $58.46");
     await buyer.getByRole("link",{name:"Return to test Drop"}).click();
     await expect(buyer.getByTestId("customer-pass")).toContainText("2 × Garden Taco Box · $58.46 paid");

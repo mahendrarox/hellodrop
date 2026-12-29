@@ -3,7 +3,7 @@ import { assertStripeKeyMode, type EnvLike } from "../env/guards";
 import { readLaunchSettings } from "../env/launch-settings";
 
 const referralFields=["visit_id","attributed_creator_id","attribution_source","fee_new","fee_repeat"] as const;
-export type HeldClaim = {referral?:Record<typeof referralFields[number],string>;id:string;name:string;unitCents:number;units:number;
+export type HeldClaim = {paymentLine?:string;referral?:Record<typeof referralFields[number],string>;id:string;name:string;unitCents:number;units:number;
   createdAt:string;expiresAt:string;sessionId:string|null;url:string|null;cancelled?:boolean};
 export type HoldRequest = {runId:string;phone:string;browserHash:string;requestId:string;units:number};
 export interface CheckoutStore {
@@ -53,7 +53,7 @@ export function stripeTestProvider(env:EnvLike,callbackOrigin:string,request:typ
     const headers:Record<string,string>={"Stripe-Version":"2025-03-31.basil",Authorization:`Bearer ${env.STRIPE_SECRET_KEY}`};
     if(params)headers["Content-Type"]="application/x-www-form-urlencoded";
     if(key)headers["Idempotency-Key"]=key;
-    const response=await request(`https://api.stripe.com/v1/checkout/sessions${path}`,{method,headers,body:params,signal:AbortSignal.timeout(15000),redirect:"error"});
+    const response=await request(`https://api.stripe.com/v1/checkout/sessions${path}`,{method,headers,cache:"no-store",body:params,signal:AbortSignal.timeout(15000),redirect:"error"});
     if(!response.ok)return fail(`Stripe Checkout request failed (${response.status})`);
     return response.json();
   };
@@ -64,6 +64,7 @@ export function stripeTestProvider(env:EnvLike,callbackOrigin:string,request:typ
         "line_items[0][price_data][currency]":"usd","line_items[0][price_data][product_data][name]":claim.name,
         "line_items[0][price_data][unit_amount]":String(claim.unitCents),"line_items[0][quantity]":String(claim.units),
         success_url:`${origin.origin}/checkout/return`,cancel_url:`${origin.origin}/checkout/return?cancelled=1`});
+      if(claim.paymentLine)fields.set("custom_text[submit][message]",claim.paymentLine);
       if(claim.referral) for(const k of referralFields){
         fields.set("metadata["+k+"]",claim.referral[k]);
         fields.set("payment_intent_data[metadata]["+k+"]",claim.referral[k]);

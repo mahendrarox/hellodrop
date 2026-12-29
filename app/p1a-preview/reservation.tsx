@@ -3,6 +3,7 @@
 import {createContext, useContext, useEffect, useRef, useState} from "react";
 import type {CheckoutOffer} from "../../scripts/direct-checkout/commerce";
 import {remaining} from "../../lib/feed/window";
+import {paymentLine} from "../../lib/money/payment-line";
 import {pickupSlotText,wholeDollars} from "../../lib/feed/face";
 
 import type {SlideDrop} from "../../lib/feed/model";
@@ -172,6 +173,8 @@ export function Checkout(){
   const receipt=repeating?undefined:offer?.receipt;
   const total=(n:number)=>offer?.prices?.[n-1]?.total??n*(offer?.cents??0);
   const money=(n:number)=>"$"+(n/100).toFixed(2);
+  const breakdown=(n:number)=>offer?.stripe&&offer.taxMode&&offer.prices?.[n-1]
+    ?paymentLine(n,offer.cents,offer.taxMode,offer.prices[n-1]):null;
   if(offer?.rehearsal&&receipt)return <div className="p1b-details">
     <PickupPass offer={offer} receipt={receipt}/>
     {offer.stripe&&<p>Stripe test payment · No real charge</p>}
@@ -203,7 +206,7 @@ export function Checkout(){
       <strong style={{textAlign:"center"}}>Pass code {receipt.code}</strong></>}
     </div>:offer?.problem?<p role="alert">We couldn’t confirm this payment. Please don’t pay again.</p>:
       offer&&hold?<div className="p1b-details">
-        <strong>{hold.units} × {wholeDollars(offer.cents)} · {money(total(hold.units))}</strong>
+        <strong>{breakdown(hold.units)??<>{hold.units} × {wholeDollars(offer.cents)} · {money(total(hold.units))}</>}</strong>
         <p role="status">{simulated?"Simulated payment · No card needed":"Checking your payment…"}</p>
         {!hold.pending&&<button type="button" className="p1b-action trial-cta" disabled={busy} onClick={()=>void update("resume")}>{simulated?"Confirm test payment · "+money(total(hold.units)):"Continue to Stripe"}</button>}
       </div>:offer?.closed?<p>{simulated?"Claims are paused.":"This test has ended."}</p>:
@@ -221,7 +224,7 @@ export function Checkout(){
           aria-describedby="fictional" placeholder="202-555-0100" defaultValue="202-555-0100"
           style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:13,marginTop:6}}/></label>
         <small id="fictional">Test numbers only · 202-555-0100 to 0199{studio&&offer.prices?" or 214-555-0100 to 0199":""}</small>
-        <strong>Total {money(total(count))} · {offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</strong>
+        <strong>{breakdown(count)??<>Total {money(total(count))} · {offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</>}</strong>
         <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
         <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(total(count))}</button>
       </form>:<button className="p1b-action trial-cta" disabled={busy} onClick={()=>void update()}>Check again</button>}
