@@ -1,6 +1,6 @@
 import {timingSafeEqual} from "node:crypto";
 import {customerRehearsal,rehearsalOffer} from "./customer-rehearsal";
-import {gateway,ready,sweep} from "./stripe";
+import {studioTestGateway,gateway,ready,sweep} from "./stripe";
 import {NextRequest,NextResponse} from "next/server";
 import QRCode from "qrcode";
 import {creatorCode,access,cookieName,privateHeaders,signedIn,type Role} from "../simulation/access";
@@ -28,7 +28,10 @@ export async function pilotRequest(req:NextRequest){
      req.headers.get("content-type")!=="application/json")return reply({},403);
   const runs=req.nextUrl.searchParams.getAll("run");
   const studioRun=runs.length===1&&runs[0]==="studio";
-  if(runs.length&&(!studioRun||!runPin(process.env,g.host)))return reply({},404);
+  const operator=!!runPin(process.env,g.host,true);
+  if(runs.length&&(!studioRun||!operator&&!runPin(process.env,g.host)))return reply({},404);
+  const card=process.env.HD_STUDIO_STRIPE_RUN!==undefined;
+  if(card&&!studioRun)return reply({},404);
   const text=await req.text();
   if(text.length>1024)return reply({},413);
   let input:Input;
@@ -37,6 +40,7 @@ export async function pilotRequest(req:NextRequest){
   const role:Role=input.action==="report"&&isCreator(input.id)?input.id:["staff","check","redeem","confirm"].includes(input.action)||
     input.action==="report"&&input.id==="restaurant"?"restaurant":
     ["offer","hold","complete","visit","reset"].includes(input.action)?"customer":"studio";
+  if(card&&operator!==(role==="studio"))return reply({error:"access"},403);
   const session=req.cookies.get(cookieName(g,role))?.value;
   if(!session||!signedIn(g,role,session))return reply({error:"access"},403);
   if(input.action==="visit"&&(!isCreator(input.creator)||!valid(input.ticket,input.creator,session)))
@@ -47,11 +51,11 @@ export async function pilotRequest(req:NextRequest){
   if(role==="customer"&&!visitor&&!["offer","visit"].includes(input.action))return reply({error:"retry"},409);
   const key=visitor??newId()+newId();
   try{
-    const source=studioRun?await connected(g.host):undefined;
-    const store=source?source.store(["hold","complete"].includes(input.action)):pilotStore();
+    const source=studioRun?await connected(g.host,operator):undefined;
+    const store=source?source.store(!card&&["hold","complete"].includes(input.action)):pilotStore();
     const buyer=mac((studioRun?"studio-buyer:":"buyer:")+key);
-    const provider=!studioRun&&ready(process.env)?gateway(store,process.env):undefined;
-    const rehearsal=customerRehearsal(process.env,g.host)&&!provider;
+    const provider=card?await studioTestGateway(store,process.env,fetch):!studioRun&&ready(process.env)?gateway(store,process.env):undefined;
+    const rehearsal=card||customerRehearsal(process.env,g.host)&&!provider;
     const selectionSession=studioRun?"studio:"+session:session;
     const handover=rehearsal&&role==="restaurant"&&input.action==="redeem"&&
       validSelection(input.selection,input.id,selectionSession,input.simulatePickup===true);
@@ -63,15 +67,23 @@ export async function pilotRequest(req:NextRequest){
       paused:readLaunchSettings(process.env).claimsPaused,stripe:!!provider,rehearsal,handover,
       fixtureBootstrapVersion:rehearsal&&/^[a-f0-9]{32}$/.test(bootstrap??"")?bootstrap:undefined};
     if(provider&&input.action==="complete"){
-      if(!input.id)return reply({error:"input"},400);
+      if(!input.id||card&&(input.version!==process.env.HD_STUDIO_STRIPE_RUN||actor.paused))return reply({error:"input"},400);
       const own=(await store.load()).batch.orders.find(o=>o.id===input.id&&o.buyer===buyer&&!o.paid);
       if(!own)return reply({error:"expired"},409);
       const redirect=await provider.sync(own.id,buyer);
       return redirect?reply({redirect}):reply({error:"retry"},409);
     }
+    // A return is a hint only. Only reconcile this signed-in browser's
+    // existing session. The gateway still requires provider payment evidence.
+    if(card&&provider&&input.action==="offer"&&input.checkReturn===true&&visitor){
+      const held=(await store.load()).batch.orders.find(o=>o.buyer===buyer&&!o.paid&&o.stripe?.session);
+      if(held){
+        try{await provider.sync(held.id,buyer);}catch{/* Keep pending until recovery or signed notice. */}
+      }
+    }
     let result=await run(store,actor,input);
     if("error" in result)return reply(result,409);
-    if(role==="studio"&&input.action==="report"&&input.id==="codes")
+    if(!card&&role==="studio"&&input.action==="report"&&input.id==="codes")
       return reply({maya:creatorCode(g.key,"maya"),leo:creatorCode(g.key,"leo")});
     if(provider){
       if(input.action==="hold"&&"own" in result&&result.own){
@@ -79,7 +91,11 @@ export async function pilotRequest(req:NextRequest){
         if(redirect)return reply({redirect});
         return reply({error:"retry"},409);
       }
-      if(input.action==="offer"||role==="studio"){
+      if(card&&role==="studio"&&input.id&&["refund","retry-refund"].includes(input.action)){
+        try{await provider.sync(input.id);}catch{/* Keep the obligation visible for reconciliation. */}
+        result=await run(store,actor,{action:"report"});
+        if("error" in result)return reply(result,409);
+      }else if(input.action==="offer"||role==="studio"){
         if(await sweep(store,provider.sync,role==="customer")){
           result=await run(store,actor,role==="studio"?{action:"report"}:{action:"offer"});
           if("error" in result)return reply(result,409);

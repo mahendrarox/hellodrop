@@ -1,3 +1,4 @@
+import {quote,type Tax} from "../money/calculator";
 import {stagingEnabled} from "../env/staging-switch";
 import {enabled} from "./verify";
 import {stripeTestProvider,type HeldClaim} from "../commerce/test-checkout-candidate";
@@ -13,8 +14,18 @@ export function ready(env:EnvLike){
     /^whsec_[A-Za-z0-9_]{16,}$/.test(env.HD_TEST_WEBHOOK??"")&&assertStripeKeyMode(env)==="staging";
   }catch{return false;}
 }
-function claim(o:Order):HeldClaim{
-  return {id:o.id,name:"Biryani Family Tray",unitCents:3200,units:o.units,
+type FrozenMenu={name:string;price:number;tax:Tax;limit:number;version:string};
+function amount(o:Order,menu?:FrozenMenu){
+  if(!menu)return o.units*3200;
+  if(o.visit||o.units>menu.limit)throw Error("Unsupported rehearsal order");
+  return quote(menu.price,o.units,menu.tax).total;
+}
+function claim(o:Order,menu?:FrozenMenu):HeldClaim{
+  // Order-level tax can split unevenly across units. A single line for
+  // the full named bundle keeps the exact cent total and visible quantity.
+  const line=menu?{name:o.units+" × "+menu.name,unitCents:amount(o,menu),units:1}:
+    {name:"Biryani Family Tray",unitCents:3200,units:o.units};
+  return {id:o.id,...line,
     createdAt:new Date(o.expires-300000).toISOString(),expiresAt:new Date(o.expires).toISOString(),
     sessionId:o.stripe!.session??null,url:null,
     referral:o.visit?{visit_id:o.visit.id.split(".")[1],attributed_creator_id:o.visit.creator,
@@ -24,11 +35,27 @@ function claim(o:Order):HeldClaim{
 // All provider side effects use a stable key. Retry the database transition
 // against fresh state after every network call and every competing write.
 export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Date.now){
+  if(env.HD_STUDIO_STRIPE_RUN!==undefined)throw Error("Wrong test scope");
+  return buildGateway(db,env,request,clock);
+}
+
+// A Studio checkout must use the pinned version read from private storage.
+// The browser supplies no amounts, currency, tax or provider identifiers.
+export async function studioTestGateway(db:Store,env:EnvLike,request:typeof fetch,clock=Date.now){
+  const {batch}=await db.load();
+  const p=batch.practice;
+  if(!ready(env)||!p||batch.mode!=="test"||env.HD_STUDIO_STRIPE_RUN!==batch.version||
+    env.HD_CUSTOMER_REHEARSAL_V2!==undefined||env.HD_STUDIO_RUN!==undefined||
+    env.HELLODROP_ALLOW_SMS!=="false"||env.HD_VERIFY_PILOT!==undefined)throw Error("Wrong test scope");
+  return buildGateway(db,env,request,clock,{name:p.name,price:p.price,tax:{...p.tax},limit:p.limit,version:batch.version});
+}
+function buildGateway(db:Store,env:EnvLike,request:typeof fetch,clock:()=>number,menu?:FrozenMenu){
   if(!ready(env))throw Error("Test account unavailable");
   const provider=stripeTestProvider(env,origin,request);
   async function update(id:string,change:(o:Order,b:Batch)=>void){
     for(let n=0;n<12;n++){
       const {batch,revision}=await db.load();
+      if(menu?batch.version!==menu.version:!!batch.practice)throw Error("Different order revision");
       const order=batch.orders.find(o=>o.id===id);
       if(!order?.stripe||batch.mode!=="test")return;
       const before=JSON.stringify(batch);
@@ -52,7 +79,7 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
     }):await request(api,{method:"POST",redirect:"error",
       headers:{...headers,"Content-Type":"application/x-www-form-urlencoded",
         "Idempotency-Key":"hd-refund-"+o.id+(attempt?"-"+attempt:"")},
-      body:new URLSearchParams({payment_intent:intent,amount:String(o.units*3200)}),signal:AbortSignal.timeout(9000)});
+      body:new URLSearchParams({payment_intent:intent,amount:String(amount(o,menu))}),signal:AbortSignal.timeout(9000)});
     if(!r.ok)throw Error("Refund pending");
     const body=await r.json();
     const failed=o.stripe.failedRefunds??[];
@@ -70,7 +97,7 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
         // infer test mode from the absence of a field on the Refund.
         const pi=row?.payment_intent;
         if(pi?.object!=="payment_intent"||pi.id!==intent||pi.livemode!==false||
-          pi.amount!==o.units*3200||pi.currency!=="usd"||row.object!=="refund"||
+          pi.amount!==amount(o,menu)||pi.currency!=="usd"||row.object!=="refund"||
           row.amount!==pi.amount||row.currency!=="usd"||row.livemode!==undefined&&row.livemode!==false||
           !Number.isSafeInteger(row.created)||row.created>Math.floor(now/1000)||
           row.created<Math.floor(o.paid/1000))throw Error("Review refund evidence");
@@ -84,7 +111,7 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
       if(previous.size||!data)throw Error("Incomplete refund history");
     }
     if(data?.object!=="refund"||(data.livemode!==undefined&&data.livemode!==false)||
-      data.payment_intent!==intent||data.amount!==o.units*3200||data.currency!=="usd"||
+      data.payment_intent!==intent||data.amount!==amount(o,menu)||data.currency!=="usd"||
       prior&&prior!==data.id||typeof data.id!=="string"||!/^re_[a-zA-Z0-9]+$/.test(data.id)||
       failed.includes(data.id)||!terminal(data.status)&&!["succeeded","pending","requires_action"].includes(data.status))
       throw Error("Refund pending");
@@ -109,12 +136,15 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
     const {batch}=await db.load();
     const o=batch.orders.find(o=>o.id===id);
     if(!o?.stripe||batch.mode!=="test"||o.refund)return;
+    if(menu?batch.version!==menu.version:!!batch.practice)throw Error("Different order revision");
+    if(menu&&visitor!==undefined&&visitor!==o.buyer)return;
     if(o.stripe.refundDue){await refund(o);return;}
     if(o.paid)return;
     // A lost creation response may be retried only within provider key retention.
     if(!o.stripe.session&&clock()-o.expires>22*3600000)throw Error("Manual reconciliation required");
-    const held=claim(o);
+    const held=claim(o,menu);
     if(!held.sessionId){
+      if(menu&&(batch.paused||batch.cancelled||clock()>=o.expires)&&visitor!==undefined)return;
       const session=await provider.create(held);
       await update(id,current=>{
         if(current.stripe!.session&&current.stripe!.session!==session.id)throw Error("Session mismatch");
@@ -126,7 +156,7 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
     const latest=(await db.load()).batch;
     const current=latest.orders.find(c=>c.id===id);
     if(!current||current.paid||current.stripe?.session!==session.id)return;
-    if(session.status==="open"&&(latest.cancelled||clock()>=o.expires)){
+    if(session.status==="open"&&(latest.cancelled||menu&&latest.paused||clock()>=o.expires)){
       await provider.expire(held);
       session=await provider.retrieve(held);
     }
@@ -146,7 +176,7 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
         if(!c.paid&&c.stripe?.session===session.id)b.orders=b.orders.filter(r=>r.id!==id);
       });
     }else if(session.status==="open"&&session.paymentStatus==="unpaid"&&session.url&&
-      !latest.cancelled&&clock()<o.expires&&visitor===o.buyer)return session.url;
+      !latest.cancelled&&!(menu&&latest.paused)&&clock()<o.expires&&visitor===o.buyer)return session.url;
     // A successful return URL alone never authorizes a pass.
   }
   async function receive(raw:Buffer,signature:string){
@@ -161,13 +191,14 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
     if(e.kind!=="paid"||!e.claimId||!e.intentId||!e.completedAt)throw Error("Unmatched payment");
     const {batch}=await db.load();
     const o=batch.orders.find(c=>c.id===e.claimId);
-    if(!o?.stripe||batch.mode!=="test"||o.stripe.session!==e.sessionId||e.amountCents!==3200*o.units||
+    if(menu?batch.version!==menu.version:!!batch.practice)throw Error("Different order revision");
+    if(!o?.stripe||batch.mode!=="test"||o.stripe.session!==e.sessionId||e.amountCents!==amount(o,menu)||
       e.currency!=="usd")throw Error("Unmatched payment");
     if(o.paid&&o.stripe.intent===e.intentId){
       if(o.stripe.refundDue)await refund(o);
       return;
     }
-    const session=await provider.retrieve(claim(o));
+    const session=await provider.retrieve(claim(o,menu));
     if(session.status!=="complete"||session.paymentStatus!=="paid"||session.intent!==e.intentId)throw Error("Unconfirmed");
     const at=Date.parse(e.completedAt);
     if(!Number.isSafeInteger(at)||at>clock())throw Error("Invalid completion time");

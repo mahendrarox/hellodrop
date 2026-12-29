@@ -1,4 +1,5 @@
-import {gateway,ready} from "../../../lib/pilot/stripe";
+import {connected} from "../../../lib/pilot/studio-run";
+import {gateway,studioTestGateway,ready} from "../../../lib/pilot/stripe";
 import {pilotStore} from "../../../lib/pilot/store";
 import {simulation} from "../../../lib/simulation/config";
 export async function POST(req:Request){
@@ -17,7 +18,9 @@ export async function POST(req:Request){
       if((size+=value.byteLength)>1000000){await reader.cancel();return new Response(null,{status:413});}
       bytes.push(value);
     }
-    await gateway(pilotStore(),process.env).receive(Buffer.concat(bytes),signature);
+    const provider=process.env.HD_STUDIO_STRIPE_RUN===undefined?gateway(pilotStore(),process.env):
+      await studioTestGateway((await connected(req.headers.get("host")!)).store(false),process.env,fetch);
+    await provider.receive(Buffer.concat(bytes),signature);
     return new Response(null,{status:200});
   }catch{return new Response(null,{status:400});}
 }

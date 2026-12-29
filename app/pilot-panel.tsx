@@ -5,7 +5,7 @@ import {LogoLockup} from "./logo-lockup";
 import type {Role} from "../lib/simulation/access";
 import css from "./rehearsal/journey.module.css";
 
-type Order={reviewRefund?:boolean;failed?:boolean;attempt:number;refunding?:boolean;id:string;units:number;used?:number;refund?:number;creator?:string;amount?:number;state?:string;reason?:string};
+type Order={total?:number;dish?:string;reviewRefund?:boolean;failed?:boolean;attempt:number;refunding?:boolean;id:string;units:number;used?:number;refund?:number;creator?:string;amount?:number;state?:string;reason?:string};
 type Metrics={status:"pending"|"approved"|"suspended";opens:number;claims:number;pickups:number;refunds:number;first:number;returning:number;recorded:number};
 type Report={leadMinutes?:number;closesAt?:number;stats?:Metrics;creators?:Record<string,Metrics>;stripe?:boolean;pending?:number;version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;
   cancelled?:number;ended?:boolean;gross:number;refunds:number;restaurant:number;orders:Order[];
@@ -39,7 +39,7 @@ function Share({name}:{name:string}){
     <small role="status">{notice}</small>
     <p>Open and claim in the same browser. Switching browsers or devices can lose referral credit.</p></>;
 }
-export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:string}){
+export function Panel({role,creator,ticket,card}:{role:Role;card?:{seller:string;name:string;version:string};creator?:string;ticket?:string}){
   const router=useRouter();
   const dish="/prosper/saffron-table/biryani";
   const [ready,setReady]=useState(false);
@@ -64,7 +64,7 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
     if(busy)return;
     setBusy(true);setNotice("");
     try{
-      const res=await fetch("/api/simulation",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},
+      const res=await fetch(card?"/api/simulation?run=studio":"/api/simulation",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},
         body:JSON.stringify({action,id,previous:action==="retry-refund"?String(report?.orders.find(row=>row.id===id)?.attempt):undefined,version:report?.version,quantity:Number(quantity),...(action==="draft"?{leadMinutes:Number(leadMinutes)}:{}),creator,ticket})});
       if(!res.ok){
         const error=await res.json().catch(()=>({}));
@@ -75,6 +75,7 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
       const data=await res.json();
       if(action==="visit"){setMoving(true);router.replace(dish);return;}
       if(id==="codes"){setCodes(data);return;}
+      if(card&&(data.version!==card.version||!data.stripe))throw Error("Offer changed");
       setReport(data);
       if(data.quantity)setQuantity(String(data.quantity));
       if(data.leadMinutes)setLeadMinutes(String(data.leadMinutes));
@@ -91,6 +92,28 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
   const b=report;
   const button=(text:string,action:string,id?:string)=> <button className={css.primary}
     disabled={!ready||busy||moving} onClick={()=>void send(action,id)}>{text}</button>;
+  if(card&&role==="studio")return <main className={css.page}><div className={css.wrap}>
+    <header><LogoLockup size={74}/><h1>Test orders</h1></header>
+    <p>{card.seller} · {card.name}</p><p>Stripe test mode · No real charges</p>
+    <button disabled={busy} onClick={refresh}>Refresh status</button>
+    {notice&&<p role="alert">{notice}</p>}
+    {b&&<p>{b.orders.length} paid · {money(b.gross)} collected · {money(b.refunds)} refunded</p>}
+    {b?.orders.map(o=>{
+      const ref=o.id.slice(-8),total=o.total;
+      if(total===undefined||o.dish!==card.name)return null;
+      const retry=o.failed&&o.attempt<3;
+      return <section className={css.body} key={o.id}>
+        <h2>{o.units} × {o.dish} · {money(total)}</h2><p>Ref {ref}</p>
+        <p>{o.refund?"Refunded":o.used?"Picked up":o.failed?"Refund failed":o.reviewRefund?"Check Stripe test mode before taking action":o.refunding?"Refund in progress":"Paid"}</p>
+        {!o.refund&&!o.used&&(!o.refunding||retry)&&
+         <button disabled={busy||!ready} onClick={()=>{
+           if(confirm((retry?"Verify the previous failure in Stripe first. ":"")+"Refund "+money(total)+" for "+o.units+" × "+o.dish+" · "+ref+"? This disables pickup.")){
+             void send(retry?"retry-refund":"refund",o.id);
+           }
+         }}>{retry?"Retry failed test refund":"Refund test order"}</button>}
+      </section>;
+    })}
+  </div></main>;
   const title=role==="studio"?"First Drop":role==="restaurant"?"Confirm offer":role==="customer"?"From @"+creator:"@"+role;
   return <main className={css.page}><div className={css.wrap}>
     <header><LogoLockup size={74}/><h1>{title}</h1></header>

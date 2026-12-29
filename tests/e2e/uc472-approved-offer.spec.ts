@@ -10,7 +10,7 @@ import {tmpdir} from "node:os";
 import {PGlite} from "@electric-sql/pglite";
 
 import {differentOffer} from "../approved-offer-fixture";
-test("[#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax, pass and staff handover",async({browser})=>{
+test("[#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax, pass and staff handover",async({browser})=>{
   test.setTimeout(120000);
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
@@ -89,6 +89,38 @@ test("[#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax, pass and st
     expect(code).toMatch(/^\d{4}$/);
     await buyer.getByAltText("Pickup QR code").evaluate((el:HTMLImageElement)=>el.decode());
     const reference=await buyer.getByText(/^Order [a-f0-9]{8}$/).textContent();
+    // Browser contract only. Intercept every Checkout request in this
+    // page, reuse its own receipt, and never send a request to Stripe.
+    const saved=await (await post(buyer,{action:"offer"})).json();
+    const checkout="https://checkout.stripe.com/c/pay/cs_test_OfflineOnly";
+    let returned=false,verified=false;
+    await buyer.route("https://checkout.stripe.com/**",async route=>{
+      expect(route.request().url()).toBe(checkout);
+      returned=true;
+      await route.fulfill({contentType:"text/html",body:"<a href='"+link+"#checkout'>Return to test Drop</a>"});
+    });
+    await buyer.route(api,async route=>{
+      const data=route.request().postDataJSON();
+      if(data.action==="hold"){
+        expect(data.units).toBe(2);
+        await route.fulfill({json:{redirect:checkout}});return;
+      }
+      expect(data.action).toBe("offer");
+      if(data.checkReturn===true&&returned)verified=true;
+      await route.fulfill({json:{...(verified?saved:offer),stripe:true}});
+    });
+    await buyer.goto(origin+"/frisco");
+    await buyer.goto(link);
+    await claim.click();
+    await expect(buyer.getByText(/Use Stripe test details only/)).toBeVisible();
+    await click(buyer,"Add one");
+    await click(buyer,"Pay $58.46");
+    await buyer.getByRole("link",{name:"Return to test Drop"}).click();
+    await expect(buyer.getByTestId("customer-pass")).toContainText("2 × Garden Taco Box · $58.46 paid");
+    expect(verified).toBe(true);
+    await expect(buyer.getByTestId("pickup-code")).toHaveText(code!);
+    await expect(buyer.getByText("Reset my test order")).toHaveCount(0);
+    await buyer.unroute(api);
     await staff.goto(origin+"/pickup");await sign(staff,1);
     await expect(staff.getByRole("heading",{name:"Cedar Test Kitchen"})).toBeVisible();
     await expect(staff.getByText(/2 × Garden Taco Box/)).toContainText(reference!,{timeout:20000});

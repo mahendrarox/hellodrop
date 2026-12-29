@@ -31,7 +31,8 @@ export async function GET(req:NextRequest){
   }catch{return reply({},503);}
 }
 export async function POST(req:NextRequest){
-  if(req.nextUrl.searchParams.has("run")&&!runPin(process.env,req.headers.get("host")??""))return reply({},404);
+  const runHost=req.headers.get("host")??"";
+  if(req.nextUrl.searchParams.has("run")&&!runPin(process.env,runHost)&&!runPin(process.env,runHost,true))return reply({},404);
   const mode=simulation(process.env);
   if(!mode)return reply({},404);
   if(mode==="pilot"||process.env.HD_PILOT==="1")return pilotRequest(req);
