@@ -496,6 +496,8 @@ S-3, O-12, T-32, T-73, T-74. The private customer and Studio hosts retain separa
 ### Private staging catalog
 D-1, D-7, R-1, S-3, T-5, T-73, T-74. Hosted staging shows only approved Studio versions. All shows every active offer. Indian shows only those explicitly tagged in Studio. A missing, stale or retired offer cannot substitute a sample. Studio lists real saved drafts only. Historical passes and staff pickup stay available independently of discovery. Sample catalogs, creator links and trial pages are reserved for automated tests.
 
+R-1, S-3, X-8, T-33, T-73, T-74. Archive removes one exact Studio revision from the working list after confirmation. Lock the draft and the associated sale. Reject changes of revision, pending payments, open pickup windows and unresolved refunds, including failed refunds awaiting follow-up. Preserve every version, approval, order, pass and media object. The run retains its original pickup schedule even after a draft edit. A database upgrade cannot archive anything by itself.
+
 ## 7. Pass, redemption, My passes and failed orders
 
 Pass

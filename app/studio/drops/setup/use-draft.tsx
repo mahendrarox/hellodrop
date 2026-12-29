@@ -90,19 +90,56 @@ export function useDraft(){
   return {draft,state,saved,update,flush,reload,ready:!!session.current};
 }
 
-export function DraftList(){
-  const [rows,set]=useState<Array<{id:string;name:string;restaurant:string;revision:number}>>([]);
+type DraftRow={id:string;name:string;restaurant:string;revision:number};
+export function DraftList({archive=false}:{archive?:boolean}){
+  const [rows,set]=useState<DraftRow[]>();
   const [failed,fail]=useState(false);
+  const [busy,working]=useState(false);
+  const [message,note]=useState("");
+  const [target,choose]=useState<DraftRow>();
+  const dialog=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
     fetch(api,{cache:"no-store"}).then(res=>{
       if(!res.ok)throw Error();
       return res.json();
     }).then(set).catch(()=>fail(true));
   },[]);
+  async function confirm(){
+    if(!target||busy)return;
+    const {id,revision}=target;
+    working(true);
+    try{
+      const res=await fetch(api+"?archive=1",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id,revision})});
+      if(res.status===409){
+        note("This Drop may have changed or still have an open pickup, payment or refund. Reload and check before archiving.");
+        return;
+      }
+      if(!res.ok||!(await res.json()).archived)throw Error();
+      set(previous=>previous?.filter(row=>row.id!==id));
+      note("Drop archived. Orders and passes are saved.");
+    }catch{note("Couldn’t confirm the archive. Reload to check the list.");}
+    finally{working(false);dialog.current?.close();}
+  }
   if(failed)return <p role="alert">Could not open saved drafts. Reload to retry.</p>;
-  return rows.length?<section aria-label="Local drafts"><h2>Saved drafts</h2>{rows.map(row=>
-    <a key={row.id} href={"/studio/drops/setup?draft="+row.id}
-      style={{display:"block",padding:14,background:"white",borderRadius:10,color:"#171716",marginBottom:10}}>
-      <b>{row.name||"Untitled Drop"}</b> · {row.restaurant||"No restaurant yet"} · v{row.revision}
-    </a>)}</section>:null;
+  if(!rows)return archive?<p>Loading Drops…</p>:null;
+  if(!archive&&!rows.length)return null;
+  return <section aria-label="Local drafts"><h2>Saved drafts</h2>
+    {message&&<p role="status">{message}</p>}
+    {!rows.length&&<p>No Drops yet.</p>}
+    {rows.map(row=><div key={row.id} style={{display:"flex",alignItems:"center",padding:8,background:"white",borderRadius:10,marginBottom:10}}>
+      <a href={"/studio/drops/setup?draft="+row.id} style={{padding:12,color:"#171716",flex:1,overflowWrap:"anywhere"}}>
+        <b>{row.name||"Untitled Drop"}</b> · {row.restaurant||"No restaurant yet"} · v{row.revision}
+      </a>
+      {archive&&<button disabled={busy} style={{padding:14,border:0,background:"transparent",fontWeight:600,color:"#94200e"}}
+        onClick={()=>{choose(row);note("");dialog.current?.showModal();}}>Archive</button>}
+    </div>)}
+    {archive&&<dialog ref={dialog} aria-labelledby="archive-title" onCancel={e=>{if(busy)e.preventDefault();}}
+      style={{maxWidth:"min(340px,80vw)",border:0,borderRadius:18,padding:22}}>
+      <h2 id="archive-title">Archive {target?.name||"Untitled Drop"}?</h2>
+      <p>{target?.restaurant} · v{target?.revision}</p>
+      <p>Remove it from this list and keep all orders and passes. Open pickups, payments and refunds must finish first.</p>
+      <button disabled={busy} style={{minHeight:46,padding:"0 16px"}} onClick={()=>dialog.current?.close()}>Keep Drop</button>{" "}
+      <button disabled={busy} style={{minHeight:46,padding:"0 16px",background:"#a42416",color:"white",border:0,borderRadius:8}} onClick={confirm}>{busy?"Archiving…":"Confirm archive"}</button>
+    </dialog>}
+  </section>;
 }
