@@ -1,6 +1,8 @@
 import {dropTitle} from "../../lib/drops/occasion";
 import {studioMarket} from "../../lib/drops/market";
 import {Market} from "./market";
+import {PublicationRefresh} from "./publication-refresh";
+import {marketCards} from "../../lib/pilot/publications";
 import {connected,feedCard,runPin} from "../../lib/pilot/studio-run";
 import {customerRehearsal} from "../../lib/pilot/customer-rehearsal";
 import {requireStageRole} from "../../lib/simulation/page-access";
@@ -71,6 +73,14 @@ export default async function Preview(props:Props) {
     const host=(await headers()).get("host")??"";
     if(q.fixture!==undefined||q.p1a!==undefined)notFound();
     const direct=q.restaurant!==undefined||q.drop!==undefined;
+    if(process.env.HD_CATALOG_TEST==="1"){
+      let cards;
+      if(direct&&(q.restaurant!=="studio"||typeof q.drop!=="string"||typeof q.area!=="string"))notFound();
+      try{cards=await marketCards(host,q.area,q.drop);}
+      catch{return <p role="alert">Couldn’t load Drops. Please try again.</p>;}
+      if(direct&&!cards.length)notFound();
+      return <>{!direct&&<PublicationRefresh/>}<Market cards={cards} direct={direct} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/></>;
+    }
     let card;
     try{if(runPin(process.env,host))card=await (await connected(host)).card(direct,Date.now(),true);}
     catch{return <p role="alert">Couldn’t load Drops. Please try again.</p>;}

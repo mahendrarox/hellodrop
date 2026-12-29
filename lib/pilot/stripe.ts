@@ -53,7 +53,7 @@ export async function studioTestGateway(db:Store,env:EnvLike,request:typeof fetc
 }
 function buildGateway(db:Store,env:EnvLike,request:typeof fetch,clock:()=>number,menu?:FrozenMenu){
   if(!ready(env))throw Error("Test account unavailable");
-  const provider=stripeTestProvider(env,origin,request);
+  const provider=stripeTestProvider(env,origin,request,env.HD_CATALOG_TEST==="1"?menu?.version:undefined);
   async function update(id:string,change:(o:Order,b:Batch)=>void){
     for(let n=0;n<12;n++){
       const {batch,revision}=await db.load();

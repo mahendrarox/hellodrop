@@ -42,7 +42,7 @@ function validateSession(raw:unknown,claim:HeldClaim):Session {
   if(s.status==="open"&&!url)return fail("Open Stripe session has no Checkout URL");
   return {...(typeof s.payment_intent==="string"?{intent:s.payment_intent}:{}),id:s.id,url,status:s.status as Session["status"],paymentStatus:s.payment_status as Session["paymentStatus"]};
 }
-export function stripeTestProvider(env:EnvLike,callbackOrigin:string,request:typeof fetch=fetch) {
+export function stripeTestProvider(env:EnvLike,callbackOrigin:string,request:typeof fetch=fetch,publication?:string) {
   assertTestProvider(env);
   const origin=new URL(callbackOrigin);
   if(origin.protocol!=="https:"||origin.username||origin.password||origin.pathname!=="/"||origin.search||origin.hash)return fail("Invalid trusted return origin");
@@ -64,6 +64,11 @@ export function stripeTestProvider(env:EnvLike,callbackOrigin:string,request:typ
         "line_items[0][price_data][currency]":"usd","line_items[0][price_data][product_data][name]":claim.name,
         "line_items[0][price_data][unit_amount]":String(claim.unitCents),"line_items[0][quantity]":String(claim.units),
         success_url:`${origin.origin}/checkout/return`,cancel_url:`${origin.origin}/checkout/return?cancelled=1`});
+      if(publication){
+        const target=origin.origin+"/checkout/return?drop="+encodeURIComponent(publication);
+        fields.set("success_url",target);
+        fields.set("cancel_url",target+"&cancelled=1");
+      }
       if(claim.paymentLine)fields.set("custom_text[submit][message]",claim.paymentLine);
       if(claim.referral) for(const k of referralFields){
         fields.set("metadata["+k+"]",claim.referral[k]);

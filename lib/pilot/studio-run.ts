@@ -39,10 +39,11 @@ async function start():Promise<DraftConnection>{
   }
   return openRunConnection();
 }
+export function runDatabase(){return (server.hdConnected??=retryable(start))();}
 export async function connected(host:string,operator=false){
   const pin=runPin(process.env,host,operator);
   if(!pin)throw Error("Inactive");
-  return studioRun(await (server.hdConnected??=retryable(start))(),pin);
+  return studioRun(await runDatabase(),pin);
 }
 
 function approvedItem(d:Draft){

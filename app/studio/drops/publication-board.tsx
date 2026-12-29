@@ -76,7 +76,8 @@ export function PublicationBoard({role,onPublished}:{role:ReviewRole;onPublished
         <p className={styles.line}>{d.restaurant} · {d.city} · Version {version}</p>
         <h3>{d.name}</h3>
         <p role="status">{status}{remaining!=null&&" · "+remaining+" "+(remaining===1?d.unit:d.plural)+" left"}</p>
-        {link&&<p><a href={link}>Open customer page</a></p>}
+        {link&&<p><a href={link}>Open customer page</a><br/>
+          <a href={"/studio/pilot?drop="+id+":"+version}>Orders and refunds</a></p>}
         {stop&&<button disabled={busy} onClick={()=>void decide(row,"stop")}>{labels.stop}</button>}
         <details>
           <summary>Preview saved version {version}</summary>

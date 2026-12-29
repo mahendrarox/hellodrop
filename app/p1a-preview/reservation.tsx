@@ -52,7 +52,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
       const checkReturn=studio&&!order&&!returned.current&&location.hash==="#checkout";
       const simulate=(action:string)=>fetch(studio?"/api/simulation?run=studio":"/api/simulation",{...opts,method:"POST",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action,...(checkReturn?{checkReturn:true}:{}),version:offer?.version,historyPage:historyPage.current,...(order==="resume"?{id:offer?.own?.id}:typeof order==="object"?order:{})})});
+        body:JSON.stringify({action,...(checkReturn?{checkReturn:true}:{}),version:offer?.version??(studio?expectedRun?.replace(/^studio-(.+)-(\d+)$/,"$1:$2"):undefined),historyPage:historyPage.current,...(order==="resume"?{id:offer?.own?.id}:typeof order==="object"?order:{})})});
       let response=simulated?await simulate(!order?"offer":order==="resume"?"complete":order==="reset"?"reset":"hold"):order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
       if(order&&order!=="reset"&&response.ok&&(!simulated||offer?.stripe&&"redirect" in await response.clone().json())){
         const target=new URL((await response.json()).redirect);
@@ -136,7 +136,8 @@ export function Reserve({details=false}:{details?:boolean}){
     {offer?.receipt?(offer.rehearsal?"View my pass":"View pass"):offer?.problem?"Check payment":offer?.own?"Continue checkout":offer?.closed?"Back soon":offer?.free?"Claim for "+wholeDollars(offer.cents):offer?.soldOut?"Sold out":r.busy?"Checking availability…":"Check again"}
   </button></>;
 }
-export function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:Offer}){
+type PassInfo=Pick<Offer,"name"|"seller"|"address"|"details"|"zone"|"cents"|"pickupStart"|"pickupEnd">;
+export function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:PassInfo}){
   const d=receipt.contents&&receipt.address?{...offer.details,address:receipt.address,contents:receipt.contents.split("\n")}:offer.details;
   const [largeQr,setLargeQr]=useState(false);
   const when=receipt.pickupStart&&receipt.pickupEnd?pickupSlotText(Date.parse(receipt.pickupStart),Date.parse(receipt.pickupEnd),offer.zone):pickupSlotText(Date.parse(offer.pickupStart),Date.parse(offer.pickupEnd),offer.zone);

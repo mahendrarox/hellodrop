@@ -27,6 +27,12 @@ This tab is the only source of truth for the build. It replaces every earlier se
 - [#485 RD-01] R-1 S-3 T-73 T-74. A completed draft links to its saved preview. Restaurant review uses a separate signed-in test session at /pickup/approvals. Show the exact saved version, contents, allergens, pricing, media, timings and payment terms before approval. Reject cross-origin writes. A new revision must return for approval.
 - [#485 RD-02] D-7 X-8 T-33 T-73. A Studio founder can publish a restaurant-approved revision, see its status, remaining units and staging customer link, and stop sales. Update the list on focus and every 20 seconds. Saved drafts and direct editor links keep published Drops locked, including stopped sales. Make a copy starts a new draft from saved terms only, with fresh approvals required. Require a fresh read after an uncertain result. Keep HD_CATALOG_TEST unset until customer routing, checkout recovery and older passes have been tested together and staging activation has approval.
 
+### Step 4c · Routing an order to the approved Drop
+
+- [#488 RD-01] D-7 R-1 T-73 T-74. Resolve every customer page, quantity, price and cover from a published revision. Refresh the market at least once a minute while active, leaving an open checkout alone. Stop removes the sale and retains payment recovery. My passes uses only the signed-in device, including earlier paid versions. Proposed migration 012 grants only the limited server role access to the device-scoped version lookup.
+- [#488 RD-02] S-3 C-13 X-8 T-32 T-33. Select the exact published version on the server for customer claims, payment verification, refunds and pickup. Reject missing, stale or mismatched versions. Match signed notifications by stored checkout session. Browser return locates a Drop but never creates a receipt. Recheck test payment evidence server-side. In the private pilot match a four-digit code across unended Drops at the same approved restaurant, street address and city. Show current Central pickup windows before later ones and exclude ended or cancelled pickups. Bind pickup confirmation to the matched version. Retain the original private staging preview when the catalog is off.
+
+
 HelloDrop sells limited batches of food from local restaurants. Customers pick an area and a dish, see one Drop at a time, tap a thumbnail or swipe sideways to switch offers, and tap View details or swipe up to see the full offer. Each Drop has one claim action. Local creators send customers to permanent Drop links and earn credit under sections 9–11.
 
 Before writing any code

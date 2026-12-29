@@ -1,3 +1,5 @@
+import {pickupLookup} from "./pickup-directory";
+import {catalogScope,publication,publications} from "./publications";
 import {studioMarket} from "../drops/market";
 import {timingSafeEqual} from "node:crypto";
 import {customerRehearsal,rehearsalOffer} from "./customer-rehearsal";
@@ -29,9 +31,11 @@ export async function pilotRequest(req:NextRequest){
      req.headers.get("content-type")!=="application/json")return reply({},403);
   const runs=req.nextUrl.searchParams.getAll("run");
   const studioRun=runs.length===1&&runs[0]==="studio";
-  const operator=!!runPin(process.env,g.host,true);
-  if(runs.length&&(!studioRun||!operator&&!runPin(process.env,g.host)))return reply({},404);
-  const card=process.env.HD_STUDIO_STRIPE_RUN!==undefined;
+  const multi=process.env.HD_CATALOG_TEST==="1";
+  const operator=multi?catalogScope(process.env,g.host,true):!!runPin(process.env,g.host,true);
+  if(multi&&(!studioRun||!operator&&!catalogScope(process.env,g.host)))return reply({},404);
+  if(!multi&&runs.length&&(!studioRun||!operator&&!runPin(process.env,g.host)))return reply({},404);
+  const card=multi||process.env.HD_STUDIO_STRIPE_RUN!==undefined;
   if((card||studioMarket()&&process.env.HD_STUDIO_SETUP==="1")&&!studioRun)return reply({},404);
   const text=await req.text();
   if(text.length>1024)return reply({},413);
@@ -52,14 +56,18 @@ export async function pilotRequest(req:NextRequest){
   if(role==="customer"&&!visitor&&!["offer","visit"].includes(input.action))return reply({error:"retry"},409);
   const key=visitor??newId()+newId();
   try{
-    const source=studioRun?await connected(g.host,operator):undefined;
+    const selected=!multi?undefined:role==="restaurant"&&input.action==="check"?
+      await pickupLookup(await publications(g.host),input):await publication(g.host,input.version,operator);
+    if(selected==="rate")return reply({error:"rate"},409);
+    if(multi&&!selected)return reply({},404);
+    const source=selected?.source??(studioRun?await connected(g.host,operator):undefined);
     if(studioMarket()&&source&&!card&&["hold","reset"].includes(input.action)&&!(await source.read()).state.flexible)
       return reply({error:"paused"},409);
-    const store=source?source.store(!card&&["hold","complete"].includes(input.action)):pilotStore();
+    const store=selected?.store??(source?source.store(!card&&["hold","complete"].includes(input.action)):pilotStore());
     const buyer=mac((studioRun?"studio-buyer:":"buyer:")+key);
-    const provider=card?await studioTestGateway(store,process.env,fetch):!studioRun&&ready(process.env)?gateway(store,process.env):undefined;
+    const provider=selected?await selected.payments(process.env,fetch):card?await studioTestGateway(store,process.env,fetch):!studioRun&&ready(process.env)?gateway(store,process.env):undefined;
     const rehearsal=card||customerRehearsal(process.env,g.host)&&!provider;
-    const selectionSession=studioRun?"studio:"+session:session;
+    const selectionSession=studioRun?"studio:"+(selected?.version??"")+session:session;
     const handover=rehearsal&&role==="restaurant"&&input.action==="redeem"&&
       validSelection(input.selection,input.id,selectionSession,input.simulatePickup===true);
     if(rehearsal&&role==="restaurant"&&input.action==="redeem"&&!handover&&(input.method!==undefined||input.selection!==undefined))
@@ -70,7 +78,7 @@ export async function pilotRequest(req:NextRequest){
       paused:readLaunchSettings(process.env).claimsPaused,stripe:!!provider,rehearsal,handover,
       fixtureBootstrapVersion:rehearsal&&/^[a-f0-9]{32}$/.test(bootstrap??"")?bootstrap:undefined};
     if(provider&&input.action==="complete"){
-      if(!input.id||card&&(input.version!==process.env.HD_STUDIO_STRIPE_RUN||actor.paused))return reply({error:"input"},400);
+      if(!input.id||card&&(input.version!==(selected?.version??process.env.HD_STUDIO_STRIPE_RUN)||actor.paused))return reply({error:"input"},400);
       const own=(await store.load()).batch.orders.find(o=>o.id===input.id&&o.buyer===buyer&&!o.paid);
       if(!own)return reply({error:"expired"},409);
       const redirect=await provider.sync(own.id,buyer);
@@ -106,7 +114,7 @@ export async function pilotRequest(req:NextRequest){
       }
     }
     if(rehearsal&&role==="restaurant"&&input.action==="check"){
-      const sign=<T extends {id:string}>(row:T)=>({...row,selection:selection(row.id,selectionSession,input.simulatePickup===true)});
+      const sign=<T extends {id:string}>(row:T)=>({...row,...(selected?{version:selected.version}:{}),selection:selection(row.id,selectionSession,input.simulatePickup===true)});
       if("matches" in result&&result.matches)return reply({matches:result.matches.filter(row=>"id" in row&&typeof row.id==="string").map(row=>sign(row as typeof row & {id:string}))});
       if("id" in result&&typeof result.id==="string")return reply(sign(result as typeof result & {id:string}));
     }

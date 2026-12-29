@@ -1,3 +1,4 @@
+import {catalogScope,publication} from "../../../lib/pilot/publications";
 import {connected,runPin} from "../../../lib/pilot/studio-run";
 import {serveMedia} from "../../../lib/drops/serve-media";
 import {pilotRequest} from "../../../lib/pilot/route";
@@ -20,10 +21,16 @@ function matches(value:unknown,expected:string){
 export async function GET(req:NextRequest){
   const host=req.headers.get("host")??"";
   const gate=access(host);
-  if(typeof gate==="string"||!runPin(process.env,host)||req.nextUrl.searchParams.get("run")!=="studio")return reply({},404);
+  if(typeof gate==="string"||(!catalogScope(process.env,host)&&!runPin(process.env,host))||req.nextUrl.searchParams.get("run")!=="studio")return reply({},404);
   if(!signedIn(gate,"customer",req.cookies.get(cookieName(gate,"customer"))?.value))return reply({},403);
   try{
     const version=req.nextUrl.searchParams.get("version");
+    if(process.env.HD_CATALOG_TEST==="1"){
+      const selected=await publication(host,version);
+      if(!selected||req.nextUrl.searchParams.getAll("version").length!==1)return reply({},404);
+      const item=await selected.source.media(req.nextUrl.searchParams.get("media")??"");
+      return item?serveMedia(req,item):reply({},404);
+    }
     const pin=runPin(process.env,host);
     if(version!==null&&version!==pin?.id+":"+pin?.revision)return reply({},404);
     const item=await (await connected(host)).media(req.nextUrl.searchParams.get("media")??"");
@@ -32,7 +39,7 @@ export async function GET(req:NextRequest){
 }
 export async function POST(req:NextRequest){
   const runHost=req.headers.get("host")??"";
-  if(req.nextUrl.searchParams.has("run")&&!runPin(process.env,runHost)&&!runPin(process.env,runHost,true))return reply({},404);
+  if(req.nextUrl.searchParams.has("run")&&!catalogScope(process.env,runHost)&&!catalogScope(process.env,runHost,true)&&!runPin(process.env,runHost)&&!runPin(process.env,runHost,true))return reply({},404);
   const mode=simulation(process.env);
   if(!mode)return reply({},404);
   if(mode==="pilot"||process.env.HD_PILOT==="1")return pilotRequest(req);
