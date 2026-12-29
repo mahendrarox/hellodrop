@@ -129,9 +129,10 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
       {saved && state==="saved" && !uploading && target===saved.id+":"+saved.revision &&
         <TestLink saved={saved}/>}
       {active!==0&&occasionProblem&&<p role="alert">Occasion · {occasionProblem} Changes have not been saved.</p>}
+      {state==="locked"&&<p role="alert">This published Drop is locked. Your changes were not saved. Make a copy from <a href="/studio/drops">Saved drafts</a>.</p>}
       {state==="conflict"&&<p role="alert">This Drop changed. Your edits have not replaced the newer version. <button onClick={reload}>Discard my edits and reload</button></p>}
       {state==="error"&&<p role="alert">Draft unavailable. <button onClick={ready?flush:reload}>Retry</button></p>}
-      <fieldset disabled={!ready||uploading||state==="conflict"}>
+      <fieldset disabled={!ready||uploading||state==="conflict"||state==="locked"}>
       {card(0,<>
         {field("restaurant","Restaurant","Restaurant name")}
         {hosted&&<label>Cuisine<select value={d.cuisine??""} onChange={e=>change({cuisine:e.target.value==="Indian"?"Indian":""})}>

@@ -7,7 +7,7 @@ import type {Saved} from "../../../../lib/drops/studio-db";
 
 export const api="/api/studio-drafts";
 export const mediaUrl=(id:string)=>api+"?media="+id;
-type State="invalid"|"loading"|"new"|"saving"|"saved"|"conflict"|"error";
+type State="invalid"|"loading"|"new"|"saving"|"saved"|"conflict"|"locked"|"error";
 export function useDraft(hosted=false){
   const [initial]=useState<Draft>(()=>hosted?{...empty,cuisine:"Indian"}:empty);
   const [draft,set]=useState(initial);
@@ -62,7 +62,14 @@ export function useDraft(hosted=false){
         try{
           const res=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},
             body:JSON.stringify({...session.current,draft}),keepalive:true});
-          if(res.status===409)conflict.current=true;
+          if(res.status===409){
+            conflict.current=true;
+            if((await res.json().catch(()=>null))?.error==="published"){
+              pending.current=null;
+              status("locked");
+              return;
+            }
+          }
           if(!res.ok)throw Error();
           const row:Saved=await res.json();
           session.current=row;

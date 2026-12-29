@@ -98,7 +98,16 @@ export function studioRun(db:DraftConnection,{id,revision,card}:Pin){
         {orders,misses,audit,mode:batch.mode,lastCustomerSweep:batch.lastCustomerSweep,cancelled:batch.cancelled}:
         {orders,misses,audit,rehearsalReset});
       const sql="SELECT hd_studio.save_test($1,$2,$3,$4::text::jsonb,$5::text::boolean) AS ok";
-      return (await db.query<{ok:boolean}>(sql,[...args,expected,state,String(purchase)])).rows[0].ok;
+      try{
+        return (await db.query<{ok:boolean}>(sql,[...args,expected,state,String(purchase)])).rows[0].ok;
+      }catch(error){
+        // Both pinned and published offers compete for the same active codes.
+        // Retry only that collision. Duplicate orders or payments must fail.
+        const cause=error as {code?:string;constraint?:string;constraint_name?:string};
+        if(cause?.code==="23505"&&(cause.constraint??cause.constraint_name)==="active_pickup_pkey")
+          return false;
+        throw error;
+      }
     }
   });
   return {read,store,
