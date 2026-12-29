@@ -13,17 +13,17 @@ export function canSetUp(env:EnvLike,host:string,readCookie:(name:string)=>strin
 }
 
 export function hostedStudio(env:EnvLike,host:string) {
-  return host==="staging-studio.hellodrop.ai" && (env.HD_STUDIO_PASSWORD?.length??0)>=32 && hostedDatabase(env,env.HD_STUDIO_STRIPE_RUN!==undefined);
+  return host==="staging-studio.hellodrop.ai" && (env.HD_STUDIO_PASSWORD?.length??0)>=32 && hostedDatabase(env,env.HD_STUDIO_STRIPE_RUN!==undefined||env.HD_CATALOG_TEST==="1");
 }
 export function hostedRun(env:EnvLike,host:string) {
   return host==="staging-site.hellodrop.ai" && (env.HD_RUN_PASSWORD?.length??0)>=32 &&
-    hostedDatabase(env,env.HD_STUDIO_STRIPE_RUN!==undefined);
+    hostedDatabase(env,env.HD_STUDIO_STRIPE_RUN!==undefined||env.HD_CATALOG_TEST==="1");
 }
 export function hostedCardOperator(env:EnvLike,host:string){
   return host==="staging-studio.hellodrop.ai"&&(env.HD_RUN_PASSWORD?.length??0)>=32&&hostedDatabase(env,true);
 }
 function cardScope(env:EnvLike){
-  return ready(env)&&!!env.HD_STUDIO_STRIPE_RUN&&env.HD_STUDIO_RUN===undefined&&
+  return ready(env)&&(env.HD_CATALOG_TEST==="1"?env.HD_STUDIO_STRIPE_RUN===undefined:!!env.HD_STUDIO_STRIPE_RUN)&&env.HD_STUDIO_RUN===undefined&&
     env.HD_CUSTOMER_REHEARSAL_V2===undefined&&env.HD_CUSTOMER_REHEARSAL_BOOTSTRAP_VERSION===undefined&&
     env.HD_VERIFY_PILOT===undefined&&env.HD_SMS_PREVIEW===undefined&&env.HELLODROP_ALLOW_SMS==="false";
 }

@@ -24,6 +24,10 @@ export function proxy(req:NextRequest){
       return new NextResponse(null,{status:307,headers:{...privateHeaders,Location:"/studio/drops"}});
   }
   if(path==="/api/local-drops")return ["studio","restaurant","customer"].some(role=>allowed(role as Role))?pass():deny(401);
+  if(path==="/api/publish-drop"||path==="/pickup/approvals"){
+    if(process.env.HD_CATALOG_TEST!=="1")return deny(404);
+    if(path==="/api/publish-drop")return allowed("studio")||allowed("restaurant")?pass():deny(401);
+  }
   if(path==="/api/studio-drafts")return allowed("studio")?pass():deny(401);
   if(path==="/api/verify-pilot")return allowed("customer")?pass():deny(401);
   if(path==="/access")return pass();

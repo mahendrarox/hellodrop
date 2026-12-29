@@ -22,6 +22,11 @@ This tab is the only source of truth for the build. It replaces every earlier se
 - [#483 RD-02] D-7 T-33 T-73 T-74. Each publication owns stock and payment state. Bind an authenticated Stripe test notification to the publication through its session before rechecking the payment. Keep order, QR, payment and refund identities distinct. Protect overlapping pickup numbers with a database constraint across the pilot workspace, including earlier active passes. Release expired reservations on the next save. A paid order remains in history.
 - Migration 011 requires separate staging authorization, backup and rehearsal. Its down script refuses to discard new decisions or transactions. Installing it alone does not expose a route or turn on payments. The five-Drop automated rehearsal uses a simulated provider. Hosted checkout still needs a separate test.
 
+### Step 4b · Studio and restaurant controls on a phone
+
+- [#485 RD-01] R-1 S-3 T-73 T-74. A completed draft links to its saved preview. Restaurant review uses a separate signed-in test session at /pickup/approvals. Show the exact saved version, contents, allergens, pricing, media, timings and payment terms before approval. Reject cross-origin writes. A new revision must return for approval.
+- [#485 RD-02] D-7 X-8 T-33 T-73. A Studio founder can publish a restaurant-approved revision, see its status, remaining units and staging customer link, and stop sales. Update the list on focus and every 20 seconds. Saved drafts and direct editor links keep published Drops locked, including stopped sales. Make a copy starts a new draft from saved terms only, with fresh approvals required. Require a fresh read after an uncertain result. Keep HD_CATALOG_TEST unset until customer routing, checkout recovery and older passes have been tested together and staging activation has approval.
+
 HelloDrop sells limited batches of food from local restaurants. Customers pick an area and a dish, see one Drop at a time, tap a thumbnail or swipe sideways to switch offers, and tap View details or swipe up to see the full offer. Each Drop has one claim action. Local creators send customers to permanent Drop links and earn credit under sections 9–11.
 
 Before writing any code

@@ -3,12 +3,15 @@ import {brandRed} from "../../../../lib/brand";
 import {useEffect,useRef,useState} from "react";
 import {occasionError} from "../../../../lib/drops/occasion";
 import {empty,type Draft} from "../../../../lib/drops/setup";
+import {PublicationBoard} from "../publication-board";
+import {usePublicationMode} from "../publication-mode";
 import type {Saved} from "../../../../lib/drops/studio-db";
 
 export const api="/api/studio-drafts";
 export const mediaUrl=(id:string)=>api+"?media="+id;
 type State="invalid"|"loading"|"new"|"saving"|"saved"|"conflict"|"locked"|"error";
 export function useDraft(hosted=false){
+  const catalog=usePublicationMode();
   const [initial]=useState<Draft>(()=>hosted?{...empty,cuisine:"Indian"}:empty);
   const [draft,set]=useState(initial);
   const [state,status]=useState<State>("loading");
@@ -21,7 +24,9 @@ export function useDraft(hosted=false){
 
   useEffect(()=>{
     let live=true;
-    const id=new URL(location.href).searchParams.get("draft");
+    const params=new URL(location.href).searchParams;
+    const copy=catalog?params.get("copy"):null;
+    const id=copy??params.get("draft");
     if(id===null){
       session.current={id:crypto.randomUUID(),revision:0,draft:initial};
       status("new");
@@ -30,6 +35,24 @@ export function useDraft(hosted=false){
         if(!res.ok)throw Error();
         const row:Saved=await res.json();
         if(!live)return;
+        if(copy!==null){
+          // Copy terms only. First edit saves revision 1 with no decisions or orders.
+          set(row.draft);
+          session.current={id:crypto.randomUUID(),revision:0,draft:row.draft};
+          status("new");
+          return;
+        }
+        if(catalog){
+          const result=await fetch("/api/publish-drop?role=studio",{cache:"no-store"});
+          if(!result.ok)throw Error();
+          const list=await result.json();
+          if(!live)return;
+          if(list.some((r:{id:string;remaining:number|null})=>r.id===id&&r.remaining!=null)){
+            commit(row);
+            status("locked");
+            return;
+          }
+        }
         session.current=row;
         set(row.draft);
         commit(row);
@@ -99,9 +122,15 @@ export function useDraft(hosted=false){
   return {draft,state,saved,update,flush,reload,ready:!!session.current};
 }
 
+export function CopyLink({id}:{id:string}){
+  return <a style={{display:"inline-block",lineHeight:"44px"}} href={"/studio/drops/setup?copy="+id}>Make a copy</a>;
+}
+
 type DraftRow={id:string;name:string;restaurant:string;revision:number};
 export function DraftList({archive=false}:{archive?:boolean}){
+  const catalog=usePublicationMode();
   const [rows,set]=useState<DraftRow[]>();
+  const [published,showPublished]=useState<Set<string>>();
   const [failed,fail]=useState(false);
   const [busy,working]=useState(false);
   const [message,note]=useState("");
@@ -132,13 +161,18 @@ export function DraftList({archive=false}:{archive?:boolean}){
   if(failed)return <p role="alert">Could not open saved drafts. Reload to retry.</p>;
   if(!rows)return archive?<p>Loading Drops…</p>:null;
   if(!archive&&!rows.length)return null;
-  return <section aria-label="Local drafts"><h2>Saved drafts</h2>
+  return <>{archive&&catalog&&<PublicationBoard role="studio" key={rows.length} onPublished={showPublished}/>}<section aria-label="Local drafts"><h2>Saved drafts</h2>
     {message&&<p role="status">{message}</p>}
     {!rows.length&&<p>No Drops yet.</p>}
     {rows.map(row=><div key={row.id} style={{display:"flex",alignItems:"center",padding:8,background:"white",borderRadius:10,marginBottom:10}}>
-      <a href={"/studio/drops/setup?draft="+row.id} style={{padding:12,color:"#171716",flex:1,overflowWrap:"anywhere"}}>
-        <b>{row.name||"Untitled Drop"}</b> · {row.restaurant||"No restaurant yet"} · v{row.revision}
-      </a>
+      <div style={{padding:12,color:"#171716",flex:1,overflowWrap:"anywhere"}}>
+        {archive&&catalog&&(!published||published.has(row.id))?
+          <><b>{row.name||"Untitled Drop"}</b> · {row.restaurant} · v{row.revision}
+            {published?<><br/>Published · Locked<br/><CopyLink id={row.id}/></>:" · Checking status…"}</>:
+          <a href={"/studio/drops/setup?draft="+row.id} style={{display:"block",color:"inherit"}}>
+            <b>{row.name||"Untitled Drop"}</b> · {row.restaurant||"No restaurant yet"} · v{row.revision}
+          </a>}
+      </div>
       {archive&&<button disabled={busy} style={{padding:14,border:0,background:"transparent",fontWeight:600,color:brandRed}}
         onClick={()=>{choose(row);note("");dialog.current?.showModal();}}>Archive</button>}
     </div>)}
@@ -150,5 +184,5 @@ export function DraftList({archive=false}:{archive?:boolean}){
       <button disabled={busy} style={{minHeight:46,padding:"0 16px"}} onClick={()=>dialog.current?.close()}>Keep Drop</button>{" "}
       <button disabled={busy} style={{minHeight:46,padding:"0 16px",background:brandRed,color:"white",border:0,borderRadius:8}} onClick={confirm}>{busy?"Archiving…":"Confirm archive"}</button>
     </dialog>}
-  </section>;
+  </section></>;
 }

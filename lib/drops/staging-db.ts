@@ -29,7 +29,7 @@ CMTyZKG3XEu5Ghl1LEnI3QmEKsqaCLv12BnVjbkSeZsMnevJPs1Ye6TjjJwdik5P
 o/bKiIz+Fq8=
 -----END CERTIFICATE-----`;
 
-async function openStagingConnection(role:"hd_run_app"|"hd_studio_app"){
+export async function openStagingConnection(role:"hd_run_app"|"hd_studio_app"){
   const env=process.env;
   const run=role==="hd_run_app";
   if(!(run?hostedRun(env,"staging-site.hellodrop.ai"):hostedStudio(env,"staging-studio.hellodrop.ai")))throw Error("Studio disabled");
