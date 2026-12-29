@@ -3,7 +3,6 @@ import {uuid,type DraftConnection} from "../drops/studio-db";
 import type {EnvLike} from "../env/guards";
 import {studioRun} from "./studio-run";
 import {ready,studioTestGateway} from "./stripe";
-import type {Store} from "./run";
 
 type Published={id:string;version:number;selling:boolean};
 // Use only a revision read back from the database. A browser reference
@@ -12,16 +11,7 @@ function resolve(db:DraftConnection,entry:Pick<Published,"id"|"version">){
   if(!uuid.test(entry.id)||!Number.isSafeInteger(entry.version)||entry.version<1)throw Error("Invalid publication");
   const pin={id:entry.id,revision:entry.version,card:true};
   const source=studioRun(db,pin);
-  const base=source.store(false);
-  const store:Store={load:base.load,async save(batch,expected){
-    try{return await base.save(batch,expected);}
-    catch(e){
-      const cause=e as {code?:string;constraint?:string;constraint_name?:string};
-      if(cause.code==="23505"&&(cause.constraint??cause.constraint_name)==="active_pickup_pkey")
-        return false; // The hold loop can retry before any call to Stripe.
-      throw e;
-    }
-  }};
+  const store=source.store(false);
   const version=entry.id+":"+entry.version;
   return {version,store,source,payments(env:EnvLike,request:typeof fetch,clock=Date.now){
     requireCatalog(env);

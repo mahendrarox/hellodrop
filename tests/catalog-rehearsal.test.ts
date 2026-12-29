@@ -69,7 +69,16 @@ test("[#483 RD-01] [#483 RD-02] R-1 S-3 X-8 D-7 T-33 T-73 T-74 Five independent 
   assert.deepEqual(await save(0,0,[orders[0]]),ok);
   await assert.rejects(save(1,0,[{...orders[1],pickupCode:orders[0].pickupCode}]),/unique constraint/);
   await assert.rejects(save(1,0,[{...orders[1],id:orders[0].id}]),/active_pickup_order_id_key/);
-  for(let i=1;i<5;i++)assert.deepEqual(await save(i,0,[orders[i]]),ok);
+  // The pin-only path goes straight through studioRun without a catalog wrapper.
+  const direct=studioRun(db,{id:ids[1],revision:1,card:true}).store(false);
+  const first=await direct.load();
+  const retry={...first.batch,orders:[{...orders[1],pickupCode:orders[0].pickupCode}]};
+  assert.equal(await direct.save(retry,first.revision),false);
+  assert.equal((await direct.load()).batch.orders.length,0);
+  await assert.rejects(direct.save({...first.batch,orders:[{...orders[1],id:orders[0].id}]},first.revision),
+    /active_pickup_order_id_key/);
+  assert.equal(await direct.save({...first.batch,orders:[orders[1]]},first.revision),true);
+  for(let i=2;i<5;i++)assert.deepEqual(await save(i,0,[orders[i]]),ok);
   for(let i=0;i<5;i++){
     const {batch}=await studioRun(db,{id:ids[i],revision:1,card:true}).store(false).load();
     assert.deepEqual(batch.orders.map(o=>o.id),[orders[i].id]);
