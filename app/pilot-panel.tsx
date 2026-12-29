@@ -65,7 +65,7 @@ export function Panel({role,creator,ticket,card}:{role:Role;card?:{seller:string
     setBusy(true);setNotice("");
     try{
       const res=await fetch(card?"/api/simulation?run=studio":"/api/simulation",{method:"POST",cache:"no-store",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action,id,previous:action==="retry-refund"?String(report?.orders.find(row=>row.id===id)?.attempt):undefined,version:report?.version,quantity:Number(quantity),...(action==="draft"?{leadMinutes:Number(leadMinutes)}:{}),creator,ticket})});
+        body:JSON.stringify({action,id,previous:action==="retry-refund"?String(report?.orders.find(row=>row.id===id)?.attempt):undefined,version:report?.version??card?.version,quantity:Number(quantity),...(action==="draft"?{leadMinutes:Number(leadMinutes)}:{}),creator,ticket})});
       if(!res.ok){
         const error=await res.json().catch(()=>({}));
         if(error.error==="lead"){setNotice("Allow at least 75 minutes for preparation and final count. Enter a whole number of minutes.");return;}

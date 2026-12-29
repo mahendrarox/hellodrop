@@ -3,6 +3,7 @@ import {uuid,type DraftConnection} from "../drops/studio-db";
 import type {EnvLike} from "../env/guards";
 import {studioRun} from "./studio-run";
 import {ready,studioTestGateway} from "./stripe";
+import type {Store} from "./run";
 
 type Published={id:string;version:number;selling:boolean};
 // Use only a revision read back from the database. A browser reference
@@ -11,7 +12,12 @@ function resolve(db:DraftConnection,entry:Pick<Published,"id"|"version">){
   if(!uuid.test(entry.id)||!Number.isSafeInteger(entry.version)||entry.version<1)throw Error("Invalid publication");
   const pin={id:entry.id,revision:entry.version,card:true};
   const source=studioRun(db,pin);
-  const store=source.store(false);
+  const base=source.store(false);
+  const store:Store={async load(){
+    // Other Drops are available only through the signed-in pass library.
+    const {batch,revision}=await base.load();
+    return {batch:{...batch,history:[]},revision};
+  },save:base.save};
   const version=entry.id+":"+entry.version;
   return {version,store,source,payments(env:EnvLike,request:typeof fetch,clock=Date.now){
     requireCatalog(env);

@@ -6,15 +6,41 @@ import {LogoLockup} from "../logo-lockup";
 import css from "../rehearsal/journey.module.css";
 import {headers} from "next/headers";
 import {customerRehearsal} from "../../lib/pilot/customer-rehearsal";
+import {pickupDirectory,sameCounter} from "../../lib/pilot/pickup-directory";
+import {publications} from "../../lib/pilot/publications";
 import {connected,runPin} from "../../lib/pilot/studio-run";
 import {Scanner,RehearsalScanner,PickupRuns} from "./scanner";
 
 export const dynamic="force-dynamic";
 export const metadata={title:"Pickup · HelloDrop",robots:{index:false,follow:false},referrer:"no-referrer" as const};
-export default async function Pickup(){
+export default async function Pickup({searchParams}:{searchParams:Promise<{drop?:string|string[]}>}){
   await requireStageRole("restaurant");
   if(!simulation(process.env))notFound();
   const host=(await headers()).get("host")??"";
+  if(process.env.HD_CATALOG_TEST==="1"){
+    const target=(await searchParams).drop;
+    const entries=await pickupDirectory(await publications(host));
+    const locations=entries.filter((row,i)=>entries.findIndex(other=>sameCounter(other.terms,row.terms))===i);
+    const current=target===undefined?(locations.length===1?locations[0]:undefined):
+      entries.find(row=>row.entry.version===target);
+    if(target!==undefined&&!current)notFound();
+    return <main className={css.page}><div className={css.wrap}>
+      <header><LogoLockup size={74}/><h1>{current?.terms.restaurant??"Restaurant pickup"}</h1></header>
+      <section className={css.body}>
+        <a href="/pickup/approvals">Review submitted Drops</a>
+        {current?<>{locations.length>1&&<p><a href="/pickup">Choose another restaurant</a></p>}
+          <p>{current.terms.address} · {current.terms.city}</p>
+          <h2>{current.terms.name}</h2>
+          <RehearsalScanner key={current.entry.version} studio dish={current.terms.name} version={current.entry.version}/>
+          <h2>Pickup windows</h2>
+          {entries.filter(row=>sameCounter(row.terms,current.terms)).map(({entry,terms})=>
+            <p key={entry.version}><a href={"/pickup?drop="+entry.version}>{terms.date} · {terms.start}–{terms.end} CT · {terms.name}</a></p>)}
+        </>:locations.map(({entry,terms})=><p key={entry.version}>
+          <a href={"/pickup?drop="+entry.version}>{terms.restaurant} · {terms.address} · {terms.city} · {terms.date} · {terms.start}–{terms.end} CT</a>
+        </p>)}
+        {!entries.length&&<p>No upcoming pickups.</p>}
+      </section></div></main>;
+  }
   const pinned=runPin(process.env,host);
   const offer=pinned?await connected(host).then(source=>source.read()).catch(()=>undefined):undefined;
   const custom=offer?.state.flexible?offer.terms:undefined;

@@ -110,7 +110,7 @@ export function Scanner(){
   </>;
 }
 
-type StaffResult={name?:string;id:string;selection:string;units:number;total:number;lastFour:string;pickupStart:string;pickupEnd:string;pickupCode?:string};
+type StaffResult={version?:string;name?:string;id:string;selection:string;units:number;total:number;lastFour:string;pickupStart:string;pickupEnd:string;pickupCode?:string};
 const lookupErrors:Record<string,string>={
   access:"Session ended. Reload to sign in.",invalid:"No matching active pass at this restaurant.",
   rate:"Too many incorrect attempts. Try again in a minute.",window:"Outside the pickup window.",
@@ -136,9 +136,9 @@ export function PickupRuns({custom,unavailable=false}:{custom?:{name:string;rest
     </section>
   </>;
 }
-export function RehearsalScanner({studio=false,dish}:{studio?:boolean;dish?:string}){
+export function RehearsalScanner({studio=false,dish,version}:{studio?:boolean;dish?:string;version?:string}){
   const title=dish??(studio?"Biryani Test Tray":"Biryani Family Tray");
-  const request=(input:Record<string,string|boolean>)=>send(input,studio);
+  const request=(input:Record<string,string|boolean>)=>send(version?{version,...input}:input,studio);
   const [orders,setOrders]=useState<{name?:string;units:number;reference:string}[]>([]);
   const [method,setMethod]=useState<"code"|"scan"|"phone">("code");
   const [kitchenSms,setKitchenSms]=useState<string>();
@@ -190,7 +190,7 @@ export function RehearsalScanner({studio=false,dish}:{studio?:boolean;dish?:stri
     if(!choice||lock.current)return;
     lock.current=true;setBusy(true);setMessage("");
     try{
-      const data=await request({action:"redeem",id:choice.id,selection:choice.selection,method,simulatePickup:simulate});
+      const data=await request({action:"redeem",...(choice.version?{version:choice.version}:{}),id:choice.id,selection:choice.selection,method,simulatePickup:simulate});
       if(data.error)setMessage(error(data));
       else if(data.used){setSuccess(true);setMessage("Pickup confirmed · "+data.units+" × "+(data.name??title)+" · "+time(data.used));setPending(undefined);void request({action:"staff"}).then(s=>{if(Number.isInteger(s.pendingCount))setPending(s.pendingCount);setOrders(s.pending??[]);}).catch(()=>{});}
       else throw Error();
@@ -248,6 +248,7 @@ export function RehearsalScanner({studio=false,dish}:{studio?:boolean;dish?:stri
       </nav>
       {method==="code"?<>
         <h3>Enter the 4-digit code</h3>
+        {version&&<p>Checks all Drops at this restaurant location.</p>}
         <output className={css.staffDigits} aria-label="Entered pickup code">{Array.from({length:4},(_,i)=><span key={i}>{code[i]??"–"}</span>)}</output>
         <div className={css.staffKeypad}>{["1","2","3","4","5","6","7","8","9","Clear","0","Delete"].map(n=><button key={n} disabled={busy} onClick={()=>{
           if(n==="Clear"){setCode("");setMessage("");return;}

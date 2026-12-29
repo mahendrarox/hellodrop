@@ -210,6 +210,15 @@ function receiptFor(row:Located,now:number){
     {...item(run,o.units),units:o.units,code:o.code,pickupCode:o.pickupCode,used:o.used?iso(o.used):null,pickupStart:iso(pickupStart(run)),
       pickupEnd:iso(pickupEnd(run)),expired:now>=pickupEnd(run)&&!o.used,version:run.version,reference:o.id.slice(-8)}:null;
 }
+// Read without creating a hold, sweeping payments or mutating a past run.
+export function buyerReceipts(batch:Batch,buyer:string,now:number){
+  if(!buyer||batch.cancelled)return [];
+  return batch.orders.filter(o=>o.buyer===buyer)
+    .flatMap(order=>{
+      const receipt=receiptFor({run:batch,order},now);
+      return receipt?[receipt]:[];
+    }).reverse();
+}
 function earnings(o:Order,now:number,end:number){
   if(o.reason==="suspended"||o.stripe?.refundDue||o.refund||o.reason==="self"||o.reason==="duplicate"||(!o.used&&now>=end+day))return "void";
   if(o.settled)return "recorded";
