@@ -10,7 +10,7 @@ import {tmpdir} from "node:os";
 import {PGlite} from "@electric-sql/pglite";
 
 import {differentOffer} from "../approved-offer-fixture";
-test("[#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax, pass and staff handover",async({browser})=>{
+test("[#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax, pass and staff handover",async({browser})=>{
   test.setTimeout(120000);
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
@@ -81,6 +81,10 @@ test("[#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax
     await claim.click();
     await click(buyer,"Add one");
     await expect(buyer.getByRole("button",{name:"Add one"})).toBeDisabled();
+    const optIn=buyer.getByRole("checkbox",{name:"Text me when the next Drop opens.",exact:true});
+    await expect(optIn).toBeVisible();
+    await expect(optIn).not.toBeChecked();
+    expect(await optIn.evaluate(el=>el.closest("label")?.previousElementSibling?.textContent)).toContain("Mobile number");
     await click(buyer,"Pay $58.46");
     await click(buyer,"Confirm test payment · $58.46");
     await expect(buyer.getByTestId("customer-pass")).toContainText("2 × Garden Taco Box · $58.46 paid");
@@ -102,7 +106,7 @@ test("[#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax
     await buyer.route(api,async route=>{
       const data=route.request().postDataJSON();
       if(data.action==="hold"){
-        expect(data.units).toBe(2);
+        expect(data.units).toBe(2);expect(data.nextDrop).toBe(true);
         await route.fulfill({json:{redirect:checkout}});return;
       }
       expect(data.action).toBe("offer");
@@ -112,6 +116,8 @@ test("[#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax
     await buyer.goto(origin+"/frisco");
     await buyer.goto(link);
     await claim.click();
+    await expect(optIn).not.toBeChecked();
+    await optIn.check();
     await expect(buyer.getByText(/Use Stripe test details only/)).toBeVisible();
     await click(buyer,"Add one");
     await expect(buyer.getByText("2 × $27.00 = $54.00 · Tax $4.46 · Total $58.46",{exact:true})).toBeVisible();
