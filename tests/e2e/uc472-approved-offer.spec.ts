@@ -91,6 +91,11 @@ test("[#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved a
     expect("Yes, text me about new Drops\n"+await disclosure.textContent()).toBe(nextDropCopy);
     await expect(disclosure.getByRole("link",{name:"Terms"})).toHaveAttribute("href","/terms");
     await expect(disclosure.getByRole("link",{name:"Privacy Policy"})).toHaveAttribute("href","/privacy");
+    for(const name of ["Terms","Privacy Policy"]){
+      const link=disclosure.getByRole("link",{name});
+      await expect(link).toHaveCSS("color","rgb(20, 20, 20)");
+      await expect(link).toHaveCSS("text-decoration-line","underline");
+    }
     expect(await optIn.evaluate(el=>el.closest("label")?.previousElementSibling?.textContent)).toContain("Mobile number");
     await click(buyer,"Pay $58.46");
     await click(buyer,"Confirm test payment · $58.46");
