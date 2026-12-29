@@ -277,7 +277,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   const closed=mismatch||!open||a.paused||b.paused||storageFull||false;
   const record=(order?:Order)=>b.audit.push({at:now,role,action,version:b.version,quantity:b.quantity,order:order?.id});
   if(action==="report"&&role!=="customer")return summary(b,now,role);
-  if(action==="staff"&&role==="restaurant")return {staff:true,...(a.rehearsal?{...(a.studioRun?{kitchenSms:a.messagePreview?kitchenPreview(b,now,closesAt):undefined,pending:b.orders.filter(o=>o.paid&&!o.used&&!o.refund&&now<end).map(o=>({units:o.units,reference:o.id.slice(-8)}))}:{}),pendingCount:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!run.cancelled&&now<pickupEnd(run)).length}:{})};
+  if(action==="staff"&&role==="restaurant")return {staff:true,...(a.rehearsal?{...(a.studioRun?{kitchenSms:a.messagePreview?kitchenPreview(b,now,closesAt):undefined,pending:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!o.stripe?.refundDue&&!run.cancelled&&now<pickupEnd(run)).map(({run,order:o})=>({...(run.practice?{name:run.practice.name}:{}),units:o.units,reference:o.id.slice(-8)}))}:{}),pendingCount:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!o.stripe?.refundDue&&!run.cancelled&&now<pickupEnd(run)).length}:{})};
   if(isCreator(role))return fail("access");
   if(role==="studio"||action==="confirm"){
     if(x.version!==b.version)return fail("stale");

@@ -15,14 +15,17 @@ export default async function Pickup(){
   if(!simulation(process.env))notFound();
   const host=(await headers()).get("host")??"";
   const pinned=runPin(process.env,host);
-  const offer=pinned?await (await connected(host)).read():undefined;
+  const offer=pinned?await connected(host).then(source=>source.read()).catch(()=>undefined):undefined;
   const custom=offer?.state.flexible?offer.terms:undefined;
+  if(pinned)return <main className={css.page}><div className={css.wrap}>
+    <PickupRuns custom={custom?{name:custom.name,restaurant:custom.restaurant,city:custom.city}:undefined} unavailable={!offer}/>
+  </div></main>;
   return <main className={css.page}><div className={css.wrap}>
-    <header><LogoLockup size={74}/><h1>{custom?.restaurant??"Saffron Table"}</h1></header>
+    <header><LogoLockup size={74}/><h1>Saffron Table</h1></header>
     <section className={css.body}>
       <h2>Restaurant pickup</h2>
-      <p>Simulated orders only · {custom?.city??"Prosper"}</p>
-      {custom?<RehearsalScanner studio dish={custom.name}/>:pinned?<PickupRuns/>:customerRehearsal(process.env,host)?<RehearsalScanner/>:<Scanner/>}
+      <p>Simulated orders only · Prosper</p>
+      {customerRehearsal(process.env,host)?<RehearsalScanner/>:<Scanner/>}
     </section>
   </div></main>;
 }

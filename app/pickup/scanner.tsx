@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect,useRef,useState} from "react";
+import {LogoLockup} from "../logo-lockup";
 import jsQR from "jsqr";
 import css from "../rehearsal/journey.module.css";
 
@@ -108,29 +109,36 @@ export function Scanner(){
   </>;
 }
 
-type StaffResult={id:string;selection:string;units:number;total:number;lastFour:string;pickupStart:string;pickupEnd:string;pickupCode?:string};
+type StaffResult={name?:string;id:string;selection:string;units:number;total:number;lastFour:string;pickupStart:string;pickupEnd:string;pickupCode?:string};
 const lookupErrors:Record<string,string>={
   access:"Session ended. Reload to sign in.",invalid:"No matching active pass at this restaurant.",
   rate:"Too many incorrect attempts. Try again in a minute.",window:"Outside the pickup window.",
   refunded:"Refunded pass. Do not hand over.",refunding:"Refund pending. Do not hand over.",
   cancelled:"Cancelled Drop. Do not hand over.",selection:"Order lookup expired or invalid. Look up the order again before handing over."
 };
-export function PickupRuns(){
-  const [studio,choose]=useState(true);
+export function PickupRuns({custom,unavailable=false}:{custom?:{name:string;restaurant:string;city:string};unavailable?:boolean}){
+  const [studio,choose]=useState(!unavailable);
+  const active=studio?custom:undefined;
   return <>
+    <header><LogoLockup size={74}/><h1>{active?.restaurant??"Saffron Table"}</h1></header>
+    <section className={css.body}>
+    <h2>Restaurant pickup</h2>
+    <p>Simulated orders only · {active?.city??"Prosper"}</p>
+    {unavailable&&<p role="alert">Studio Drop unavailable. Only the original demo is open. Do not use it for Studio orders.</p>}
     <label>Drop
       <select style={{display:"block",fontSize:17,padding:12,width:"100%",marginBottom:12}} value={studio?"studio":"original"} onChange={e=>choose(e.target.value==="studio")}>
-        <option value="studio">Biryani Test Tray</option>
+        {!unavailable&&<option value="studio">{custom?.name??"Biryani Test Tray"}</option>}
         <option value="original">Biryani Family Tray</option>
       </select>
     </label>
-    <RehearsalScanner key={String(studio)} studio={studio}/>
+    <RehearsalScanner key={String(studio)} studio={studio} dish={active?.name}/>
+    </section>
   </>;
 }
 export function RehearsalScanner({studio=false,dish}:{studio?:boolean;dish?:string}){
   const title=dish??(studio?"Biryani Test Tray":"Biryani Family Tray");
   const request=(input:Record<string,string|boolean>)=>send(input,studio);
-  const [orders,setOrders]=useState<{units:number;reference:string}[]>([]);
+  const [orders,setOrders]=useState<{name?:string;units:number;reference:string}[]>([]);
   const [method,setMethod]=useState<"code"|"scan"|"phone">("code");
   const [kitchenSms,setKitchenSms]=useState<string>();
   const [pending,setPending]=useState<number>();
@@ -183,7 +191,7 @@ export function RehearsalScanner({studio=false,dish}:{studio?:boolean;dish?:stri
     try{
       const data=await request({action:"redeem",id:choice.id,selection:choice.selection,method,simulatePickup:simulate});
       if(data.error)setMessage(error(data));
-      else if(data.used){setSuccess(true);setMessage("Pickup confirmed · "+data.units+" × "+title+" · "+time(data.used));setPending(undefined);void request({action:"staff"}).then(s=>{if(Number.isInteger(s.pendingCount))setPending(s.pendingCount);setOrders(s.pending??[]);}).catch(()=>{});}
+      else if(data.used){setSuccess(true);setMessage("Pickup confirmed · "+data.units+" × "+(data.name??title)+" · "+time(data.used));setPending(undefined);void request({action:"staff"}).then(s=>{if(Number.isInteger(s.pendingCount))setPending(s.pendingCount);setOrders(s.pending??[]);}).catch(()=>{});}
       else throw Error();
     }catch{setMessage("Couldn’t confirm handover. Look up the order again before handing it over.");}
     finally{
@@ -225,15 +233,15 @@ export function RehearsalScanner({studio=false,dish}:{studio?:boolean;dish?:stri
       <p data-testid="kitchen-text-preview">{kitchenSms}</p>
     </details>}
     {studio&&orders.length>0&&<section aria-label="Pending orders">{orders.map(o=>
-      <p key={o.reference}>Order {o.reference} · {o.units} × {title}</p>)}</section>}
+      <p key={o.reference}>Order {o.reference} · {o.units} × {o.name??title}</p>)}</section>}
     <label className={css.simulatePickup}><input type="checkbox" checked={simulate} disabled={busy} onChange={e=>{clear();setSimulate(e.target.checked);}}/>Simulate pickup now (staging only)</label>
     {message&&<p role={success?"status":"alert"}>{message}</p>}
-    {choice?<section className={css.staffOrder}><h2>{choice.units} × {title}</h2>
+    {choice?<section className={css.staffOrder}><h2>{choice.units} × {choice.name??title}</h2>
       <p>Paid · Phone ending {choice.lastFour}</p><p>{time(choice.pickupStart)} – {time(choice.pickupEnd)}</p>
       {choice.pickupCode&&<p>Pickup code: {choice.pickupCode}</p>}
       <button className={css.primary+" "+css.handOver} disabled={busy} onClick={()=>void handover()}>Hand over</button>
       <button disabled={busy} onClick={clear}>Cancel</button>
-    </section>:rows.length>1?<><h3>Select the order</h3>{rows.map(row=><button key={row.id} onClick={()=>setChoice(row)}>{row.units} × {title} · {time(row.pickupStart)} · {row.pickupCode??"Original pass"}</button>)}<button onClick={clear}>Cancel</button></>:<>
+    </section>:rows.length>1?<><h3>Select the order</h3>{rows.map(row=><button key={row.id} onClick={()=>setChoice(row)}>{row.units} × {row.name??title} · {time(row.pickupStart)} · {row.pickupCode??"Original pass"}</button>)}<button onClick={clear}>Cancel</button></>:<>
       <nav className={css.staffMethods} aria-label="Pickup lookup">
         {(["code","scan","phone"] as const).map(m=><button key={m} disabled={busy} aria-pressed={method===m} onClick={()=>{clear();setMethod(m);}}>{m==="code"?"Code":m==="scan"?"Scan":"Phone"}</button>)}
       </nav>

@@ -68,3 +68,62 @@ test("[#472 RD-02] C-2 C-3 C-8 X-1 X-8 T-5 T-20 T-33 different tax, identity, he
    assert.ok("error" in again&&again.error==="used");
  }finally{await db.close();}
 });
+
+test("[#472 RD-01] R-1 R-20 S-3 T-73 refused switches preserve the previous run, orders, and approval",async()=>{
+ const db=new PGlite();
+ try{
+   const {id,prior,open}=await differentOffer(db,"2099-01-16");
+   const current=async()=> (await db.query<{drop_id:string}>("select drop_id,revision,state from hd_studio.test_run where singleton")).rows;
+   const baseline=await current();
+   for(const order of [{expires:Date.now()+600000},{expires:1,stripe:{session:"pending"}},{paid:1,stripe:{refundDue:true}}]){
+      await db.query("update hd_studio.test_run set state=$1::jsonb where singleton",
+        [JSON.stringify({orders:[...prior.orders,{id:randomUUID(),...order}]})]);
+      const before=await current();
+      await assert.rejects(open(),/Previous run still active/);
+      assert.deepEqual(await current(),before);
+   }
+   await db.query("update hd_studio.test_run set state=$1::jsonb where singleton",[JSON.stringify({orders:prior.orders})]);
+   assert.deepEqual(await current(),baseline);
+   const {poster,video}=(await db.query<{poster:string;video:string}>(
+     "select terms->>'poster' poster,terms->>'video' video from hd_studio.drop_version where drop_id=$1 and revision=3",[id])).rows[0];
+   for(const change of [{stock:"4"},{stock:"501"},{price:"4"},{price:"201"},{poster:randomUUID()},{video:randomUUID()},
+     {poster:video},{video:poster},{opens:"2021-01-01T19:00"},{start:"15:30"},{end:"18:00"},{}]){
+      await db.exec("BEGIN");
+      try{
+        await db.query("select hd_studio.save_draft($1,$2,3,$3)",[scope,id,JSON.stringify(change)]);
+        const {digest,cutoff}=(await db.query<{digest:string;cutoff:Date}>(
+          "select encode(sha256(convert_to(terms::text,'UTF8')),'hex') digest,hd_studio.offer_cutoff(terms) cutoff from hd_studio.drop_version where drop_id=$1 and revision=4",[id])).rows[0];
+        const submitted=Object.keys(change).length?cutoff:new Date(cutoff.getTime()-60000);
+        await assert.rejects(db.query("select hd_studio.open_offer($1,$2,4,$3,$4,$5,$4,$6)",
+          [prior.old,id,scope,digest,randomUUID(),submitted]),change.opens?/Previous run still active/:/Invalid offer/);
+      }finally{await db.exec("ROLLBACK");}
+      assert.deepEqual(await current(),baseline);
+   }
+   await assert.rejects(open("wrong"),/Approval mismatch/);
+   assert.deepEqual(await current(),baseline);
+   await open();
+   assert.equal((await current())[0].drop_id,id);
+   const next=randomUUID(),active=await current();
+   const newTerms=(await db.query<{terms:Record<string,string>}>(
+     "select terms from hd_studio.drop_version where drop_id=$1 and revision=3",[id])).rows[0].terms;
+   await db.query("select hd_studio.save_draft($1,$2,0,$3)",[scope,next,JSON.stringify({...newTerms,
+     date:"2099-01-18",opens:"2099-01-17T09:00",cutoff:"2099-01-18T15:30"})]);
+   await assert.rejects(db.query(`select hd_studio.open_offer($1,$2,1,$3,hash,$4,hash,cutoff) from
+     (select encode(sha256(convert_to(terms::text,'UTF8')),'hex') hash,hd_studio.offer_cutoff(terms) cutoff
+      from hd_studio.drop_version where drop_id=$2 and revision=1) next`,[id,next,scope,randomUUID()]),/Previous run still active/);
+   assert.deepEqual(await current(),active);
+   const store=studioRun(db,{id,revision:3}).store(false);
+   const args={buyer:"staff",role:"restaurant" as const,studioRun:true,rehearsal:true};
+   const scan={action:"check",method:"scan" as const,code:prior.orders[0].code};
+   const expired=await run(store,args,scan);
+   assert.deepEqual(expired,{error:"window"});
+   // Replay a lookup during the archived window without changing its dates
+   // or giving staff permission to redeem a closed order.
+   const at=()=>Date.parse("2021-01-02T01:00:00Z");
+   const old=await run(store,args,scan,at);
+   assert.ok("name" in old&&old.name==="Biryani Test Tray");
+   assert.ok("total" in old&&old.total===3200);
+   const pending=await run(store,args,{action:"staff"},at);
+   assert.ok("pending" in pending&&Array.isArray(pending.pending)&&pending.pending.some(o=>o.name==="Biryani Test Tray"));
+ }finally{await db.close();}
+});

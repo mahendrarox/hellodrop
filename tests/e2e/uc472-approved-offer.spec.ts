@@ -2,7 +2,7 @@ import {test,expect,type Page} from "@playwright/test";
 import {spawn} from "node:child_process";
 import {createServer} from "node:net";
 import {once} from "node:events";
-import {createHash,randomBytes} from "node:crypto";
+import {createHash,createHmac,randomBytes} from "node:crypto";
 
 import {mkdtempSync,rmSync,writeFileSync} from "node:fs";
 import {basename,join} from "node:path";
@@ -16,7 +16,11 @@ test("[#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax, pass and st
   const db=new PGlite(dir);
   const day=new Date(Date.now()+86400000).toISOString().slice(0,10);
   
-  const {id,open}=await differentOffer(db,day);
+  const signingKey=randomBytes(32).toString("hex"),oldCookie=randomBytes(32).toString("hex");
+  const {id,open,prior}=await differentOffer(db,day);
+  const older=createHmac("sha256",signingKey).update("studio-buyer:"+oldCookie).digest("hex");
+  await db.query("update hd_studio.test_run set state=$1::jsonb where drop_id=$2",
+    [JSON.stringify({orders:prior.orders.map(o=>({...o,buyer:older}))}),prior.old]);
   await open();
   await db.close();
   const probe=createServer().listen(0,"127.0.0.1");await once(probe,"listening");
@@ -24,11 +28,10 @@ test("[#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax, pass and st
   await new Promise<void>(resolve=>probe.close(()=>resolve()));
   const origin="http://127.0.0.1:"+address.port;
   const codes=Array.from({length:3},()=>randomBytes(20).toString("base64url"));
-  const signingKey=randomBytes(32).toString("hex");
-  const start=()=>spawn(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(address.port)],{
+  const start=(v=3)=>spawn(process.execPath,["node_modules/next/dist/bin/next","start","-H","127.0.0.1","-p",String(address.port)],{
     stdio:"inherit",env:{PATH:process.env.PATH,NODE_ENV:"production",NEXT_TELEMETRY_DISABLED:"1",
       HELLODROP_STAGING:"1",HELLODROP_ENV:"staging",LIVE_PAYMENTS:"off",HELLODROP_ALLOW_SMS:"false",HD_PILOT:"1",HD_LOOPBACK_TEST:"1",HD_CUSTOMER_REHEARSAL_V2:"1",
-      HD_SMS_PREVIEW:"1",HD_STUDIO_RUN:id+":3",HD_STUDIO_SETUP:"1",HD_TEST_DIRECTORY:basename(dir),
+      HD_SMS_PREVIEW:"1",HD_STUDIO_RUN:id+":"+v,HD_STUDIO_SETUP:"1",HD_TEST_DIRECTORY:basename(dir),
       HD_ACCESS_DIGESTS:codes.map(code=>createHash("sha256").update(code).digest("hex")).join("."),
       HD_REHEARSAL_KEY:signingKey,NEXT_PUBLIC_SUPABASE_URL:"http://127.0.0.1",HELLODROP_PRODUCTION_SUPABASE_REF:"productionref"}
   });
@@ -95,6 +98,19 @@ test("[#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax, pass and st
     await expect(staff.getByText(/Pickup confirmed/)).toBeVisible();
     await lookup();
     await expect(staff.getByText(/Already picked up/)).toBeVisible();
+    await staff.getByRole("combobox").selectOption("original");
+    await expect(staff.getByRole("heading",{name:"Saffron Table"})).toBeVisible();
+    await buyer.context().addCookies([{url:origin,name:"hd-studio-buyer",value:oldCookie}]);
+    await buyer.goto(link);
+    await claim.click();
+    await buyer.getByText("Previous test passes").click();
+    await expect(buyer.getByTestId("customer-pass").locator("h2")).toHaveText(["Biryani Test Tray","Biryani Test Tray"]);
+    const stopped=once(server,"exit");server.kill();await stopped;
+    server=start(99);
+    await expect.poll(()=>fetch(origin+"/pickup").then(r=>r.status).catch(()=>0),{timeout:30000}).toBe(200);
+    await staff.goto(origin+"/pickup");
+    await expect(staff.getByText(/Studio Drop unavailable/)).toBeVisible();
+    await expect(staff.getByRole("combobox")).toHaveValue("original");
   }finally{
     await buyer.close();await staff.close();
     if(server.exitCode===null&&server.signalCode===null){const done=once(server,"exit");server.kill();await done;}

@@ -139,7 +139,7 @@ function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:Offer}){
   return <section className="customer-pass" data-testid="customer-pass">
     <div className="customer-pass-code">
       <strong>{receipt.used?"Picked up":receipt.expired?"Pickup ended":"Paid"}</strong>
-      <h2>{offer.name}</h2>
+      <h2>{receipt.name??offer.name}</h2>
       {receipt.used?<p>Picked up {new Date(receipt.used).toLocaleString("en-US",{timeZone:offer.zone})} CT</p>:receipt.expired?<p>Pickup window ended · contact HelloDrop for help</p>:receipt.pickupCode?<><p>Say this code at the counter</p><output aria-label="Pickup code" data-testid="pickup-code">{[...receipt.pickupCode].map((n,i)=><span key={i}>{n}</span>)}</output></>:<p>Original pass code: <b>{receipt.code}</b></p>}
     </div>
     <div className="customer-pass-body">
