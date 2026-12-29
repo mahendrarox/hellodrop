@@ -28,6 +28,8 @@ Use a fresh private test offer. Existing simulated runs keep their original mode
 
 For a separately approved staging release, record the exact version, the single target restaurant and each explicit decision before the operator calls `hd_studio.open_card`. The customer and Studio aliases must point at the same reviewed revision with the same approved `HD_STUDIO_STRIPE_RUN` identifier and revision. Keep the simulation flags absent, live payments off and all SMS disabled. Configure the Stripe sandbox key and signing secret only through secure staging settings. Never include them in review evidence.
 
+The Studio operator report and refund endpoint use the run connection (HD_RUN_PASSWORD) on the Studio host. The draft editor uses the separate Studio connection (HD_STUDIO_PASSWORD). Neither connection can authorize a new offer. The operator also needs a signed Studio session.
+
 Exercise the customer link with one paid order, return to the same dish, verify the pass, then check the order at pickup and refuse reuse. Use a second paid order in a separate buyer session. From the authenticated Studio host, open `/studio/pilot`, compare the order reference, dish and amount, confirm the full test refund, then verify the provider result and both pickup methods. Repeat a notification and make sure the counts do not change. Record successful and declined test charges, expiry, a lost response and retry with the same operation key. Treat a held or unconfirmed refund as unresolved.
 
 No hosted Stripe result is implied by an injected transport test. Approval to run a migration, deploy a build, publish an offer or enable a payment account is separate from review of its code.

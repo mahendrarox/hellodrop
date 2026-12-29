@@ -4,7 +4,7 @@ import {createHmac,randomBytes} from "node:crypto";
 import {PGlite} from "@electric-sql/pglite";
 import {differentOffer} from "../approved-offer-fixture";
 import {studioRun} from "../../lib/pilot/studio-run";
-import {studioTestGateway} from "../../lib/pilot/stripe";
+import {studioTestGateway,sweep} from "../../lib/pilot/stripe";
 import {run,type Input} from "../../lib/pilot/run";
 type OfflineProvider={respond:(path:string,method:string,body:URLSearchParams,key:string|null)=>Promise<Response>;secret:string};
 function simulated(){
@@ -12,6 +12,8 @@ function simulated(){
   const sessions=new Map<string,{id:string;metadata:{claim_id:string};client_reference_id:string;payment_intent:string;amount_total:number;status:string;payment_status:string;url:string}>();
   const events:unknown[]=[];
   const lines:{name:string;units:number;total:number}[]=[],refunds:number[]=[];
+  const results=new Map<string,object>(),keys:string[]=[];
+  let next:"interrupt"|"failed"|"succeeded"="succeeded";
   const fixture:OfflineProvider={secret,async respond(path,method,body,key){
     if(path==="/v1/checkout/sessions"&&method==="POST"){
       const order=body.get("client_reference_id")!;
@@ -31,9 +33,19 @@ function simulated(){
     if(path==="/v1/refunds"&&method==="POST"){
       const intent=body.get("payment_intent"),amount=Number(body.get("amount"));
       const s=[...sessions.values()].find(v=>v.payment_intent===intent);
-      assert.ok(s&&amount===s.amount_total&&key==="hd-refund-"+s.client_reference_id);
+      assert.ok(s&&amount===s.amount_total&&key);
+      keys.push(key);
+      const known=results.get(key);
+      if(known)return Response.json(known);
+      const first="hd-refund-"+s.client_reference_id;
+      assert.equal(key,results.has(first)?first+"-1":first);
       refunds.push(amount);
-      return Response.json({object:"refund",id:"re_"+randomBytes(8).toString("hex"),payment_intent:intent,amount,currency:"usd",livemode:false,status:"succeeded"});
+      const outcome=next;next="succeeded";
+      const result={object:"refund",id:"re_"+randomBytes(8).toString("hex"),payment_intent:intent,amount,currency:"usd",livemode:false,
+        status:outcome==="failed"?"failed":"succeeded"};
+      results.set(key,result);
+      if(outcome==="interrupt")throw Error("Response lost");
+      return Response.json(result);
     }
     const s=sessions.get(path.split("/")[4]);assert.ok(s);
     if(method==="POST"&&path.endsWith("/expire"))s.status="expired";
@@ -54,7 +66,7 @@ function simulated(){
       return [bytes,header] as const;
     };
   }
-  return {fixture,confirm,lines,refunds};
+  return {fixture,confirm,lines,refunds,keys,sessions,nextRefund:(value:"interrupt"|"failed")=>{next=value;}};
 }
 test("[#474 RD-01] [#474 RD-02] C-13 C-14 X-8 T-5 T-24 T-25 T-27 T-31 T-33 signed test checkout and separate refund",async()=>{
  const db=new PGlite();
@@ -266,4 +278,124 @@ test("[#474 RD-03] S-3 O-12 T-32 T-73 T-74 private API, browser return and webho
     globalThis.fetch=oldFetch;process.env=oldEnv;server.hdConnected=oldDb;
     await db.close();
   }
+});
+
+test("[#474 RD-01] [#474 RD-02] T-24 T-25 T-31 T-33 expiry, late payment, menu edit and refund recovery use the locked cents",async()=>{
+ const db=new PGlite();
+ try{
+   const {id,open,store:writer,draft}=await differentOffer(db,"2099-01-16",true);
+   await open();await db.exec("SET ROLE hd_run_app");
+   const store=studioRun(db,{id,revision:3,card:true}).store(false);
+   const version=id+":3",fake=simulated();
+   const env={HELLODROP_ENV:"staging",HELLODROP_STAGING:"1",LIVE_PAYMENTS:"off",HD_PILOT:"1",
+     HD_STRIPE_TEST:"1",HELLODROP_ALLOW_SMS:"false",HD_TEST_WEBHOOK:fake.fixture.secret,
+     STRIPE_SECRET_KEY:["sk","test","offline"].join("_"),HD_STUDIO_STRIPE_RUN:version};
+   const request:typeof fetch=async(url,opts)=>{
+     const u=new URL(String(url));assert.equal(u.origin,"https://api.stripe.com");
+     return fake.fixture.respond(u.pathname+u.search,opts?.method??"GET",
+       new URLSearchParams(String(opts?.body??"")),new Headers(opts?.headers).get("Idempotency-Key"));
+   };
+   let now=Date.now();const clock=()=>now;
+   const payments=await studioTestGateway(store,env,request,clock);
+   const actor={studioRun:true,rehearsal:true,stripe:true};
+   const act=(buyer:string,input:Input)=>run(store,{role:"customer",buyer,...actor},input,clock);
+   const check=(code:string)=>run(store,{role:"restaurant",buyer:"",...actor},
+     {action:"check",method:"code",code,simulatePickup:true},clock);
+   const start=async(buyer:string,units:number)=>{
+     const held=await act(buyer,{action:"hold",phone:buyer,version,units});
+     assert.ok("own" in held&&held.own);assert.equal(held.receipt,null);
+     const target=held.own.id;
+     assert.ok(await payments.sync(target,buyer));
+     assert.equal(fake.lines.at(-1)?.total,units===2?5846:2923);
+     return target;
+   };
+   const read=async(target:string)=>(await store.load()).batch.orders.find(o=>o.id===target)!;
+   const expire=await start("2025550120",2);
+   const session=(await read(expire)).stripe!.session!;
+   now+=301000;
+   assert.equal(await sweep(store,payments.sync,true,clock),true);
+   assert.equal(fake.sessions.get(session)?.status,"expired");
+   assert.equal(await read(expire),undefined);
+   const free=await act("2025550120",{action:"offer"});
+   assert.ok("free" in free&&free.free===13);
+   assert.deepEqual(fake.refunds,[]);
+
+   // Simulate Stripe accepting a late payment and refund, then dropping the response.
+   const late=await start("2025550121",2);
+   now+=301000;
+   const lateNotice=fake.confirm(late,now);
+   fake.nextRefund("interrupt");
+   await assert.rejects(payments.receive(...lateNotice()),/Response lost/);
+   const owed=await read(late);
+   assert.ok(owed.paid&&owed.stripe?.refundDue&&!owed.code&&!owed.refund);
+   const noPass=await act("2025550121",{action:"offer"});
+   assert.ok("receipt" in noPass&&noPass.receipt===null);
+   assert.ok("error" in await check(owed.pickupCode!));
+   now+=31000;
+   assert.equal(await sweep(store,payments.sync,false,clock),true);
+   await payments.receive(...lateNotice());
+   assert.deepEqual(fake.keys,["hd-refund-"+late,"hd-refund-"+late]);
+   assert.deepEqual(fake.refunds,[5846]);
+   assert.ok((await read(late)).refund);
+
+   const pending=await start("2025550124",1);
+   const buyer="2025550122",target=await start(buyer,1);
+   now+=4000;
+   const accepted=fake.confirm(target,now);
+   await payments.receive(...accepted());
+   await db.exec("RESET ROLE; SET ROLE hd_studio_app");
+   await writer.save({id,revision:3,draft:{...draft,name:"Family Taco Box",price:"43",tax:"0"}});
+   await db.exec("RESET ROLE; SET ROLE hd_run_app");
+   await payments.receive(...accepted());
+   assert.deepEqual(await act("2025550123",{action:"hold",version,units:1,phone:"2025550123"}),{error:"paused"});
+   const original=await act(buyer,{action:"offer"});
+   assert.ok("receipt" in original&&original.receipt&&"total" in original.receipt);
+   assert.equal(original.receipt.total,2923);assert.equal(original.receipt.name,"Garden Taco Box");
+   const code=original.receipt.pickupCode!;
+   const staff=await check(code);
+   assert.ok("id" in staff&&staff.id===target&&"name" in staff&&staff.name==="Garden Taco Box"&&staff.total===2923);
+
+   const operator=(action:string,previous?:string)=>run(store,{role:"studio",buyer:"",...actor},
+     {action,version,id:target,previous},clock);
+   assert.ok(!("error" in await operator("refund")));
+   fake.nextRefund("failed");
+   await payments.sync(target);
+   const failed=(await read(target)).stripe!;
+   assert.ok(failed.failed&&failed.refundDue&&failed.refundId);
+   assert.deepEqual(await check(code),{error:"refunding"});
+   await payments.sync(target);
+   assert.equal(fake.keys.length,3);
+   assert.ok("error" in await operator("retry-refund","1"));
+   // The database must refuse an invented attempt or omitted failure history.
+   for(const [attempt,history] of [[2,[failed.refundId]],[1,[]]] as const){
+     const {batch,revision}=await store.load();
+     const stripe=batch.orders.find(o=>o.id===target)!.stripe!;
+     delete stripe.refundId;stripe.failed=false;stripe.attempt=attempt;stripe.failedRefunds=[...history];
+     assert.equal(await store.save(batch,revision),false);
+   }
+   now+=2000;
+   assert.ok(!("error" in await operator("retry-refund","0")));
+   assert.ok("error" in await operator("retry-refund","0"));
+   await payments.sync(target);await payments.receive(...accepted());
+   const done=await read(target);
+   assert.ok(done.refund&&!done.stripe?.refundDue);
+   assert.equal(done.stripe?.attempt,1);
+   assert.deepEqual(done.stripe?.failedRefunds,[failed.refundId]);
+   assert.deepEqual(fake.keys.slice(2),["hd-refund-"+target,"hd-refund-"+target+"-1"]);
+   assert.deepEqual(fake.refunds,[5846,2923,2923]);
+   assert.deepEqual(await check(code),{error:"refunded"});
+
+   // Cancel while a second checkout is already in flight. Its signed payment
+   // arrives inside the five-minute hold but may no longer generate a pass.
+   const snapshot=await store.load();
+   snapshot.batch.cancelled=now;
+   assert.equal(await store.save(snapshot.batch,snapshot.revision),true);
+   now+=1000;
+   const afterCancel=fake.confirm(pending,now);
+   await payments.receive(...afterCancel());await payments.receive(...afterCancel());
+   const returned=await read(pending);
+   assert.ok(returned.paid&&returned.refund&&!returned.code);
+   assert.deepEqual(fake.refunds,[5846,2923,2923,2923]);
+   assert.ok("error" in await check(returned.pickupCode!));
+ }finally{await db.close();}
 });
