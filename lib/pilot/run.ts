@@ -11,10 +11,17 @@ export const day=86400000;
 type Visit={id:string;at:number;creator:Creator;review:boolean};
 export type Order={
   id:string;buyer:string;phone:string;units:number;expires:number;visit?:Visit;
-  stripe?:{failed?:boolean;attempt?:number;checked?:number;session?:string;intent?:string;refundDue?:boolean;event?:string;refundId?:string};
+  stripe?:{failedRefunds?:string[];failed?:boolean;attempt?:number;checked?:number;session?:string;intent?:string;refundDue?:boolean;refundRequestedAt?:number;event?:string;refundId?:string};
   paid?:number;code?:string;pickupCode?:string;used?:number;refund?:number;fee?:number;
   reason?:"suspended"|"duplicate"|"self"|"review";verified?:number;settled?:number;
 };
+// The original operation's clock must survive process restarts, polling
+// and cancellation. Unknown legacy timestamps never authorize a fresh POST.
+export function needsRefundReview(o:Order,now:number){
+  const start=o.stripe?.refundRequestedAt;
+  return !!o.stripe?.refundDue&&!o.refund&&!o.stripe.failed&&
+    (start===undefined||!Number.isSafeInteger(start)||!Number.isSafeInteger(now)||now<start||now-start>=22*3600000);
+}
 type Audit={at:number;role:string;action:string;version:string;quantity:number;order?:string};
 import {buyerPreview,kitchenPreview,type MessageTerms} from "./message-preview";
 export type Batch={
@@ -133,6 +140,14 @@ function staffOrder(row:Located,now:number,simulate:boolean){
   return {id:o.id,units:o.units,total:o.units*cents,...item(run,o.units),pickupCode:o.pickupCode,
     lastFour:o.phone.slice(-4),pickupStart:iso(pickupStart(run)),pickupEnd:iso(pickupEnd(run)),used:null};
 }
+// A second block of 100 fictional numbers lets a one-per-phone
+// Studio window exhaust its stock. Other pilots retain their old scope.
+function testPhone(phone:unknown,flexible:boolean){
+  const existing=fixturePhone(phone);
+  if(existing||!flexible||typeof phone!=="string"||phone.length>24)return existing;
+  const digits=phone.replace(/[(). -]/g,"");
+  if(/^(?:[+]?1)?21455501[0-9]{2}$/.test(digits))return "+1"+digits.slice(-10);
+}
 function rehearsalStaff(b:Batch,a:Actor,x:Input,now:number){
   if(x.action!=="check"&&x.action!=="redeem")return fail("access");
   b.misses=b.misses.filter(t=>t>now-60000);
@@ -164,7 +179,7 @@ function rehearsalStaff(b:Batch,a:Actor,x:Input,now:number){
     return {units:row.order.units,total:row.order.units*cents,used:iso(now)};
   }
   if(x.method==="phone"){
-    const phone=fixturePhone(x.phone);
+    const phone=testPhone(x.phone,!!b.practice);
     if(!phone)return wrong();
     const matches=paid.filter(row=>row.order.phone===phone&&now<pickupEnd(row.run)&&now>=row.run.opened!);
     if(!matches.length)return wrong();
@@ -226,7 +241,7 @@ function summary(b:Batch,now:number,role:Actor["role"]){
   if(role==="restaurant")return info;
   const gross=sum(paid)*cents,refunds=sum(paid.filter(o=>o.refund))*cents;
   return {...info,creators:{maya:stats(b,"maya"),leo:stats(b,"leo")},gross,refunds,restaurant:(gross-refunds)*85/100,
-    orders:paid.map(o=>({id:o.id,units:o.units,used:o.used,refund:o.refund,refunding:o.stripe?.refundDue,failed:o.stripe?.failed,attempt:o.stripe?.attempt??0,creator:o.visit?.creator,
+    orders:paid.map(o=>({id:o.id,units:o.units,used:o.used,refund:o.refund,refunding:o.stripe?.refundDue,reviewRefund:needsRefundReview(o,now),failed:o.stripe?.failed,attempt:o.stripe?.attempt??0,creator:o.visit?.creator,
       amount:o.fee??0,state:o.visit?earnings(o,now,end):undefined,reason:o.reason})),audit:b.audit.length};
 }
 export function acceptPayment(b:Batch,mine:Order,now:number){
@@ -268,13 +283,13 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   if(role==="customer"&&a.rehearsal&&!a.stripe&&["offer","hold","complete","reset"].includes(action))pruneResetMarkers(b,now);
   // Renew only through an authenticated buyer's availability request.
   const renewalBlock=role==="customer"&&action==="offer"&&!a.studioRun?renewFixture(b,a,now):undefined;
-  const storageFull=role==="customer"&&a.rehearsal&&!a.stripe&&Buffer.byteLength(JSON.stringify(b))>storageLimit;
+  const storageFull=role==="customer"&&a.rehearsal&&!a.stripe&&Buffer.byteLength(JSON.stringify(practice?{...b,history:undefined}:b))>storageLimit;
   const mismatch=!!b.quantity&&!!b.mode!==!!a.stripe;
   if(mismatch&&["hold","complete","publish","retry-refund"].includes(action))return fail("mode");
   const end=pickupEnd(b);
   const closesAt=claimCutoff(b);
   const open=!!b.opened&&!b.cancelled&&now>=b.opened&&now<closesAt;
-  const closed=mismatch||!open||a.paused||b.paused||storageFull||false;
+  const closed=mismatch||!open||a.paused||b.paused||storageFull;
   const record=(order?:Order)=>b.audit.push({at:now,role,action,version:b.version,quantity:b.quantity,order:order?.id});
   if(action==="report"&&role!=="customer")return summary(b,now,role);
   if(action==="staff"&&role==="restaurant")return {staff:true,...(a.rehearsal?{...(a.studioRun?{kitchenSms:a.messagePreview?kitchenPreview(b,now,closesAt):undefined,pending:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!o.stripe?.refundDue&&!run.cancelled&&now<pickupEnd(run)).map(({run,order:o})=>({...(run.practice?{name:run.practice.name}:{}),units:o.units,reference:o.id.slice(-8)}))}:{}),pendingCount:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!o.stripe?.refundDue&&!run.cancelled&&now<pickupEnd(run)).length}:{})};
@@ -331,18 +346,23 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
       b.cancelled=now;
       b.orders=b.orders.filter(o=>o.paid||o.stripe);
       for(const o of b.orders){
-        if(o.stripe){if(o.paid&&!o.refund)o.stripe.refundDue=true;}
+        if(o.stripe){
+          if(o.paid&&!o.refund&&!o.stripe.refundDue){
+            o.stripe.refundDue=true;o.stripe.refundRequestedAt=now;
+          }
+        }
         else o.refund??=now;
       }
     }else{
       const o=b.orders.find(o=>o.id===x.id&&o.paid);
       if(!o||o.refund)return fail("stale");
       if(action==="retry-refund"&&o.stripe?.failed&&o.stripe.refundDue&&
-        x.previous===String(o.stripe.attempt??0)&&(o.stripe.attempt??0)<3){
+        o.stripe.refundId&&x.previous===String(o.stripe.attempt??0)&&(o.stripe.attempt??0)<3){
+        (o.stripe.failedRefunds??=[]).push(o.stripe.refundId);
         o.stripe.attempt=(o.stripe.attempt??0)+1;
-        o.stripe.failed=false;delete o.stripe.refundId;delete o.stripe.checked;
+        o.stripe.refundRequestedAt=now;o.stripe.failed=false;delete o.stripe.refundId;delete o.stripe.checked;
       }else if(action==="refund"&&!o.used&&!o.stripe?.refundDue){
-        if(o.stripe)o.stripe.refundDue=true;
+        if(o.stripe){o.stripe.refundDue=true;o.stripe.refundRequestedAt=now;}
         else o.refund=now;
       }
       else if(action==="verify"&&o.visit&&earnings(o,now,end)==="held")o.verified=now;
@@ -419,7 +439,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     // approved stock ceiling, code pool and serialized-state budget.
     if(b.orders.length>=(practice?200:maxOrders))return fail("limit");
     if(x.version!==b.version||x.previous!==mine?.code)return fail("expired");
-    const phone=fixturePhone(x.phone),units=x.units;
+    const phone=testPhone(x.phone,!!practice),units=x.units;
     if(!phone||typeof units!=="number"||!Number.isInteger(units)||units<1||units>limit)return fail("input");
     const same=active.filter(o=>o.phone===phone);
     if(same.some(o=>!o.paid))return fail("wait");
@@ -454,7 +474,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     ...(practice?{taxMode:practice.tax.mode,quantity:b.quantity,unit:practice.unit,plural:practice.plural,feeds:practice.feeds,
       contents:practice.contents,contains:[...practice.contains],poster:practice.poster,video:practice.video,occasion:practice.occasion,
       prices:Array.from({length:limit},(_,i)=>quote(practice.price,i+1,practice.tax))}:{}),
-    limit,cents:practice?.price??cents,closed,free:b.opened&&!b.cancelled?b.quantity-sum(active):0,
+    limit,cents:practice?.price??cents,closed,free:b.opened&&!b.cancelled&&!storageFull&&(!practice||b.orders.length<200)?b.quantity-sum(active):0,
     soldOut:!!b.opened&&!b.cancelled&&sum(active.filter(o=>o.paid))===b.quantity,
     own:mine&&!mine.paid&&!(a.studioRun&&closed)?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:mismatch||!!mine.stripe&&now>=mine.expires}:null,
     receipt:a.rehearsal?(selected?receiptFor(selected,now):null):mine?.paid&&!mine.stripe?.refundDue&&(now<end||mine.used)?{units:mine.units,code:mine.code!,used:mine.used?iso(mine.used):null}:null,

@@ -6,7 +6,7 @@ import {simulation} from "../simulation/config";
 import {hostedRun} from "../simulation/setup-access";
 import {openRunConnection} from "../drops/staging-db";
 import {retryable,uuid,type DraftConnection} from "../drops/studio-db";
-import {closeTime,instant,issues,isDraft,localTime,type Draft} from "../drops/setup";
+import {closeTime,instant,readyOffer,localTime,decimal,type Draft} from "../drops/setup";
 import {previewSlide} from "../drops/preview-slide";
 import {customerRehearsal} from "./customer-rehearsal";
 import {initial,type Batch,type Store} from "./run";
@@ -44,11 +44,27 @@ export async function connected(host:string){
 }
 
 function approvedItem(d:Draft){
-  if(!isDraft(d)||issues(d,0).some(Boolean))throw Error("Invalid approved offer");
+  if(!readyOffer(d))throw Error("Invalid approved offer");
   const {price,tax}=settlementTerms(d);
   return {price,tax,name:d.name,limit:Number(d.limit),seller:d.restaurant,
     address:d.address+", "+d.city,unit:d.unit,plural:d.plural,feeds:Number(d.feeds),
     contents:d.contents,contains:d.contains,poster:d.poster,video:d.video,occasion:d.occasion};
+}
+// Old receipts do not depend on today's activation rules, phone format,
+// commission, display copy, or media. Never invent a price or pickup time.
+// Isolate an unreadable archive without deleting its stored orders.
+function archive(h:Batch&{archivedTerms?:Draft}):Batch[]{
+  const {archivedTerms:d,...past}=h;
+  if(!Object.hasOwn(h,"archivedTerms"))return [past]; // 006/007 snapshots
+  if(!d||![d.price,d.tax,d.feeds,d.start,d.end,d.date,d.name,d.restaurant,d.address,d.city,d.contents,d.unit,d.plural].every(
+    v=>typeof v==="string"&&v.trim())||!Array.isArray(d.contains)||!d.contains.every(a=>typeof a==="string"))return [];
+  const start=instant(d.date,d.start),end=instant(d.date,d.end),price=Number(d.price),rate=decimal(d.tax,100);
+  if(start===null||end===null||end<=start||!Number.isInteger(price)||price<5||price>200||rate===null||
+     !["added","included"].includes(d.mode)||!Number.isInteger(+d.feeds)||+d.feeds<1||+d.feeds>999)return [];
+  return [{...past,quantity:typeof d.stock==="string"&&Number.isSafeInteger(+d.stock)?+d.stock:0,pickupSlot:{start,end},
+    practice:{price:price*100,tax:{rate,mode:d.mode},limit:typeof d.limit==="string"?+d.limit:0,name:d.name,seller:d.restaurant,
+      address:d.address+", "+d.city,unit:d.unit,plural:d.plural,feeds:+d.feeds,contents:d.contents,
+      contains:d.contains,poster:d.poster,video:d.video,occasion:d.occasion}}];
 }
 export function studioRun(db:DraftConnection,{id,revision}:Pin){
   const args=[id,revision];
@@ -57,7 +73,7 @@ export function studioRun(db:DraftConnection,{id,revision}:Pin){
     if(!row)throw Error("Unapproved");
     const d=row.terms;
     // A general offer must be identified by the operator-only migration, never a client flag.
-    if(!isDraft(d)||issues(d,0).some(Boolean)||row.state.flexible!==true&&(d.restaurant!=="Saffron Table"||d.city!=="Prosper"||
+    if(!readyOffer(d)||row.state.flexible!==true&&(d.restaurant!=="Saffron Table"||d.city!=="Prosper"||
       d.name!=="Biryani Test Tray"||d.price!=="32"||d.mode!=="included"||d.limit!=="2"||d.stock!=="20"))
       throw Error("Unsupported offer");
     return row;
@@ -66,10 +82,7 @@ export function studioRun(db:DraftConnection,{id,revision}:Pin){
     async load(){
       const row=await read(),d=row.terms;
       const start=instant(d.date,d.start)!,end=instant(d.date,d.end)!;
-      const history=row.state.history?.map((h:Batch&{archivedTerms?:Draft})=>{
-        const {archivedTerms,...past}=h;
-        return {...past,practice:archivedTerms?approvedItem(archivedTerms):undefined};
-      });
+      const history=row.state.history?.flatMap(archive);
       const batch:Batch={...initial(),...row.state,history,practice:row.state.flexible?approvedItem(d):undefined,
         messageTerms:{name:d.name,restaurant:d.restaurant},version:id+":"+revision,quantity:+d.stock,
         confirmed:new Date(row.approved_at).getTime(),opened:localTime(d.opens)!,pickupSlot:{start,end},

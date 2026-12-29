@@ -59,7 +59,7 @@ async function openStagingConnection(role:"hd_run_app"|"hd_studio_app"){
 }
 
 export async function openStagingStudio(){
-  return draftStore(await openStagingConnection("hd_studio_app"),"00000000-0000-4000-8000-000000000441");
+  return draftStore(await openStagingConnection("hd_studio_app"),"00000000-0000-4000-8000-000000000441",true);
 }
 
 export const openRunConnection=()=>openStagingConnection("hd_run_app");

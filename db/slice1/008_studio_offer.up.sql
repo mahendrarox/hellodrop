@@ -3,6 +3,34 @@
 SET LOCAL lock_timeout='3s';
 ALTER TABLE hd_studio.test_run ADD COLUMN flexible boolean NOT NULL DEFAULT false;
 
+-- A check is not approval. Only the trusted Studio backend, using the
+-- same validator as the reader, can register a fully checked revision.
+-- Raw draft saves and all pre-008 drafts have no such record.
+CREATE TABLE hd_studio.offer_check(
+  drop_id uuid NOT NULL, revision integer NOT NULL, digest text NOT NULL,
+  PRIMARY KEY(drop_id,revision),
+  FOREIGN KEY(drop_id,revision) REFERENCES hd_studio.drop_version
+);
+ALTER TABLE hd_studio.offer_check ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON hd_studio.offer_check FROM PUBLIC,anon,authenticated,service_role,hd_run_app,hd_studio_app;
+
+CREATE FUNCTION hd_studio.save_checked_offer(workspace uuid,target uuid,expected integer,checked jsonb)
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE v integer;
+BEGIN
+  IF workspace IS DISTINCT FROM '00000000-0000-4000-8000-000000000441'::uuid
+    THEN RAISE EXCEPTION 'Wrong workspace'; END IF;
+  v:=hd_studio.save_draft(workspace,target,expected,checked);
+  INSERT INTO hd_studio.offer_check(drop_id,revision,digest)
+    SELECT t.drop_id,t.revision,encode(sha256(convert_to(t.terms::text,'UTF8')),'hex')
+    FROM hd_studio.drop_version t WHERE t.drop_id=target AND t.revision=v AND t.terms=checked;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Checked terms differ'; END IF;
+  RETURN v;
+END $$;
+REVOKE ALL ON FUNCTION hd_studio.save_checked_offer(uuid,uuid,integer,jsonb)
+ FROM PUBLIC,anon,authenticated,service_role,hd_run_app;
+GRANT EXECUTE ON FUNCTION hd_studio.save_checked_offer(uuid,uuid,integer,jsonb) TO hd_studio_app;
+
 CREATE FUNCTION hd_studio.central_wall(w text) RETURNS timestamptz
 LANGUAGE plpgsql IMMUTABLE STRICT SET search_path=pg_catalog AS $$
 DECLARE t timestamptz;
@@ -43,15 +71,18 @@ BEGIN
       AND encode(sha256(convert_to(t.terms::text,'UTF8')),'hex')=founder_digest;
   IF NOT FOUND OR EXISTS(SELECT FROM hd_studio.restaurant_confirmation WHERE drop_id=target AND revision=v)
     THEN RAISE EXCEPTION 'Approval mismatch'; END IF;
+  IF NOT EXISTS(SELECT FROM hd_studio.offer_check c
+     WHERE c.drop_id=target AND c.revision=v AND c.digest=founder_digest)
+     THEN RAISE EXCEPTION 'Invalid offer. Re-save in Studio before approval'; END IF;
   starts:=hd_studio.central_wall((d->>'date')||'T'||(d->>'start'));
   ends:=hd_studio.central_wall((d->>'date')||'T'||(d->>'end'));
   opens:=hd_studio.central_wall(d->>'opens');
   IF (starts<ends AND opens<approved_cutoff AND hd_studio.offer_cutoff(d)=approved_cutoff
     AND approved_cutoff<=starts-make_interval(mins=>(d->>'prep')::integer+15)
     AND (d->>'prep')::integer BETWEEN 0 AND 1440
-    AND (d->>'price')::integer BETWEEN 5 AND 200 AND (d->>'stock')::integer BETWEEN 5 AND 500
+    AND (d->>'price')::integer BETWEEN 5 AND 200 AND (d->>'stock')::integer BETWEEN 5 AND 200
     AND (d->>'limit')::integer BETWEEN 1 AND 4 AND (d->>'mode') IN ('added','included')
-    AND (d->>'tax')::numeric BETWEEN 0 AND 100 AND jsonb_array_length(d->'contains')>0
+    AND (d->>'tax') ~ '^(0|[1-9][0-9]{0,2})([.][0-9]{1,2})?$' AND (d->>'tax')::numeric BETWEEN 0 AND 100 AND jsonb_array_length(d->'contains')>0
     AND NOT EXISTS (SELECT FROM unnest(ARRAY['name','restaurant','contents','address','city']) k
       WHERE coalesce(btrim(d->>k),'')='')
     AND EXISTS(SELECT FROM hd_studio.media WHERE id::text=d->>'poster' AND mime LIKE 'image/%')
@@ -85,9 +116,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
  CASE WHEN r.singleton THEN (r.state-'history') || jsonb_build_object('history',
    coalesce((SELECT jsonb_agg(jsonb_build_object(
      'version',h.drop_id::text||':'||h.revision::text,
-     'archivedTerms',t0.terms,'quantity',(t0.terms->>'stock')::integer,'opened',floor(extract(epoch FROM h.approved_at)*1000),
-     'pickupSlot',jsonb_build_object('start',extract(epoch FROM hd_studio.central_wall((t0.terms->>'date')||'T'||(t0.terms->>'start')))*1000,
-                                   'end',extract(epoch FROM hd_studio.central_wall((t0.terms->>'date')||'T'||(t0.terms->>'end')))*1000),
+     -- No casts from untrusted historical terms in the live query.
+     'archivedTerms',t0.terms,'opened',floor(extract(epoch FROM h.approved_at)*1000),
      'orders',jsonb_path_query_array(h.state,'$.orders[*] ? (exists(@.paid))'),
      'audit','[]'::jsonb,'visits','{}'::jsonb,'misses','[]'::jsonb
    ) ORDER BY h.cutoff) FROM hd_studio.test_run h JOIN hd_studio.drop_version t0 ON t0.drop_id=h.drop_id AND t0.revision=h.revision WHERE NOT h.singleton),'[]'::jsonb))

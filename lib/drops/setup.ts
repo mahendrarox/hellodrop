@@ -105,7 +105,9 @@ export function isDraft(input:unknown):input is Draft {
     [d.poster,d.video].every(v=>!v||/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v))&&
     (!d.video||!!d.poster)&&["1","2","3","4"].includes(d.limit);
 }
-export function issues(d:Draft,now:number) {
+// One pickup window can accommodate at most 200 individual claims.
+export const windowStock=200;
+export function issues(d:Draft,now:number,maxStock=500) {
   const opens=localTime(d.opens), close=closeTime(d);
   const name=d.name.trim(), cutoff=latestCutoff(d), end=instant(d.date,d.end);
   return [
@@ -117,7 +119,7 @@ export function issues(d:Draft,now:number) {
     !d.poster ? "Choose a photo or video." :
     !d.contains.length ? "Choose allergens or explicitly select None declared." : ""),
     !whole(d.price,5,200) ? "Use a whole-dollar price from $5 to $200." :
-    !whole(d.stock,5,500) ? "Enter a batch of 5 to 500 units." :
+    !whole(d.stock,5,maxStock) ? "Enter a batch of 5 to "+maxStock+" units." :
     !d.unit.trim() || !d.plural.trim() ? "Enter both unit labels." :
     !whole(d.limit,1,4) ? "Choose a limit of 1 to 4 per phone." : "",
     cutoff===null || end===null ? "Use valid Central times and 0–1,440 minutes of prep. Avoid repeated or missing hours." :
@@ -129,4 +131,10 @@ export function issues(d:Draft,now:number) {
     !/^(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}$/.test(d.phone.trim()) ? "Enter a US pickup phone number." : "",
     moneyError(d)
   ];
+}
+
+// One predicate for both the authenticated save and the pinned reader.
+// A draft may be saved while incomplete, but it receives no activation check.
+export function readyOffer(input:unknown):input is Draft {
+  return isDraft(input)&&!issues(input,0,windowStock).some(Boolean);
 }

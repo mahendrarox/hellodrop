@@ -5,13 +5,13 @@ import {PGlite} from "@electric-sql/pglite";
 import {differentOffer} from "../approved-offer-fixture";
 import {scope} from "../connected-fixture";
 import {studioRun} from "../../lib/pilot/studio-run";
-import {run,type Input} from "../../lib/pilot/run";
+import {run,type Input,type Store} from "../../lib/pilot/run";
 
 test("[#472 RD-01] R-1 R-20 S-3 T-73 approval pair and schedule must match the current saved revision",async()=>{
  const db=new PGlite();
  try{
    const {install,id,open,prior}=await differentOffer(db,"2099-01-16");
-   await install("down");await install("up");
+
    for(const t of ["2027-03-14T02:30","2027-11-07T01:30"])
      await assert.rejects(db.query("SELECT hd_studio.central_wall($1)",[t]),/Invalid wall time/);
    for(const role of ["hd_run_app","hd_studio_app","service_role"]){
@@ -25,6 +25,8 @@ test("[#472 RD-01] R-1 R-20 S-3 T-73 approval pair and schedule must match the c
    await assert.rejects(open(undefined,undefined,3,randomUUID()),/Wrong previous/);
    await db.query("SELECT hd_studio.save_draft($1,$2,3,$3)",[scope,id,JSON.stringify({price:"36"})]);
    await assert.rejects(open(),/Approval mismatch/);
+   assert.deepEqual((await db.query("select drop_id from hd_studio.test_run where singleton")).rows,[{drop_id:prior.old}]);
+   await install("down");await install("up");
    assert.deepEqual((await db.query("select drop_id from hd_studio.test_run where singleton")).rows,[{drop_id:prior.old}]);
  }finally{await db.close();}
 });
@@ -72,7 +74,7 @@ test("[#472 RD-02] C-2 C-3 C-8 X-1 X-8 T-5 T-20 T-33 different tax, identity, he
 test("[#472 RD-01] R-1 R-20 S-3 T-73 refused switches preserve the previous run, orders, and approval",async()=>{
  const db=new PGlite();
  try{
-   const {id,prior,open}=await differentOffer(db,"2099-01-16");
+   const {id,prior,open,draft,store:writer}=await differentOffer(db,"2099-01-16");
    const current=async()=> (await db.query<{drop_id:string}>("select drop_id,revision,state from hd_studio.test_run where singleton")).rows;
    const baseline=await current();
    for(const order of [{expires:Date.now()+600000},{expires:1,stripe:{session:"pending"}},{paid:1,stripe:{refundDue:true}}]){
@@ -86,11 +88,18 @@ test("[#472 RD-01] R-1 R-20 S-3 T-73 refused switches preserve the previous run,
    assert.deepEqual(await current(),baseline);
    const {poster,video}=(await db.query<{poster:string;video:string}>(
      "select terms->>'poster' poster,terms->>'video' video from hd_studio.drop_version where drop_id=$1 and revision=3",[id])).rows[0];
-   for(const change of [{stock:"4"},{stock:"501"},{price:"4"},{price:"201"},{poster:randomUUID()},{video:randomUUID()},
+   for(const change of [{stock:"201"},{stock:"500"},{tax:"8.255"},{tax:"-1"},{tax:"100.01"},
+     {limit:"0"},{limit:"5"},{mode:"other"},{commission:"100.01"},{commission:""},
+     {feeMode:"order",fee:"1.001"},{newPay:"percent",newRate:"200"},{returningPay:"fixed",returningRate:"-1"},
+     {feeMode:"unknown"},{remitter:"bad"},{refundStripe:"bad"},{feeds:"0"},{feeds:"1.5"},{feeds:"1000"},
+     {contains:[]},{contains:["Unknown"]},{contains:["Milk","None declared"]},{contains:["Milk","Milk"]},
+     {name:"Too many words in this name"},{name:"LOUD"},{name:"!"},{name:"Long".repeat(8)},
+     {name:" "},{city:" "},{restaurant:" "},{contents:" "},{address:" "},{unit:" "},{plural:" "},{phone:"12"},
+     {stock:"4"},{stock:"501"},{price:"4"},{price:"201"},{poster:randomUUID()},{video:randomUUID()},
      {poster:video},{video:poster},{opens:"2021-01-01T19:00"},{start:"15:30"},{end:"18:00"},{}]){
       await db.exec("BEGIN");
       try{
-        await db.query("select hd_studio.save_draft($1,$2,3,$3)",[scope,id,JSON.stringify(change)]);
+        await writer.save({id,revision:3,draft:{...draft,...change} as typeof draft});
         const {digest,cutoff}=(await db.query<{digest:string;cutoff:Date}>(
           "select encode(sha256(convert_to(terms::text,'UTF8')),'hex') digest,hd_studio.offer_cutoff(terms) cutoff from hd_studio.drop_version where drop_id=$1 and revision=4",[id])).rows[0];
         const submitted=Object.keys(change).length?cutoff:new Date(cutoff.getTime()-60000);
@@ -104,10 +113,8 @@ test("[#472 RD-01] R-1 R-20 S-3 T-73 refused switches preserve the previous run,
    await open();
    assert.equal((await current())[0].drop_id,id);
    const next=randomUUID(),active=await current();
-   const newTerms=(await db.query<{terms:Record<string,string>}>(
-     "select terms from hd_studio.drop_version where drop_id=$1 and revision=3",[id])).rows[0].terms;
-   await db.query("select hd_studio.save_draft($1,$2,0,$3)",[scope,next,JSON.stringify({...newTerms,
-     date:"2099-01-18",opens:"2099-01-17T09:00",cutoff:"2099-01-18T15:30"})]);
+   await writer.save({id:next,revision:0,draft:{...draft,
+     date:"2099-01-18",opens:"2099-01-17T09:00",cutoff:"2099-01-18T15:30"}});
    await assert.rejects(db.query(`select hd_studio.open_offer($1,$2,1,$3,hash,$4,hash,cutoff) from
      (select encode(sha256(convert_to(terms::text,'UTF8')),'hex') hash,hd_studio.offer_cutoff(terms) cutoff
       from hd_studio.drop_version where drop_id=$2 and revision=1) next`,[id,next,scope,randomUUID()]),/Previous run still active/);
@@ -125,5 +132,64 @@ test("[#472 RD-01] R-1 R-20 S-3 T-73 refused switches preserve the previous run,
    assert.ok("total" in old&&old.total===3200);
    const pending=await run(store,args,{action:"staff"},at);
    assert.ok("pending" in pending&&Array.isArray(pending.pending)&&pending.pending.some(o=>o.name==="Biryani Test Tray"));
+ }finally{await db.close();}
+});
+
+test("[#472 RD-01] [#472 RD-02] R-1 R-20 T-73 T-33 raw saves cannot open, 200 units can, and malformed archives are isolated",async()=>{
+ const db=new PGlite();
+ try{
+   const {id,prior,store,draft}=await differentOffer(db,"2099-01-16");
+   const activate=(version:number)=>db.query(`select hd_studio.open_offer($1,$2,$3,$4,hash,$5,hash,cutoff) from
+     (select encode(sha256(convert_to(terms::text,'UTF8')),'hex') hash,hd_studio.offer_cutoff(terms) cutoff
+      from hd_studio.drop_version where drop_id=$2 and revision=$3) t`,[prior.old,id,version,scope,randomUUID()]);
+   await db.query("select hd_studio.save_draft($1,$2,3,$3)",[scope,id,JSON.stringify(draft)]);
+   await assert.rejects(activate(4),/Invalid offer/);
+   await db.exec("SET ROLE hd_run_app");
+   await assert.rejects(db.query("select hd_studio.save_checked_offer($1,$2,4,$3)",[scope,id,JSON.stringify(draft)]),/permission denied/);
+   await db.exec("RESET ROLE; SET ROLE hd_studio_app");
+   await assert.rejects(db.query("select * from hd_studio.offer_check"),/permission denied/);
+   await store.save({id,revision:4,draft:{...draft,stock:"200",limit:"1"}});
+   await db.exec("RESET ROLE");
+   await activate(5);
+   const source=studioRun(db,{id,revision:5}).store(false);
+   const get=(buyer:string)=>run(source,{role:"customer",buyer,rehearsal:true,studioRun:true},{action:"offer"});
+   for(const change of [{commission:"bad",stock:"unknown",phone:"legacy"},{tax:"invalid"},{date:"invalid"},{start:"25:00"}]){
+      await db.exec("BEGIN");
+      try{
+        await db.query("update hd_studio.drop_version set terms=terms||$1::jsonb where drop_id=$2",[JSON.stringify(change),prior.old]);
+        const older=await get("older");
+        assert.ok("previousPasses" in older);
+        if(change.commission){
+          assert.equal(older.previousPasses?.length,prior.orders.length);
+          assert.equal(older.previousPasses?.[0]?.total,3200);
+          assert.equal(older.previousPasses?.[0]?.name,"Biryani Test Tray");
+        }else assert.equal(older.previousPasses?.length,0);
+        const offer=await get("fresh");
+        assert.ok("free" in offer&&offer.free===200&&offer.name===draft.name);
+        const orders=(await db.query<{orders:unknown}>("select state->'orders' orders from hd_studio.test_run where drop_id=$1",[prior.old])).rows[0].orders;
+        assert.deepEqual(orders,prior.orders);
+      }finally{await db.exec("ROLLBACK");}
+   }
+   // Use the actual activated snapshot with an isolated optimistic writer
+   // for the 400 state transitions. No test contacts or external payments.
+   let state=await source.load();
+   const memory:Store={load:async()=>structuredClone(state),save:async(batch,revision)=>{
+     if(state.revision!==revision)return false;
+     state={batch,revision:revision+1};return true;
+   }};
+   const version=id+":5";
+   const act=(buyer:string,input:Input)=>run(memory,{role:"customer",buyer,studioRun:true,rehearsal:true},input);
+   assert.deepEqual(await act("no",{action:"hold",phone:"2145550200",units:1,version}),{error:"input"});
+   for(let i=0;i<200;i++){
+     const phone=(i<100?"202":"214")+"55501"+String(i%100).padStart(2,"0");
+     const held=await act(phone,{action:"hold",version,phone,units:1});
+     assert.ok("own" in held&&held.own);
+     const paid=await act(phone,{action:"complete",version,id:held.own.id});
+     assert.ok("free" in paid&&paid.free===199-i&&!!paid.receipt);
+   }
+   const full=await act("new",{action:"offer"});
+   assert.ok("soldOut" in full&&full.soldOut&&full.free===0);
+   assert.equal(new Set(state.batch.orders.map(o=>o.pickupCode)).size,200);
+   assert.deepEqual(await act("new",{action:"hold",version,phone:"2025550101",units:1}),{error:"limit"});
  }finally{await db.close();}
 });

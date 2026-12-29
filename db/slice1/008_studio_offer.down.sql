@@ -31,6 +31,8 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
 $$;
 
 DROP FUNCTION hd_studio.open_offer(uuid,uuid,integer,uuid,text,uuid,text,timestamptz);
+DROP FUNCTION hd_studio.save_checked_offer(uuid,uuid,integer,jsonb);
+DROP TABLE hd_studio.offer_check;
 DROP FUNCTION hd_studio.offer_cutoff(jsonb);
 DROP FUNCTION hd_studio.central_wall(text);
 ALTER TABLE hd_studio.test_run DROP COLUMN flexible;

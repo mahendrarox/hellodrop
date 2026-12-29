@@ -3,7 +3,7 @@ import {enabled} from "./verify";
 import {stripeTestProvider,type HeldClaim} from "../commerce/test-checkout-candidate";
 import {verifyTestWebhook,testPaymentHistory} from "../commerce/payment-pass-candidate";
 import {assertStripeKeyMode,type EnvLike} from "../env/guards";
-import {pickupEnd,acceptPayment,type Batch,type Order,type Store} from "./run";
+import {pickupEnd,acceptPayment,needsRefundReview,type Batch,type Order,type Store} from "./run";
 
 const contract="2025-03-31.basil";
 const origin="https://staging-site.hellodrop.ai";
@@ -39,27 +39,62 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
   }
   async function refund(o:Order){
     const intent=o.stripe?.intent;
-    if(!intent||!ready(env))throw Error("Refund pending");
+    if(!intent||!/^pi_[A-Za-z0-9_]+$/.test(intent)||!ready(env)||!o.paid||o.refund||o.used||!o.stripe?.refundDue)throw Error("Refund pending");
     if(o.stripe?.failed)return;
     const prior=o.stripe?.refundId,attempt=o.stripe?.attempt??0;
     if(prior&&!/^re_[a-zA-Z0-9]+$/.test(prior))throw Error("Invalid refund");
-    const r=prior?await request("https://api.stripe.com/v1/refunds/"+prior,{
-      headers:{Authorization:"Bearer "+env.STRIPE_SECRET_KEY,"Stripe-Version":"2025-03-31.basil"},
-      redirect:"error",signal:AbortSignal.timeout(9000)
-    }):await request("https://api.stripe.com/v1/refunds",{method:"POST",redirect:"error",
-      headers:{Authorization:"Bearer "+env.STRIPE_SECRET_KEY,"Content-Type":"application/x-www-form-urlencoded",
-        "Idempotency-Key":"hd-refund-"+o.id+(attempt?"-"+attempt:""),"Stripe-Version":"2025-03-31.basil"},
+    const recover=!prior&&needsRefundReview(o,clock());
+    const headers={Authorization:"Bearer "+env.STRIPE_SECRET_KEY,"Stripe-Version":"2025-03-31.basil"};
+    const api="https://api.stripe.com/v1/refunds";
+    const query=new URLSearchParams({payment_intent:intent,limit:"100","expand[]":"data.payment_intent"});
+    const r=prior||recover?await request(api+(prior?"/"+prior:"?"+query),{
+      method:"GET",headers,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(9000)
+    }):await request(api,{method:"POST",redirect:"error",
+      headers:{...headers,"Content-Type":"application/x-www-form-urlencoded",
+        "Idempotency-Key":"hd-refund-"+o.id+(attempt?"-"+attempt:"")},
       body:new URLSearchParams({payment_intent:intent,amount:String(o.units*3200)}),signal:AbortSignal.timeout(9000)});
     if(!r.ok)throw Error("Refund pending");
-    const data=await r.json();
-    if(data.object!=="refund"||data.livemode===true||data.payment_intent!==intent||data.amount!==o.units*3200||
-      data.currency!=="usd"||prior&&prior!==data.id||typeof data.id!=="string"||!/^re_[a-zA-Z0-9]+$/.test(data.id))
+    const body=await r.json();
+    const failed=o.stripe.failedRefunds??[];
+    const terminal=(status:string)=>["failed","canceled","cancelled"].includes(status);
+    let data=body;
+    if(recover){
+      const start=o.stripe.refundRequestedAt,now=clock();
+      const previous=new Set(failed);
+      if(!start||!Number.isSafeInteger(start)||start<o.paid||!Number.isSafeInteger(now)||now<start||
+        previous.size!==attempt||body?.object!=="list"||body.has_more!==false||
+        !Array.isArray(body.data)||body.data.length!==attempt+1)throw Error("Review refund history");
+      data=undefined;
+      for(const row of body.data){
+        // Stripe exposes livemode on the expanded PaymentIntent. Never
+        // infer test mode from the absence of a field on the Refund.
+        const pi=row?.payment_intent;
+        if(pi?.object!=="payment_intent"||pi.id!==intent||pi.livemode!==false||
+          pi.amount!==o.units*3200||pi.currency!=="usd"||row.object!=="refund"||
+          row.amount!==pi.amount||row.currency!=="usd"||row.livemode!==undefined&&row.livemode!==false||
+          !Number.isSafeInteger(row.created)||row.created>Math.floor(now/1000)||
+          row.created<Math.floor(o.paid/1000))throw Error("Review refund evidence");
+        if(previous.delete(row.id)){
+          if(!terminal(row.status))throw Error("Conflicting refund history");
+          continue;
+        }
+        if(data||row.created<Math.floor(start/1000))throw Error("Ambiguous refund history");
+        data={...row,payment_intent:pi.id};
+      }
+      if(previous.size||!data)throw Error("Incomplete refund history");
+    }
+    if(data?.object!=="refund"||(data.livemode!==undefined&&data.livemode!==false)||
+      data.payment_intent!==intent||data.amount!==o.units*3200||data.currency!=="usd"||
+      prior&&prior!==data.id||typeof data.id!=="string"||!/^re_[a-zA-Z0-9]+$/.test(data.id)||
+      failed.includes(data.id)||!terminal(data.status)&&!["succeeded","pending","requires_action"].includes(data.status))
       throw Error("Refund pending");
     await update(o.id,(current,b)=>{
       if(current.stripe?.intent!==intent||!current.stripe.refundDue||current.used||current.refund)return;
-      if((current.stripe.attempt??0)!==attempt||current.stripe.failed)return;
+      if((current.stripe.attempt??0)!==attempt||current.stripe.failed||current.units!==o.units||
+         current.stripe.refundRequestedAt!==o.stripe?.refundRequestedAt||
+         current.stripe.refundId&&current.stripe.refundId!==data.id)return;
       current.stripe.refundId=data.id;
-      if(["failed","canceled","cancelled"].includes(data.status)){
+      if(terminal(data.status)){
         current.stripe.failed=true;
         b.audit.push({at:clock(),role:"stripe-test",action:"refund-failed",version:b.version,quantity:b.quantity,order:o.id});
         return;
@@ -145,7 +180,7 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
       // The test provider reports whole seconds. An overlapping deadline
       // second is treated conservatively as a refund, never as a second pass.
       if(b.cancelled||at+1000>o.expires||at+1000<=o.expires-300000||clock()>=pickupEnd(b)){
-        current.paid=at;current.stripe!.refundDue=true;
+        current.paid=at;current.stripe!.refundDue=true;current.stripe!.refundRequestedAt=clock();
       }else acceptPayment(b,current,at);
       b.audit.push({at:clock(),role:"stripe-test",action:"payment-confirmed",order:o.id,quantity:b.quantity,version:b.version});
     });
