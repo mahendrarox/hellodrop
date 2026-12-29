@@ -40,6 +40,10 @@ export function permits(g:Gate,role:Role){
   if(g.host===site||g.host==="staging.hellodrop.ai")return role!=="studio";
   return true;
 }
+// Keep the browser name identical in server renders and checkout.
+export function buyerCookie(g:Access,studio:boolean){
+  return (typeof g==="object"&&g.local?"":"__Host-")+(studio?"hd-studio-buyer":"hd-pilot-buyer");
+}
 export function cookieName(g:Gate,role:Role){
   return (g.local?"":"__Host-")+"hd-stage-"+role;
 }

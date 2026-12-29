@@ -1,3 +1,4 @@
+import {access,buyerCookie} from "../../lib/simulation/access";
 import {dropTitle} from "../../lib/drops/occasion";
 import {studioMarket} from "../../lib/drops/market";
 import {hasDevicePass} from "../../lib/pilot/pass-library";
@@ -73,7 +74,7 @@ export default async function Preview(props:Props) {
     const q=await props.searchParams;
     const host=(await headers()).get("host")??"";
     if(q.fixture!==undefined||q.p1a!==undefined)notFound();
-    const visitor=(await cookies()).get("__Host-hd-studio-buyer")?.value;
+    const visitor=(await cookies()).get(buyerCookie(access(host),true))?.value;
     const hasPass=await hasDevicePass(host,visitor).catch(()=>false);
     const direct=q.restaurant!==undefined||q.drop!==undefined;
     if(process.env.HD_CATALOG_TEST==="1"){

@@ -11,7 +11,7 @@ import {tmpdir} from "node:os";
 import {PGlite} from "@electric-sql/pglite";
 
 import {differentOffer} from "../approved-offer-fixture";
-test("[#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
+test("[#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
   test.setTimeout(120000);
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
@@ -52,6 +52,14 @@ test("[#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalo
     await expect(buyer.getByRole("heading",{name:"Garden Taco Box"})).toBeVisible();
     await expect(buyer.locator("body")).not.toContainText(/Pizza|Saffron Table|Biryani/);
     await expect(buyer.getByRole("button",{name:"Claim for $27"})).toBeEnabled();
+    const passes=buyer.getByRole("link",{name:"My passes"});
+    await expect(passes).toHaveCount(0);
+    await buyer.context().addCookies([{url:origin,name:"hd-studio-buyer",value:oldCookie}]);
+    await buyer.reload();
+    await expect(passes).toBeVisible();
+    await passes.click();
+    await expect(buyer.getByTestId("customer-pass")).toHaveCount(2);
+    await buyer.goto(origin+"/prosper");
     await click(buyer,"Indian");await expect(buyer.getByText("No Indian Drops right now.")).toBeVisible();
     await click(buyer,"All");
     await buyer.getByText("View details").click();
