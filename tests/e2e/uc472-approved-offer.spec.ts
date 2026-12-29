@@ -82,13 +82,13 @@ test("[#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved a
     await claim.click();
     await click(buyer,"Add one");
     await expect(buyer.getByRole("button",{name:"Add one"})).toBeDisabled();
-    const optIn=buyer.getByRole("checkbox",{name:"Text me when the next Drop opens.",exact:true});
+    const optIn=buyer.getByRole("checkbox",{name:"Yes, text me about new Drops",exact:true});
     await expect(optIn).toBeVisible();
     await expect(optIn).not.toBeChecked();
     const disclosure=buyer.locator("#next-drop-disclosure");
     await expect(disclosure).toBeVisible();
-    await expect(optIn).toHaveAccessibleDescription(/Recurring automated marketing texts from HelloDrop.*STOP.*HELP/);
-    expect("Text me when the next Drop opens.\n"+await disclosure.textContent()).toBe(nextDropCopy);
+    await expect(optIn).toHaveAccessibleDescription(/By checking this box, I agree to receive recurring automated marketing texts from HelloDrop.*STOP.*HELP/);
+    expect("Yes, text me about new Drops\n"+await disclosure.textContent()).toBe(nextDropCopy);
     await expect(disclosure.getByRole("link",{name:"Terms"})).toHaveAttribute("href","/terms");
     await expect(disclosure.getByRole("link",{name:"Privacy Policy"})).toHaveAttribute("href","/privacy");
     expect(await optIn.evaluate(el=>el.closest("label")?.previousElementSibling?.textContent)).toContain("Mobile number");

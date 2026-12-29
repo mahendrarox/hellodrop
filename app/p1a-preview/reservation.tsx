@@ -1,8 +1,8 @@
 "use client";
 
-import {nextDropLabel,nextDropWordingVersion} from "../../lib/pilot/next-drop";
+import {nextDropLabel,nextDropTerms,nextDropWordingVersion} from "../../lib/pilot/next-drop";
 import {privacy,splitDisclosureForLinks,terms} from "../../lib/droplist/copy";
-const disclosureLinks=splitDisclosureForLinks();
+const disclosureLinks=splitDisclosureForLinks(nextDropTerms);
 import {createContext, useContext, useEffect, useRef, useState} from "react";
 import type {CheckoutOffer} from "../../scripts/direct-checkout/commerce";
 import {remaining} from "../../lib/feed/window";

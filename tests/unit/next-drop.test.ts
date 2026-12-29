@@ -1,3 +1,4 @@
+import {readFileSync} from "node:fs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {PGlite} from "@electric-sql/pglite";
@@ -32,7 +33,7 @@ for(const card of [false,true]){
       assert.ok("own" in first&&first.own);
       await hold("first","2025550101",true); // retry cannot opt in retroactively
       await hold("spoof","2025550102",{wording:"forged",at:1});
-      for(const [buyer,phone,version] of [["old","2025550103","v1"],["missing","2025550104",null]] as const){
+      for(const [buyer,phone,version] of [["old","2025550103","2026-12-29-v3"],["missing","2025550104",null]] as const){
         const stale=await hold(buyer,phone,true,version);
         assert.ok("own" in stale&&stale.own);
       }
@@ -49,7 +50,12 @@ for(const card of [false,true]){
       const records=await db.query("select order_id,drop_id,revision,source,phone,accepted_at,wording_version,wording from hd_studio.drop_list_intent");
       assert.deepEqual(records.rows,[{order_id:yes.own.id,drop_id:id,revision:3,source:"checkout",phone:"+12145550123",
         accepted_at:new Date(now),wording_version:nextDropWordingVersion,wording:nextDropCopy}]);
+      assert.equal(nextDropWordingVersion,"2026-12-29-v4");
+      assert.match(nextDropCopy,/^Yes, text me about new Drops\nBy checking this box, I agree/);
       assert.match(nextDropCopy,/HelloDrop/);
+      assert.match(nextDropCopy,/Msg & data rates may apply/);
+      const report=async()=> (await db.query(readFileSync("scripts/alerts/check-receipts.sql","utf8"))).rows[0];
+      assert.deepEqual(await report(),{receipts:1,unique_numbers:1,mismatch_count:0,mismatches:[]});
       assert.match(nextDropCopy,/recurring|automated/i);
       assert.match(nextDropCopy,/not a condition of purchase/i);
       assert.match(nextDropCopy,/Msg frequency varies/);
@@ -68,6 +74,10 @@ for(const card of [false,true]){
           [origin,"+12025550113",nextDropWordingVersion,nextDropCopy]);
       }
       assert.equal((await db.query("select id from hd_studio.drop_list_intent where order_id is null")).rows.length,3);
+      // Three surfaces share a number. Keep each receipt, count it once,
+      // and find the failed write without returning a phone or buyer ID.
+      const mismatch={drop_id:id,revision:3,order_id:blocked.own.id};
+      assert.deepEqual(await report(),{receipts:4,unique_numbers:2,mismatch_count:1,mismatches:[mismatch]});
       await assert.rejects(install("013_next_drop.down"),/Preserve DropList/);
       await db.exec("ROLLBACK");
     }finally{await db.close();}
