@@ -3,6 +3,7 @@ import {brandRed} from "../../../../lib/brand";
 import {privatePath} from "../../../../lib/drops/private-path";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {occasionError} from "../../../../lib/drops/occasion";
+import {usePublicationMode} from "../publication-mode";
 import { Approval } from "./approval";
 import type {Saved} from "../../../../lib/drops/studio-db";
 import {validTrial} from "../../../../lib/drops/studio-trial";
@@ -10,7 +11,7 @@ import { Customer } from "./customer";
 import { Money } from "./money";
 import {uploadLimitMB} from "../../../../lib/drops/upload-limit";
 import { upload } from "./upload";
-import { useDraft,mediaUrl } from "./use-draft";
+import { CopyLink,useDraft,mediaUrl } from "./use-draft";
 import { LogoLockup } from "../../../logo-lockup";
 import { allergens, issues, latestCutoff, priceFor, toggle, type Draft } from "../../../../lib/drops/setup";
 import s from "./setup.module.css";
@@ -35,6 +36,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
   const {draft:d,state,saved,update,flush,reload,ready}=useDraft(hosted);
   const [customer,showCustomer]=useState(false);
   const [uploading,busy]=useState(false);
+  const catalog=usePublicationMode();
   const [fileError,fail]=useState("");
   const [active,open]=useState(0);
   const [tried,mark]=useState<number[]>([]);
@@ -119,6 +121,11 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
       </div>
     </section>;
   }
+  if(state==="locked"&&saved)return <section>
+    <h1>{saved.draft.name}</h1>
+    <p role="alert">This published Drop is locked. No changes were saved. A copy needs new approvals.</p>
+    <CopyLink id={saved.id}/><p><a href="/studio/drops">Back to Drops</a></p>
+  </section>;
   if(customer&&saved)return <Customer saved={saved} back={()=>showCustomer(false)}/>;
   return <div className={s.screen}>
     <header><div><LogoLockup size={50}/><b>HelloDrop <span>Studio</span></b>
@@ -129,7 +136,6 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
       {saved && state==="saved" && !uploading && target===saved.id+":"+saved.revision &&
         <TestLink saved={saved}/>}
       {active!==0&&occasionProblem&&<p role="alert">Occasion · {occasionProblem} Changes have not been saved.</p>}
-      {state==="locked"&&<p role="alert">This published Drop is locked. Your changes were not saved. Make a copy from <a href="/studio/drops">Saved drafts</a>.</p>}
       {state==="conflict"&&<p role="alert">This Drop changed. Your edits have not replaced the newer version. <button onClick={reload}>Discard my edits and reload</button></p>}
       {state==="error"&&<p role="alert">Draft unavailable. <button onClick={ready?flush:reload}>Retry</button></p>}
       <fieldset disabled={!ready||uploading||state==="conflict"||state==="locked"}>
@@ -206,7 +212,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
       </>)}
       </fieldset>
       {active===3&&state==="saved"&&saved&&<Money saved={saved}/>}
-      {hosted&&saved&&state==="saved"&&!uploading&&!errors.some(Boolean)&&
+      {hosted&&!catalog&&saved&&state==="saved"&&!uploading&&!errors.some(Boolean)&&
         <aside>Private test link for v{saved.revision} · Opens only after restaurant confirmation and founder activation.
           <a href={"https://staging-site.hellodrop.ai"+privatePath(saved.draft.city,saved.id,saved.revision).path}
             target="_blank" rel="noreferrer"> Open customer Drop</a>
@@ -214,7 +220,9 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
       <footer>
         <button disabled={uploading||state!=="saved"} className={s.preview} onClick={()=>advance(3,true)}>Preview as live</button>
         <button disabled={uploading||state!=="saved"} onClick={()=>advance(3)}>Preview checkout</button>
-        {publishing&&state==="saved"&&saved&&!uploading?
+        {catalog?state==="saved"&&saved&&!uploading&&!errors.some(Boolean)?
+          <a href={"/studio/drops#review-"+saved.id}>Review and send version {saved.revision}</a>:
+          <p>Save a complete draft first.</p>:publishing&&state==="saved"&&saved&&!uploading?
           <Approval key={saved.id+saved.revision} saved={saved} valid={!errors.some(Boolean)}/>:<>
         <button disabled>Send to restaurant</button>
         <p>{publishing?"Save a complete draft first.":"Sending is disabled until restaurant approvals are ready."}</p></>}<p>{hosted?"Private staging. Use test data only.":"Local test only. Drafts clear when this server stops."}</p></footer>
