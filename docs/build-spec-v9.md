@@ -485,6 +485,14 @@ R-1, R-20, S-3, T-73. One private staging workspace may rehearse one approved re
 
 D-1, C-2, C-3, C-8, X-1, X-8, T-5, T-20, T-33. The private customer link identifies the exact revision. Show the approved restaurant, dish, price, tax treatment, available quantity, limit, media and pickup window. Calculate added or included tax once on the order total. Staff check the same order and can hand it over once. Simulated payment remains clearly marked until a separately reviewed Stripe test integration. No production, outbound delivery, public listings or live charges.
 
+### Studio test card rehearsal
+
+C-2, C-3, C-13, C-14, T-5, T-24, T-25. Only a new, explicitly approved card run can use Stripe test checkout. Reuse the approved price and quantity with order-level tax. Show quantity, unit price, subtotal, tax and total before payment and on Stripe’s submit screen. Label included tax and never add it twice. Treat a signed event or authenticated event history as a signal with a session ID and the original provider completion time, even across different API versions. Retrieve the session under the pinned version and verify both order references, session, payment intent, paid status, USD, test mode and the frozen cent total. Only a timely, verified payment can produce a pass. Late or cancelled payments require full refunds. Browser return alone cannot issue a pass.
+
+X-1, X-8, C-16, C-29, C-30, T-27, T-31, T-33. Keep paid receipts, pickup marks and unresolved refunds. Confirm a full test refund against the selected order in private Studio. Block both pickup methods immediately and reconcile with the same provider operation. The rehearsal uses a different order for pickup and refund.
+
+S-3, O-12, T-32, T-73, T-74. The private customer and Studio hosts retain separate signed roles. Both use the same approved revision and test account. Keep messaging, simulation credentials and live mode out of this deployment. Every schema and deployment step needs separate approval. Record hosted evidence independently from injected test responses.
+
 ## 7. Pass, redemption, My passes and failed orders
 
 Pass

@@ -3,6 +3,7 @@
 import {createContext, useContext, useEffect, useRef, useState} from "react";
 import type {CheckoutOffer} from "../../scripts/direct-checkout/commerce";
 import {remaining} from "../../lib/feed/window";
+import {paymentLine} from "../../lib/money/payment-line";
 import {pickupSlotText,wholeDollars} from "../../lib/feed/face";
 
 import type {SlideDrop} from "../../lib/feed/model";
@@ -34,6 +35,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
   const flight=useRef<AbortController|null>(null);
   const timer=useRef<number|undefined>(undefined);
   const historyPage=useRef(0);
+  const returned=useRef(false);
   async function update(order?:{units:number;phone:string;previous?:string}|"resume"|"reset",page?:number){
     if(!enabled||flight.current)return;
     if(order)historyPage.current=0;
@@ -47,9 +49,10 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
     let delay=10000;
     try{
       const opts={cache:"no-store" as const,signal:request.signal};
+      const checkReturn=studio&&!order&&!returned.current&&location.hash==="#checkout";
       const simulate=(action:string)=>fetch(studio?"/api/simulation?run=studio":"/api/simulation",{...opts,method:"POST",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action,version:offer?.version,historyPage:historyPage.current,...(order==="resume"?{id:offer?.own?.id}:typeof order==="object"?order:{})})});
+        body:JSON.stringify({action,...(checkReturn?{checkReturn:true}:{}),version:offer?.version,historyPage:historyPage.current,...(order==="resume"?{id:offer?.own?.id}:typeof order==="object"?order:{})})});
       let response=simulated?await simulate(!order?"offer":order==="resume"?"complete":order==="reset"?"reset":"hold"):order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
       if(order&&order!=="reset"&&response.ok&&(!simulated||offer?.stripe&&"redirect" in await response.clone().json())){
         const target=new URL((await response.json()).redirect);
@@ -77,6 +80,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
         data.limit!==(studio?2:4)||!Number.isInteger(data.free)||data.free<0||data.free>(studio?20:data.version?25:9)||
         data.zone!=="America/Chicago"||!(Date.parse(data.pickupEnd)>Date.parse(data.pickupStart)))throw Error();
       if(flight.current!==request)return;
+      if(checkReturn)returned.current=true;
       if(data.previousPage!==undefined)historyPage.current=data.previousPage;
       setOffer({...data,sampledAt:performance.now()});
       if(order||data.own||data.receipt&&!data.receipt.used)setNotice(data.receipt&&!data.receipt.used&&order!=="reset"?"":message);
@@ -169,10 +173,15 @@ export function Checkout(){
   const receipt=repeating?undefined:offer?.receipt;
   const total=(n:number)=>offer?.prices?.[n-1]?.total??n*(offer?.cents??0);
   const money=(n:number)=>"$"+(n/100).toFixed(2);
+  const breakdown=(n:number)=>offer?.stripe&&offer.taxMode&&offer.prices?.[n-1]
+    ?paymentLine(n,offer.cents,offer.taxMode,offer.prices[n-1]):null;
   if(offer?.rehearsal&&receipt)return <div className="p1b-details">
     <PickupPass offer={offer} receipt={receipt}/>
-    <button type="button" className="p1b-small" disabled={busy} onClick={()=>void update("reset")}>Reset my test order</button>
-    <small>Start another test without deleting or cancelling this pass.</small>
+    {offer.stripe&&<p>Stripe test payment · No real charge</p>}
+    {offer.stripe&&receipt.used&&!offer.closed&&offer.free>0&&<button type="button" className="p1b-action trial-cta"
+      disabled={busy} onClick={()=>{setUnits(1);setAgain(receipt.code);}}>Claim again</button>}
+    {!offer.stripe&&<><button type="button" className="p1b-small" disabled={busy} onClick={()=>void update("reset")}>Reset my test order</button>
+    <small>Start another test without deleting or cancelling this pass.</small></>}
     {studio&&offer.passSms&&!receipt.used&&!receipt.expired&&<details>
       <summary>Text preview · Nothing sent</summary>
       <p data-testid="buyer-text-preview">{offer.passSms}</p>
@@ -197,7 +206,7 @@ export function Checkout(){
       <strong style={{textAlign:"center"}}>Pass code {receipt.code}</strong></>}
     </div>:offer?.problem?<p role="alert">We couldn’t confirm this payment. Please don’t pay again.</p>:
       offer&&hold?<div className="p1b-details">
-        <strong>{hold.units} × {wholeDollars(offer.cents)} · {money(total(hold.units))}</strong>
+        <strong>{breakdown(hold.units)??<>{hold.units} × {wholeDollars(offer.cents)} · {money(total(hold.units))}</>}</strong>
         <p role="status">{simulated?"Simulated payment · No card needed":"Checking your payment…"}</p>
         {!hold.pending&&<button type="button" className="p1b-action trial-cta" disabled={busy} onClick={()=>void update("resume")}>{simulated?"Confirm test payment · "+money(total(hold.units)):"Continue to Stripe"}</button>}
       </div>:offer?.closed?<p>{simulated?"Claims are paused.":"This test has ended."}</p>:
@@ -215,7 +224,7 @@ export function Checkout(){
           aria-describedby="fictional" placeholder="202-555-0100" defaultValue="202-555-0100"
           style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:13,marginTop:6}}/></label>
         <small id="fictional">Test numbers only · 202-555-0100 to 0199{studio&&offer.prices?" or 214-555-0100 to 0199":""}</small>
-        <strong>Total {money(total(count))} · {offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</strong>
+        <strong>{breakdown(count)??<>Total {money(total(count))} · {offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</>}</strong>
         <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
         <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(total(count))}</button>
       </form>:<button className="p1b-action trial-cta" disabled={busy} onClick={()=>void update()}>Check again</button>}

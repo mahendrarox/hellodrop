@@ -17,6 +17,13 @@ export default async function Pickup(){
   const pinned=runPin(process.env,host);
   const offer=pinned?await connected(host).then(source=>source.read()).catch(()=>undefined):undefined;
   const custom=offer?.state.flexible?offer.terms:undefined;
+  if(pinned?.card)return <main className={css.page}><div className={css.wrap}>
+    <header><LogoLockup size={74}/><h1>{custom?.restaurant??"Restaurant pickup"}</h1></header>
+    <section className={css.body}>
+      <p>Stripe test orders only</p>
+      {custom?<RehearsalScanner studio dish={custom.name}/>:<p role="alert">Test order lookup is unavailable. Do not hand over while offline.</p>}
+    </section>
+  </div></main>;
   if(pinned)return <main className={css.page}><div className={css.wrap}>
     <PickupRuns custom={custom?{name:custom.name,restaurant:custom.restaurant,city:custom.city}:undefined} unavailable={!offer}/>
   </div></main>;

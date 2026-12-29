@@ -49,7 +49,7 @@ export function initial():Batch{
   return {version:"empty",quantity:0,visits:{},orders:[],misses:[],audit:[]};
 }
 export type Input={action:string;version?:string;quantity?:unknown;leadMinutes?:unknown;units?:unknown;phone?:unknown;
-  id?:string;previous?:string;code?:string;creator?:unknown;ticket?:string;method?:"code"|"scan"|"legacy"|"phone";selection?:string;simulatePickup?:boolean;historyPage?:unknown};
+  id?:string;previous?:string;code?:string;creator?:unknown;ticket?:string;method?:"code"|"scan"|"legacy"|"phone";selection?:string;simulatePickup?:boolean;historyPage?:unknown;checkReturn?:boolean};
 export type Actor={messagePreview?:boolean;studioRun?:boolean;role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean;rehearsal?:boolean;handover?:boolean;fixtureBootstrapVersion?:string};
 const iso=(t:number)=>new Date(t).toISOString();
 const fail=(error:string)=>({error});
@@ -239,10 +239,12 @@ function summary(b:Batch,now:number,role:Actor["role"]){
   const info={leadMinutes:b.leadMinutes??240,closesAt:b.opened?claimCutoff(b):undefined,stripe:!!b.mode,pending:b.orders.filter(o=>o.stripe&&(!o.paid||o.stripe.refundDue)).length,version:b.version,quantity:b.quantity,confirmed:b.confirmed,opened:b.opened,
     paused:b.paused,cancelled:b.cancelled,ended:!!b.opened&&now>=end};
   if(role==="restaurant")return info;
-  const gross=sum(paid)*cents,refunds=sum(paid.filter(o=>o.refund))*cents;
+  const proceeds=(orders:Order[])=>orders.reduce((sum,o)=>sum+(b.practice?
+    quote(b.practice.price,o.units,b.practice.tax).total:o.units*cents),0);
+  const gross=proceeds(paid),refunds=proceeds(paid.filter(o=>o.refund));
   return {...info,creators:{maya:stats(b,"maya"),leo:stats(b,"leo")},gross,refunds,restaurant:(gross-refunds)*85/100,
     orders:paid.map(o=>({id:o.id,units:o.units,used:o.used,refund:o.refund,refunding:o.stripe?.refundDue,reviewRefund:needsRefundReview(o,now),failed:o.stripe?.failed,attempt:o.stripe?.attempt??0,creator:o.visit?.creator,
-      amount:o.fee??0,state:o.visit?earnings(o,now,end):undefined,reason:o.reason})),audit:b.audit.length};
+      ...(b.practice?{total:proceeds([o]),dish:b.practice.name}:{}),amount:o.fee??0,state:o.visit?earnings(o,now,end):undefined,reason:o.reason})),audit:b.audit.length};
 }
 export function acceptPayment(b:Batch,mine:Order,now:number){
   if(mine.paid)return;
@@ -266,8 +268,10 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   const practice=a.studioRun?b.practice:undefined;
   const limit=practice?.limit??(a.studioRun?2:4);
   if(a.studioRun){
-    if(!a.rehearsal||a.stripe||!(role==="customer"?["offer","hold","complete","reset"]:
-       role==="restaurant"?["staff","check","redeem"]:[]).includes(x.action))return fail("access");
+    const card=!!a.stripe&&!!practice&&b.mode==="test";
+    if(!a.rehearsal||!!a.stripe!==card||(b.mode==="test")!==card||
+       !(role==="customer"?(card?["offer","hold"]:["offer","hold","complete","reset"]):
+       role==="restaurant"?["staff","check","redeem"]:card&&role==="studio"?["report","refund","retry-refund"]:[]).includes(x.action))return fail("access");
     if(x.action==="check"&&(!x.method||!["code","scan","phone","legacy"].includes(x.method)))return fail("input");
     if(x.action==="redeem"&&!a.handover)return fail("selection");
     // Refuse purchases before cleanup can turn a closed claim into a write.
@@ -375,7 +379,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     return summary(b,now,role);
   }
   if(role==="restaurant"){
-    if(a.rehearsal&&!a.stripe)return rehearsalStaff(b,a,x,now);
+    if(a.rehearsal&&(!a.stripe||a.studioRun&&practice&&b.mode==="test"))return rehearsalStaff(b,a,x,now);
     if(action!=="check"&&action!=="redeem")return fail("access");
     if(!b.opened||now>=end||now<b.opened||b.cancelled)return fail("window");
     b.misses=b.misses.filter(t=>t>now-60000);

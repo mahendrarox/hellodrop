@@ -3,7 +3,7 @@ import {settlementTerms} from "../drops/money-preview";
 import {privatePath} from "../drops/private-path";
 import type {EnvLike} from "../env/guards";
 import {simulation} from "../simulation/config";
-import {hostedRun} from "../simulation/setup-access";
+import {hostedRun,hostedCardOperator} from "../simulation/setup-access";
 import {openRunConnection} from "../drops/staging-db";
 import {retryable,uuid,type DraftConnection} from "../drops/studio-db";
 import {closeTime,instant,readyOffer,localTime,decimal,type Draft} from "../drops/setup";
@@ -11,15 +11,17 @@ import {previewSlide} from "../drops/preview-slide";
 import {customerRehearsal} from "./customer-rehearsal";
 import {initial,type Batch,type Store} from "./run";
 
-export function runPin(env:EnvLike,host:string){
-  if(!customerRehearsal(env,host)||env.LIVE_PAYMENTS!=="off"||env.HD_STUDIO_SETUP!=="1")return;
+export function runPin(env:EnvLike,host:string,operator=false){
+  const card=env.HD_STUDIO_STRIPE_RUN!==undefined;
+  const allowed=operator?card&&hostedCardOperator(env,host):card?hostedRun(env,host):customerRehearsal(env,host);
+  if(!allowed||env.LIVE_PAYMENTS!=="off"||env.HD_STUDIO_SETUP!=="1")return;
   const mode=simulation(env);
   if(mode==="pilot"){
-    if(!hostedRun(env,host))return;
+    if(!card&&!hostedRun(env,host))return;
   }else if(mode!=="loopback"||!/^hd-test-[a-zA-Z0-9]{6}$/.test(env.HD_TEST_DIRECTORY??""))return;
-  const pin=env.HD_STUDIO_RUN;
+  const pin=card?env.HD_STUDIO_STRIPE_RUN:env.HD_STUDIO_RUN;
   const [id,v]=pin?.split(":")??[];
-  if(id&&uuid.test(id)&&v&&/^[1-9]\d{0,8}$/.test(v)&&pin===id+":"+v)return {id,revision:Number(v)};
+  if(id&&uuid.test(id)&&v&&/^[1-9]\d{0,8}$/.test(v)&&pin===id+":"+v)return {id,revision:Number(v),...(card?{card:true}:{})};
 }
 type Pin=NonNullable<ReturnType<typeof runPin>>;
 type Row={terms:Draft;approved_at:Date;is_current:boolean;generation:number;state:Partial<Batch>&{flexible?:boolean}};
@@ -37,8 +39,8 @@ async function start():Promise<DraftConnection>{
   }
   return openRunConnection();
 }
-export async function connected(host:string){
-  const pin=runPin(process.env,host);
+export async function connected(host:string,operator=false){
+  const pin=runPin(process.env,host,operator);
   if(!pin)throw Error("Inactive");
   return studioRun(await (server.hdConnected??=retryable(start))(),pin);
 }
@@ -66,11 +68,12 @@ function archive(h:Batch&{archivedTerms?:Draft}):Batch[]{
       address:d.address+", "+d.city,unit:d.unit,plural:d.plural,feeds:+d.feeds,contents:d.contents,
       contains:d.contains,poster:d.poster,video:d.video,occasion:d.occasion}}];
 }
-export function studioRun(db:DraftConnection,{id,revision}:Pin){
+export function studioRun(db:DraftConnection,{id,revision,card}:Pin){
   const args=[id,revision];
   async function read(){
     const row=(await db.query<Row>("SELECT * FROM hd_studio.test_snapshot($1,$2)",args)).rows[0];
     if(!row)throw Error("Unapproved");
+    if(!!card!==(row.state.mode==="test")||card&&!row.state.flexible)throw Error("Wrong payment mode");
     const d=row.terms;
     // A general offer must be identified by the operator-only migration, never a client flag.
     if(!readyOffer(d)||row.state.flexible!==true&&(d.restaurant!=="Saffron Table"||d.city!=="Prosper"||
@@ -91,7 +94,9 @@ export function studioRun(db:DraftConnection,{id,revision}:Pin){
     },
     async save(batch,expected){
       const {orders,misses,audit,rehearsalReset}=batch;
-      const state=JSON.stringify({orders,misses,audit,rehearsalReset});
+      const state=JSON.stringify(batch.mode==="test"?
+        {orders,misses,audit,mode:batch.mode,lastCustomerSweep:batch.lastCustomerSweep,cancelled:batch.cancelled}:
+        {orders,misses,audit,rehearsalReset});
       const sql="SELECT hd_studio.save_test($1,$2,$3,$4::text::jsonb,$5::text::boolean) AS ok";
       return (await db.query<{ok:boolean}>(sql,[...args,expected,state,String(purchase)])).rows[0].ok;
     }

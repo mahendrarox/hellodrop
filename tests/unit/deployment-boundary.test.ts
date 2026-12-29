@@ -62,3 +62,16 @@ test("[#456 RD-02] isolated mobile builds include the shared deployment check", 
     assert.ok((await import(join(dir,"next.config.mjs"))).default.pageExtensions);
   }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+test("[#474 RD-03] S-3 O-12 T-32 T-73 T-74 only one pinned Studio sandbox can start",()=>{
+  const card={...preview,HD_PILOT:"1",HD_STUDIO_SETUP:"1",HD_STUDIO_REF:staging,HD_STUDIO_PROJECT_ID:"stage",
+    HD_STUDIO_STRIPE_RUN:"00000000-0000-4000-8000-000000000474:3",HD_STRIPE_TEST:"1",
+    STRIPE_SECRET_KEY:["sk","test","sample"].join("_"),HD_TEST_WEBHOOK:["whsec","x".repeat(30)].join("_")};
+  assert.doesNotThrow(()=>assertDeployment(card,pins));
+  for(const change of [{HD_STUDIO_RUN:"other"},{HD_STUDIO_STRIPE_RUN:""},{HD_STUDIO_STRIPE_RUN:"invalid"},
+    {HD_STUDIO_SETUP:undefined},{HD_STUDIO_REF:production},{HD_SMS_PREVIEW:"1"},{HD_VERIFY_PILOT:"1"},
+    {HD_CUSTOMER_REHEARSAL_V2:"1"},{HD_CUSTOMER_REHEARSAL_BOOTSTRAP_VERSION:"old"},{HD_STRIPE_TEST:undefined},
+    {STRIPE_SECRET_KEY:undefined},{HD_TEST_WEBHOOK:undefined},{LIVE_PAYMENTS:"on"},{HELLODROP_ALLOW_SMS:"true"},live]){
+    assert.throws(()=>assertDeployment({...card,...change},pins),/REFUSED/);
+  }
+});

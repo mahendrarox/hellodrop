@@ -92,7 +92,14 @@ test("[#401 RD-01] S-3 C-6 T-32 T-117 Stripe test is opt-in on one staging branc
 test("[#401 RD-02] A-8 C-11 T-25 T-42 session and signed notice agree before issuing one pass",async()=>{
   const {api,id,session,pay,orders}=await setup();
   assert.equal(await api.sync(id,"a"),session.url);
-  await assert.rejects(pay({},true));await assert.rejects(pay({amount_total:1}));await assert.rejects(pay({payment_intent:"pi_Different"}));
+  await assert.rejects(pay({},true));await assert.rejects(pay({id:"cs_test_Different"}));
+  // A valid signed signal cannot override the retrieved provider record.
+  for(const patch of [{amount_total:1},{currency:"eur"},{payment_intent:"bad"},{client_reference_id:"wrong"},
+      {metadata:{}},{livemode:true},{id:"cs_test_Wrong"},{mode:"setup"}]){
+    const original={...session};
+    Object.assign(session,patch);
+    try{await assert.rejects(pay(original));}finally{Object.assign(session,original);}
+  }
   assert.ok(!orders()[0].paid);
   await Promise.all([pay(),pay()]);
   const code=orders()[0].code;assert.ok(code);assert.equal(orders()[0].fee,150);
@@ -229,9 +236,8 @@ test("[#464 RD-01] C-13 C-14 T-24 T-25 matching session required even with autho
   await api.sync(id,"a");
   const e=completion();
   for(const incompatible of [
-    {...e,api_version:"other"}, {...e,api_version:undefined}, {...e,livemode:true}, {...e,created:e.created+10},
-    ...[{amount_total:1},{currency:"eur"},{payment_intent:"pi_other"},{client_reference_id:"wrong"},{metadata:{}}]
-      .map(patch=>({...e,data:{object:{...e.data.object,...patch}}}))
+    {...e,livemode:true}, {...e,created:e.created+10}, {...e,created:0}, {...e,created:undefined},
+    {...e,id:"malformed"}, {...e,data:{object:{...e.data.object,id:"cs_test_Else"}}}
   ]){
     history.splice(0,history.length,incompatible);
     await assert.rejects(api.sync(id));
@@ -239,7 +245,7 @@ test("[#464 RD-01] C-13 C-14 T-24 T-25 matching session required even with autho
   }
   history.splice(0,history.length,e,{...e,id:"evt_conflict",created:e.created-1});
   await assert.rejects(api.sync(id),/reconciliation/);
-  history.splice(0,history.length,e);
+  history.splice(0,history.length,{...e,api_version:"2024-06-20"});
   await Promise.all([api.sync(id),api.sync(id),pay()]);
   assert.equal(orders().length,1);
   assert.ok(orders()[0].code);
@@ -297,8 +303,8 @@ test("[#464 RD-02] S-3 O-12 T-24 T-32 real route rejects disabled, wrong host, i
     await post(400,undefined,{"stripe-signature":"invalid"});
     await post(400,undefined,{"content-length":"1000001"});
     await post(413,"x".repeat(1000001));
-    await post(400,JSON.stringify({...event,api_version:"wrong"}));
-    await post(400,JSON.stringify({...event,api_version:undefined}));
+    await post(400,JSON.stringify({...event,livemode:true}));
+    await post(400,JSON.stringify({...event,created:null}));
     assert.equal(calls,0);
     await post(400);assert.ok(calls>0);assert.equal(orders()[0].code,undefined);
     outage=false;await post(200);
