@@ -1,9 +1,6 @@
 "use client";
 
-import {nextDropLabel,nextDropTerms,nextDropWordingVersion} from "../../lib/pilot/next-drop";
-import {privacy,splitDisclosureForLinks,terms} from "../../lib/droplist/copy";
-const disclosureLinks=splitDisclosureForLinks(nextDropTerms);
-const disclosureLinkStyle={color:"#141414",textDecoration:"underline"};
+import {AlertsConsent} from "./alerts-consent";
 import {createContext, useContext, useEffect, useRef, useState} from "react";
 import type {CheckoutOffer} from "../../scripts/direct-checkout/commerce";
 import {remaining} from "../../lib/feed/window";
@@ -219,7 +216,7 @@ export function Checkout(){
         event.preventDefault();
         const form=new FormData(event.currentTarget);
         if(!busy)void update({units:count,previous:repeating?again:undefined,phone:String(form.get("phone")),
-          ...(studio&&pilot&&form.has("nextDrop")?{nextDrop:true,nextDropVersion:nextDropWordingVersion}:{})});
+          ...(studio&&pilot&&form.has("nextDrop")?{nextDrop:true,nextDropVersion:String(form.get("nextDropVersion")??"")}:{})});
       }}>
         <div style={{display:"flex",alignItems:"center",gap:14}}>
           <strong style={{marginRight:"auto"}}>Quantity</strong>
@@ -230,20 +227,16 @@ export function Checkout(){
         <label>Mobile number<input name="phone" type="tel" inputMode="tel" required maxLength={24} disabled={saving}
           aria-describedby="fictional" placeholder="202-555-0100" defaultValue="202-555-0100"
           style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:13,marginTop:6}}/></label>
-        {studio&&pilot&&<>
-          <label style={{display:"flex",alignItems:"center",gap:10,minHeight:44,fontSize:15,lineHeight:1.35}}>
-            <input type="checkbox" name="nextDrop" disabled={saving} autoComplete="off" aria-describedby="next-drop-disclosure"
-              style={{width:21,height:21,flexShrink:0,margin:0,accentColor:"var(--brand)"}}/>
-            {nextDropLabel}
-          </label>
-          <small id="next-drop-disclosure" style={{fontSize:14,lineHeight:1.4}}>
-            {disclosureLinks.pre}<a style={disclosureLinkStyle} href="/terms" target="_blank" rel="noopener noreferrer">{terms}</a>{disclosureLinks.between}<a style={disclosureLinkStyle} href="/privacy" target="_blank" rel="noopener noreferrer">{privacy}</a>{disclosureLinks.post}
-          </small>
-        </>}
+        {studio&&pilot&&<AlertsConsent source="checkout" disabled={saving}/>}
         <small id="fictional">Test numbers only · 202-555-0100 to 0199{studio&&offer.prices?" or 214-555-0100 to 0199":""}</small>
-        <strong>{breakdown(count)??<>Total {money(total(count))} · {offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</>}</strong>
-        <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
-        <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(total(count))}</button>
+        <div data-testid="checkout-total-pay" style={studio&&pilot?{
+          position:"sticky",bottom:0,zIndex:1,background:"#fff",padding:"8px 0 max(6px, env(safe-area-inset-bottom))",
+          borderTop:"1px solid #dedede",display:"grid",gap:6
+        }:{display:"contents"}}>
+          <strong>{breakdown(count)??<>Total {money(total(count))} · {offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</>}</strong>
+          <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
+          <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(total(count))}</button>
+        </div>
       </form>:<button className="p1b-action trial-cta" disabled={busy} onClick={()=>void update()}>Check again</button>}
     {offer?.rehearsal&&!!offer.previousPasses?.length&&<details><summary>Previous test passes</summary>{offer.previousPasses.map(p=><PickupPass key={p.code} offer={offer} receipt={p}/>)}{(offer.previousPage??0)>0&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)-1)}>Newer passes</button>}{offer.previousHasMore&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)+1)}>Older passes</button>}</details>}
     {notice&&<p role="alert">{notice}</p>}

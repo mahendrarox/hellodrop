@@ -45,3 +45,20 @@ test("[#499 RD-02] M-4 DL-10 DL-11 DL-14 T-74 One simulated match across four so
   assert.equal(f.request({...context,requestId:"e"},input),"stopped");
   assert.deepEqual(f.previewOpening({...run,id:"two"}),{receipts:4,uniqueNumbers:1,newlyMatched:0});
 });
+
+test("[#499 RD-01] M-12 T-73 All four forms use one wording and checkout remains optional",async()=>{
+  const {createElement}=await import("react");
+  const {renderToStaticMarkup}=await import("react-dom/server");
+  const {AlertsConsent}=await import("../../app/p1a-preview/alerts-consent");
+  for(const source of ["checkout","sold_out","homepage","alerts"] as const){
+    const html=renderToStaticMarkup(createElement(AlertsConsent,{source,disabled:false}));
+    const box=html.match(/<input [^>]*type="checkbox"[^>]*>/)?.[0];
+    assert.ok(box);
+    assert.doesNotMatch(box,/checked=/);
+    assert.equal(box.includes("required="),source!=="checkout");
+    assert.ok(html.includes('value="'+nextDropWordingVersion+'"'));
+    const text=html.replace(/<[^>]+>/g,"").replaceAll("&amp;","&");
+    assert.equal(text,nextDropCopy.replace("\n",""));
+    assert.match(html,/href="\/terms".*href="\/privacy"/);
+  }
+});
