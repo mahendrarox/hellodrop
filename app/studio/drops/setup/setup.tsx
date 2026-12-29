@@ -133,6 +133,9 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
       <fieldset disabled={!ready||uploading||state==="conflict"}>
       {card(0,<>
         {field("restaurant","Restaurant","Restaurant name")}
+        {hosted&&<label>Cuisine<select value={d.cuisine??""} onChange={e=>change({cuisine:e.target.value==="Indian"?"Indian":""})}>
+          <option value="">All only</option><option value="Indian">Indian</option>
+        </select></label>}
         {field("name","Drop name","Taco Family Box","text",28)}
         <label>Occasion<input ref={occasionField} maxLength={32} value={d.occasion??""} placeholder="Optional"
           aria-invalid={!!occasionProblem} aria-describedby={occasionProblem?"occasion-help occasion-error":"occasion-help"}

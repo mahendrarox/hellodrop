@@ -1,3 +1,4 @@
+import {sampleRoute,studioMarket} from "./lib/drops/market";
 import {NextRequest,NextResponse} from "next/server";
 import {access,cookieName,destination,home,permits,privateHeaders,allRoles,signedIn,type Role} from "./lib/simulation/access";
 import {loginPage} from "./lib/simulation/login";
@@ -16,6 +17,11 @@ export function proxy(req:NextRequest){
     return req.headers.get("stripe-signature")?.trim() ? pass() : deny(401);
   if(path==="/checkout/return"&&read&&gate.host==="staging-site.hellodrop.ai")
     return process.env.HD_STRIPE_TEST==="1" && allowed("customer") ? pass() : deny(401);
+  if(studioMarket()){
+    if(sampleRoute(path)||path==="/studio/pilot"&&!process.env.HD_STUDIO_STRIPE_RUN)return deny(404);
+    if(read&&(path==="/studio"||path==="/studio/discover")&&permits(gate,"studio"))
+      return new NextResponse(null,{status:307,headers:{...privateHeaders,Location:"/studio/drops"}});
+  }
   if(path==="/api/local-drops")return ["studio","restaurant","customer"].some(role=>allowed(role as Role))?pass():deny(401);
   if(path==="/api/studio-drafts")return allowed("studio")?pass():deny(401);
   if(path==="/api/verify-pilot")return allowed("customer")?pass():deny(401);

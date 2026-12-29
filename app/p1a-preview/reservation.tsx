@@ -136,7 +136,7 @@ export function Reserve({details=false}:{details?:boolean}){
     {offer?.receipt?(offer.rehearsal?"View my pass":"View pass"):offer?.problem?"Check payment":offer?.own?"Continue checkout":offer?.closed?"Back soon":offer?.free?"Claim for "+wholeDollars(offer.cents):offer?.soldOut?"Sold out":r.busy?"Checking availability…":"Check again"}
   </button></>;
 }
-function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:Offer}){
+export function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:Offer}){
   const d=receipt.contents&&receipt.address?{...offer.details,address:receipt.address,contents:receipt.contents.split("\n")}:offer.details;
   const [largeQr,setLargeQr]=useState(false);
   const when=receipt.pickupStart&&receipt.pickupEnd?pickupSlotText(Date.parse(receipt.pickupStart),Date.parse(receipt.pickupEnd),offer.zone):pickupSlotText(Date.parse(offer.pickupStart),Date.parse(offer.pickupEnd),offer.zone);

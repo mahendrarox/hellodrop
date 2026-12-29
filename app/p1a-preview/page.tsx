@@ -1,5 +1,7 @@
 import {dropTitle} from "../../lib/drops/occasion";
-import {feedCard,runPin} from "../../lib/pilot/studio-run";
+import {studioMarket} from "../../lib/drops/market";
+import {Market} from "./market";
+import {connected,feedCard,runPin} from "../../lib/pilot/studio-run";
 import {customerRehearsal} from "../../lib/pilot/customer-rehearsal";
 import {requireStageRole} from "../../lib/simulation/page-access";
 import {simulation} from "../../lib/simulation/config";
@@ -52,6 +54,7 @@ async function getView({searchParams}:Props) {
   return {request,view:resolved.view};
 }
 export async function generateMetadata(props:Props):Promise<Metadata> {
+  if(studioMarket())return {title:"HelloDrop",robots:{index:false,follow:false}};
   const {view}=await getView(props);
   if("nearby" in await props.searchParams)return {title:"Nearby Drops · HelloDrop",robots:{index:false,follow:false}};
   const slide=view.snapshot.slides[view.index];
@@ -63,6 +66,18 @@ export async function generateMetadata(props:Props):Promise<Metadata> {
 }
 export default async function Preview(props:Props) {
   await requireStageRole("customer");
+  if(studioMarket()){
+    const q=await props.searchParams;
+    const host=(await headers()).get("host")??"";
+    if(q.fixture!==undefined||q.p1a!==undefined)notFound();
+    const direct=q.restaurant!==undefined||q.drop!==undefined;
+    let card;
+    try{if(runPin(process.env,host))card=await (await connected(host)).card(direct,Date.now(),true);}
+    catch{return <p role="alert">Couldn’t load Drops. Please try again.</p>;}
+    if(direct&&(!card?.studioSeller||q.restaurant!=="studio"||q.area!==card.studioSeller.area.slug||q.drop!==card.drop.slug))notFound();
+    const cards=card?.studioSeller?[{...card.studioSeller,drops:[{run:card.run,drop:card.drop}]}]:[];
+    return <Market cards={cards} direct={direct} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/>;
+  }
   const {request,view}=await getView(props);
   // The browsing market can come from a saved choice or a shared link.
   // Neither tells us where the visitor is standing.

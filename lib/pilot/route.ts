@@ -1,3 +1,4 @@
+import {studioMarket} from "../drops/market";
 import {timingSafeEqual} from "node:crypto";
 import {customerRehearsal,rehearsalOffer} from "./customer-rehearsal";
 import {studioTestGateway,gateway,ready,sweep} from "./stripe";
@@ -31,7 +32,7 @@ export async function pilotRequest(req:NextRequest){
   const operator=!!runPin(process.env,g.host,true);
   if(runs.length&&(!studioRun||!operator&&!runPin(process.env,g.host)))return reply({},404);
   const card=process.env.HD_STUDIO_STRIPE_RUN!==undefined;
-  if(card&&!studioRun)return reply({},404);
+  if((card||studioMarket()&&process.env.HD_STUDIO_SETUP==="1")&&!studioRun)return reply({},404);
   const text=await req.text();
   if(text.length>1024)return reply({},413);
   let input:Input;
@@ -52,6 +53,8 @@ export async function pilotRequest(req:NextRequest){
   const key=visitor??newId()+newId();
   try{
     const source=studioRun?await connected(g.host,operator):undefined;
+    if(studioMarket()&&source&&!card&&["hold","reset"].includes(input.action)&&!(await source.read()).state.flexible)
+      return reply({error:"paused"},409);
     const store=source?source.store(!card&&["hold","complete"].includes(input.action)):pilotStore();
     const buyer=mac((studioRun?"studio-buyer:":"buyer:")+key);
     const provider=card?await studioTestGateway(store,process.env,fetch):!studioRun&&ready(process.env)?gateway(store,process.env):undefined;

@@ -1,3 +1,4 @@
+import {studioMarket} from "../../lib/drops/market";
 import {requireStageRole} from "../../lib/simulation/page-access";
 import {notFound} from "next/navigation";
 import {simulation} from "../../lib/simulation/config";
@@ -17,6 +18,10 @@ export default async function Pickup(){
   const pinned=runPin(process.env,host);
   const offer=pinned?await connected(host).then(source=>source.read()).catch(()=>undefined):undefined;
   const custom=offer?.state.flexible?offer.terms:undefined;
+  if(studioMarket())return <main className={css.page}><div className={css.wrap}>
+    <header><LogoLockup size={74}/><h1>{custom?.restaurant??"Restaurant pickup"}</h1></header>
+    <section className={css.body}>{offer?<RehearsalScanner studio dish={custom?.name??"Pickup"}/>:<p>{pinned?"Pickup lookup unavailable. Try again before handing over.":"No published Drops."}</p>}</section>
+  </div></main>;
   if(pinned?.card)return <main className={css.page}><div className={css.wrap}>
     <header><LogoLockup size={74}/><h1>{custom?.restaurant??"Restaurant pickup"}</h1></header>
     <section className={css.body}>

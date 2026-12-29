@@ -493,6 +493,9 @@ X-1, X-8, C-16, C-29, C-30, T-27, T-31, T-33. Keep paid receipts, pickup marks a
 
 S-3, O-12, T-32, T-73, T-74. The private customer and Studio hosts retain separate signed roles. Both use the same approved revision and test account. Keep messaging, simulation credentials and live mode out of this deployment. Every schema and deployment step needs separate approval. Record hosted evidence independently from injected test responses.
 
+### Private staging catalog
+D-1, D-7, R-1, S-3, T-5, T-73, T-74. Hosted staging shows only approved Studio versions. All shows every active offer. Indian shows only those explicitly tagged in Studio. A missing, stale or retired offer cannot substitute a sample. Studio lists real saved drafts only. Historical passes and staff pickup stay available independently of discovery. Sample catalogs, creator links and trial pages are reserved for automated tests.
+
 ## 7. Pass, redemption, My passes and failed orders
 
 Pass

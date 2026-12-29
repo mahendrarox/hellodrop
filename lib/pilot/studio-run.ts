@@ -106,8 +106,11 @@ export function studioRun(db:DraftConnection,{id,revision,card}:Pin){
       if(!["poster","video"].includes(which))return;
       return (await db.query<{mime:string;bytes:Uint8Array}>("SELECT * FROM hd_studio.test_media($1,$2,$3)",[...args,which])).rows[0];
     },
-    async card(direct:boolean,now=Date.now()){
+    async card(direct:boolean,now=Date.now(),publishedOnly=false){
       const r=await read(),draft=r.terms;
+      if(publishedOnly&&(!r.state.flexible||!r.is_current||r.state.cancelled||
+        now<localTime(draft.opens)!||now>=instant(draft.date,draft.end)!||
+        (!direct&&now>=closeTime(draft)!)))return;
       // Keep the approved card and its original media through pickup, even
       // after edits. The sale window and current revision gate purchases only.
       if(!direct&&(now<localTime(draft.opens)!||now>=instant(draft.date,draft.end)!))return;
@@ -120,7 +123,7 @@ export function studioRun(db:DraftConnection,{id,revision,card}:Pin){
         const seller="studio-"+id;
         return {studioSeller:{
             restaurant:{...slide.restaurant,status:"active" as const,id:seller,slug:"studio"},
-            area:{...slide.area,slug:area},cuisine:slide.cuisine},
+            area:{...slide.area,slug:area},cuisine:{...slide.cuisine,label:draft.cuisine??""}},
           drop:{...drop,id:slug,slug,restaurant_id:seller,status:"active" as const},
           run:{...run,drop_id:slug,id:"studio-"+id+"-"+revision,
             description:run.description+(draft.mode==="added"&&+draft.tax>0?" · Plus tax":" · Tax included"),

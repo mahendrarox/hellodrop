@@ -1,3 +1,4 @@
+import {studioMarket} from "../../../../lib/drops/market";
 import {headers} from "next/headers";
 import {localPublishing} from "../../../../lib/drops/local-publication";
 import { notFound } from "next/navigation";
@@ -11,7 +12,7 @@ export default async function SetupPage({searchParams}:{searchParams:Promise<{dr
   const host=(await headers()).get("host")??"";
   // One explicitly selected private exercise. The existing Studio gate runs first.
   const {draft,test}=await searchParams;
-  const target=trialTarget(process.env);
+  const target=studioMarket()?undefined:trialTarget(process.env);
   if(test!==undefined){
     const selected=selectedTrial(target,draft,test);
     if(!selected)notFound();
