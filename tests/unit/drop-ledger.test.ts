@@ -124,14 +124,15 @@ test("[#497 RD-02] E-9 T-59 Check every cent and refuse mismatched statements, d
   assert.deepEqual(report.expected,statement);
   assert.equal(report.difference,0);
   assert.equal(report.restaurantTransfer,2984);
+  const evidence={...statement,creatorPayments:[{creator:"01",cents:150}]};
   for(const k of Object.keys(statement) as (keyof typeof statement)[]){
-    assert.throws(()=>ledger.markPaid(version,{...statement,[k]:statement[k]+1},"reference","founder",at),/mismatch/);
+    assert.throws(()=>ledger.markPaid(version,{...evidence,[k]:statement[k]+1},"reference","founder",at),/mismatch/);
   }
-  assert.throws(()=>ledger.markPaid(version,{...statement,tax:265,restaurant:2719},"reference","founder",at),/mismatch/);
-  assert.throws(()=>ledger.markPaid(version,statement,"","founder",at));
-  const record=ledger.markPaid(version,statement,"reference","founder",at);
-  assert.deepEqual(ledger.markPaid(version,statement,"reference","founder",at+1),record);
-  assert.throws(()=>ledger.markPaid(version,statement,"second","founder",at));
+  assert.throws(()=>ledger.markPaid(version,{...evidence,tax:265,restaurant:2719},"reference","founder",at),/mismatch/);
+  assert.throws(()=>ledger.markPaid(version,evidence,"","founder",at));
+  const record=ledger.markPaid(version,evidence,"reference","founder",at);
+  assert.deepEqual(ledger.markPaid(version,evidence,"reference","founder",at+1),record);
+  assert.throws(()=>ledger.markPaid(version,evidence,"second","founder",at));
   assert.throws(()=>ledger.finish(id,"noShow"));
 });
 
@@ -144,4 +145,27 @@ test("[#497 RD-02] R-2 T-109 Negative projected contribution requires a recorded
   const override={founder:"founder",note:"Pilot",budget:warning.lossBudget};
   assert.throws(()=>ledger.register({...p,override:{...override,budget:1}}));
   assert.equal(ledger.register({...p,override}).length,2);
+});
+
+test("[#497 RD-02] E-9 T-59 A balanced total cannot hide payment to the wrong influencer",()=>{
+  const {ledger,maya,dev,hold,pay}=setup(["repeat"]);
+  for(const [path,buyer] of [[maya,"first"],[maya,"second-buyer"],[dev,"repeat"]]){
+    ledger.arrive(path,buyer,at);
+    const {id}=hold(buyer);
+    pay(id,buyer);
+    ledger.finish(id,"pickedUp");
+  }
+  const {expected,creatorPayments}=ledger.statement(version);
+  assert.equal(expected.influencer,380);
+  assert.deepEqual(creatorPayments,[{creator:"01",cents:300},{creator:"02",cents:80}]);
+  const mark=(lines:typeof creatorPayments)=>ledger.markPaid(version,{...expected,creatorPayments:lines},"transfer","founder",at);
+  assert.throws(()=>mark([]),/mismatch/);
+  assert.throws(()=>mark([{creator:"01",cents:80},{creator:"02",cents:300}]),/mismatch/);
+  assert.throws(()=>mark([{creator:"01",cents:300},{creator:"01",cents:80}]),/mismatch/);
+  assert.throws(()=>mark([{creator:"01",cents:300},{creator:"03",cents:80}]),/mismatch/);
+  const original=structuredClone(creatorPayments.reverse());
+  const receipt=mark(creatorPayments);
+  creatorPayments[0].cents=0;
+  assert.deepEqual(receipt.statement.creatorPayments,original);
+  assert.deepEqual(mark(original),receipt);
 });

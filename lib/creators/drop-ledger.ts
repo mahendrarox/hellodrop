@@ -20,7 +20,9 @@ type Claim={hold:Hold;checkout:HeldClaim;visit?:Visit;released?:boolean;
   payment?:Payment;kind?:"new"|"returning";voidReason?:"duplicate"|"self"|"suspended";
   outcome?:"pickedUp"|"noShow"|"restaurantRefund"};
 type Statement={payments:number;refunds:number;tax:number;stripe:number;restaurant:number;influencer:number;helloDrop:number;dispute:number};
-type RecordOfPayment={version:string;reference:string;actor:string;at:number;statement:Statement};
+type CreatorPayment={creator:string;cents:number};
+type Evidence=Statement & {creatorPayments:readonly CreatorPayment[]};
+type RecordOfPayment={version:string;reference:string;actor:string;at:number;statement:Evidence};
 const day=86400000;
 function requireValue(ok:unknown,message:string):asserts ok{
   if(!ok)throw Error(message);
@@ -171,19 +173,28 @@ export function rehearsalLedger(previousCustomers:readonly string[]=[]){
     }
     const totals=calculateDrop(terms,orders,{remitter:d.remitter});
     const {payments,refunds,tax,restaurant,influencer,helloDrop,stripe,dispute,difference}=totals;
-    return {expected:{payments,refunds,tax,restaurant,influencer,helloDrop,stripe,dispute},earnings,difference,
+    const payable=new Map<string,number>();
+    for(const row of earnings)if(row.cents>0)payable.set(row.creator,(payable.get(row.creator)??0)+row.cents);
+    const creatorPayments=Array.from(payable,([creator,cents])=>({creator,cents}));
+    return {expected:{payments,refunds,tax,restaurant,influencer,helloDrop,stripe,dispute},creatorPayments,earnings,difference,
       restaurantTransfer:totals.transfer+totals.taxTransfer};
   }
-  function reconcile(version:string,observed:Statement){
-    const {expected,earnings,difference}=statement(version);
+  function reconcile(version:string,observed:Evidence){
+    const {expected,creatorPayments,earnings,difference}=statement(version);
     const provider=providerDifference(expected,observed);
     const mismatches=(Object.keys(expected) as (keyof Statement)[]).filter(k=>observed[k]!==expected[k]);
-    return {mismatches,difference,balanced:provider.balanced&&difference===0&&mismatches.length===0&&
+    // An aggregate can balance while the wrong recipient gets paid.
+    // Require one independent line for each eligible payee, in any order.
+    const remaining=new Map(creatorPayments.map(row=>[row.creator,row.cents]));
+    const payeesMatch=Array.isArray(observed.creatorPayments)&&observed.creatorPayments.every(row=>
+      row&&remaining.get(row.creator)===row.cents&&remaining.delete(row.creator))&&remaining.size===0;
+    return {mismatches,payeesMatch,difference,balanced:payeesMatch&&provider.balanced&&difference===0&&mismatches.length===0&&
       expected.influencer===earnings.reduce((n,e)=>n+e.cents,0)&&expected.payments>0};
   }
   // Offline audit receipt only. Does not send a payment.
-  function markPaid(version:string,observed:Statement,reference:string,actor:string,at:number){
+  function markPaid(version:string,observed:Evidence,reference:string,actor:string,at:number){
     requireValue(nonempty(reference)&&nonempty(actor)&&Number.isSafeInteger(at)&&at>0,"Missing transfer evidence");
+    reference=reference.trim();
     requireValue(reconcile(version,observed).balanced,"Statement mismatch");
     const existing=records.get(version);
     if(existing){
@@ -191,7 +202,7 @@ export function rehearsalLedger(previousCustomers:readonly string[]=[]){
       return structuredClone(existing);
     }
     requireValue(![...records.values()].some(r=>r.reference===reference),"Reference already recorded");
-    const receipt={version,reference,actor,at,statement:{...observed}};
+    const receipt={version,reference,actor,at,statement:structuredClone(observed)};
     records.set(version,receipt);
     return structuredClone(receipt);
   }
