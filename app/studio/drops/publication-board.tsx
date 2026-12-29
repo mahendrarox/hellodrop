@@ -78,7 +78,10 @@ export function PublicationBoard({role,onPublished}:{role:ReviewRole;onPublished
         <p role="status">{status}{remaining!=null&&" · "+remaining+" "+(remaining===1?d.unit:d.plural)+" left"}</p>
         {link&&<p><a href={link}>Open customer page</a><br/>
           <a href={"/studio/pilot?drop="+id+":"+version}>Orders and refunds</a></p>}
-        {stop&&<button disabled={busy} onClick={()=>void decide(row,"stop")}>{labels.stop}</button>}
+        {stop&&<button disabled={busy} onClick={()=>{
+          if(window.confirm("Are you sure? Stop sales for "+d.name+" (version "+version+")? This cannot be undone. Existing orders and passes stay valid."))
+            void decide(row,"stop");
+        }}>{labels.stop}</button>}
         <details>
           <summary>Preview saved version {version}</summary>
           {d.video?<video playsInline controls preload="none" poster={asset("poster")} src={asset("video")}/>:
@@ -91,7 +94,7 @@ export function PublicationBoard({role,onPublished}:{role:ReviewRole;onPublished
           <p>Central time · Opens {d.opens.replace("T"," ")} · Closes {deadline===null?"time unavailable":central.format(deadline)}</p>
           <p>Pickup {d.date} · {d.start}–{d.end} · {d.address}, {d.city} · {d.phone}</p>
           <p>Prep {d.prep} minutes · Commission {d.commission}% · Fee {d.feeMode} {d.fee} · Refund fees paid by {d.refundStripe}</p>
-          <p>New customer pay · {d.newPay} {d.newRate}<br/>Returning customer pay · {d.returningPay} {d.returningRate}</p>
+          {!owner&&<p>New customer pay · {d.newPay} {d.newRate}<br/>Returning customer pay · {d.returningPay} {d.returningRate}</p>}
           {action&&<><p>Confirm the details and permission to use this exact media. Changes need a new approval.</p>
             <button disabled={busy||deadline===null} onClick={()=>void decide(row,action)}>{labels[action]}</button></>}
         </details>

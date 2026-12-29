@@ -6,7 +6,7 @@ import {differentOffer} from "../approved-offer-fixture";
 import {migration} from "../connected-fixture";
 import {simulated} from "../catalog-provider";
 import {studioRun} from "../../lib/pilot/studio-run";
-test("[#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73 T-74 five hosted-style routes with independent offers, checkout returns, notices, counter and refunds",async()=>{
+test("[#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73 T-74 five hosted-style routes with independent offers, checkout returns, notices, counter and refunds",async()=>{
   const {NextRequest}=await import("next/server");
   const {POST:submit}=await import("../../app/api/simulation/route");
   const {POST:notice}=await import("../../app/api/pilot-stripe/route");
@@ -111,6 +111,21 @@ test("[#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73 T-74 five ho
     assert.equal((await passLibrary(host,undefined)).length,0);
     assert.equal(paid.receipt.total,2923);
     assert.match(paid.receipt.qr,/^data:image/);
+    const alternate=ids[1]+":1";
+    const find=async(version:string,method:string)=>await (await send("restaurant","check",
+      {version,method,simulatePickup:true,code:paid.receipt.code,phone:"(202) 555-0117"})).json();
+    const scanned=await find(alternate,"scan");
+    const byPhone=await find(alternate,"phone");
+    assert.equal(scanned.version,version);
+    assert.equal(scanned.id,order);
+    assert.equal(byPhone.matches.length,1);
+    assert.equal(byPhone.matches[0].version,version);
+    assert.equal(byPhone.matches[0].id,order);
+    for(const method of ["scan","phone"]){
+      for(const foreign of [ids[2],ids[3]])assert.equal((await find(foreign+":1",method)).error,"invalid");
+    }
+    assert.equal((await send("restaurant","redeem",{version:alternate,method:"phone",simulatePickup:true,
+      id:order,selection:byPhone.matches[0].selection})).status,409);
     const report=await (await send("studio","report")).json();
     assert.ok(Array.isArray(report.orders),report.error??"Missing report");
     assert.equal(report.orders[0].total,2923);
@@ -180,7 +195,7 @@ test("[#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73 T-74 five ho
     assert.ok(library[0].receipt.used);
     assert.equal(library[0].receipt.qr,"");
     for(let i=0;i<5;i++){
-      const failed=await send("restaurant","check",{version:ids[i%2]+(i%2?":1":":3"),method:"code",code:"bad"});
+      const failed=await send("restaurant","check",{version:ids[i%2]+(i%2?":1":":3"),method:["code","scan","phone"][i%3],code:"bad",phone:"bad"});
       assert.deepEqual(await failed.json(),{error:"invalid"});
     }
     const blocked=await send("restaurant","check",{version:ids[4]+":1",method:"code",code:lookup.pickupCode});
@@ -203,4 +218,18 @@ test("[#488 RD-02] X-8 T-33 Active Central pickup windows first, even after sale
   // 19:00 in Dallas is already the next UTC day.
   const now=Date.parse("2027-01-16T01:00:00Z");
   assert.deepEqual(upcomingPickups([next,late,ended,today,{...next,cancelled:now}],now),[today,late,next]);
+});
+
+test("[#493 RD-02] X-8 T-33 Shared phone lists both eligible Drops and never guesses on ambiguous QR",async()=>{
+  const {pickupLookup}=await import("../../lib/pilot/pickup-directory");
+  const now=Date.parse("2027-01-16T01:00:00Z");
+  const entry=(version:string,end:string,cancelled?:number)=>({version,source:{read:async()=>({
+    terms:{restaurant:"Cafe",city:"Prosper",address:"1 Test",date:"2027-01-15",start:"18:00",end},
+    state:{cancelled,orders:[{paid:now-100,code:"TOKEN",phone:"+12025550110"}]}
+  })}});
+  const choices=[entry("a","20:00"),entry("b","20:15"),entry("c","18:59"),entry("d","20:00",now)] as unknown as Parameters<typeof pickupLookup>[0];
+  const result=await pickupLookup(choices,{action:"check",version:"a",method:"phone",phone:"202-555-0110"},now);
+  assert.ok(Array.isArray(result));
+  assert.deepEqual(result.map(e=>e.version),["a","b"]);
+  assert.equal(await pickupLookup(choices,{action:"check",version:"b",method:"scan",code:"TOKEN"},now),"ambiguous");
 });

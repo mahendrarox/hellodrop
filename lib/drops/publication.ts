@@ -42,7 +42,15 @@ export async function publicationRequest(db:DraftConnection,req:Request,session:
       const {id,version,terms}=r;
       const status=founder?r.status:r.confirmed?"Approved":"In review";
       const link=founder&&r.remaining!=null?"https://staging-site.hellodrop.ai"+privatePath(terms.city,id,version).path:undefined;
-      return {id,version,terms,status,remaining:r.remaining??null,link};
+      if(founder)return {id,version,terms,status,remaining:r.remaining??null,link};
+      // Send only the review fields. Adding a private payout term must never
+      // automatically add it to the restaurant payload.
+      const {restaurant,city,address,phone,name,occasion,cuisine,contents,feeds,contains,
+        video,price,unit,plural,tax,mode,remitter,stock,limit,opens,cutoff,date,start,end,
+        prep,commission,feeMode,fee,refundStripe}=terms;
+      return {id,version,status,remaining:null,terms:{restaurant,city,address,phone,name,
+        occasion,cuisine,contents,feeds,contains,video:video?"available":"",price,unit,plural,
+        tax,mode,remitter,stock,limit,opens,cutoff,date,start,end,prep,commission,feeMode,fee,refundStripe}};
     }));
   }
   if(req.method!=="POST")return json(null,405);
