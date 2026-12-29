@@ -216,3 +216,107 @@ test("[#497 RD-02] A-11 A-13 A-14 E-1 T-58 T-59 Voids, self orders and duplicate
   assert.equal(report.expected.payments,5*3464);
   assert.equal(report.difference,0);
 });
+
+test("[#497 RD-02] C-21 C-30 E-1 T-59 Customer cancellation before closing always leaves the fee with HelloDrop",()=>{
+  const ledger=rehearsalLedger();
+  const draft:Draft={...example(),refundStripe:"restaurant",cutoff:"2027-01-16T16:00"};
+  const [maya]=ledger.register({version,draft,creators});
+  const close=Date.parse("2027-01-16T22:00:00Z");
+  function buy(id:string){
+    ledger.arrive(maya,id,at);
+    ledger.reserve({id,version,visitor:id,at,units:1});
+    ledger.accept(id,{intent:"intent-"+id,total:3464,stripe:130,identity:"buyer"});
+  }
+  buy("first");
+  for(const time of [undefined,NaN,at-1,close,close+1]){
+    assert.throws(()=>ledger.finish("first","customerCancelled",time),/cancellation/);
+  }
+  ledger.finish("first","customerCancelled",close-1);
+  ledger.finish("first","customerCancelled",close-1);
+  assert.throws(()=>ledger.finish("first","customerCancelled",close-2));
+  assert.throws(()=>ledger.finish("first","restaurantRefund"));
+  assert.throws(()=>ledger.finish("first","pickedUp"));
+  const report=ledger.statement(version);
+  assert.deepEqual(report.expected,{payments:3464,refunds:3464,tax:0,restaurant:0,influencer:0,helloDrop:-130,stripe:130,dispute:0});
+  assert.equal(report.earnings[0].reason,"customerCancelled");
+  assert.equal(report.restaurantTransfer,0);
+  assert.equal(report.difference,0);
+  assert.deepEqual(report.requiredRefunds,[{id:"first",intent:"intent-first",total:3464,reason:"customerCancelled",at:close-1}]);
+  const evidence={...report.expected,creatorPayments:[]};
+  assert.equal(ledger.reconcile(version,evidence).balanced,false);
+  assert.equal(ledger.reconcile(version,{...evidence,
+    refundReceipts:[{intent:"intent-first",total:3464,reference:"ref-first"}]}).balanced,true);
+  buy("second");
+  ledger.finish("second","pickedUp");
+  assert.throws(()=>ledger.finish("second","customerCancelled",at+1));
+  assert.equal(ledger.statement(version).earnings[1].reason,"duplicate");
+  ledger.finish("second","restaurantRefund");
+  assert.equal(ledger.statement(version).expected.restaurant,-130);
+  assert.equal(ledger.statement(version).expected.helloDrop,-130);
+});
+
+test("[#497 RD-02] E-9 T-59 Invalid outcomes are refused before the claim changes",()=>{
+  const {ledger,hold,pay}=setup();
+  const {id}=hold("v");pay(id,"buyer");
+  for(const value of ["unknown","latePayment","toString",null,{}]){
+    assert.throws(()=>ledger.finish(id,value as "pickedUp"),/Invalid outcome/);
+  }
+  ledger.finish(id,"pickedUp");
+  assert.equal(ledger.statement(version).expected.restaurant,2720);
+});
+
+test("[#497 RD-02] C-11 C-21 C-24 C-30 E-9 T-27 T-31 Late payment is owed back once and never earns a bonus",()=>{
+  const {ledger,hold,pay,maya}=setup();
+  const visit=ledger.arrive(maya,"browser",at);
+  const a=hold("browser");
+  ledger.terminalUnpaid(a.id);
+  assert.throws(()=>pay(a.id,"buyer",1),/mismatch/);
+  pay(a.id,"buyer");
+  const report=ledger.statement(version);
+  assert.deepEqual(report.expected,{payments:3464,refunds:3464,tax:0,restaurant:0,influencer:0,helloDrop:-130,stripe:130,dispute:0});
+  assert.deepEqual(report.earnings,[]);
+  const intent="payment-"+a.id;
+  assert.deepEqual(report.requiredRefunds,[{id:a.id,intent,total:3464,reason:"latePayment"}]);
+  assert.throws(()=>ledger.finish(a.id,"pickedUp"));
+  assert.throws(()=>ledger.accept(a.id,{intent,total:3464,stripe:129}),/Conflicting/);
+  const b=hold("browser");
+  assert.equal(b.referral?.visit_id,visit);
+  assert.throws(()=>ledger.accept(b.id,{intent,total:3464,stripe:130}),/Duplicate/);
+  pay(b.id,"buyer");ledger.finish(b.id,"pickedUp");
+  const {expected,creatorPayments}=ledger.statement(version);
+  assert.equal(expected.influencer,150);
+  assert.equal(expected.payments,6928);
+  const observed={...expected,creatorPayments};
+  assert.equal(ledger.reconcile(version,observed).balanced,false);
+  assert.throws(()=>ledger.markPaid(version,observed,"out","founder",at),/mismatch/);
+  const receipt={intent,total:3464,reference:"refund-a"};
+  for(const refunds of [[{...receipt,total:3463}],[{...receipt,intent:"other"}],[receipt,receipt],[{...receipt,reference:" "}]]){
+    assert.equal(ledger.reconcile(version,{...observed,refundReceipts:refunds}).balanced,false);
+  }
+  const evidence={...observed,refundReceipts:[receipt]};
+  assert.equal(ledger.reconcile(version,evidence).balanced,true);
+  ledger.markPaid(version,evidence,"out","founder",at);
+  pay(a.id,"buyer");
+  assert.equal(ledger.statement(version).expected.payments,6928);
+});
+
+test("[#497 RD-02] C-24 E-9 T-31 Late receipts after settlement never change the original transfer",()=>{
+  const {ledger,hold,pay}=setup();
+  const first=hold("one"),second=hold("two"),third=hold("three");
+  pay(first.id,"buyer");ledger.finish(first.id,"pickedUp");
+  ledger.terminalUnpaid(second.id);ledger.terminalUnpaid(third.id);
+  const original=ledger.statement(version);
+  const paid=ledger.markPaid(version,{...original.expected,creatorPayments:[]},"out","founder",at);
+  pay(second.id,"two");pay(third.id,"three");
+  const {expected,requiredRefunds}=ledger.statement(version);
+  assert.equal(expected.payments,3*3464);
+  assert.equal(expected.refunds,2*3464);
+  assert.equal(expected.restaurant,original.expected.restaurant);
+  const refundReceipts=requiredRefunds.map(({intent,total})=>({intent,total,reference:"same"}));
+  const updated={...expected,creatorPayments:[],refundReceipts};
+  assert.equal(ledger.reconcile(version,updated).balanced,false);
+  refundReceipts[1].reference="distinct";
+  assert.equal(ledger.reconcile(version,updated).balanced,true);
+  assert.throws(()=>ledger.markPaid(version,updated,"out","founder",at+1),/Already/);
+  assert.deepEqual(ledger.paymentRecord(version),paid);
+});

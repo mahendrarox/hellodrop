@@ -5,7 +5,7 @@
 // A durable adapter must lock claim, visit and customer together before use.
 import {randomUUID} from "node:crypto";
 import {handle} from "./links";
-import {decimal,readyOffer,type Draft} from "../drops/setup";
+import {closeTime,decimal,readyOffer,type Draft} from "../drops/setup";
 import {previewMoney,settlementTerms} from "../drops/money-preview";
 import {calculateDrop,providerDifference,quote,type Order,type Pay} from "../money/calculator";
 import type {HeldClaim} from "../commerce/test-checkout-candidate";
@@ -20,10 +20,11 @@ type AttributionReview={intent:string;actor:string;at:number;evidence:string}&(
   {action:"clear";identity:string}|{action:"void"});
 type Claim={hold:Hold;checkout:HeldClaim;visit?:Visit;released?:boolean;
   payment?:Payment;kind?:"new"|"returning";voidReason?:"duplicate"|"self"|"suspended"|"review_void";
-  outcome?:"pickedUp"|"noShow"|"restaurantRefund"};
+  outcome?:"pickedUp"|"noShow"|"restaurantRefund"|"customerCancelled";cancelledAt?:number};
 type Statement={payments:number;refunds:number;tax:number;stripe:number;restaurant:number;influencer:number;helloDrop:number;dispute:number};
 type CreatorPayment={creator:string;cents:number};
-type Evidence=Statement & {creatorPayments:readonly CreatorPayment[]};
+type RefundReceipt={intent:string;total:number;reference:string};
+type Evidence=Statement & {creatorPayments:readonly CreatorPayment[];refundReceipts?:readonly RefundReceipt[]};
 type RecordOfPayment={version:string;reference:string;actor:string;at:number;statement:Evidence};
 const day=86400000;
 function requireValue(ok:unknown,message:string):asserts ok{
@@ -122,7 +123,8 @@ export function rehearsalLedger(previousCustomers:readonly string[]=[]){
   }
   // The provider event is already verified. Retrying it must not reclassify a customer.
   function accept(id:string,p:Payment){
-    const c=mutable(id);
+    const c=claims.get(id);
+    requireValue(c,"Unknown claim");
     requireValue(nonempty(p.intent)&&p.total===c.checkout.unitCents&&Number.isSafeInteger(p.stripe)&&p.stripe>=0,
       "Payment mismatch");
     if(c.payment){
@@ -130,9 +132,14 @@ export function rehearsalLedger(previousCustomers:readonly string[]=[]){
       requireValue(old.intent===p.intent&&old.total===p.total&&old.stripe===p.stripe&&old.identity===p.identity,"Conflicting payment");
       return;
     }
+    requireValue(c.released||!records.has(c.hold.version),"Settled claim");
     requireValue(!intents.has(p.intent),"Duplicate payment");
+    requireValue(p.identity===undefined||typeof p.identity==="string","Invalid identity");
     intents.add(p.intent);
     c.payment={...p};
+    // A released hold can receive late funds even after settlement. It stays
+    // released and cannot consume a visit, create a customer or earn anything.
+    if(c.released)return;
     if(!p.identity?.trim())return; // Unverified attribution remains held for review.
     classify(c,p.identity);
   }
@@ -167,9 +174,16 @@ export function rehearsalLedger(previousCustomers:readonly string[]=[]){
     return structuredClone(audit);
   }
   function reviewRecord(id:string){return structuredClone(reviews.get(id));}
-  function finish(id:string,outcome:NonNullable<Claim["outcome"]>){
+  function finish(id:string,outcome:NonNullable<Claim["outcome"]>,at?:number){
     const c=mutable(id);
-    requireValue(c.payment&&(!c.outcome||c.outcome===outcome||outcome==="restaurantRefund"),"Invalid outcome");
+    requireValue(c.payment&&["pickedUp","noShow","restaurantRefund","customerCancelled"].includes(outcome)&&
+      (!c.outcome||c.outcome===outcome||(outcome==="restaurantRefund"&&c.outcome!=="customerCancelled")),"Invalid outcome");
+    if(outcome==="customerCancelled"){
+      const close=closeTime(drop(c.hold.version).draft);
+      requireValue(close!==null&&at!==undefined&&Number.isSafeInteger(at)&&at>=c.hold.at&&at<close&&
+        (c.cancelledAt===undefined||c.cancelledAt===at),"Invalid cancellation time");
+      c.cancelledAt=at;
+    }
     c.outcome=outcome;
   }
   function suspend(creator:string){
@@ -182,8 +196,17 @@ export function rehearsalLedger(previousCustomers:readonly string[]=[]){
     const {draft:d}=drop(version);
     const terms=settlementTerms(d),orders:Order[]=[];
     const earnings=[];
+    const requiredRefunds=[];
     for(const [id,c] of claims){
-      if(c.hold.version!==version||c.released)continue;
+      if(c.hold.version!==version)continue;
+      if(c.released){
+        if(c.payment){
+          const {intent,total,stripe}=c.payment;
+          requiredRefunds.push({id,intent,total,reason:"latePayment"});
+          orders.push({id,units:c.hold.units,outcome:"latePayment",actualStripeFee:stripe});
+        }
+        continue;
+      }
       requireValue(c.payment&&c.outcome,"Resolve payments and pickup outcomes first");
       const outcome=c.outcome;
       const reason=outcome!=="pickedUp"?outcome:c.voidReason;
@@ -192,8 +215,13 @@ export function rehearsalLedger(previousCustomers:readonly string[]=[]){
         requireValue(c.kind,"Review unverified attribution");
         influencer=rate(d,c.kind);
       }
-      const order={id,units:c.hold.units,outcome,influencer,actualStripeFee:c.payment.stripe,
-        restaurantPaysStripe:d.refundStripe==="restaurant"};
+      // Both cancellations reverse food and tax. Only a restaurant refund
+      // may charge processing to the restaurant under its approved terms.
+      if(outcome==="customerCancelled"){
+        requiredRefunds.push({id,intent:c.payment.intent,total:c.payment.total,reason:outcome,at:c.cancelledAt});
+      }
+      const order:Order={id,units:c.hold.units,outcome:outcome==="customerCancelled"?"restaurantRefund":outcome,
+        influencer,actualStripeFee:c.payment.stripe,restaurantPaysStripe:outcome==="restaurantRefund"&&d.refundStripe==="restaurant"};
       orders.push(order);
       if(c.visit)earnings.push({id,creator:c.visit.creator.id,kind:c.kind,reason,
         cents:calculateDrop(terms,[order],{remitter:d.remitter}).influencer});
@@ -203,11 +231,11 @@ export function rehearsalLedger(previousCustomers:readonly string[]=[]){
     const payable=new Map<string,number>();
     for(const row of earnings)if(row.cents>0)payable.set(row.creator,(payable.get(row.creator)??0)+row.cents);
     const creatorPayments=Array.from(payable,([creator,cents])=>({creator,cents}));
-    return {expected:{payments,refunds,tax,restaurant,influencer,helloDrop,stripe,dispute},creatorPayments,earnings,difference,
+    return {expected:{payments,refunds,tax,restaurant,influencer,helloDrop,stripe,dispute},creatorPayments,earnings,difference,requiredRefunds,
       restaurantTransfer:totals.transfer+totals.taxTransfer};
   }
   function reconcile(version:string,observed:Evidence){
-    const {expected,creatorPayments,earnings,difference}=statement(version);
+    const {expected,creatorPayments,earnings,difference,requiredRefunds}=statement(version);
     const provider=providerDifference(expected,observed);
     const mismatches=(Object.keys(expected) as (keyof Statement)[]).filter(k=>observed[k]!==expected[k]);
     // An aggregate can balance while the wrong recipient gets paid.
@@ -215,7 +243,17 @@ export function rehearsalLedger(previousCustomers:readonly string[]=[]){
     const remaining=new Map(creatorPayments.map(row=>[row.creator,row.cents]));
     const payeesMatch=Array.isArray(observed.creatorPayments)&&observed.creatorPayments.every(row=>
       row&&remaining.get(row.creator)===row.cents&&remaining.delete(row.creator))&&remaining.size===0;
-    return {mismatches,payeesMatch,difference,balanced:payeesMatch&&provider.balanced&&difference===0&&mismatches.length===0&&
+    // Expected refunds are obligations. Matching totals alone cannot prove
+    // a late receipt or a cancelled order was refunded to the right intent.
+    const due=new Map(requiredRefunds.map(row=>[row.intent,row.total]));
+    const refs=new Set<string>(),receipts=observed.refundReceipts??[];
+    const refundsMatch=Array.isArray(receipts)&&receipts.every(row=>{
+      if(!row||!nonempty(row.reference)||refs.has(row.reference.trim())||
+        due.get(row.intent)!==row.total||!due.delete(row.intent))return false;
+      refs.add(row.reference.trim());
+      return true;
+    })&&due.size===0;
+    return {mismatches,payeesMatch,refundsMatch,difference,balanced:refundsMatch&&payeesMatch&&provider.balanced&&difference===0&&mismatches.length===0&&
       expected.influencer===earnings.reduce((n,e)=>n+e.cents,0)&&expected.payments>0};
   }
   // Offline audit receipt only. Does not send a payment.
@@ -225,7 +263,7 @@ export function rehearsalLedger(previousCustomers:readonly string[]=[]){
     requireValue(reconcile(version,observed).balanced,"Statement mismatch");
     const existing=records.get(version);
     if(existing){
-      requireValue(existing.reference===reference&&existing.actor===actor,"Already recorded");
+      requireValue(existing.reference===reference&&existing.actor===actor&&existing.statement.payments===observed.payments,"Already recorded");
       return structuredClone(existing);
     }
     requireValue(![...records.values()].some(r=>r.reference===reference),"Reference already recorded");
@@ -233,5 +271,6 @@ export function rehearsalLedger(previousCustomers:readonly string[]=[]){
     records.set(version,receipt);
     return structuredClone(receipt);
   }
-  return {register,arrive,reserve,terminalUnpaid,accept,reviewAttribution,reviewRecord,finish,suspend,statement,reconcile,markPaid};
+  function paymentRecord(version:string){return structuredClone(records.get(version));}
+  return {register,arrive,reserve,terminalUnpaid,accept,reviewAttribution,reviewRecord,finish,suspend,statement,reconcile,markPaid,paymentRecord};
 }
