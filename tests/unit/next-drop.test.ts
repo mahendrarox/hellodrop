@@ -5,6 +5,7 @@ import {differentOffer} from "../approved-offer-fixture";
 import {migration} from "../connected-fixture";
 import {studioRun} from "../../lib/pilot/studio-run";
 import {run} from "../../lib/pilot/run";
+import {nextDropCopy,nextDropWordingVersion} from "../../lib/pilot/next-drop";
 
 for(const card of [false,true]){
   test("[#495 RD-02] C-7 M-5 M-7 T-73 T-74 No-send intent is private, atomic and independent of payment, card="+card,async()=>{
@@ -24,7 +25,7 @@ for(const card of [false,true]){
         {action:"hold",phone,nextDrop,version:id+":3",units:1},()=>now);
       for(const role of ["anon","authenticated","service_role","hd_studio_app","hd_run_app"]){
         await db.exec("RESET ROLE; SET ROLE "+role);
-        await assert.rejects(db.query("select * from hd_studio.next_drop_intent"),/permission denied/);
+        await assert.rejects(db.query("select * from hd_studio.drop_list_intent"),/permission denied/);
       }
       assert.deepEqual(await hold("wrong","invalid",true),{error:"input"});
       const first=await hold("first","2025550101");
@@ -41,10 +42,19 @@ for(const card of [false,true]){
         assert.equal((await source.store(false).load()).batch.orders.length,0);
       }
       await db.exec("RESET ROLE");
-      const records=await db.query("select order_id,drop_id,revision,phone,accepted_at,wording from hd_studio.next_drop_intent");
-      assert.deepEqual(records.rows,[{order_id:yes.own.id,drop_id:id,revision:3,phone:"+12145550123",
-        accepted_at:new Date(now),wording:"Text me when the next Drop opens."}]);
-      await assert.rejects(install("013_next_drop.down"),/Preserve next Drop/);
+      const records=await db.query("select order_id,drop_id,revision,source,phone,accepted_at,wording_version,wording from hd_studio.drop_list_intent");
+      assert.deepEqual(records.rows,[{order_id:yes.own.id,drop_id:id,revision:3,source:"checkout",phone:"+12145550123",
+        accepted_at:new Date(now),wording_version:nextDropWordingVersion,wording:nextDropCopy}]);
+      assert.match(nextDropCopy,/HelloDrop/);
+      assert.match(nextDropCopy,/recurring|automated/i);
+      assert.match(nextDropCopy,/not a condition of purchase/i);
+      assert.match(nextDropCopy,/Msg frequency varies/);
+      assert.match(nextDropCopy,/STOP.*HELP/);
+      assert.match(nextDropCopy,/Terms and Privacy Policy/);
+      // A stale wording is captured as evidence and never blocks the order.
+      await db.exec("UPDATE hd_studio.test_run SET state=jsonb_set(state,'{orders,0,nextDrop}',jsonb_build_object('version','old','wording','old copy','at',"+now+")) WHERE drop_id='"+id+"' AND revision=3");
+      await assert.doesNotReject(hold("after-stale","2025550112"));
+      await assert.rejects(install("013_next_drop.down"),/Preserve DropList/);
       await db.exec("ROLLBACK");
     }finally{await db.close();}
   });

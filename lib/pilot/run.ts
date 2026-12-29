@@ -1,4 +1,4 @@
-import {nextDropCopy} from "./next-drop";
+import {nextDropCopy,nextDropWordingVersion} from "./next-drop";
 // One private, synthetic DFW run. No production grants, SMS or real money.
 import {randomBytes,randomUUID} from "node:crypto";
 import {quote,type Tax} from "../money/calculator";
@@ -11,7 +11,7 @@ export const newId=()=>randomBytes(16).toString("hex");
 export const day=86400000;
 type Visit={id:string;at:number;creator:Creator;review:boolean};
 export type Order={
-  nextDrop?:{wording:string;at:number};
+  nextDrop?:{version:string;wording:string;at:number};
   id:string;buyer:string;phone:string;units:number;expires:number;visit?:Visit;
   stripe?:{failedRefunds?:string[];failed?:boolean;attempt?:number;checked?:number;session?:string;intent?:string;refundDue?:boolean;refundRequestedAt?:number;event?:string;refundId?:string};
   paid?:number;code?:string;pickupCode?:string;used?:number;refund?:number;fee?:number;
@@ -466,7 +466,8 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     mine={id:randomUUID(),stripe:a.stripe?{}:undefined,buyer,phone,units,expires:now+300000,visit,pickupCode};
     // Bind pending consent to the newly accepted hold only. Never trust
     // client-supplied timestamps, text or a second phone number.
-    if(a.studioRun&&a.rehearsal&&x.nextDrop===true)mine.nextDrop={wording:nextDropCopy,at:now};
+    if(a.studioRun&&a.rehearsal&&x.nextDrop===true)
+      mine.nextDrop={version:nextDropWordingVersion,wording:nextDropCopy,at:now};
     selected={run:b,order:mine};
     b.orders.push(mine);active.push(mine);
   }

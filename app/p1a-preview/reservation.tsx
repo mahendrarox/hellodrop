@@ -227,10 +227,10 @@ export function Checkout(){
         <label>Mobile number<input name="phone" type="tel" inputMode="tel" required maxLength={24} disabled={saving}
           aria-describedby="fictional" placeholder="202-555-0100" defaultValue="202-555-0100"
           style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:13,marginTop:6}}/></label>
-        {studio&&pilot&&<label style={{display:"flex",alignItems:"center",gap:10,minHeight:44,fontSize:15,lineHeight:1.35}}>
+        {studio&&pilot&&<label style={{display:"flex",alignItems:"flex-start",gap:10,minHeight:44,fontSize:15,lineHeight:1.35}}>
           <input type="checkbox" name="nextDrop" disabled={saving} autoComplete="off"
-            style={{width:21,height:21,flexShrink:0,margin:0,accentColor:"var(--brand)"}}/>
-          {nextDropCopy}
+            style={{width:21,height:21,flexShrink:0,margin:"2px 0 0",accentColor:"var(--brand)"}}/>
+          <span>{nextDropCopy.replace("See Terms and Privacy Policy.","See ")}<a href="/terms">Terms</a>{" and "}<a href="/privacy">Privacy Policy</a>.</span>
         </label>}
         <small id="fictional">Test numbers only · 202-555-0100 to 0199{studio&&offer.prices?" or 214-555-0100 to 0199":""}</small>
         <strong>{breakdown(count)??<>Total {money(total(count))} · {offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</>}</strong>
