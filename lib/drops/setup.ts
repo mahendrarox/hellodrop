@@ -5,7 +5,7 @@ export const allergens = ["Milk","Egg","Wheat","Soy","Peanut","Tree nut","Fish",
 export type Allergen = typeof allergens[number];
 export type PayMode="none"|"fixed"|"percent";
 export type Draft = {
-  occasion?:string;
+  occasion?:string; cuisine?:"Indian"|"";
   address:string; city:string; poster:string; video:string; opens:string; cutoff:string;
   commission:string; feeMode:"none"|"drop"|"order"; fee:string;
   newPay:PayMode; newRate:string; returningPay:PayMode; returningRate:string;
@@ -89,7 +89,9 @@ export function isDraft(input:unknown):input is Draft {
   const d=input as Draft;
   // Never add the optional key to old terms. Their exact JSON is signed.
   const hasOccasion=Object.hasOwn(d,"occasion");
-  if(Object.keys(d).length!==Object.keys(empty).length+Number(hasOccasion))return false;
+  const tagged=Object.hasOwn(d,"cuisine");
+  if(tagged&&d.cuisine!==""&&d.cuisine!=="Indian")return false;
+  if(Object.keys(d).length!==Object.keys(empty).length+Number(hasOccasion)+Number(tagged))return false;
   if(hasOccasion&&typeof d.occasion!=="string")return false;
   for(const key of Object.keys(empty) as (keyof Draft)[]){
     if(!Object.hasOwn(d,key))return false;
