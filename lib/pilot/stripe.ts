@@ -46,7 +46,7 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
     const recover=!prior&&needsRefundReview(o,clock());
     const headers={Authorization:"Bearer "+env.STRIPE_SECRET_KEY,"Stripe-Version":"2025-03-31.basil"};
     const api="https://api.stripe.com/v1/refunds";
-    const query=new URLSearchParams({payment_intent:intent,limit:"100"});
+    const query=new URLSearchParams({payment_intent:intent,limit:"100","expand[]":"data.payment_intent"});
     const r=prior||recover?await request(api+(prior?"/"+prior:"?"+query),{
       method:"GET",headers,cache:"no-store",redirect:"error",signal:AbortSignal.timeout(9000)
     }):await request(api,{method:"POST",redirect:"error",
@@ -55,15 +55,38 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
       body:new URLSearchParams({payment_intent:intent,amount:String(o.units*3200)}),signal:AbortSignal.timeout(9000)});
     if(!r.ok)throw Error("Refund pending");
     const body=await r.json();
-    // An unknown outcome is not permission to retry. Ambiguous or partial
-    // history leaves stock held and the pass blocked for manual review.
-    if(recover&&(body?.object!=="list"||body.has_more!==false||!Array.isArray(body.data)||body.data.length!==1))
-      throw Error("Review refund history");
-    const data=recover?body.data[0]:body;
+    const failed=o.stripe.failedRefunds??[];
+    const terminal=(status:string)=>["failed","canceled","cancelled"].includes(status);
+    let data=body;
+    if(recover){
+      const start=o.stripe.refundRequestedAt,now=clock();
+      const previous=new Set(failed);
+      if(!start||!Number.isSafeInteger(start)||start<o.paid||!Number.isSafeInteger(now)||now<start||
+        previous.size!==attempt||body?.object!=="list"||body.has_more!==false||
+        !Array.isArray(body.data)||body.data.length!==attempt+1)throw Error("Review refund history");
+      data=undefined;
+      for(const row of body.data){
+        // Stripe exposes livemode on the expanded PaymentIntent. Never
+        // infer test mode from the absence of a field on the Refund.
+        const pi=row?.payment_intent;
+        if(pi?.object!=="payment_intent"||pi.id!==intent||pi.livemode!==false||
+          pi.amount!==o.units*3200||pi.currency!=="usd"||row.object!=="refund"||
+          row.amount!==pi.amount||row.currency!=="usd"||row.livemode!==undefined&&row.livemode!==false||
+          !Number.isSafeInteger(row.created)||row.created>Math.floor(now/1000)||
+          row.created<Math.floor(o.paid/1000))throw Error("Review refund evidence");
+        if(previous.delete(row.id)){
+          if(!terminal(row.status))throw Error("Conflicting refund history");
+          continue;
+        }
+        if(data||row.created<Math.floor(start/1000))throw Error("Ambiguous refund history");
+        data={...row,payment_intent:pi.id};
+      }
+      if(previous.size||!data)throw Error("Incomplete refund history");
+    }
     if(data?.object!=="refund"||(data.livemode!==undefined&&data.livemode!==false)||
       data.payment_intent!==intent||data.amount!==o.units*3200||data.currency!=="usd"||
       prior&&prior!==data.id||typeof data.id!=="string"||!/^re_[a-zA-Z0-9]+$/.test(data.id)||
-      recover&&!["succeeded","pending","requires_action"].includes(data.status))
+      failed.includes(data.id)||!terminal(data.status)&&!["succeeded","pending","requires_action"].includes(data.status))
       throw Error("Refund pending");
     await update(o.id,(current,b)=>{
       if(current.stripe?.intent!==intent||!current.stripe.refundDue||current.used||current.refund)return;
@@ -71,7 +94,7 @@ export function gateway(db:Store,env:EnvLike,request:typeof fetch=fetch,clock=Da
          current.stripe.refundRequestedAt!==o.stripe?.refundRequestedAt||
          current.stripe.refundId&&current.stripe.refundId!==data.id)return;
       current.stripe.refundId=data.id;
-      if(["failed","canceled","cancelled"].includes(data.status)){
+      if(terminal(data.status)){
         current.stripe.failed=true;
         b.audit.push({at:clock(),role:"stripe-test",action:"refund-failed",version:b.version,quantity:b.quantity,order:o.id});
         return;

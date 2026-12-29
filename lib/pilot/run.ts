@@ -11,7 +11,7 @@ export const day=86400000;
 type Visit={id:string;at:number;creator:Creator;review:boolean};
 export type Order={
   id:string;buyer:string;phone:string;units:number;expires:number;visit?:Visit;
-  stripe?:{failed?:boolean;attempt?:number;checked?:number;session?:string;intent?:string;refundDue?:boolean;refundRequestedAt?:number;event?:string;refundId?:string};
+  stripe?:{failedRefunds?:string[];failed?:boolean;attempt?:number;checked?:number;session?:string;intent?:string;refundDue?:boolean;refundRequestedAt?:number;event?:string;refundId?:string};
   paid?:number;code?:string;pickupCode?:string;used?:number;refund?:number;fee?:number;
   reason?:"suspended"|"duplicate"|"self"|"review";verified?:number;settled?:number;
 };
@@ -349,7 +349,8 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
       const o=b.orders.find(o=>o.id===x.id&&o.paid);
       if(!o||o.refund)return fail("stale");
       if(action==="retry-refund"&&o.stripe?.failed&&o.stripe.refundDue&&
-        x.previous===String(o.stripe.attempt??0)&&(o.stripe.attempt??0)<3){
+        o.stripe.refundId&&x.previous===String(o.stripe.attempt??0)&&(o.stripe.attempt??0)<3){
+        (o.stripe.failedRefunds??=[]).push(o.stripe.refundId);
         o.stripe.attempt=(o.stripe.attempt??0)+1;
         o.stripe.refundRequestedAt=now;o.stripe.failed=false;delete o.stripe.refundId;delete o.stripe.checked;
       }else if(action==="refund"&&!o.used&&!o.stripe?.refundDue){
