@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {PGlite} from "@electric-sql/pglite";
 import {differentOffer} from "./approved-offer-fixture";
-import {migration} from "./connected-fixture";
+import {migration,scope} from "./connected-fixture";
 import {pickupCodeFor} from "../lib/pilot/pickup-code";
 import {studioRun} from "../lib/pilot/studio-run";
 
@@ -118,6 +118,21 @@ test("[#483 RD-01] [#483 RD-02] R-1 S-3 X-8 D-7 T-33 T-73 T-74 Five independent 
   await db.query("UPDATE hd_studio.test_run SET state=state WHERE drop_id=$1",[ids[0]]);
   assert.equal((await reserved()).length,4);
   assert.equal((await query("SELECT FROM hd_studio.catalog_identity")).length,5);
+  // A legacy handover temporarily leaves no pinned run. The catalog rows
+  // remain active, but cannot be selected as a predecessor or rewritten.
+  const publications=()=>query("SELECT * FROM hd_studio.test_run WHERE catalog ORDER BY drop_id");
+  const frozen=await publications();
+  const next=randomUUID();
+  await query("SELECT hd_studio.save_draft($1,$2,0,terms) FROM hd_studio.drop_version WHERE drop_id=$3 AND revision=2",scope,next,id);
+  const advance=(previous:string)=>query(`select hd_studio.next_test($1,1,drop_id,revision,
+    encode(sha256(convert_to(terms::text,'UTF8')),'hex'),
+    (terms->>'cutoff')::timestamp AT TIME ZONE 'America/Chicago',$3,$4)
+    from hd_studio.drop_version where drop_id=$2 and revision=1`,previous,next,scope,founder);
+  await assert.rejects(advance(ids[0]),/Previous run unavailable/);
+  await advance(prior.old);
+  assert.deepEqual(await query("SELECT drop_id FROM hd_studio.test_run WHERE singleton AND NOT catalog"),[{drop_id:next}]);
+  assert.deepEqual(await publications(),frozen);
+  assert.deepEqual(await old(),original);
   await assert.rejects(apply("011_catalog.down"),/Preserve decisions/);
   await db.exec("ROLLBACK");
  }finally{await db.close();}
