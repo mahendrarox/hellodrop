@@ -111,7 +111,7 @@
   width: 22px;
   height: 22px;
   flex-shrink: 0;
-  accent-color: #ba2920;
+  accent-color: var(--brand);
 }
 .small {
   font-size: 13px;
@@ -123,12 +123,12 @@
 .card .primary,
 .inbox button {
   width: 100%;
-  background: #b62a21;
+  background: var(--brand);
   color: white;
   min-height: 52px;
 }
 .card [role="alert"] {
-  color: #92251f;
+  color: var(--brand);
   margin-top: 12px;
 }
 .card .state {
@@ -137,7 +137,7 @@
 }
 .state span {
   font-size: 30px;
-  color: #c82d24;
+  color: var(--brand);
 }
 .inbox {
   background: #fff8ec;

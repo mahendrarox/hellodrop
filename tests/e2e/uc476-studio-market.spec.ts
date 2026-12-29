@@ -1,3 +1,4 @@
+import brand from "../../lib/brand.json";
 import {test,expect,type Page} from "@playwright/test";
 import {spawn} from "node:child_process";
 import {createServer} from "node:net";
@@ -56,6 +57,10 @@ test("[#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalo
     await buyer.getByText("View details").click();
     await expect(buyer.getByText("Eight garden tacos")).toBeVisible();
     await expect(buyer.getByRole("button",{name:"Claim for $27"})).toBeEnabled();
+    await click(buyer,"Claim for $27");
+    const pay=buyer.getByRole("button",{name:/^Pay /});
+    await expect(pay).toHaveCSS("background-color","rgb("+[1,3,5].map(i=>parseInt(brand.red.slice(i,i+2),16)).join(", ")+")");
+    await expect(pay).toBeInViewport({ratio:1});
     for(const path of ["/from/maya","/local-feed","/prosper/saffron-table/biryani","/prosper?fixture=pizza"])
       expect((await buyer.request.get(origin+path)).status()).toBe(404);
     await staff.goto(origin+"/pickup");await sign(staff,1);

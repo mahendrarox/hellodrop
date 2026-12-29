@@ -1,3 +1,4 @@
+import {brandRed} from "../../lib/brand";
 import { LogoLockup } from "../logo-lockup";
 import { pickupLabel, type PrivatePass } from "../../lib/commerce/private-pass";
 
@@ -6,7 +7,7 @@ export function PassCard({pass,qr}:{pass:PrivatePass;qr:string}){
     <article aria-label="Private pickup pass" style={{maxWidth:420,margin:"0 auto",background:"white",borderRadius:24,padding:24,boxShadow:"0 12px 48px #18181b12"}}>
       <header style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12}}>
         <div style={{width:74}} aria-label="HelloDrop"><LogoLockup/></div>
-        <strong style={{color:pass.available?"#166534":"#991b1b"}}>{pass.available?"Paid · Pickup pass":"Pass unavailable"}</strong>
+        <strong style={{color:pass.available?"#166534":brandRed}}>{pass.available?"Paid · Pickup pass":"Pass unavailable"}</strong>
       </header>
       <h1 style={{fontSize:28,lineHeight:1.15,margin:"18px 0 4px"}}>{pass.drop}</h1>
       <p style={{fontWeight:650,margin:"0 0 6px"}}>{pass.restaurant}</p>

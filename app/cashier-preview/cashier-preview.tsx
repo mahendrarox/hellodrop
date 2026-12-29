@@ -1,4 +1,5 @@
 "use client";
+import {brandRed} from "../../lib/brand";
 import {useState} from "react";
 import {LogoLockup} from "../logo-lockup";
 import {cashierCode} from "../../lib/commerce/redemption-refund-candidate";
@@ -6,7 +7,7 @@ import {SAMPLE_PASS_TOKEN,SAMPLE_PASS_CODE} from "../../lib/commerce/sample-pass
 const sample={code:SAMPLE_PASS_CODE,token:SAMPLE_PASS_TOKEN,units:2};
 type Status="paid"|"used"|"refund_pending";
 const panel={background:"#fff",borderRadius:18,padding:20,boxShadow:"0 4px 24px #18181b0d"} as const;
-const primary={width:"100%",border:0,borderRadius:12,background:"#C52C1B",color:"#fff",fontSize:17,fontWeight:700,padding:"15px 12px",cursor:"pointer"} as const;
+const primary={width:"100%",border:0,borderRadius:12,background:brandRed,color:"#fff",fontSize:17,fontWeight:700,padding:"15px 12px",cursor:"pointer"} as const;
 const secondary={...primary,background:"#fff",color:"#18181b",border:"1px solid #d4d4d8"} as const;
 export function CashierPreview(){
   const [code,setCode]=useState(""),[status,setStatus]=useState<Status>("paid"),[message,setMessage]=useState(""),[reason,setReason]=useState("ran_out");
@@ -38,7 +39,7 @@ export function CashierPreview(){
         <p style={{fontSize:13,color:"#52525b",margin:0}}>Current pickup</p>
         <h2 style={{margin:"4px 0 5px",fontSize:22}}>Family Biryani × {sample.units}</h2>
         <p style={{letterSpacing:1,fontWeight:650,margin:"8px 0"}}>{sample.code}</p>
-        <p style={{color:status==="paid"?"#166534":status==="used"?"#18181b":"#991b1b",fontWeight:700}}>{status==="paid"?"Paid · ready to redeem":status==="used"?"Used · collected":"Refund pending · invalid pass"}</p>
+        <p style={{color:status==="paid"?"#166534":status==="used"?"#18181b":brandRed,fontWeight:700}}>{status==="paid"?"Paid · ready to redeem":status==="used"?"Used · collected":"Refund pending · invalid pass"}</p>
         {status==="paid"&&!refundOpen&&<button style={secondary} onClick={()=>setRefundOpen(true)}>Can’t fulfil</button>}
         {refundOpen&&status==="paid"&&<div style={{display:"grid",gap:12}}>
           <label htmlFor="failure-reason">Reason</label>

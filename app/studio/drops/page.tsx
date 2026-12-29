@@ -1,3 +1,4 @@
+import {brandRed} from "../../../lib/brand";
 import {studioMarket} from "../../../lib/drops/market";
 import {notFound} from "next/navigation";
 import {LogoLockup} from "../../logo-lockup";
@@ -13,7 +14,7 @@ export default async function DropsPage() {
       <header style={{background:"#111",padding:"10px 20px"}}><LogoLockup size={62}/></header>
       <div style={{maxWidth:660,padding:"18px 20px",margin:"auto"}}>
         <h1>Studio</h1>
-        <a href="/studio/drops/setup" style={{display:"inline-block",padding:"15px 22px",background:"#ba281b",color:"white",borderRadius:32,textDecoration:"none",fontWeight:700}}>Set up a Drop</a>
+        <a href="/studio/drops/setup" style={{display:"inline-block",padding:"15px 22px",background:brandRed,color:"white",borderRadius:32,textDecoration:"none",fontWeight:700}}>Set up a Drop</a>
         <DraftList archive/>
       </div>
     </main>;

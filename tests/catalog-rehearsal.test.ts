@@ -101,6 +101,29 @@ test("[#483 RD-01] [#483 RD-02] R-1 S-3 X-8 D-7 T-33 T-73 T-74 Five independent 
     if(i===1)await assert.rejects(save(1,3,[{...o,stripe:{...o.stripe,intent:"pi_0"}}]),/unique constraint/);
     assert.deepEqual(await save(i,i===1?3:2,[o]),ok);
   }
+  // A phone left in the editor must not unpublish a paid offer.
+  const snapshot=()=>query("select * from hd_studio.test_snapshot($1,1)",ids[0]);
+  const before=await snapshot();
+  const selling=await market();
+  await role("hd_studio_app");
+  const published=()=>query("select * from hd_studio.publication_list() where id=$1",ids[0]);
+  const board=await published();
+  assert.equal(board.length,1);
+  assert.deepEqual(await query("select status,remaining from hd_studio.publication_list() where id=$1",ids[0]),[{status:"Open",remaining:12}]);
+  const edit=(id:string)=>store.save({id,revision:1,draft:{...draft,price:"99"}});
+  await assert.rejects(edit(ids[0]),/Published Drop is locked/);
+  await assert.rejects(edit(ids[1]),/Published Drop is locked/); // stopped
+  await assert.rejects(query("select hd_studio.save_draft($1,$2,1,$3)",scope,ids[0],'{"price":"40"}'),/Published Drop is locked/);
+  assert.deepEqual(await published(),board);
+  const copy=randomUUID();
+  await store.save({id:copy,revision:0,draft:(await store.read(ids[0]))!.draft});
+  await assert.rejects(publish(copy),/Approval required/);
+  await request(copy);
+  await assert.rejects(publish(copy),/Approval required/);
+  await role("hd_run_app");
+  assert.deepEqual(await market(),selling);
+  assert.deepEqual(await snapshot(),before);
+  assert.deepEqual((await studioRun(db,{id:ids[0],revision:1,card:true}).store(false).load()).batch.orders,[paid[0]]);
   const ask=paid.map(o=>({...o,stripe:{...o.stripe,refundDue:true,refundRequestedAt:Date.now()}}));
   const done=ask.map((o,i)=>({...o,refund:Date.now(),stripe:{...o.stripe,refundDue:false,refundId:"re_"+i}}));
   for(const [i,o] of ask.entries()){

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 export function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname === "/feed-preview/hellodrop.jpg") return NextResponse.next();
+  if (request.nextUrl.pathname === "/feed-preview/hellodrop.png") return NextResponse.next();
   return new NextResponse("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
 }
 

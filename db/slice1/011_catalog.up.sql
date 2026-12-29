@@ -8,6 +8,21 @@ ALTER TABLE hd_studio.test_run ADD COLUMN catalog boolean NOT NULL DEFAULT false
 DROP INDEX hd_studio.test_run_one_current;
 CREATE UNIQUE INDEX test_run_one_current ON hd_studio.test_run(singleton) WHERE singleton AND NOT catalog;
 
+-- Both save_draft (including save_checked_offer) and publish_review lock
+-- the same draft row. Check after acquiring it, even for stale editors.
+-- Stopping sales never unlocks a published revision.
+CREATE FUNCTION hd_studio.lock_published_draft() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+BEGIN
+ IF EXISTS (SELECT FROM hd_studio.test_run WHERE drop_id=OLD.id AND catalog) THEN
+   RAISE EXCEPTION 'Published Drop is locked. Make a copy.';
+ END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION hd_studio.lock_published_draft() FROM PUBLIC,anon,authenticated,service_role,hd_studio_app,hd_run_app;
+CREATE TRIGGER lock_published_draft BEFORE UPDATE OF revision ON hd_studio.drop_draft
+ FOR EACH ROW EXECUTE FUNCTION hd_studio.lock_published_draft();
+
 CREATE TABLE hd_studio.review_offer(
  drop_id uuid NOT NULL, revision integer NOT NULL, digest text NOT NULL,
  submitted_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -214,7 +229,7 @@ GRANT EXECUTE ON FUNCTION hd_studio.review_media(uuid,integer,text) TO hd_run_ap
 CREATE FUNCTION hd_studio.publication_list()
 RETURNS TABLE(id uuid,version integer,terms jsonb,status text,remaining integer)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
- SELECT d.id,d.revision,v.terms,
+ SELECT d.id,v.revision,v.terms,
  CASE WHEN r.drop_id IS NOT NULL THEN
    CASE WHEN NOT r.sales_enabled OR r.state ? 'cancelled' THEN 'Stopped'
    WHEN statement_timestamp()>=r.cutoff THEN 'Closed'
@@ -224,15 +239,16 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
  WHEN hd_studio.offer_cutoff(v.terms)<=statement_timestamp() THEN 'Expired'
  WHEN c.actor IS NOT NULL THEN 'Approved' ELSE 'In review' END,
  inventory.left_now
- FROM hd_studio.index d JOIN hd_studio.drop_version v ON v.drop_id=d.id AND v.revision=d.revision
- LEFT JOIN hd_studio.review_offer s ON s.drop_id=d.id AND s.revision=d.revision
+ FROM hd_studio.index d
+ LEFT JOIN hd_studio.test_run r ON r.drop_id=d.id AND r.catalog
+ JOIN hd_studio.drop_version v ON v.drop_id=d.id AND v.revision=coalesce(r.revision,d.revision)
+ LEFT JOIN hd_studio.review_offer s ON s.drop_id=d.id AND s.revision=v.revision
  LEFT JOIN hd_studio.restaurant_confirmation c ON c.drop_id=s.drop_id AND c.revision=s.revision
- LEFT JOIN hd_studio.test_run r ON r.drop_id=d.id AND r.revision=d.revision AND r.catalog
  LEFT JOIN LATERAL (SELECT CASE WHEN r.catalog THEN (v.terms->>'stock')::integer-coalesce(sum((o->>'units')::integer),0)::integer END left_now
    FROM jsonb_array_elements(r.state->'orders') o WHERE NOT o ? 'refund'
    AND (o ? 'paid' OR o ? 'stripe' OR (o->>'expires')::numeric>extract(epoch FROM statement_timestamp())*1000)) inventory ON true
  WHERE d.restaurant_id='00000000-0000-4000-8000-000000000441'
- AND NOT EXISTS(SELECT FROM hd_studio.test_run other WHERE other.drop_id=d.id AND (NOT other.catalog OR other.revision<>d.revision))
+ AND NOT EXISTS(SELECT FROM hd_studio.test_run other WHERE other.drop_id=d.id AND NOT other.catalog)
  ORDER BY d.created_at DESC,d.id
 $$;
 REVOKE ALL ON FUNCTION hd_studio.publication_list() FROM PUBLIC,anon,authenticated,service_role,hd_run_app;

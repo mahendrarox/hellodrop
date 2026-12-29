@@ -14,7 +14,7 @@ test("[#352 RD-05] [#272 RD-01] 390px card shows calendar icon, Thu Dec 17 5-8 P
   const btn = card.getByRole("button", { name: "Remind me about this Drop" });
   await expect(btn).toBeVisible();
   await expect(btn).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(btn).toHaveCSS("border-top-color", "rgb(249, 58, 37)");
+  await expect(btn).toHaveCSS("border-top-color", "rgb(225, 6, 0)");
   await expect(card.getByText("One-time reminder only.", { exact: true })).toBeVisible();
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   mkdirSync("test-results", { recursive: true });
@@ -37,7 +37,7 @@ test("[#272 RD-02] 390px alerts panel sits directly below the card with mockup c
   await expect(panelBox.locator("input[name=phone]")).toBeVisible();
   await expect(panelBox.locator("input[name=consent]")).not.toBeChecked();
   const cta = panelBox.getByRole("button", { name: "Get Free Drop Alerts" });
-  await expect(cta).toHaveCSS("background-color", "rgb(249, 58, 37)");
+  await expect(cta).toHaveCSS("background-color", "rgb(225, 6, 0)");
   await expect(panelBox.getByRole("link", { name: "Terms" })).toHaveAttribute("href", "/terms");
   await expect(panelBox.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/privacy");
   expect(await overflow(page)).toBeLessThanOrEqual(0);

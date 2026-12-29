@@ -1,3 +1,4 @@
+import {brandRed} from "../brand";
 import {NextResponse} from "next/server";
 import {privateHeaders,type Role} from "./access";
 import {artwork,outlinePath} from "../../app/brand-art";
@@ -14,8 +15,8 @@ main{margin:0 auto;max-width:416px;padding:clamp(32px,12vh,110px) 24px 48px}
 svg{width:84px;display:block;margin-bottom:32px}p{line-height:1.5;color:#665e59}
 h1{font-size:30px;letter-spacing:-1px;margin:6px 0 24px}small{font-weight:650;color:#765f52}
 label{font-weight:600}input,button{display:block;width:100%;border-radius:14px;padding:15px;font:inherit}
-input{margin:8px 0 16px;background:white;border:1px solid #bdb4ae}button{color:white;background:#bd301b;border:none;font-weight:700;cursor:pointer}
-[role=alert]{color:#ac2517}footer{margin-top:32px;font-size:14px;color:#665e59}
+input{margin:8px 0 16px;background:white;border:1px solid #bdb4ae}button{color:white;background:${brandRed};border:none;font-weight:700;cursor:pointer}
+[role=alert]{color:#442a13}[role=alert]:not(:empty)::before{content:"⚠ "}footer{margin-top:32px;font-size:14px;color:#665e59}
 </style></head><body><main>
 <svg viewBox="0 0 105 100" role="img" aria-label="HelloDrop"><g transform="translate(-8 -2) scale(.125)">
 <image href="${artwork.src}" width="${artwork.width}" height="${artwork.height}" style="clip-path:path('${outlinePath}')"/></g></svg>

@@ -29,6 +29,7 @@ function service(handler:(req:NextRequest,db:DB,hosted:boolean)=>Promise<Respons
         : studioDatabase;
       return await handler(req,await database(),hosted);
     }catch(e){
+      if(e instanceof Error && e.message.includes("Published Drop is locked"))return json({error:"published"},409);
       if(e instanceof Error && e.message.includes("This Drop changed"))return json(null,409);
       return json({error:"Draft storage unavailable. Retry."},503);
     }

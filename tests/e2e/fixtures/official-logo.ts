@@ -1,7 +1,7 @@
 import { expect, type Locator } from "@playwright/test";
 import { createHash } from "node:crypto";
 
-export const officialSrc = "/feed-preview/hellodrop.jpg";
+export const officialSrc = "/feed-preview/hellodrop.png";
 
 // Check visible artwork instead of the old SVG's individual letters and paths.
 export async function expectOfficialLogo(surface: Locator) {
@@ -36,6 +36,6 @@ export async function expectOfficialLogo(surface: Locator) {
 export function expectOfficialFavicon(svg: string) {
   expect(svg).toContain('xlink:href="data:image/png;base64,');
   expect(createHash("sha256").update(svg).digest("hex")).toBe(
-    "7498bf143d76250fcce9fc6bcd31e4dd11ba0c0557b16fa49c2909031d6c16b1"
+    "6553c561570c0a852cbbdb93e463dab4c22bcb52d5498843fcaccf2cad7be24f"
   );
 }

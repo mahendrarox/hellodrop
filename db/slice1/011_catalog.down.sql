@@ -4,6 +4,8 @@ DO $$ BEGIN
  IF EXISTS(SELECT FROM hd_studio.review_offer) OR EXISTS(SELECT FROM hd_studio.test_run WHERE catalog)
  THEN RAISE EXCEPTION 'Preserve decisions and orders'; END IF;
 END $$;
+DROP TRIGGER lock_published_draft ON hd_studio.drop_draft;
+DROP FUNCTION hd_studio.lock_published_draft();
 DROP FUNCTION hd_studio.publication_list(),hd_studio.review_media(uuid,integer,text);
 DROP FUNCTION hd_studio.checkout_target(text);
 DROP TRIGGER match_catalog_orders ON hd_studio.test_run;

@@ -1,3 +1,5 @@
+import {brandStyle} from "../lib/brand";
+import "./brand.css";
 import { FontLinks } from "./font-links";
 import type { ReactNode } from "react";
 
@@ -17,7 +19,7 @@ export const metadata = {
 /** Mobile-first by default: the viewport meta is the one non-negotiable. */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" style={brandStyle as React.CSSProperties}>
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <FontLinks />

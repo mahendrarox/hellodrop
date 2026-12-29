@@ -18,7 +18,7 @@ This tab is the only source of truth for the build. It replaces every earlier se
 
 ### Step 4a · Concurrent publications in the private staging workspace
 
-- [#483 RD-01] R-1 S-3 X-8 T-73 T-74. Submit the saved, validated revision for review. The restaurant session can see only submitted, current versions. The founder can publish only after a different restaurant principal has approved that version. Edits require another review. Reject missing media, invalid times, archived versions and expired approvals. Stop sales by changing the generation immediately. Existing payment recovery and passes survive.
+- [#483 RD-01] R-1 S-3 X-8 T-73 T-74. Submit the saved, validated revision for review. The restaurant session can see only submitted, current versions. The founder can publish only after a different restaurant principal has approved that version. Before publication edits invalidate approval. After publication reject edits, including on stopped sales. Keep the exact published revision visible until archived. A copy needs fresh review and approvals. Reject missing media, invalid times, archived versions and expired approvals. Stop sales by changing the generation immediately. Existing payment recovery and passes survive.
 - [#483 RD-02] D-7 T-33 T-73 T-74. Each publication owns stock and payment state. Bind an authenticated Stripe test notification to the publication through its session before rechecking the payment. Keep order, QR, payment and refund identities distinct. Protect overlapping pickup numbers with a database constraint across the pilot workspace, including earlier active passes. Release expired reservations on the next save. A paid order remains in history.
 - Migration 011 requires separate staging authorization, backup and rehearsal. Its down script refuses to discard new decisions or transactions. Installing it alone does not expose a route or turn on payments. The five-Drop automated rehearsal uses a simulated provider. Hosted checkout still needs a separate test.
 
@@ -349,7 +349,9 @@ D-29. Keep the ranked order stable during a visit. Recalculate on a new visit or
 
 Gestures and video
 
-D-30. On the Studio homepage, swipe sideways between Drops and scroll vertically to the guide. View details opens the exact Drop page. Back restores the same Drop and filter. Claim from either surface. Keep the former swipe-up details sheet only in the legacy test harness.
+**Brand and Studio update, Dec 29.** D-1, D-7, R-1, T-5, T-73. The brand red is #E10600 from lib/brand.json across the supplied artwork, app icons, actions, line under the selected tab, guide icons, passes, Studio, generated share cards and future emails. Tint small red text on black for legibility. Keep the white hello and red DROP footer. Errors use a warning symbol and words. Run the source, build and pixel checks on every build. Default only new staging drafts to Indian. Never reclassify an existing offer.
+
+D-30. Follow the finger horizontally and settle or return in 200 ms with no bounce. Disable motion for reduced motion. Show the full portrait frame on the Drop page. On the Studio homepage, swipe sideways between Drops and scroll vertically to the guide. View details opens the exact Drop page. Back restores the same Drop and filter. Claim from either surface. Keep the former swipe-up details sheet only in the legacy test harness.
 
 D-1, D-7. Use one nearly full-height photo-first video with the next edge, dots and a one-time hint only for multiple Drops. No auto advance. Desktop has a centered phone-width column and previous/next controls. Play only the visible video. Keep restaurant and city, occasion, dish, gold price and the existing live clock. Without live Drops show the current www introduction. Reuse the guide through the footer at 92822cae, changing only How Drops work and the third step to Pick up or dine in on staging. Keep www unchanged pending dine-in.
 

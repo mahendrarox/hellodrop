@@ -14,7 +14,7 @@ test("[#37 RD-01] [#47 RD-03] [#50 RD-05] home page shows Studio tabs in order w
 
 test("[#37 RD-02] [#47 RD-03] [#50 RD-05] Pick buttons use the HelloDrop red and the page uses DM Sans", async ({ page }) => {
   await page.goto("/studio");
-  await expect(page.getByTestId("pick").first()).toHaveCSS("background-color", "rgb(249, 58, 37)");
+  await expect(page.getByTestId("pick").first()).toHaveCSS("background-color", "rgb(225, 6, 0)");
   const family = await page.evaluate(() => getComputedStyle(document.body).fontFamily);
   expect(family).toContain("DM Sans");
 });

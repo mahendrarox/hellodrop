@@ -1,4 +1,5 @@
 "use client";
+import {brandRed} from "../../../../lib/brand";
 import {useEffect,useRef,useState} from "react";
 import {occasionError} from "../../../../lib/drops/occasion";
 import {empty,type Draft} from "../../../../lib/drops/setup";
@@ -6,9 +7,10 @@ import type {Saved} from "../../../../lib/drops/studio-db";
 
 export const api="/api/studio-drafts";
 export const mediaUrl=(id:string)=>api+"?media="+id;
-type State="invalid"|"loading"|"new"|"saving"|"saved"|"conflict"|"error";
-export function useDraft(){
-  const [draft,set]=useState(empty);
+type State="invalid"|"loading"|"new"|"saving"|"saved"|"conflict"|"locked"|"error";
+export function useDraft(hosted=false){
+  const [initial]=useState<Draft>(()=>hosted?{...empty,cuisine:"Indian"}:empty);
+  const [draft,set]=useState(initial);
   const [state,status]=useState<State>("loading");
   const [saved,commit]=useState<Saved|null>(null);
   const session=useRef<Saved|null>(null);
@@ -21,7 +23,7 @@ export function useDraft(){
     let live=true;
     const id=new URL(location.href).searchParams.get("draft");
     if(id===null){
-      session.current={id:crypto.randomUUID(),revision:0,draft:empty};
+      session.current={id:crypto.randomUUID(),revision:0,draft:initial};
       status("new");
     }else{
       fetch(api+"?id="+encodeURIComponent(id),{cache:"no-store"}).then(async res=>{
@@ -60,7 +62,14 @@ export function useDraft(){
         try{
           const res=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},
             body:JSON.stringify({...session.current,draft}),keepalive:true});
-          if(res.status===409)conflict.current=true;
+          if(res.status===409){
+            conflict.current=true;
+            if((await res.json().catch(()=>null))?.error==="published"){
+              pending.current=null;
+              status("locked");
+              return;
+            }
+          }
           if(!res.ok)throw Error();
           const row:Saved=await res.json();
           session.current=row;
@@ -130,7 +139,7 @@ export function DraftList({archive=false}:{archive?:boolean}){
       <a href={"/studio/drops/setup?draft="+row.id} style={{padding:12,color:"#171716",flex:1,overflowWrap:"anywhere"}}>
         <b>{row.name||"Untitled Drop"}</b> · {row.restaurant||"No restaurant yet"} · v{row.revision}
       </a>
-      {archive&&<button disabled={busy} style={{padding:14,border:0,background:"transparent",fontWeight:600,color:"#94200e"}}
+      {archive&&<button disabled={busy} style={{padding:14,border:0,background:"transparent",fontWeight:600,color:brandRed}}
         onClick={()=>{choose(row);note("");dialog.current?.showModal();}}>Archive</button>}
     </div>)}
     {archive&&<dialog ref={dialog} aria-labelledby="archive-title" onCancel={e=>{if(busy)e.preventDefault();}}
@@ -139,7 +148,7 @@ export function DraftList({archive=false}:{archive?:boolean}){
       <p>{target?.restaurant} · v{target?.revision}</p>
       <p>Remove it from this list and keep all orders and passes. Open pickups, payments and refunds must finish first.</p>
       <button disabled={busy} style={{minHeight:46,padding:"0 16px"}} onClick={()=>dialog.current?.close()}>Keep Drop</button>{" "}
-      <button disabled={busy} style={{minHeight:46,padding:"0 16px",background:"#a42416",color:"white",border:0,borderRadius:8}} onClick={confirm}>{busy?"Archiving…":"Confirm archive"}</button>
+      <button disabled={busy} style={{minHeight:46,padding:"0 16px",background:brandRed,color:"white",border:0,borderRadius:8}} onClick={confirm}>{busy?"Archiving…":"Confirm archive"}</button>
     </dialog>}
   </section>;
 }

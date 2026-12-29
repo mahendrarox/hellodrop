@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 const active = (page: Page) => page.locator('[data-testid=p1a-slide][data-active=true]');
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const details = (page: Page) => page.getByRole("dialog", { name: "Drop details" });
-const red = "rgb(249, 58, 37)";
+const red = "rgb(225, 6, 0)";
 
 test("[#381 RD-01] D-7 F-4 F-5 T-94 T-95 All is selected and the current cuisine is underlined before the first tap and after Pizza resets", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -176,7 +176,7 @@ test("[#381 RD-03] D-38 D-53 T-8 T-104 return to videos within thumb reach at ev
   for (const fraction of [0, 0.5, 1]) {
     await opener.click();
     await expect(sheet).toBeInViewport({ ratio: 0.99 });
-    await expect(logo).toHaveAttribute("src", "/feed-preview/hellodrop.jpg");
+    await expect(logo).toHaveAttribute("src", "/feed-preview/hellodrop.png");
     await expect(logo).toHaveJSProperty("naturalWidth", 1057);
     await scroll.evaluate((el, f) => { el.scrollTop = (el.scrollHeight - el.clientHeight) * f; }, fraction);
     if (fraction) expect(await scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
@@ -218,7 +218,7 @@ test("[#381 RD-03] D-4 D-5 D-40 X-24 T-8 droplet on the feed button, full logo i
   const logo = await request.get(new URL(officialSrc, page.url()).href);
   expect(logo.ok()).toBe(true);
   expect(createHash("sha256").update(await logo.body()).digest("hex")).toBe(
-    "08c2a75e238576bf2c98069ca8b075a5196816238055d757bb636a3b271f46a7"
+    "eed815105e1a0438fe7c0dc648663cd6cef6a61f2ccdde435f7fdf81fd4ad290"
   );
   const mark = page.getByRole("button", { name: "About HelloDrop", exact: true });
   await expect(mark).toBeVisible();
@@ -227,7 +227,7 @@ test("[#381 RD-03] D-4 D-5 D-40 X-24 T-8 droplet on the feed button, full logo i
   const iconOnly = mark.getByTestId("logo-icon");
   await expect(iconOnly).toHaveAttribute("width", "34");
   await expect(iconOnly.locator("image, img, text")).toHaveCount(0);
-  await expect(iconOnly.locator("rect")).toHaveCSS("fill", "rgb(249, 58, 37)");
+  await expect(iconOnly.locator("rect")).toHaveCSS("fill", "rgb(225, 6, 0)");
   await expect(iconOnly.getByTestId("logo-droplet")).toBeVisible();
   await expect(iconOnly.getByTestId("logo-droplet")).toHaveCSS("fill", "rgb(255, 255, 255)");
   await info.attach("feed-droplet", { body: await mark.screenshot(), contentType: "image/png" });
@@ -242,12 +242,12 @@ test("[#381 RD-03] D-4 D-5 D-40 X-24 T-8 droplet on the feed button, full logo i
   await expectOfficialLogo(page.getByTestId("logo-icon"));
   await page.goto("/");
   await expectOfficialLogo(page.getByTestId("home-link"));
-  await expectOfficialLogo(page.getByTestId("footer-wordmark"));
+  await expect(page.getByTestId("footer-wordmark")).toHaveText("helloDROP");
   const touch = await page.locator('head link[rel="apple-touch-icon"]').first().getAttribute("href");
   expect(touch).toBeTruthy();
   const icon = await request.get(new URL(touch!, page.url()).href);
   expect(createHash("sha256").update(await icon.body()).digest("hex")).toBe(
-    "4f5fd6db1cfe4df0bb8d4f29ffd48c1407e3406e19e639ce64a9e24815f5cc9c"
+    "f6a35adf61ce45734f01a1e34635aec84ae530eede590fabad4e1f637e5b4b7d"
   );
   await info.attach("official-header", { body: await page.getByTestId("home-link").screenshot(), contentType: "image/png" });
 });

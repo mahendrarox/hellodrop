@@ -1,3 +1,4 @@
+import {brandRed} from "../../../lib/brand";
 import { artwork, outlinePath } from "../../brand-art";
 import { cardFacts, type Demand } from "../../../lib/demand/report";
 
@@ -12,7 +13,7 @@ export async function renderDemoCard(report: Demand) {
   const c = canvas.getContext("2d")!;
   const cream = "#fff6dc",
     ink = "#241911",
-    red = "#e82d1e",
+    red = brandRed,
     gold = "#ffdc60";
   function box(x: number, y: number, w: number, h: number, r: number, color: string) {
     c.fillStyle = color;
