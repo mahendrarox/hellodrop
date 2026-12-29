@@ -78,9 +78,16 @@ try {
   for (const [path, file] of [["/", "homepage"], ["/for-restaurants", "for-restaurants"], ["/terms","terms"], ["/privacy","privacy"]]) {
     await page.goto(origin + path);
     assert.equal(await page.locator("form").count(), 0);
-    for (const selector of ["header", "footer"]) {
-      assert.equal(await page.locator(selector + ' image[href="/feed-preview/hellodrop.png"]').count(), 1);
-    }
+    assert.equal(await page.locator('header image[href="/feed-preview/hellodrop.png"]').count(), 1);
+    assert.equal((await page.request.get(origin + "/feed-preview/hellodrop.png")).status(), 200);
+    const mark = page.locator("footer").getByTestId("footer-wordmark");
+    assert.equal(await mark.count(), 1);
+    assert.equal(await mark.textContent(), "helloDROP");
+    assert.equal(await mark.evaluate(el => getComputedStyle(el).color), "rgb(255, 255, 255)");
+    const {red} = JSON.parse(await readFile("lib/brand.json","utf8"));
+    const rgb = [1,3,5].map(i => parseInt(red.slice(i,i+2),16)).join(", ");
+    assert.equal(await mark.locator("b").textContent(), "DROP");
+    assert.equal(await mark.locator("b").evaluate(el => getComputedStyle(el).color), "rgb("+rgb+")");
     if (path === "/") await page.getByRole("heading", { name: "First Drops coming soon" }).waitFor();
     const headings = { "/": /Great food.*Limited Drops.*Gone fast/i, "/terms": "Terms of Use",
       "/privacy": "Privacy Policy", "/for-restaurants": "Know what to sell before you cook." };
