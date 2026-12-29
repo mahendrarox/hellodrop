@@ -1,4 +1,5 @@
 "use client";
+import {brandRed} from "../lib/brand";
 import { useState, type FormEvent } from "react";
 
 const CONSENT_TEXT = "I agree to receive text alerts about new HelloDrop Drops in my area. Msg & data rates may apply. Reply STOP to opt out.";
@@ -26,7 +27,7 @@ export function AlertsPanel() {
 
   return (
     <section id="never-miss" data-testid="alerts-panel" aria-labelledby="alerts-h" className="hd-alerts">
-      <svg className="hd-alerts-bell" aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="#F93A25" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
+      <svg className="hd-alerts-bell" aria-hidden="true" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke={brandRed} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>
       <h2 id="alerts-h">Never miss a Drop.</h2>
       {done ? (
         <div data-testid="alerts-confirmed" role="status">

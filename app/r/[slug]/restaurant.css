@@ -5,7 +5,7 @@
 .hd-restaurant-address{color:#d4d4d8;font-size:17px;margin:0 0 22px}
 .hd-restaurant-actions{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:30px}
 .hd-restaurant-actions a{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:12px;border:1px solid #ffffff33;color:#fff;text-decoration:none;font-weight:700}
-.hd-restaurant-actions a:first-child{background:#F93A25;border-color:#F93A25;color:#fff}
+.hd-restaurant-actions a:first-child{background:var(--brand);border-color:var(--brand);color:#fff}
 .hd-restaurant-hours{border-top:1px solid #ffffff20;padding-top:20px;max-width:520px}
 .hd-restaurant-hours h2,.hd-restaurant-how h2{font-size:20px;margin:0 0 12px;letter-spacing:-.02em}
 .hd-restaurant-hours ul{list-style:none;padding:0;margin:0;color:#d4d4d8;line-height:1.9}

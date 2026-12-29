@@ -79,7 +79,7 @@ try {
     await page.goto(origin + path);
     assert.equal(await page.locator("form").count(), 0);
     for (const selector of ["header", "footer"]) {
-      assert.equal(await page.locator(selector + ' image[href="/feed-preview/hellodrop.jpg"]').count(), 1);
+      assert.equal(await page.locator(selector + ' image[href="/feed-preview/hellodrop.png"]').count(), 1);
     }
     if (path === "/") await page.getByRole("heading", { name: "First Drops coming soon" }).waitFor();
     const headings = { "/": /Great food.*Limited Drops.*Gone fast/i, "/terms": "Terms of Use",

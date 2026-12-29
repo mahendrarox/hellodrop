@@ -1,4 +1,5 @@
 "use client";
+import {brandRed} from "../../../../lib/brand";
 import {privatePath} from "../../../../lib/drops/private-path";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {occasionError} from "../../../../lib/drops/occasion";
@@ -27,11 +28,11 @@ function TestLink({saved}:{saved:Saved}){
     window.addEventListener("pageshow",refresh);
     return ()=>{clearInterval(timer);window.removeEventListener("pageshow",refresh);};
   },[]);
-  return validTrial(saved,now)?<a style={{display:"block",background:"#c82316",color:"white",textAlign:"center",padding:15,borderRadius:14,fontWeight:750,textDecoration:"none"}} href={"?draft="+saved.id+"&test="+saved.revision}>Test Claim and pickup · v{saved.revision}</a>:null;
+  return validTrial(saved,now)?<a style={{display:"block",background:brandRed,color:"white",textAlign:"center",padding:15,borderRadius:14,fontWeight:750,textDecoration:"none"}} href={"?draft="+saved.id+"&test="+saved.revision}>Test Claim and pickup · v{saved.revision}</a>:null;
 }
 
 export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:boolean;publishing:boolean}) {
-  const {draft:d,state,saved,update,flush,reload,ready}=useDraft();
+  const {draft:d,state,saved,update,flush,reload,ready}=useDraft(hosted);
   const [customer,showCustomer]=useState(false);
   const [uploading,busy]=useState(false);
   const [fileError,fail]=useState("");

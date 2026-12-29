@@ -1,7 +1,7 @@
 // WEB-05 · The founder's JPEG, with metadata stripped. No typeset substitute.
 // This single outline hides only the dark surround, in source pixel coordinates.
 export const artwork = {
-  src: "/feed-preview/hellodrop.jpg",
+  src: "/feed-preview/hellodrop.png",
   width: 1057,
   height: 803,
   outline: [

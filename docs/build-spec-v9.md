@@ -343,7 +343,9 @@ D-29. Keep the ranked order stable during a visit. Recalculate on a new visit or
 
 Gestures and video
 
-D-30. On the Studio homepage, swipe sideways between Drops and scroll vertically to the guide. View details opens the exact Drop page. Back restores the same Drop and filter. Claim from either surface. Keep the former swipe-up details sheet only in the legacy test harness.
+**Brand and Studio update, Dec 29.** D-1, D-7, R-1, T-5, T-73. The brand red is #E10600 from lib/brand.json across the supplied artwork, app icons, actions, line under the selected tab, guide icons, passes, Studio, generated share cards and future emails. Tint small red text on black for legibility. Keep the white hello and red DROP footer. Errors use a warning symbol and words. Run the source, build and pixel checks on every build. Default only new staging drafts to Indian. Never reclassify an existing offer.
+
+D-30. Follow the finger horizontally and settle or return in 200 ms with no bounce. Disable motion for reduced motion. Show the full portrait frame on the Drop page. On the Studio homepage, swipe sideways between Drops and scroll vertically to the guide. View details opens the exact Drop page. Back restores the same Drop and filter. Claim from either surface. Keep the former swipe-up details sheet only in the legacy test harness.
 
 D-1, D-7. Use one nearly full-height photo-first video with the next edge, dots and a one-time hint only for multiple Drops. No auto advance. Desktop has a centered phone-width column and previous/next controls. Play only the visible video. Keep restaurant and city, occasion, dish, gold price and the existing live clock. Without live Drops show the current www introduction. Reuse the guide through the footer at 92822cae, changing only How Drops work and the third step to Pick up or dine in on staging. Keep www unchanged pending dine-in.
 

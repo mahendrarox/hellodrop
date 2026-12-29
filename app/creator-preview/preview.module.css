@@ -99,9 +99,9 @@
   text-decoration: underline;
 }
 .page .action {
-  background: #bd2c21;
+  background: var(--brand);
   color: white;
-  border-color: #bd2c21;
+  border-color: var(--brand);
 }
 .page [aria-pressed="true"] {
   background: #25251f;

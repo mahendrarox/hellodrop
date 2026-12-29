@@ -10,7 +10,7 @@ import {tmpdir} from "node:os";
 import {PGlite} from "@electric-sql/pglite";
 
 import {differentOffer} from "../approved-offer-fixture";
-test("[#478 RD-02] R-1 S-3 T-73 T-74 Archive confirmation, conflict and empty list",async({browser})=>{
+test("[#482 RD-02] [#478 RD-02] R-1 S-3 T-73 T-74 Archive confirmation, conflict and empty list",async({browser})=>{
   test.setTimeout(120000);
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
@@ -63,6 +63,8 @@ test("[#478 RD-02] R-1 S-3 T-73 T-74 Archive confirmation, conflict and empty li
     await expect(staff.getByText("No Drops yet.")).toBeVisible();
     await expect(staff.getByRole("status")).toContainText("Orders and passes are saved.");
     expect(attempts).toBe(2);
+    await staff.getByRole("link",{name:"Set up a Drop"}).click();
+    await expect(staff.getByLabel("Cuisine")).toHaveValue("Indian");
   }finally{
     await buyer.close();await staff.close();
     if(server.exitCode===null&&server.signalCode===null){const done=once(server,"exit");server.kill();await done;}

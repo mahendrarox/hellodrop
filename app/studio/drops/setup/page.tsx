@@ -18,5 +18,5 @@ export default async function SetupPage({searchParams}:{searchParams:Promise<{dr
     if(!selected)notFound();
     return <Trial key={target} {...selected}/>;
   }
-  return <Setup target={target} hosted={hostedStudio(process.env,host)} publishing={localPublishing(process.env,host)}/>;
+  return <Setup target={target} hosted={hostedStudio(process.env,host)||process.env.HD_MARKET_TEST==="1"&&process.env.HD_LOOPBACK_TEST==="1"} publishing={localPublishing(process.env,host)}/>;
 }

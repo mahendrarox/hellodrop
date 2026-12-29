@@ -1,0 +1,16 @@
+/* A message cannot be confused with an enabled payment action. */
+body [role="alert"]:not(:empty) {
+  background:#fff6e8;
+  color:#442a13!important;
+  border-radius:8px;
+  border:1px solid #b78546;
+  padding:10px 12px;
+  text-align:left;
+  text-shadow:none;
+}
+body [role="alert"]:not(:empty)::before {
+  content:"⚠ ";
+  font-weight:800;
+}
+.hd-site .hd-foot-mark {font-size:22px;font-weight:800;letter-spacing:-.02em;color:white}
+.hd-site .hd-foot-mark b {color:var(--brand)}

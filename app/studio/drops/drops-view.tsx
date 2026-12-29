@@ -1,4 +1,5 @@
 "use client";
+import {brandRed} from "../../../lib/brand";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BUNDLE_SERVES, MAX_MEDIA_BYTES, PICKUP_TIMEZONE_LABEL, TIMING_KEYS, timingErrors, type TimingKey, confirmDrop as validateForConfirm, createDrop, editDrop, formatCents, moneyComplete, parseMoneyToCents, parseQuantity, validateDrop, validateStored, type Drop } from "../../../lib/drops/drop";
 import { MSG, authorizeDrop, confirmLinkPath, offerVersion, publishCheck, recordConfirmation, recordRejection, submitDrop } from "../../../lib/drops/gates";
@@ -251,11 +252,11 @@ export function DropsView() {
         <h2 style={{ fontSize: 18, margin: "0 0 8px" }}>Draft from an instruction</h2>
         <label>Instruction<textarea data-testid="llm-instruction" style={field} value={instruction} onChange={(e) => setInstruction(e.target.value)} /></label>
         <button type="button" data-testid="llm-create" style={btn} onClick={() => void llmCreate()}>Create draft</button>
-        {llmNotices.map((n) => <div key={n} data-testid="llm-notice" role="alert" style={{ color: "#b00020" }}>{n}</div>)}
+        {llmNotices.map((n) => <div key={n} data-testid="llm-notice" role="alert" style={{ color: brandRed }}>{n}</div>)}
       </section>
       <form data-testid="drop-form" noValidate onSubmit={(e) => { e.preventDefault(); save(); }} style={{ background: "#fff", border: "1px solid #ddd", borderRadius: 12, padding: 16, marginBottom: 16 }}>
         <h1 style={{ fontSize: 22, margin: "0 0 12px" }}>New Drop</h1>
-        {saveError && <div data-testid="save-error" role="alert" style={{ color: "#b00020" }}>{saveError}</div>}
+        {saveError && <div data-testid="save-error" role="alert" style={{ color: brandRed }}>{saveError}</div>}
         <label>Restaurant<input data-testid="f-restaurant" style={field} value={form.restaurant} onChange={set("restaurant")} /></label>
         <label>Dish name<input data-testid="f-dish" style={field} value={form.dishName} onChange={set("dishName")} /></label>
         <label>Description<textarea data-testid="f-description" style={field} value={form.description} onChange={set("description")} /></label>
@@ -282,7 +283,7 @@ export function DropsView() {
         <label>Pickup end time<input data-testid="f-pickup-end" type="time" style={field} value={form.pickupEnd} onChange={set("pickupEnd")} /></label>
         <label>Order cutoff date<input data-testid="f-cutoff-date" type="date" style={field} value={form.cutoffDate} onChange={set("cutoffDate")} /></label>
         <label>Order cutoff time<input data-testid="f-cutoff-time" type="time" style={field} value={form.cutoffTime} onChange={set("cutoffTime")} /></label>
-        {Object.entries(errors).map(([k, m]) => <div key={k} data-testid="form-error" role="alert" style={{ color: "#b00020" }}>{m}</div>)}
+        {Object.entries(errors).map(([k, m]) => <div key={k} data-testid="form-error" role="alert" style={{ color: brandRed }}>{m}</div>)}
         <button type="submit" data-testid="save-draft" style={btn}>Save draft</button>
       </form>
       <div data-testid="drop-list">
@@ -302,7 +303,7 @@ export function DropsView() {
         return (
           <div>
             <DropReview drop={sel} />
-            {notices[sel.id] && <div data-testid="conflict-notice" role="alert" style={{ color: "#b00020" }}>{notices[sel.id]}</div>}
+            {notices[sel.id] && <div data-testid="conflict-notice" role="alert" style={{ color: brandRed }}>{notices[sel.id]}</div>}
             <section data-testid="gates" style={{ marginBottom: 12 }}>
               <div data-testid="submitted-state">{sel.submitted ? "Submitted to the restaurant for review" : "Not yet submitted to the restaurant"}</div>
               <button type="button" data-testid="submit-review" style={btn} onClick={() => void after(sel.id, (cur) => update(submitDrop(cur), cur))}>Submit for review</button>
@@ -343,7 +344,7 @@ export function DropsView() {
                     return ok;
                   });
                 }}>Log phone decline</button>
-                {phoneError && <div data-testid="phone-log-error" role="alert" style={{ color: "#b00020" }}>{phoneError}</div>}
+                {phoneError && <div data-testid="phone-log-error" role="alert" style={{ color: brandRed }}>{phoneError}</div>}
               </div>
               {(sel.confirmation || sel.rejection) && (() => { const r = sel.rejection ?? sel.confirmation!; return (
                 <div data-testid="gate-record">{sel.rejection ? "Declined" : "Confirmed"} via {r.channel} — recorded by {r.actor} ({r.role}){r.callerName ? `, caller ${r.callerName}` : ""}{sel.rejection ? `, reason: ${sel.rejection.reason}` : ""} at {r.at}</div>
@@ -373,19 +374,19 @@ export function DropsView() {
                 return ok;
               });
             }} /></label>
-            {portionError && <div data-testid="portion-error" role="alert" style={{ color: "#b00020" }}>{portionError}</div>}
+            {portionError && <div data-testid="portion-error" role="alert" style={{ color: brandRed }}>{portionError}</div>}
             <label>Edit selling price ($)<input data-testid="e-price" inputMode="decimal" style={field} value={moneyDraft.price ?? (sel.priceCents ? formatCents(sel.priceCents) : "")} onChange={(e) => editMoney("price", e.target.value)} /></label>
             <label>Edit regular menu price ($)<input data-testid="e-regular" inputMode="decimal" style={field} value={moneyDraft.regular ?? (sel.regularPriceCents ? formatCents(sel.regularPriceCents) : "")} onChange={(e) => editMoney("regular", e.target.value)} /></label>
             <label>Edit maximum quantity<input data-testid="e-qty" inputMode="numeric" style={field} value={moneyDraft.qty ?? (sel.maxQty ? String(sel.maxQty) : "")} onChange={(e) => editMoney("qty", e.target.value)} /></label>
-            {(["price", "regular"] as const).some((k) => moneyDraft[k] !== undefined && (parseMoneyToCents(moneyDraft[k]) ?? 0) === 0) && <div data-testid="money-error" role="alert" style={{ color: "#b00020" }}>Enter an amount greater than zero</div>}
-            {moneyDraft.qty !== undefined && parseQuantity(moneyDraft.qty) === null && <div data-testid="qty-error" role="alert" style={{ color: "#b00020" }}>Enter a whole number of 1 or more</div>}
+            {(["price", "regular"] as const).some((k) => moneyDraft[k] !== undefined && (parseMoneyToCents(moneyDraft[k]) ?? 0) === 0) && <div data-testid="money-error" role="alert" style={{ color: brandRed }}>Enter an amount greater than zero</div>}
+            {moneyDraft.qty !== undefined && parseQuantity(moneyDraft.qty) === null && <div data-testid="qty-error" role="alert" style={{ color: brandRed }}>Enter a whole number of 1 or more</div>}
             <div data-testid="e-timezone">Times are in {PICKUP_TIMEZONE_LABEL}</div>
             <label>Edit pickup date<input data-testid="e-pickup-date" type="date" style={field} value={shownTiming.pickupDate} onChange={(e) => editTiming("pickupDate", e.target.value)} /></label>
             <label>Edit pickup start time<input data-testid="e-pickup-start" type="time" style={field} value={shownTiming.pickupStart} onChange={(e) => editTiming("pickupStart", e.target.value)} /></label>
             <label>Edit pickup end time<input data-testid="e-pickup-end" type="time" style={field} value={shownTiming.pickupEnd} onChange={(e) => editTiming("pickupEnd", e.target.value)} /></label>
             <label>Edit order cutoff date<input data-testid="e-cutoff-date" type="date" style={field} value={shownTiming.cutoffDate} onChange={(e) => editTiming("cutoffDate", e.target.value)} /></label>
             <label>Edit order cutoff time<input data-testid="e-cutoff-time" type="time" style={field} value={shownTiming.cutoffTime} onChange={(e) => editTiming("cutoffTime", e.target.value)} /></label>
-            {Object.entries(shownTimingErrors).map(([k, m]) => <div key={k} data-testid="timing-error" role="alert" style={{ color: "#b00020" }}>{m}</div>)}
+            {Object.entries(shownTimingErrors).map(([k, m]) => <div key={k} data-testid="timing-error" role="alert" style={{ color: brandRed }}>{m}</div>)}
             <label>Edit serves
               <select data-testid="e-serves" style={field} value={sel.serves} onChange={(e) => { const v = e.target.value as Drop["serves"]; void after(sel.id, (cur) => update(editDrop(cur, { serves: v }), cur)); }}>
                 {BUNDLE_SERVES.map((s) => <option key={s} value={s}>{s}</option>)}
