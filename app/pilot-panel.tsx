@@ -5,7 +5,7 @@ import {LogoLockup} from "./logo-lockup";
 import type {Role} from "../lib/simulation/access";
 import css from "./rehearsal/journey.module.css";
 
-type Order={failed?:boolean;attempt:number;refunding?:boolean;id:string;units:number;used?:number;refund?:number;creator?:string;amount?:number;state?:string;reason?:string};
+type Order={reviewRefund?:boolean;failed?:boolean;attempt:number;refunding?:boolean;id:string;units:number;used?:number;refund?:number;creator?:string;amount?:number;state?:string;reason?:string};
 type Metrics={status:"pending"|"approved"|"suspended";opens:number;claims:number;pickups:number;refunds:number;first:number;returning:number;recorded:number};
 type Report={leadMinutes?:number;closesAt?:number;stats?:Metrics;creators?:Record<string,Metrics>;stripe?:boolean;pending?:number;version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;
   cancelled?:number;ended?:boolean;gross:number;refunds:number;restaurant:number;orders:Order[];
@@ -158,7 +158,7 @@ export function Panel({role,creator,ticket}:{role:Role;creator?:string;ticket?:s
           <small>Simulated only. No transfers. Held earnings need a separate review of the test buyer and referral.</small>
           {b.orders.map((o,i)=><section key={o.id} className={css.body}>
             <strong>Order {i+1} · {o.units} × $32</strong>
-            <p>{o.failed?"Refund failed · Check Stripe test mode":o.refunding?"Refund pending":o.refund?"Refunded":o.used?"Picked up":"Awaiting pickup"}</p>
+            <p>{o.failed?"Refund failed · Check Stripe test mode":o.reviewRefund?"Refund needs review · Check Stripe test mode before taking action":o.refunding?"Refund pending":o.refund?"Refunded":o.used?"Picked up":"Awaiting pickup"}</p>
             {o.creator&&<p>@{o.creator} · {money(o.amount!)} · {o.state} {o.reason}</p>}
             {o.failed&&o.attempt<3&&button("Retry failed test refund","retry-refund",o.id)}
             {!o.refunding&&!o.refund&&!o.used&&<button disabled={busy} onClick={()=>{
