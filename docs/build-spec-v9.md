@@ -347,6 +347,8 @@ Gestures and video
 
 D-30. Follow the finger horizontally and settle or return in 200 ms with no bounce. Disable motion for reduced motion. Show the full portrait frame on the Drop page. On the Studio homepage, swipe sideways between Drops and scroll vertically to the guide. View details opens the exact Drop page. Back restores the same Drop and filter. Claim from either surface. Keep the former swipe-up details sheet only in the legacy test harness.
 
+[#490 RD-01] D-30 T-8. On the empty staging homepage only, use a dark background with a faint glow in the shared brand red. Check at 320, 390 and 1100 pixels wide that “Gone fast.” has at least 3:1 contrast and its subtitle at least 4.5:1. Keep the active Drop, guide, footer and public homepage unchanged.
+
 D-1, D-7. Use one nearly full-height photo-first video with the next edge, dots and a one-time hint only for multiple Drops. No auto advance. Desktop has a centered phone-width column and previous/next controls. Play only the visible video. Keep restaurant and city, occasion, dish, gold price and the existing live clock. Without live Drops show the current www introduction. Reuse the guide through the footer at 92822cae, changing only How Drops work and the third step to Pick up or dine in on staging. Keep www unchanged pending dine-in.
 
 D-31. Tab reaches each control. Enter or Space activates View details. Up opens details from the feed, Left and Right change restaurants and Escape closes a sheet. While a sheet is open keep focus, scrolling and gestures inside it.

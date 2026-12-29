@@ -1,9 +1,44 @@
-import {test,expect} from "@playwright/test";
+import {type Page,test,expect} from "@playwright/test";
 import {build} from "esbuild";
+
+import {PNG} from "pngjs";
+import {brandRGB} from "../../lib/brand";
+
+function luminance([r,g,b]:number[]){
+  const linear=[r,g,b].map(channel=>{
+    const s=channel/255;
+    return s<=0.04045?s/12.92:((s+0.055)/1.055)**2.4;
+  });
+  return 0.2126*linear[0]+0.7152*linear[1]+0.0722*linear[2];
+}
+
+async function checkEmptyContrast(page:Page){
+  const title=page.getByTestId("hero-title").locator("span");
+  const support=page.getByTestId("hero-support");
+  await expect(title).toHaveText("Gone fast.");
+  await expect(support).toBeVisible();
+  // Brand red is the darkest stop in the title gradient. Measure the painted
+  // background across each text box with the text hidden but layout intact.
+  const gray=await support.evaluate(el=>getComputedStyle(el).color.match(/\d+/g)!.map(Number));
+  for(const width of [320,390,1100]){
+    await page.setViewportSize({width,height:844});
+    for(const [label,target,rgb,minimum] of [["title",title,brandRGB,3],["subtitle",support,gray,4.5]] as const){
+      const clip=await target.boundingBox();
+      if(!clip)throw new Error("Missing "+label);
+      const shot=await page.screenshot({clip,style:".market-intro h1 span,.market-intro p{visibility:hidden!important}"});
+      const {data}=PNG.sync.read(shot);
+      let brightest=0;
+      for(let i=0;i<data.length;i+=4){
+        brightest=Math.max(brightest,luminance([data[i],data[i+1],data[i+2]]));
+      }
+      expect((luminance(rgb)+0.05)/(brightest+0.05),label+" at "+width).toBeGreaterThanOrEqual(minimum);
+    }
+  }
+}
 
 // Mount the shipping component with two independent offers. No fixture endpoint,
 // deployment flag or extra published Drop is required by the application.
-test("[#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T-73 Studio homepage swipe, scroll and fallback",async({browser})=>{
+test("[#490 RD-01] [#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T-73 Studio homepage swipe, scroll and fallback",async({browser})=>{
   test.setTimeout(90000);
   const bundle=await build({stdin:{loader:"tsx",resolveDir:process.cwd(),contents:`
     import {createRoot} from "react-dom/client";
@@ -121,5 +156,6 @@ test("[#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T
     await page.goto(origin+"/?empty");await expect(page.getByTestId("hero")).toBeVisible();
     await expect(page.getByText("First Drops coming soon")).toBeVisible();
     await expect(page.getByText("How Drops work")).toBeVisible();
+    await checkEmptyContrast(page);
   }finally{await page.close();}
 });
