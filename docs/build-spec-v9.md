@@ -16,6 +16,12 @@ This tab is the only source of truth for the build. It replaces every earlier se
 
 ## 1. Scope, launch settings and build order
 
+### Step 4a · Concurrent publications in the private staging workspace
+
+- [#483 RD-01] R-1 S-3 X-8 T-73 T-74. Submit the saved, validated revision for review. The restaurant session can see only submitted, current versions. The founder can publish only after a different restaurant principal has approved that version. Edits require another review. Reject missing media, invalid times, archived versions and expired approvals. Stop sales by changing the generation immediately. Existing payment recovery and passes survive.
+- [#483 RD-02] D-7 T-33 T-73 T-74. Each publication owns stock and payment state. Bind an authenticated Stripe test notification to the publication through its session before rechecking the payment. Keep order, QR, payment and refund identities distinct. Protect overlapping pickup numbers with a database constraint across the pilot workspace, including earlier active passes. Release expired reservations on the next save. A paid order remains in history.
+- Migration 011 requires separate staging authorization, backup and rehearsal. Its down script refuses to discard new decisions or transactions. Installing it alone does not expose a route or turn on payments. The five-Drop automated rehearsal uses a simulated provider. Hosted checkout still needs a separate test.
+
 HelloDrop sells limited batches of food from local restaurants. Customers pick an area and a dish, see one Drop at a time, tap a thumbnail or swipe sideways to switch offers, and tap View details or swipe up to see the full offer. Each Drop has one claim action. Local creators send customers to permanent Drop links and earn credit under sections 9–11.
 
 Before writing any code
@@ -4088,9 +4094,3 @@ T-113. Given a settled run with one later chargeback, then the next payout to th
 T-114. Given filter mode is not released and an area has 7 active restaurants, when an eighth of a new cuisine is activated, then activation is refused.
 
 T-115. Given QUANTITY_MODEL is up_to_four and 3 units remain, then the stepper stops at 3, one pass states the quantity, and one creator earning is created.
-
-### Step 4a · Concurrent publications in the private staging workspace
-
-- [#483 RD-01] R-1 S-3 X-8 T-73 T-74. Submit the saved, validated revision for review. The restaurant session can see only submitted, current versions. The founder can publish only after a different restaurant principal has approved that version. Edits require another review. Reject missing media, invalid times, archived versions and expired approvals. Stop sales by changing the generation immediately. Existing payment recovery and passes survive.
-- [#483 RD-02] D-7 T-33 T-73 T-74. Each publication owns stock and payment state. Bind an authenticated Stripe test notification to the publication through its session before rechecking the payment. Keep order, QR, payment and refund identities distinct. Protect overlapping pickup numbers with a database constraint across the pilot workspace, including earlier active passes. Release expired reservations on the next save. A paid order remains in history.
-- Migration 011 requires separate staging authorization, backup and rehearsal. Its down script refuses to discard new decisions or transactions. Installing it alone does not expose a route or turn on payments. The five-Drop automated rehearsal uses a simulated provider. Hosted checkout still needs a separate test.
