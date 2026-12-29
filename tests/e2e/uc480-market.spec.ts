@@ -98,8 +98,14 @@ test("[#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T
     await expect(film).toHaveJSProperty("paused",true);
     await expect(page.getByText("Pick up or dine in")).toBeVisible();
     await expect(page.getByText("Coming soon",{exact:true})).toBeVisible();
-    await page.evaluate(()=>scrollTo(0,0));
     await page.emulateMedia({reducedMotion:"reduce"});
+    // A fast vertical flick can keep scrolling after touchend. Make sure
+    // the next touch starts on the video, away from the index or guide.
+    await expect.poll(()=>page.evaluate(async()=>{
+      scrollTo({top:0,behavior:"instant"});
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+      return scrollY===0&&!!document.elementFromPoint(310,530)?.closest(".market-frame");
+    })).toBe(true);
     await swipe(75,0);
     await expect(page.locator("h1")).toHaveText("Biryani Test Tray");
     await expect(rail).toHaveCSS("transition-duration","0s");
