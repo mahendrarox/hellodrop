@@ -6,7 +6,7 @@ import {differentOffer} from "../approved-offer-fixture";
 import {migration} from "../connected-fixture";
 import {publicationRequest} from "../../lib/drops/publication";
 
-test("[#485 RD-01] [#485 RD-02] D-7 R-1 S-3 X-8 T-33 T-73 T-74 exact preview on two phone sessions, publish and stop",async({browser})=>{
+test("[#493 RD-01] [#485 RD-01] [#485 RD-02] D-7 R-1 S-3 X-8 T-33 T-73 T-74 exact preview on two phone sessions, publish and stop",async({browser})=>{
  test.setTimeout(120000);
  const db=new PGlite();
  const bundle=await build({stdin:{loader:"tsx",resolveDir:process.cwd(),contents:`
@@ -69,6 +69,8 @@ test("[#485 RD-01] [#485 RD-02] D-7 R-1 S-3 X-8 T-33 T-73 T-74 exact preview on 
   await expect(owner.getByRole("heading",{name:"Garden Taco Box"})).toBeVisible();
   await expect(owner.getByText("Publish this Drop")).toHaveCount(0);
   await expect(owner.getByText(/Closes Feb 20, 2099, 5:15 PM CST/)).toBeVisible();
+  await expect(owner.getByText(/customer pay/i)).toHaveCount(0);
+  await expect(founder.getByText(/New customer pay/)).toBeVisible();
   await owner.getByText("Approve this version").tap();
   await expect(owner.getByRole("status")).toHaveText("Approved");
   await founder.getByText("Refresh",{exact:true}).tap();
@@ -81,6 +83,17 @@ test("[#485 RD-01] [#485 RD-02] D-7 R-1 S-3 X-8 T-33 T-73 T-74 exact preview on 
   await expect(drafts.getByText(/Published · Locked/)).toBeVisible();
   await expect(drafts.locator('a[href*="?draft='+id+'"]')).toHaveCount(0);
   await expect(drafts.getByText("Make a copy")).toHaveAttribute("href","/studio/drops/setup?copy="+id);
+  let confirmStop=false;
+  const prompts:string[]=[];
+  founder.on("dialog",async dialog=>{
+    prompts.push(dialog.message());
+    if(confirmStop)await dialog.accept();else await dialog.dismiss();
+  });
+  await founder.getByText("Stop sales").tap();
+  await expect.poll(()=>prompts.length).toBe(1);
+  expect(prompts[0]).toMatch(/Are you sure.*Garden Taco Box.*version 4/);
+  await expect(founder.getByRole("status")).toContainText("13 boxes left");
+  confirmStop=true;
   failNext=true;
   await founder.getByText("Stop sales").tap();
   await expect(founder.getByRole("alert")).toContainText("Couldn’t confirm");

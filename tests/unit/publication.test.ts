@@ -7,7 +7,7 @@ import {migration} from "../connected-fixture";
 import {access,issue,cookieName} from "../../lib/simulation/access";
 import {publicationRequest,publicationSession,type ReviewRole} from "../../lib/drops/publication";
 
-test("[#485 RD-01] [#485 RD-02] D-7 R-1 S-3 X-8 T-33 T-73 T-74 role, origin and revision gate each decision",async()=>{
+test("[#493 RD-01] [#485 RD-01] [#485 RD-02] D-7 R-1 S-3 X-8 T-33 T-73 T-74 role, origin and revision gate each decision",async()=>{
  const db=new PGlite();
  try{
   const {id}=await differentOffer(db,"2099-02-20",true);
@@ -39,6 +39,11 @@ test("[#485 RD-01] [#485 RD-02] D-7 R-1 S-3 X-8 T-33 T-73 T-74 role, origin and 
   assert.equal((await call("studio","submit")).status,200);
   assert.equal((await call("studio","publish")).status,409);
   const preview=(await (await call("restaurant")).json())[0];
+  const founder=(await (await call("studio")).json())[0];
+  for(const key of ["newPay","returningPay","newRate","returningRate"]){
+    assert.equal(key in preview.terms,false);
+    assert.equal(key in founder.terms,true);
+  }
   assert.equal(preview.terms.price,"27");assert.equal(preview.version,3);
   assert.equal((await call("restaurant","publish")).status,403);
   assert.equal((await call("restaurant","approve")).status,200);

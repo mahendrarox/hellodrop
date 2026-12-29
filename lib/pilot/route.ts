@@ -56,9 +56,10 @@ export async function pilotRequest(req:NextRequest){
   if(role==="customer"&&!visitor&&!["offer","visit"].includes(input.action))return reply({error:"retry"},409);
   const key=visitor??newId()+newId();
   try{
-    const selected=!multi?undefined:role==="restaurant"&&input.action==="check"?
+    const lookup=!multi?undefined:role==="restaurant"&&input.action==="check"?
       await pickupLookup(await publications(g.host),input):await publication(g.host,input.version,operator);
-    if(selected==="rate")return reply({error:"rate"},409);
+    if(lookup==="rate"||lookup==="ambiguous")return reply({error:lookup},409);
+    const selected=Array.isArray(lookup)?lookup[0]:lookup;
     if(multi&&!selected)return reply({},404);
     const source=selected?.source??(studioRun?await connected(g.host,operator):undefined);
     if(studioMarket()&&source&&!card&&["hold","reset"].includes(input.action)&&!(await source.read()).state.flexible)
@@ -91,6 +92,27 @@ export async function pilotRequest(req:NextRequest){
       if(held){
         try{await provider.sync(held.id,buyer);}catch{/* Keep pending until recovery or signed notice. */}
       }
+    }
+    if(Array.isArray(lookup)){
+      // Revalidate every phone match on its own publication. The signature
+      // binds selection to that revision, this staff session and simulation.
+      const matches=[];
+      let failure;
+      for(const entry of lookup){
+        const checked=await run(entry.store,actor,{...input,version:entry.version});
+        if("error" in checked){
+          if(checked.error==="rate")return reply(checked,409);
+          failure??=checked;
+          continue;
+        }
+        if("matches" in checked&&checked.matches){
+          for(const row of checked.matches){
+            if("id" in row&&typeof row.id==="string")matches.push({...row,version:entry.version,
+              selection:selection(row.id,"studio:"+entry.version+session,input.simulatePickup===true)});
+          }
+        }
+      }
+      return matches.length?reply({matches}):reply(failure??{error:"invalid"},409);
     }
     let result=await run(store,actor,input);
     if("error" in result)return reply(result,409);

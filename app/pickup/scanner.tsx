@@ -115,7 +115,7 @@ const lookupErrors:Record<string,string>={
   access:"Session ended. Reload to sign in.",invalid:"No matching active pass at this restaurant.",
   rate:"Too many incorrect attempts. Try again in a minute.",window:"Outside the pickup window.",
   refunded:"Refunded pass. Do not hand over.",refunding:"Refund pending. Do not hand over.",
-  cancelled:"Cancelled Drop. Do not hand over.",selection:"Order lookup expired or invalid. Look up the order again before handing over."
+  ambiguous:"More than one match. Look up the order by phone.",cancelled:"Cancelled Drop. Do not hand over.",selection:"Order lookup expired or invalid. Look up the order again before handing over."
 };
 export function PickupRuns({custom,unavailable=false}:{custom?:{name:string;restaurant:string;city:string};unavailable?:boolean}){
   const [studio,choose]=useState(!unavailable);

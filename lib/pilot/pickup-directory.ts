@@ -1,6 +1,6 @@
 import {instant,type Draft} from "../drops/setup";
 import type {publications} from "./publications";
-import type {Input} from "./run";
+import {testPhone,type Input} from "./run";
 
 type Entry=Awaited<ReturnType<typeof publications>>[number];
 type Window={terms:Pick<Draft,"date"|"start"|"end">;cancelled?:number};
@@ -34,8 +34,19 @@ export async function pickupLookup(entries:Entry[],input:Input,now=Date.now()){
   // failed check. run() records one miss and rechecks the chosen order.
   const misses=counter.reduce((n,row)=>n+(row.misses?.filter(t=>t>now-60000).length??0),0);
   if(misses>=5)return "rate";
-  if(input.method!=="code"||typeof input.code!=="string"||!/^\d{4}$/.test(input.code))return anchor.entry;
-  const hits=counter.filter(row=>row.orders?.some(o=>o.paid&&o.pickupCode===input.code));
-  if(hits.length>1)throw Error("Ambiguous pickup");
+  if(input.method==="phone"){
+    const phone=testPhone(input.phone,true);
+    if(!phone)return anchor.entry;
+    const hits=counter.filter(row=>row.orders?.some(o=>o.paid&&o.code&&o.phone===phone));
+    // A miss must be counted once, against the anchor. Return every hit so
+    // that a family can choose between several orders at the same counter.
+    return hits.length?hits.map(row=>row.entry):anchor.entry;
+  }
+  if(typeof input.code!=="string"||!input.code)return anchor.entry;
+  const keypad=input.method==="code";
+  if(keypad?!/^\d{4}$/.test(input.code):input.method!=="scan"&&input.method!=="legacy")return anchor.entry;
+  const hits=counter.filter(row=>row.orders?.some(o=>o.paid&&
+    (keypad?o.pickupCode:o.code)===input.code));
+  if(hits.length>1)return "ambiguous";
   return (hits[0]??anchor).entry;
 }

@@ -142,7 +142,7 @@ function staffOrder(row:Located,now:number,simulate:boolean){
 }
 // A second block of 100 fictional numbers lets a one-per-phone
 // Studio window exhaust its stock. Other pilots retain their old scope.
-function testPhone(phone:unknown,flexible:boolean){
+export function testPhone(phone:unknown,flexible:boolean){
   const existing=fixturePhone(phone);
   if(existing||!flexible||typeof phone!=="string"||phone.length>24)return existing;
   const digits=phone.replace(/[(). -]/g,"");
