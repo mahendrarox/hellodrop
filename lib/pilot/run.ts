@@ -19,7 +19,7 @@ type Audit={at:number;role:string;action:string;version:string;quantity:number;o
 import {buyerPreview,kitchenPreview,type MessageTerms} from "./message-preview";
 export type Batch={
   messageTerms?:MessageTerms;
-  // Disposable, approved Studio exercises only. The hosted test pin cannot set this.
+  // Immutable approved Studio terms from the server-side snapshot only.
   practice?:{price:number;tax:Tax;limit:number;name:string;seller:string;address:string;unit:string;plural:string;feeds:number;
     contents:string;contains:string[];poster:string;video:string;occasion?:string};
   leadMinutes?:number;
@@ -120,7 +120,7 @@ const located=(b:Batch):Located[]=>allRuns(b).flatMap(run=>run.orders.map(order=
 function item(run:Batch,units:number){
   const p=run.practice;
   if(!p)return {};
-  return {name:p.name,seller:p.seller,contents:p.contents,contains:[...p.contains],
+  return {name:p.name,seller:p.seller,address:p.address,contents:p.contents,contains:[...p.contains],
     unit:units===1?p.unit:p.plural,feeds:units*p.feeds,total:quote(p.price,units,p.tax).total};
 }
 function staffOrder(row:Located,now:number,simulate:boolean){
@@ -415,9 +415,9 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   if(action==="hold"&&(!mine||mine.used)){
     if(storageFull)return fail("fixture-storage");
     if(closed)return fail("paused");
-    // Keep the original pilot cap. The disposable Studio path uses its
+    // Keep the original pilot cap. The flexible Studio path uses its
     // approved stock ceiling, code pool and serialized-state budget.
-    if(!practice&&b.orders.length>=maxOrders)return fail("limit");
+    if(b.orders.length>=(practice?200:maxOrders))return fail("limit");
     if(x.version!==b.version||x.previous!==mine?.code)return fail("expired");
     const phone=fixturePhone(x.phone),units=x.units;
     if(!phone||typeof units!=="number"||!Number.isInteger(units)||units<1||units>limit)return fail("input");
@@ -451,7 +451,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   return {...(passSms?{passSms}:{}),claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:practice?.name??(a.studioRun?"Biryani Test Tray":"Biryani Family Tray"),
     seller:practice?.seller??"Saffron Table",address:practice?.address??"Prosper",zone:"America/Chicago",
     pickupStart:iso(start),pickupEnd:iso(b.opened?end:start+day),version:b.opened?b.version:undefined,
-    ...(practice?{unit:practice.unit,plural:practice.plural,feeds:practice.feeds,
+    ...(practice?{taxMode:practice.tax.mode,quantity:b.quantity,unit:practice.unit,plural:practice.plural,feeds:practice.feeds,
       contents:practice.contents,contains:[...practice.contains],poster:practice.poster,video:practice.video,occasion:practice.occasion,
       prices:Array.from({length:limit},(_,i)=>quote(practice.price,i+1,practice.tax))}:{}),
     limit,cents:practice?.price??cents,closed,free:b.opened&&!b.cancelled?b.quantity-sum(active):0,

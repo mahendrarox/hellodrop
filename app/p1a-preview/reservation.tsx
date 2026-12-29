@@ -7,11 +7,11 @@ import {pickupSlotText,wholeDollars} from "../../lib/feed/face";
 
 import type {SlideDrop} from "../../lib/feed/model";
 
-type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string};
+type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{name?:string;seller?:string;address?:string;contents?:string;total?:number;used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string};
 type Offer=CheckoutOffer & {
-  sampledAt?:number;passSms?:string;stripe?:boolean;version?:string;
+  prices?:{total:number;tax:number}[];quantity?:number;taxMode?:"added"|"included";sampledAt?:number;passSms?:string;stripe?:boolean;version?:string;
   own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
-  receipt?:PickupReceipt; rehearsal?:boolean;renewalBlocked?:"earnings"|"storage"|"codes";previousPasses?:PickupReceipt[];previousPage?:number;previousHasMore?:boolean;details?:{address:string;contents:readonly string[];restaurantPhone?:string;supportPhone?:string};
+  receipt?:PickupReceipt; rehearsal?:boolean;renewalBlocked?:"earnings"|"storage"|"codes";previousPasses?:PickupReceipt[];previousPage?:number;previousHasMore?:boolean;details?:{city?:string;address:string;contents:readonly string[];restaurantPhone?:string;supportPhone?:string};
 };
 const refusals:Record<string,string>={
   expired:"Checkout expired. Start a new claim.",
@@ -26,7 +26,7 @@ const refusals:Record<string,string>={
   "fixture-reset-storage":"Test reset is unavailable until the batch storage is reviewed. Your existing pass is safe."
 };
 
-export function useReservation(enabled:boolean, open:()=>void, simulated=false, studio=false) {
+export function useReservation(enabled:boolean, open:()=>void, simulated=false, studio=false, expectedRun?:string) {
   const [offer,setOffer]=useState<Offer>();
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
@@ -65,7 +65,15 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
       }
       if(!response.ok)throw Error();
       const data:Offer=await response.json();
-      if(data.name!==(studio?"Biryani Test Tray":"Biryani Family Tray")||data.seller!=="Saffron Table"||data.cents!==3200||
+      if(studio&&(!data.version||"studio-"+data.version.replace(":","-")!==expectedRun))throw Error();
+      if(studio&&data.prices){
+        if(!data.name||!data.seller||!Number.isInteger(data.cents)||data.cents%100!==0||data.cents<500||data.cents>20000||
+          !Number.isInteger(data.limit)||data.limit<1||data.limit>4||!Array.isArray(data.prices)||data.prices.length!==data.limit||
+          !["included","added"].includes(data.taxMode??"")||data.prices.some((q,i)=>!Number.isSafeInteger(q.tax)||q.tax<0||
+            q.total!==data.cents*(i+1)+(data.taxMode==="added"?q.tax:0))||!Number.isInteger(data.free)||data.free<0||
+          !Number.isInteger(data.quantity)||data.free>data.quantity!||data.zone!=="America/Chicago"||
+          !(Date.parse(data.pickupEnd)>Date.parse(data.pickupStart)))throw Error();
+      }else if(data.name!==(studio?"Biryani Test Tray":"Biryani Family Tray")||data.seller!=="Saffron Table"||data.cents!==3200||
         data.limit!==(studio?2:4)||!Number.isInteger(data.free)||data.free<0||data.free>(studio?20:data.version?25:9)||
         data.zone!=="America/Chicago"||!(Date.parse(data.pickupEnd)>Date.parse(data.pickupStart)))throw Error();
       if(flight.current!==request)return;
@@ -111,7 +119,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
 export const Reservation=createContext<ReturnType<typeof useReservation>>(null);
 export function useTray(entry:SlideDrop){
   const value=useContext(Reservation);
-  if(value?.studio)return entry.drop.id==="biryani-test-tray"&&entry.drop.restaurant_id==="saffron-table"?value:null;
+  if(value?.studio)return entry.drop.restaurant_id.startsWith("studio-")||entry.drop.id==="biryani-test-tray"&&entry.drop.restaurant_id==="saffron-table"?value:null;
   return entry.drop.id==="biryani"&&entry.drop.restaurant_id==="saffron-table"&&entry.run.id==="run-biryani"?value:null;
 }
 export function Reserve({details=false}:{details?:boolean}){
@@ -125,7 +133,7 @@ export function Reserve({details=false}:{details?:boolean}){
   </button></>;
 }
 function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:Offer}){
-  const d=offer.details;
+  const d=receipt.contents&&receipt.address?{...offer.details,address:receipt.address,contents:receipt.contents.split("\n")}:offer.details;
   const [largeQr,setLargeQr]=useState(false);
   const when=receipt.pickupStart&&receipt.pickupEnd?pickupSlotText(Date.parse(receipt.pickupStart),Date.parse(receipt.pickupEnd),offer.zone):pickupSlotText(Date.parse(offer.pickupStart),Date.parse(offer.pickupEnd),offer.zone);
   return <section className="customer-pass" data-testid="customer-pass">
@@ -135,9 +143,9 @@ function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:Offer}){
       {receipt.used?<p>Picked up {new Date(receipt.used).toLocaleString("en-US",{timeZone:offer.zone})} CT</p>:receipt.expired?<p>Pickup window ended · contact HelloDrop for help</p>:receipt.pickupCode?<><p>Say this code at the counter</p><output aria-label="Pickup code" data-testid="pickup-code">{[...receipt.pickupCode].map((n,i)=><span key={i}>{n}</span>)}</output></>:<p>Original pass code: <b>{receipt.code}</b></p>}
     </div>
     <div className="customer-pass-body">
-      <h3>{receipt.units} × {offer.name} · ${(offer.cents*receipt.units/100).toFixed(2)} paid</h3>
+      <h3>{receipt.units} × {receipt.name??offer.name} · ${((receipt.total??offer.cents*receipt.units)/100).toFixed(2)} paid</h3>
       {d&&<ul>{d.contents.map(c=><li key={c}>{c}</li>)}</ul>}
-      <dl className="p1b-rows"><div><dt>Pickup</dt><dd>{when} CT</dd></div><div><dt>Restaurant</dt><dd>{offer.seller}</dd></div><div><dt>Address</dt><dd>{d?.address??offer.address}</dd></div></dl>
+      <dl className="p1b-rows"><div><dt>Pickup</dt><dd>{when} CT</dd></div><div><dt>Restaurant</dt><dd>{receipt.seller??offer.seller}</dd></div><div><dt>Address</dt><dd>{d?.address??offer.address}</dd></div></dl>
       {d?.restaurantPhone&&d.supportPhone&&<nav className="customer-pass-links" aria-label="Pickup help">
         <a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(d.address)} target="_blank" rel="noreferrer">Directions</a>
         <a href={"tel:"+d.restaurantPhone}>Call restaurant</a><a href={"sms:"+d.supportPhone+(receipt.reference?"?body="+encodeURIComponent("HelloDrop test order "+receipt.reference):"")}>Text HelloDrop</a>
@@ -159,6 +167,7 @@ export function Checkout(){
   const [again,setAgain]=useState<string>();
   const repeating=!!again&&offer?.receipt?.used&&offer.receipt.code===again;
   const receipt=repeating?undefined:offer?.receipt;
+  const total=(n:number)=>offer?.prices?.[n-1]?.total??n*(offer?.cents??0);
   const money=(n:number)=>"$"+(n/100).toFixed(2);
   if(offer?.rehearsal&&receipt)return <div className="p1b-details">
     <PickupPass offer={offer} receipt={receipt}/>
@@ -171,10 +180,10 @@ export function Checkout(){
     {notice&&<p role="alert">{notice}</p>}
   </div>;
   return <div className="p1b-details">
-    <h2 className="p1b-title">{studio?"Biryani Test Tray":"Biryani Family Tray"}</h2>
+    <h2 className="p1b-title">{offer?.name??(studio?"Studio Drop":"Biryani Family Tray")}</h2>
     <p className="p1b-muted">{simulated?"Simulated payment":"Stripe test mode"} · No real charge or pickup</p>
     {offer&&<dl className="p1b-rows">
-      <div><dt>Where</dt><dd>{offer.seller} · Prosper</dd></div>
+      <div><dt>Where</dt><dd>{offer.seller} · {offer.details?.city??"Prosper"}</dd></div>
       <div><dt>Pickup</dt><dd>{pickup} CT</dd></div>
       <div><dt>{wholeDollars(offer.cents)} each</dt><dd>{stock}</dd></div>
     </dl>}
@@ -188,9 +197,9 @@ export function Checkout(){
       <strong style={{textAlign:"center"}}>Pass code {receipt.code}</strong></>}
     </div>:offer?.problem?<p role="alert">We couldn’t confirm this payment. Please don’t pay again.</p>:
       offer&&hold?<div className="p1b-details">
-        <strong>{hold.units} × {wholeDollars(offer.cents)} · {money(offer.cents*hold.units)}</strong>
+        <strong>{hold.units} × {wholeDollars(offer.cents)} · {money(total(hold.units))}</strong>
         <p role="status">{simulated?"Simulated payment · No card needed":"Checking your payment…"}</p>
-        {!hold.pending&&<button type="button" className="p1b-action trial-cta" disabled={busy} onClick={()=>void update("resume")}>{simulated?"Confirm test payment · "+money(hold.units*offer.cents):"Continue to Stripe"}</button>}
+        {!hold.pending&&<button type="button" className="p1b-action trial-cta" disabled={busy} onClick={()=>void update("resume")}>{simulated?"Confirm test payment · "+money(total(hold.units)):"Continue to Stripe"}</button>}
       </div>:offer?.closed?<p>{simulated?"Claims are paused.":"This test has ended."}</p>:
       offer&&max>0?<form className="p1b-details" autoComplete="off" onSubmit={event=>{
         event.preventDefault();
@@ -206,9 +215,9 @@ export function Checkout(){
           aria-describedby="fictional" placeholder="202-555-0100" defaultValue="202-555-0100"
           style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:13,marginTop:6}}/></label>
         <small id="fictional">Test numbers only · 202-555-0100 to 0199</small>
-        <strong>Total {money(count*offer.cents)} · {studio?"Tax included":"No fees"}</strong>
+        <strong>Total {money(total(count))} · {offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</strong>
         <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
-        <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(count*offer.cents)}</button>
+        <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(total(count))}</button>
       </form>:<button className="p1b-action trial-cta" disabled={busy} onClick={()=>void update()}>Check again</button>}
     {offer?.rehearsal&&!!offer.previousPasses?.length&&<details><summary>Previous test passes</summary>{offer.previousPasses.map(p=><PickupPass key={p.code} offer={offer} receipt={p}/>)}{(offer.previousPage??0)>0&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)-1)}>Newer passes</button>}{offer.previousHasMore&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)+1)}>Older passes</button>}</details>}
     {notice&&<p role="alert">{notice}</p>}

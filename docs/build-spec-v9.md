@@ -475,6 +475,12 @@ C-30. Who bears a refund. Restaurant failure or cancellation: the restaurant, th
 
 C-31. A refund after the run has settled is still paid to the customer at once. Its effect on the restaurant is an adjustment on the next settlement (R-21).
 
+### Private Studio Drop rehearsal (December 28, 2026)
+
+R-1, R-20, S-3, T-73. One private staging workspace may rehearse one approved restaurant at a time. The operator checks the exact saved ID, revision, media, terms digest and Central cutoff against both human decisions. A saved draft or test link alone cannot open a sale. Editing terms stops new claims pending both decisions. Existing passes keep their original dish, amount and pickup details. A new restaurant waits for the earlier pickup window and any unresolved provider transactions to finish.
+
+D-1, C-2, C-3, C-8, X-1, X-8, T-5, T-20, T-33. The private customer link identifies the exact revision. Show the approved restaurant, dish, price, tax treatment, available quantity, limit, media and pickup window. Calculate added or included tax once on the order total. Staff check the same order and can hand it over once. Simulated payment remains clearly marked until a separately reviewed Stripe test integration. No production, outbound delivery, public listings or live charges.
+
 ## 7. Pass, redemption, My passes and failed orders
 
 Pass

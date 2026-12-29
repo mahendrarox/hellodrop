@@ -340,13 +340,13 @@ function FeedFace({snapshot:inventory,initial,settings,canonical,customer=anonym
   const city=place?.city??((canonical||showFood)?findCity(area.slug):undefined);
   const mileageOrigin=distanceOrigin(viewer,city,place);
   const neighbour=fixtureTables.areas.find(a=>a.id!==area.id);
-  const studio=entry?.drop.id==="biryani-test-tray";
+  const studio=entry?.drop.id==="biryani-test-tray"||entry?.drop.restaurant_id.startsWith("studio-")===true;
   const checkout=()=>{
     if(sheet==="details")setSheet("checkout");
     else open("checkout");
   };
   const ordinary=useReservation(!studio&&((settings.trial==="hold"&&!settings.claimsPaused)||settings.trial==="simulate"),checkout,settings.trial==="simulate");
-  const linked=useReservation(studio&&settings.trial==="simulate",checkout,true,true);
+  const linked=useReservation(studio&&settings.trial==="simulate",checkout,true,true,studio?entry?.run.id:undefined);
   const reservation=studio?linked:ordinary;
   return <Reservation.Provider value={reservation}><main className="p1a-shell" data-testid="p1a-shell" style={{"--hd-logo-red":LOGO_RED} as CSSProperties}>
     <div className="p1a-viewport" data-testid="p1a-viewport" ref={viewport}>

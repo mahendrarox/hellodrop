@@ -1,4 +1,5 @@
 "use client";
+import {privatePath} from "../../../../lib/drops/private-path";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {occasionError} from "../../../../lib/drops/occasion";
 import { Approval } from "./approval";
@@ -200,6 +201,11 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
       </>)}
       </fieldset>
       {active===3&&state==="saved"&&saved&&<Money saved={saved}/>}
+      {hosted&&saved&&state==="saved"&&!uploading&&!errors.some(Boolean)&&
+        <aside>Private test link for v{saved.revision} · Opens only after restaurant confirmation and founder activation.
+          <a href={"https://staging-site.hellodrop.ai"+privatePath(saved.draft.city,saved.id,saved.revision).path}
+            target="_blank" rel="noreferrer"> Open customer Drop</a>
+        </aside>}
       <footer>
         <button disabled={uploading||state!=="saved"} className={s.preview} onClick={()=>advance(3,true)}>Preview as live</button>
         <button disabled={uploading||state!=="saved"} onClick={()=>advance(3)}>Preview checkout</button>

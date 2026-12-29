@@ -110,7 +110,7 @@ export function Scanner(){
 
 type StaffResult={id:string;selection:string;units:number;total:number;lastFour:string;pickupStart:string;pickupEnd:string;pickupCode?:string};
 const lookupErrors:Record<string,string>={
-  access:"Session ended. Reload to sign in.",invalid:"No matching active pass at Saffron Table.",
+  access:"Session ended. Reload to sign in.",invalid:"No matching active pass at this restaurant.",
   rate:"Too many incorrect attempts. Try again in a minute.",window:"Outside the pickup window.",
   refunded:"Refunded pass. Do not hand over.",refunding:"Refund pending. Do not hand over.",
   cancelled:"Cancelled Drop. Do not hand over.",selection:"Order lookup expired or invalid. Look up the order again before handing over."
@@ -127,8 +127,8 @@ export function PickupRuns(){
     <RehearsalScanner key={String(studio)} studio={studio}/>
   </>;
 }
-export function RehearsalScanner({studio=false}:{studio?:boolean}){
-  const title=studio?"Biryani Test Tray":"Biryani Family Tray";
+export function RehearsalScanner({studio=false,dish}:{studio?:boolean;dish?:string}){
+  const title=dish??(studio?"Biryani Test Tray":"Biryani Family Tray");
   const request=(input:Record<string,string|boolean>)=>send(input,studio);
   const [orders,setOrders]=useState<{units:number;reference:string}[]>([]);
   const [method,setMethod]=useState<"code"|"scan"|"phone">("code");
