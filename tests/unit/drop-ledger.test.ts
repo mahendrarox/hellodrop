@@ -169,3 +169,50 @@ test("[#497 RD-02] E-9 T-59 A balanced total cannot hide payment to the wrong in
   assert.deepEqual(receipt.statement.creatorPayments,original);
   assert.deepEqual(mark(original),receipt);
 });
+
+test("[#497 RD-02] A-13 A-14 E-1 T-59 Review resolves a held earning once without rewriting the payment",()=>{
+  const {ledger,maya,hold,pay}=setup();
+  ledger.arrive(maya,"pending",at);
+  const {id}=hold("pending");pay(id);ledger.finish(id,"pickedUp");
+  const decision={action:"clear" as const,identity:"verified-customer",actor:"founder",evidence:"review-1",at:at+10,
+    intent:"payment-"+id};
+  assert.throws(()=>ledger.statement(version),/unverified/);
+  assert.throws(()=>ledger.reviewAttribution(id,{...decision,actor:" "}),/evidence/);
+  assert.throws(()=>ledger.reviewAttribution(id,{...decision,intent:"different"}),/intent/);
+  assert.throws(()=>ledger.reviewAttribution(id,{...decision,identity:""}),/identity/);
+  assert.throws(()=>ledger.reviewAttribution(id,{...decision,evidence:""}),/evidence/);
+  const result=ledger.reviewAttribution(id,decision);
+  result.actor="changed";
+  assert.equal(ledger.reviewRecord(id)?.actor,"founder");
+  assert.equal(ledger.statement(version).expected.influencer,150);
+  pay(id); // exact payment redelivery is still idempotent
+  assert.throws(()=>pay(id,"verified-customer"),/Conflicting payment/);
+  assert.throws(()=>ledger.reviewAttribution(id,decision),/pending/);
+  const report=ledger.statement(version);
+  ledger.markPaid(version,{...report.expected,creatorPayments:report.creatorPayments},"ref","founder",at+15);
+  assert.throws(()=>ledger.reviewAttribution(id,decision),/settled/);
+});
+
+test("[#497 RD-02] A-11 A-13 A-14 E-1 T-58 T-59 Voids, self orders and duplicate reviews cannot create premiums",()=>{
+  const {ledger,maya,hold,pay}=setup(["known"]);
+  function pickup(visitor:string,identity?:string){
+    ledger.arrive(maya,visitor,at);
+    const {id}=hold(visitor);pay(id,identity);ledger.finish(id,"pickedUp");
+    return id;
+  }
+  const delayed=pickup("one"), other=pickup("two","same");
+  const audit=(id:string)=>({intent:"payment-"+id,actor:"founder",at:at+1,evidence:"proof-"+id});
+  const clear=(id:string,identity:string)=>ledger.reviewAttribution(id,{...audit(id),action:"clear",identity});
+  assert.throws(()=>clear(other,"someone-else"),/pending/);
+  clear(delayed,"same");
+  clear(pickup("three"),"owner");
+  clear(pickup("four"),"known");
+  const denied=pickup("five");
+  ledger.reviewAttribution(denied,{...audit(denied),action:"void"});
+  assert.throws(()=>clear(denied,"same"),/pending/);
+  const report=ledger.statement(version);
+  assert.deepEqual(report.earnings.map(e=>[e.reason,e.cents]),
+    [["duplicate",0],[undefined,150],["self",0],[undefined,80],["review_void",0]]);
+  assert.equal(report.expected.payments,5*3464);
+  assert.equal(report.difference,0);
+});

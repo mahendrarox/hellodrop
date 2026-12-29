@@ -16,8 +16,10 @@ type Promotion={version:string;draft:Draft;creators:readonly Creator[];override?
 type Visit={id:string;creator:Creator;at:number;reserved?:string};
 type Hold={id:string;version:string;visitor:string;units:number;at:number};
 type Payment={intent:string;total:number;stripe:number;identity?:string};
+type AttributionReview={intent:string;actor:string;at:number;evidence:string}&(
+  {action:"clear";identity:string}|{action:"void"});
 type Claim={hold:Hold;checkout:HeldClaim;visit?:Visit;released?:boolean;
-  payment?:Payment;kind?:"new"|"returning";voidReason?:"duplicate"|"self"|"suspended";
+  payment?:Payment;kind?:"new"|"returning";voidReason?:"duplicate"|"self"|"suspended"|"review_void";
   outcome?:"pickedUp"|"noShow"|"restaurantRefund"};
 type Statement={payments:number;refunds:number;tax:number;stripe:number;restaurant:number;influencer:number;helloDrop:number;dispute:number};
 type CreatorPayment={creator:string;cents:number};
@@ -52,6 +54,7 @@ export function rehearsalLedger(previousCustomers:readonly string[]=[]){
   const claims=new Map<string,Claim>();
   const intents=new Set<string>(),suspended=new Set<string>();
   const winners=new Set<string>();
+  const reviews=new Map<string,AttributionReview>();
   const records=new Map<string,RecordOfPayment>();
   const key=(a:string,b:string)=>JSON.stringify([a,b]);
   function drop(version:string){
@@ -131,15 +134,39 @@ export function rehearsalLedger(previousCustomers:readonly string[]=[]){
     intents.add(p.intent);
     c.payment={...p};
     if(!p.identity?.trim())return; // Unverified attribution remains held for review.
-    c.kind=customers.has(p.identity)?"returning":"new";
-    customers.add(p.identity);
+    classify(c,p.identity);
+  }
+  function classify(c:Claim,identity:string){
+    c.kind=customers.has(identity)?"returning":"new";
+    customers.add(identity);
     if(!c.visit)return;
-    const owner=key(c.hold.version,p.identity);
-    if(c.visit.creator.identity===p.identity)c.voidReason="self";
+    const owner=key(c.hold.version,identity);
+    if(c.visit.creator.identity===identity)c.voidReason="self";
     else if(suspended.has(c.visit.creator.id))c.voidReason="suspended";
     else if(winners.has(owner))c.voidReason="duplicate";
     else winners.add(owner);
   }
+  // Trusted offline operator input, never a checkout field. Keep the original
+  // payment immutable so exact retries cannot change or reopen the decision.
+  function reviewAttribution(id:string,decision:AttributionReview){
+    const c=mutable(id);
+    requireValue(c.visit&&c.payment&&!c.kind&&!c.voidReason&&!reviews.has(id)&&
+      (!c.outcome||c.outcome==="pickedUp"),"No pending attribution");
+    requireValue(decision.intent===c.payment.intent,"Wrong payment intent");
+    requireValue(nonempty(decision.actor)&&nonempty(decision.evidence)&&Number.isSafeInteger(decision.at)&&
+      decision.at>=c.hold.at,"Missing review evidence");
+    const audit=structuredClone(decision);
+    if(audit.action==="void")c.voidReason="review_void";
+    else{
+      requireValue(audit.action==="clear"&&nonempty(audit.identity)&&audit.identity.trim()===audit.identity,
+        "Verified identity required");
+      // Never displace an existing winner or grant a second new-customer bonus.
+      classify(c,audit.identity);
+    }
+    reviews.set(id,audit);
+    return structuredClone(audit);
+  }
+  function reviewRecord(id:string){return structuredClone(reviews.get(id));}
   function finish(id:string,outcome:NonNullable<Claim["outcome"]>){
     const c=mutable(id);
     requireValue(c.payment&&(!c.outcome||c.outcome===outcome||outcome==="restaurantRefund"),"Invalid outcome");
@@ -206,5 +233,5 @@ export function rehearsalLedger(previousCustomers:readonly string[]=[]){
     records.set(version,receipt);
     return structuredClone(receipt);
   }
-  return {register,arrive,reserve,terminalUnpaid,accept,finish,suspend,statement,reconcile,markPaid};
+  return {register,arrive,reserve,terminalUnpaid,accept,reviewAttribution,reviewRecord,finish,suspend,statement,reconcile,markPaid};
 }
