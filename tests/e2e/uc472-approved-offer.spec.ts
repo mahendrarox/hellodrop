@@ -10,6 +10,7 @@ import {tmpdir} from "node:os";
 import {PGlite} from "@electric-sql/pglite";
 
 import {differentOffer} from "../approved-offer-fixture";
+import {nextDropCopy,nextDropWordingVersion} from "../../lib/pilot/next-drop";
 test("[#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax, pass and staff handover",async({browser})=>{
   test.setTimeout(120000);
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
@@ -84,6 +85,12 @@ test("[#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved a
     const optIn=buyer.getByRole("checkbox",{name:"Text me when the next Drop opens.",exact:true});
     await expect(optIn).toBeVisible();
     await expect(optIn).not.toBeChecked();
+    const disclosure=buyer.locator("#next-drop-disclosure");
+    await expect(disclosure).toBeVisible();
+    await expect(optIn).toHaveAccessibleDescription(/Recurring automated marketing texts from HelloDrop.*STOP.*HELP/);
+    expect("Text me when the next Drop opens.\n"+await disclosure.textContent()).toBe(nextDropCopy);
+    await expect(disclosure.getByRole("link",{name:"Terms"})).toHaveAttribute("href","/terms");
+    await expect(disclosure.getByRole("link",{name:"Privacy Policy"})).toHaveAttribute("href","/privacy");
     expect(await optIn.evaluate(el=>el.closest("label")?.previousElementSibling?.textContent)).toContain("Mobile number");
     await click(buyer,"Pay $58.46");
     await click(buyer,"Confirm test payment · $58.46");
@@ -107,6 +114,7 @@ test("[#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved a
       const data=route.request().postDataJSON();
       if(data.action==="hold"){
         expect(data.units).toBe(2);expect(data.nextDrop).toBe(true);
+        expect(data.nextDropVersion).toBe(nextDropWordingVersion);
         await route.fulfill({json:{redirect:checkout}});return;
       }
       expect(data.action).toBe("offer");

@@ -1,6 +1,8 @@
 "use client";
 
-import {nextDropCopy} from "../../lib/pilot/next-drop";
+import {nextDropLabel,nextDropWordingVersion} from "../../lib/pilot/next-drop";
+import {privacy,splitDisclosureForLinks,terms} from "../../lib/droplist/copy";
+const disclosureLinks=splitDisclosureForLinks();
 import {createContext, useContext, useEffect, useRef, useState} from "react";
 import type {CheckoutOffer} from "../../scripts/direct-checkout/commerce";
 import {remaining} from "../../lib/feed/window";
@@ -37,7 +39,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
   const timer=useRef<number|undefined>(undefined);
   const historyPage=useRef(0);
   const returned=useRef(false);
-  async function update(order?:{units:number;phone:string;nextDrop?:boolean;previous?:string}|"resume"|"reset",page?:number){
+  async function update(order?:{units:number;phone:string;nextDrop?:boolean;nextDropVersion?:string;previous?:string}|"resume"|"reset",page?:number){
     if(!enabled||flight.current)return;
     if(order)historyPage.current=0;
     if(page!==undefined)historyPage.current=page;
@@ -216,7 +218,7 @@ export function Checkout(){
         event.preventDefault();
         const form=new FormData(event.currentTarget);
         if(!busy)void update({units:count,previous:repeating?again:undefined,phone:String(form.get("phone")),
-          ...(studio&&pilot&&form.has("nextDrop")?{nextDrop:true}:{})});
+          ...(studio&&pilot&&form.has("nextDrop")?{nextDrop:true,nextDropVersion:nextDropWordingVersion}:{})});
       }}>
         <div style={{display:"flex",alignItems:"center",gap:14}}>
           <strong style={{marginRight:"auto"}}>Quantity</strong>
@@ -227,11 +229,16 @@ export function Checkout(){
         <label>Mobile number<input name="phone" type="tel" inputMode="tel" required maxLength={24} disabled={saving}
           aria-describedby="fictional" placeholder="202-555-0100" defaultValue="202-555-0100"
           style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:13,marginTop:6}}/></label>
-        {studio&&pilot&&<label style={{display:"flex",alignItems:"flex-start",gap:10,minHeight:44,fontSize:15,lineHeight:1.35}}>
-          <input type="checkbox" name="nextDrop" disabled={saving} autoComplete="off"
-            style={{width:21,height:21,flexShrink:0,margin:"2px 0 0",accentColor:"var(--brand)"}}/>
-          <span>{nextDropCopy.replace("See Terms and Privacy Policy.","See ")}<a href="/terms">Terms</a>{" and "}<a href="/privacy">Privacy Policy</a>.</span>
-        </label>}
+        {studio&&pilot&&<>
+          <label style={{display:"flex",alignItems:"center",gap:10,minHeight:44,fontSize:15,lineHeight:1.35}}>
+            <input type="checkbox" name="nextDrop" disabled={saving} autoComplete="off" aria-describedby="next-drop-disclosure"
+              style={{width:21,height:21,flexShrink:0,margin:0,accentColor:"var(--brand)"}}/>
+            {nextDropLabel}
+          </label>
+          <small id="next-drop-disclosure" style={{fontSize:14,lineHeight:1.4}}>
+            {disclosureLinks.pre}<a href="/terms" target="_blank" rel="noopener noreferrer">{terms}</a>{disclosureLinks.between}<a href="/privacy" target="_blank" rel="noopener noreferrer">{privacy}</a>{disclosureLinks.post}
+          </small>
+        </>}
         <small id="fictional">Test numbers only · 202-555-0100 to 0199{studio&&offer.prices?" or 214-555-0100 to 0199":""}</small>
         <strong>{breakdown(count)??<>Total {money(total(count))} · {offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</>}</strong>
         <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>

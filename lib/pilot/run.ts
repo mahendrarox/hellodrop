@@ -50,7 +50,7 @@ export type Store={load():Promise<{batch:Batch;revision:number}>;
 export function initial():Batch{
   return {version:"empty",quantity:0,visits:{},orders:[],misses:[],audit:[]};
 }
-export type Input={action:string;nextDrop?:unknown;version?:string;quantity?:unknown;leadMinutes?:unknown;units?:unknown;phone?:unknown;
+export type Input={action:string;nextDrop?:unknown;nextDropVersion?:unknown;version?:string;quantity?:unknown;leadMinutes?:unknown;units?:unknown;phone?:unknown;
   id?:string;previous?:string;code?:string;creator?:unknown;ticket?:string;method?:"code"|"scan"|"legacy"|"phone";selection?:string;simulatePickup?:boolean;historyPage?:unknown;checkReturn?:boolean};
 export type Actor={messagePreview?:boolean;studioRun?:boolean;role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean;rehearsal?:boolean;handover?:boolean;fixtureBootstrapVersion?:string};
 const iso=(t:number)=>new Date(t).toISOString();
@@ -466,7 +466,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     mine={id:randomUUID(),stripe:a.stripe?{}:undefined,buyer,phone,units,expires:now+300000,visit,pickupCode};
     // Bind pending consent to the newly accepted hold only. Never trust
     // client-supplied timestamps, text or a second phone number.
-    if(a.studioRun&&a.rehearsal&&x.nextDrop===true)
+    if(a.studioRun&&a.rehearsal&&x.nextDrop===true&&x.nextDropVersion===nextDropWordingVersion)
       mine.nextDrop={version:nextDropWordingVersion,wording:nextDropCopy,at:now};
     selected={run:b,order:mine};
     b.orders.push(mine);active.push(mine);

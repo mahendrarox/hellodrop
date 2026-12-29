@@ -27,18 +27,24 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 BEGIN
   -- Only a new hold can opt in. A retry, payment, pickup or refund cannot
   -- create or update an earlier record. Keep it when unpaid holds expire.
-  -- A stale wording cannot block a hold. Invalid or old consent is omitted
-  -- from the shared list while the order update still succeeds.
+  -- Keep the submitted version and copy together. Older tabs without a
+  -- version cannot create a marketing receipt.
   INSERT INTO hd_studio.drop_list_intent(order_id,drop_id,revision,source,phone,accepted_at,wording_version,wording)
   SELECT (n->>'id')::uuid,NEW.drop_id,NEW.revision,'checkout',n->>'phone',
     to_timestamp((n->'nextDrop'->>'at')::bigint/1000.0),
-    coalesce(nullif(n->'nextDrop'->>'version',''),'legacy'),
+    n->'nextDrop'->>'version',
     n->'nextDrop'->>'wording'
   FROM jsonb_array_elements(NEW.state->'orders') n
   WHERE n ? 'nextDrop' AND NOT n ? 'paid'
-    AND n->'nextDrop'->>'wording' IS NOT NULL
+    AND nullif(n->'nextDrop'->>'version','') IS NOT NULL
+    AND nullif(n->'nextDrop'->>'wording','') IS NOT NULL
     AND n->'nextDrop'->>'at' ~ '^[0-9]+$'
     AND NOT EXISTS (SELECT FROM jsonb_array_elements(OLD.state->'orders') o WHERE o->>'id'=n->>'id');
+  RETURN NEW;
+EXCEPTION WHEN OTHERS THEN
+  -- Isolate this optional receipt only. Never swallow errors from the
+  -- inventory or payment write, or log phone numbers or order data.
+  RAISE WARNING 'DropList receipt unavailable (%)',SQLSTATE;
   RETURN NEW;
 END $$;
 REVOKE ALL ON FUNCTION hd_studio.keep_next_drop_intent() FROM PUBLIC,anon,authenticated,service_role,hd_studio_app,hd_run_app;

@@ -8,7 +8,7 @@ import {run} from "../../lib/pilot/run";
 import {nextDropCopy,nextDropWordingVersion} from "../../lib/pilot/next-drop";
 
 for(const card of [false,true]){
-  test("[#495 RD-02] C-7 M-5 M-7 T-73 T-74 No-send intent is private, atomic and independent of payment, card="+card,async()=>{
+  test("[#495 RD-02] C-7 M-5 M-7 T-73 T-74 Private DropList receipt failures cannot block checkout, card="+card,async()=>{
     const db=new PGlite();
     try{
       const {id,open}=await differentOffer(db,"2099-01-16",card);
@@ -20,9 +20,9 @@ for(const card of [false,true]){
       await install("013_next_drop.up");
       const source=studioRun(db,{id,revision:3,card});
       const now=Date.now();
-      const hold=(buyer:string,phone:string,nextDrop?:unknown)=>run(source.store(!card),
+      const hold=(buyer:string,phone:string,nextDrop?:unknown,nextDropVersion:string|null=nextDropWordingVersion)=>run(source.store(!card),
         {buyer,role:"customer",studioRun:true,rehearsal:true,stripe:card},
-        {action:"hold",phone,nextDrop,version:id+":3",units:1},()=>now);
+        {action:"hold",phone,nextDrop,nextDropVersion:nextDropVersion??undefined,version:id+":3",units:1},()=>now);
       for(const role of ["anon","authenticated","service_role","hd_studio_app","hd_run_app"]){
         await db.exec("RESET ROLE; SET ROLE "+role);
         await assert.rejects(db.query("select * from hd_studio.drop_list_intent"),/permission denied/);
@@ -32,6 +32,10 @@ for(const card of [false,true]){
       assert.ok("own" in first&&first.own);
       await hold("first","2025550101",true); // retry cannot opt in retroactively
       await hold("spoof","2025550102",{wording:"forged",at:1});
+      for(const [buyer,phone,version] of [["old","2025550103","v1"],["missing","2025550104",null]] as const){
+        const stale=await hold(buyer,phone,true,version);
+        assert.ok("own" in stale&&stale.own);
+      }
       const yes=await hold("yes","(214) 555-0123",true);
       assert.ok("own" in yes&&yes.own);
       assert.doesNotMatch(JSON.stringify(yes),/nextDrop|2145550123/);
@@ -51,9 +55,19 @@ for(const card of [false,true]){
       assert.match(nextDropCopy,/Msg frequency varies/);
       assert.match(nextDropCopy,/STOP.*HELP/);
       assert.match(nextDropCopy,/Terms and Privacy Policy/);
-      // A stale wording is captured as evidence and never blocks the order.
-      await db.exec("UPDATE hd_studio.test_run SET state=jsonb_set(state,'{orders,0,nextDrop}',jsonb_build_object('version','old','wording','old copy','at',"+now+")) WHERE drop_id='"+id+"' AND revision=3");
-      await assert.doesNotReject(hold("after-stale","2025550112"));
+      // Force an actual receipt write failure on a new, ticked hold.
+      await db.exec("ALTER TABLE hd_studio.drop_list_intent ADD CONSTRAINT fail_write CHECK (false) NOT VALID; SET ROLE hd_run_app");
+      const blocked=await hold("broken-list","2025550112",true);
+      assert.ok("own" in blocked&&blocked.own);
+      const order=(await source.store(false).load()).batch.orders.find(o=>o.id===blocked.own!.id);
+      assert.equal(order?.nextDrop?.version,nextDropWordingVersion);
+      await db.exec("RESET ROLE; ALTER TABLE hd_studio.drop_list_intent DROP CONSTRAINT fail_write");
+      assert.equal((await db.query("select id from hd_studio.drop_list_intent")).rows.length,1);
+      for(const origin of ["homepage","sold_out","alerts"]){
+        await db.query("insert into hd_studio.drop_list_intent(source,phone,accepted_at,wording_version,wording) values ($1,$2,now(),$3,$4)",
+          [origin,"+12025550113",nextDropWordingVersion,nextDropCopy]);
+      }
+      assert.equal((await db.query("select id from hd_studio.drop_list_intent where order_id is null")).rows.length,3);
       await assert.rejects(install("013_next_drop.down"),/Preserve DropList/);
       await db.exec("ROLLBACK");
     }finally{await db.close();}
