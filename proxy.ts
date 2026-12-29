@@ -27,7 +27,7 @@ export function proxy(req:NextRequest){
   if(path==="/api/studio-drafts")return allowed("studio")?pass():deny(401);
   if(path==="/api/verify-pilot")return allowed("customer")?pass():deny(401);
   if(path==="/access")return pass();
-  if(path==="/feed-preview/hellodrop.jpg"&&read)return NextResponse.next();
+  if(path==="/feed-preview/hellodrop.png"&&read)return NextResponse.next();
   if(path==="/")return new NextResponse(null,{status:307,headers:{...privateHeaders,Location:home(gate)}});
   if(path==="/api/simulation")return (allowed("customer")||allowed("restaurant")||process.env.HD_PILOT==="1"&&allRoles.some(allowed))?pass():deny(401);
   if(path==="/p1a-preview/area")return allowed("customer")?pass():deny(401);

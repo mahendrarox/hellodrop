@@ -3,10 +3,14 @@ import {build} from "esbuild";
 
 // Mount the shipping component with two independent offers. No fixture endpoint,
 // deployment flag or extra published Drop is required by the application.
-test("[#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T-73 Studio homepage swipe, scroll and fallback",async({browser})=>{
+test("[#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T-73 Studio homepage swipe, scroll and fallback",async({browser})=>{
   test.setTimeout(90000);
   const bundle=await build({stdin:{loader:"tsx",resolveDir:process.cwd(),contents:`
     import {createRoot} from "react-dom/client";
+    import {brandStyle} from "./lib/brand";
+    import {renderDemoCard} from "./app/rehearsal/demand/card";
+    window.sampleCard=renderDemoCard;
+    Object.entries(brandStyle).forEach(([key,value])=>document.documentElement.style.setProperty(key,value));
     import {Market} from "./app/p1a-preview/market";
     const cards=["Biryani Test Tray","Garden Taco Box"].map((name,i)=>{
       const slug=i?"taco":"biryani";
@@ -32,7 +36,7 @@ test("[#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T-73 Studio homepage swipe,
         free:12,quantity:20,cents,limit:1,prices:[{tax:0,total:cents}],taxMode:"included",zone:"America/Chicago",
         pickupStart:"2027-01-17T00:00:00Z",pickupEnd:"2027-01-17T02:00:00Z",claimWindow:{asOf:now,closesAt:now+39721000}}});
     }
-    if(path.endsWith(".jpg"))return route.fulfill({path:"public/feed-preview/hellodrop.jpg"});
+    if(path.endsWith(".png"))return route.fulfill({path:"public/feed-preview/hellodrop.png"});
     if(/^\/(biryani|taco)(-motion\.webm|\.webp)$/.test(path))return route.fulfill({path:"public/p1a-fixtures"+path});
     if(path==="/app.js")return route.fulfill({body:code(".js"),contentType:"text/javascript"});
     return route.fulfill({contentType:"text/html",body:'<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}'+code(".css")+'</style><div id="app"></div><script src="/app.js"></script>'});
@@ -61,11 +65,29 @@ test("[#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T-73 Studio homepage swipe,
       }
       await client.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
     }
+    const rail=page.locator(".market-track");
+    const offset=()=>rail.evaluate(el=>new DOMMatrix(getComputedStyle(el).transform).m41);
+    await client.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:250,y:400}]});
+    await client.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:219,y:399}]});
+    await expect.poll(offset).toBeCloseTo(-31,0);
+    await client.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+    await expect.poll(offset).toBeCloseTo(0,0);
+    await expect(page.locator("h1")).toHaveText("Biryani Test Tray");
+    const share=await page.evaluate(async()=>{
+      const make=(window as unknown as {sampleCard:(data:object)=>Promise<Blob>}).sampleCard;
+      const bitmap=await createImageBitmap(await make({area:"Prosper",restaurant:"Local Kitchen",dish:"Tray",
+        shareable:true,held:0,quantity:12,units:12,seconds:300}));
+      const ctx=document.createElement("canvas").getContext("2d")!;
+      ctx.drawImage(bitmap,0,0);
+      return Array.from(ctx.getImageData(10,10,1,1).data);
+    });
+    expect(share).toEqual([225,6,0,255]);
     await swipe(-240,10);
     await expect(page.getByRole("heading",{name:"Garden Taco Box"})).toBeVisible();
     await expect(page.getByText("Swipe for more Drops")).toHaveCount(0);
     await expect(film).toHaveCount(1);await expect(film).toHaveJSProperty("muted",true);
     await page.getByText("View details").click();await expect(page).toHaveURL(origin+"/prosper/studio/taco");
+    await expect(page.locator("video")).toHaveCSS("object-fit","contain");
     await page.getByText("Back to Drops").click();
     await page.getByRole("button",{name:"Claim for $27"}).click();
     await expect(page.getByRole("dialog")).toBeVisible();await page.getByText("Close",{exact:true}).click();
@@ -76,7 +98,19 @@ test("[#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T-73 Studio homepage swipe,
     await expect(film).toHaveJSProperty("paused",true);
     await expect(page.getByText("Pick up or dine in")).toBeVisible();
     await expect(page.getByText("Coming soon",{exact:true})).toBeVisible();
-    await page.evaluate(()=>scrollTo(0,0));
+    await page.emulateMedia({reducedMotion:"reduce"});
+    // A fast vertical flick can keep scrolling after touchend. Make sure
+    // the next touch starts on the video, away from the index or guide.
+    await expect.poll(()=>page.evaluate(async()=>{
+      scrollTo({top:0,behavior:"instant"});
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+      return scrollY===0&&!!document.elementFromPoint(310,530)?.closest(".market-frame");
+    })).toBe(true);
+    await swipe(75,0);
+    await expect(page.locator("h1")).toHaveText("Biryani Test Tray");
+    await expect(rail).toHaveCSS("transition-duration","0s");
+    await swipe(-200,0);
+    await expect(page.locator("h1")).toHaveText("Garden Taco Box");
     await page.setViewportSize({width:1100,height:840});
     await page.getByRole("button",{name:"Previous Drop"}).click();
     await expect(page.getByRole("heading",{name:"Biryani Test Tray"})).toBeVisible();

@@ -1,4 +1,5 @@
 "use client";
+import {brandRed} from "../../lib/brand";
 
 import {useEffect,useRef,useState} from "react";
 import {LogoLockup} from "../logo-lockup";
@@ -91,7 +92,7 @@ export function Scanner(){
   },[camera]);
   if(access)return <p role="status">{access}</p>;
   return <>
-    {message&&<p role={success?"status":"alert"} style={{color:success?"#157057":"#ac251a"}}>{message}</p>}
+    {message&&<p role={success?"status":"alert"} style={{color:success?"#157057":brandRed}}>{message}</p>}
     {order?<div>
       <h2>{order.units} × Biryani Family Tray</h2>
       <p>Pass {order.code} · ${(order.total/100).toFixed(2)}</p>

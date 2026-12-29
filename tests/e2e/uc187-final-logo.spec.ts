@@ -19,7 +19,7 @@ test("[#187 RD-01][#190 RD-08] the supplied hello DROP artwork replaces the draw
 test("[#187 RD-02] the icon is an SVG node with no img or data:image logo", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("logo-lockup")).toBeVisible();
-  await expect(page.locator("img, picture, image:not([href='/feed-preview/hellodrop.jpg'])")).toHaveCount(0);
+  await expect(page.locator("img, picture, image:not([href='/feed-preview/hellodrop.png'])")).toHaveCount(0);
   expect(await page.content()).not.toContain("data:image");
 });
 

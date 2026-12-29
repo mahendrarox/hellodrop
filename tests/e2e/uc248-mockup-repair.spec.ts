@@ -69,7 +69,7 @@ test("[#248 RD-03] How Drops work heading, steps and 48px icons", async ({ page 
   for (let i = 0; i < 3; i++) {
     const b = (await icons.nth(i).boundingBox())!;
     expect(b.width).toBeGreaterThanOrEqual(44); expect(b.height).toBeGreaterThanOrEqual(44);
-    await expect(icons.nth(i)).toHaveAttribute("stroke", "#e5321d");
+    await expect(icons.nth(i)).toHaveAttribute("stroke", "#E10600");
   }
 });
 
@@ -93,7 +93,7 @@ test("[#248 RD-05] footer wordmark, real links, STOP line, no Support/Privacy/Te
   await open(page, 1440);
   const f = page.getByRole("contentinfo");
   await expect(f.getByTestId("footer-wordmark")).toHaveAccessibleName("HelloDrop");
-  await expectOfficialLogo(f.getByTestId("footer-wordmark"));
+  await expect(f.getByTestId("footer-wordmark").locator("b")).toHaveCSS("color","rgb(225, 6, 0)");
   await expect(f.getByRole("link")).toHaveText(["For restaurants", "Fuzzy's Taco Shop", "Drop #1", "Terms", "Privacy"]); // #255: real Terms/Privacy pages now exist and are footer-linked
   await expect(f.getByText("Text STOP to opt out.", { exact: true })).toBeVisible();
   await expect(f.getByTestId("footer-promise")).toHaveText("Limited quantities. Prepaid orders. Fresh pickup.");
@@ -109,7 +109,7 @@ test("[#248 RD-06] card price and Opening soon outline pill, fine print, no Drop
   expect(parseFloat(await price.evaluate((e) => getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(40);
   expect(parseFloat(await card.locator(".hd-rest").evaluate((e) => getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(20);
   await expect(soon).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(soon).toHaveCSS("border-top-color", "rgb(249, 58, 37)");
+  await expect(soon).toHaveCSS("border-top-color", "rgb(225, 6, 0)");
   expect((await soon.boundingBox())!.width).toBeGreaterThanOrEqual(150);
   await expect(card).toContainText("13881 Midway Rd Ste 105, Farmers Branch");
   await expect(card).toContainText("Prepaid — give your name and phone number at the counter.");

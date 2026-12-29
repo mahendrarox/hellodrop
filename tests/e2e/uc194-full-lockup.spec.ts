@@ -22,7 +22,7 @@ test("[#194 RD-01] header renders the hello DROP lockup alone as the home link n
 test("[#194 RD-02] the supplied hello DROP artwork replaces the drawn mark", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("logo-lockup")).toBeVisible();
-  await expect(page.locator("img, picture, image:not([href='/feed-preview/hellodrop.jpg'])")).toHaveCount(0);
+  await expect(page.locator("img, picture, image:not([href='/feed-preview/hellodrop.png'])")).toHaveCount(0);
   expect(await page.content()).not.toContain("data:image");
   await expect(page.getByTestId("logo-lockup")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(link(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");

@@ -28,7 +28,12 @@ export function Market({cards,direct,settings}:Props){
   const [tag,choose]=useState("All");
   const [id,select]=useState("");
   const [hint,showHint]=useState(true);
-  const start=useRef<{x:number;y:number}|null>(null);
+  const track=useRef<HTMLDivElement>(null);
+  const gesture=useRef<{x:number;y:number;delta:number;id:number}|null>(null);
+  const settling=useRef(false);
+  const suppressClick=useRef(false);
+  const finish=useRef<number|undefined>(undefined);
+  useEffect(()=>()=>clearTimeout(finish.current),[]);
   const visible=cards.filter(s=>direct||tag==="All"||s.cuisine.label===tag);
   const index=Math.max(0,visible.findIndex(s=>s.drops[0].run.id===id));
   const card=visible[index],many=visible.length>1;
@@ -50,6 +55,30 @@ export function Market({cards,direct,settings}:Props){
     select(nextId);choose(cuisine);showHint(!swiped);
     try{sessionStorage.setItem(memory,JSON.stringify({tag:cuisine,id:nextId,swiped}));}catch{}
   }
+  // Only the selected slide mounts a player or binds a checkout. Its
+  // neighbors are inert covers while the finger moves the track.
+  function settle(direction:number){
+    const rail=track.current;
+    gesture.current=null;
+    if(!rail||settling.current)return;
+    const step=visible[index+direction]?direction:0;
+    const complete=()=>{
+      clearTimeout(finish.current);
+      delete rail.dataset.moving;
+      rail.ontransitionend=null;
+      rail.style.transition="none";
+      rail.style.transform="translate3d(0,0,0)";
+      if(step)move(index+step);
+      settling.current=false;
+    };
+    if(matchMedia("(prefers-reduced-motion: reduce)").matches){complete();return;}
+    settling.current=true;
+    rail.dataset.moving="";
+    rail.style.transition="transform 200ms cubic-bezier(.22,.61,.36,1)";
+    rail.style.transform="translate3d("+(-100*step)+"%,0,0)";
+    rail.ontransitionend=e=>{if(e.target===rail&&e.propertyName==="transform")complete();};
+    finish.current=window.setTimeout(complete,240);
+  }
   if(direct&&card)return <main className="market-detail">
     <div><LogoLockup size={64}/><a href="/prosper">Back to Drops</a><a href="/passes">My passes</a></div>
     <Published card={card} direct settings={settings}/>
@@ -58,22 +87,59 @@ export function Market({cards,direct,settings}:Props){
   const neighbor=visible[index+1]??visible[index-1];
   return <MarketGuide hero={<div className="market-hero">
     <div className="market-frame" role="region" aria-label="Published Drops"
-      onTouchStart={e=>{const t=e.touches[0];start.current=e.touches.length===1?{x:t.clientX,y:t.clientY}:null;}}
-      onTouchCancel={()=>{start.current=null;}}
-      onTouchEnd={e=>{
-        const p=start.current;start.current=null;
-        if(!p||e.target instanceof Element&&e.target.closest("dialog"))return;
-        const t=e.changedTouches[0],dx=t.clientX-p.x;
-        if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(t.clientY-p.y)*1.35)move(index-Math.sign(dx));
+      onPointerDown={e=>{
+        suppressClick.current=false;
+        if(!e.isPrimary){if(gesture.current)settle(0);return;}
+        if(!many||settling.current||e.pointerType==="mouse"||!(e.target instanceof Element)
+          ||e.target.closest("dialog,.market-index,.market-toolbar"))return;
+        gesture.current={x:e.clientX,y:e.clientY,delta:0,id:e.pointerId};
+      }}
+      onPointerMove={e=>{
+        const p=gesture.current,rail=track.current;
+        if(!p||p.id!==e.pointerId||!rail)return;
+        const dx=e.clientX-p.x,dy=e.clientY-p.y;
+        if(!suppressClick.current){
+          if(Math.max(Math.abs(dx),Math.abs(dy))<7)return;
+          if(Math.abs(dx)<Math.abs(dy)*1.35){gesture.current=null;return;}
+          e.currentTarget.setPointerCapture(e.pointerId);
+          suppressClick.current=true;
+        }
+        p.delta=Math.min(index>0?rail.clientWidth:0,Math.max(index<visible.length-1?-rail.clientWidth:0,dx));
+        if(!matchMedia("(prefers-reduced-motion: reduce)").matches){
+          rail.dataset.moving="";
+          rail.style.transition="none";
+          rail.style.transform="translate3d("+p.delta+"px,0,0)";
+        }
+      }}
+      onPointerUp={e=>{
+        const p=gesture.current;
+        if(p&&p.id===e.pointerId){
+          if(suppressClick.current)settle(Math.abs(p.delta)>45?-Math.sign(p.delta):0);
+          else gesture.current=null;
+        }
+      }}
+      onPointerCancel={()=>{if(gesture.current)settle(0);}}
+      onClickCapture={e=>{
+        if(e.detail&&(suppressClick.current||settling.current)){
+          suppressClick.current=false;e.preventDefault();e.stopPropagation();
+        }
       }}>
       <div className="market-toolbar">
         <LogoLockup size={58}/>
         <nav aria-label="Cuisines">{["All","Indian"].map(t=>
-          <button key={t} aria-pressed={tag===t} onClick={()=>move(0,t)}>{t}</button>)}</nav>
+          <button key={t} aria-pressed={tag===t} onClick={()=>{if(!settling.current)move(0,t);}}>{t}</button>)}</nav>
         <a href="/passes">My passes</a>
       </div>
-      {card?<Published key={card.drops[0].run.id} card={card} direct={false} settings={settings}/>:
-        <h1 className="market-empty">No Indian Drops right now.</h1>}
+      <div className="market-window"><div className="market-track" ref={track}>
+        {many&&[-1,1].map(step=>{
+          const other=visible[index+step]?.drops[0].run;
+          return other?<div key={step} className="market-neighbor" aria-hidden style={{left:step*100+"%"}}>
+            <img className="market-art" alt="" src={other.poster_url}/>
+          </div>:null;
+        })}
+        {card?<Published key={card.drops[0].run.id} card={card} direct={false} settings={settings}/>:
+          <h1 className="market-empty">No Indian Drops right now.</h1>}
+      </div></div>
       {many&&<>
         <img className="market-edge" data-last={!visible[index+1]} src={neighbor.drops[0].run.poster_url} alt=""/>
         <div className="market-index">
@@ -81,8 +147,8 @@ export function Market({cards,direct,settings}:Props){
             aria-current={i===index} onClick={()=>move(i)}/>)}
           {hint&&<span>Swipe for more Drops</span>}
         </div>
-        <button className="market-prev" aria-label="Previous Drop" disabled={!index} onClick={()=>move(index-1)}>‹</button>
-        <button className="market-next" aria-label="Next Drop" disabled={index===visible.length-1} onClick={()=>move(index+1)}>›</button>
+        <button className="market-prev" aria-label="Previous Drop" disabled={!index} onClick={()=>settle(-1)}>‹</button>
+        <button className="market-next" aria-label="Next Drop" disabled={index===visible.length-1} onClick={()=>settle(1)}>›</button>
       </>}
     </div>
   </div>}/>;
@@ -145,7 +211,7 @@ export function Published({card,direct,settings}:{card:RestaurantSlide;direct:bo
       </div>
     </article>
     <dialog ref={dialog} aria-label="Checkout" onClose={()=>cover(false)}
-      style={{width:"min(420px,92vw)",maxHeight:"84dvh",border:0,borderRadius:24,boxSizing:"border-box"}}>
+      style={{width:"min(420px,92vw)",maxHeight:"92dvh",border:0,borderRadius:24,boxSizing:"border-box"}}>
       <button className="p1b-small" onClick={()=>dialog.current?.close()}>Close</button><Checkout/>
     </dialog>
   </Reservation.Provider>;

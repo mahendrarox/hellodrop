@@ -10,6 +10,7 @@
     "predev": "node scripts/rehearsal-assets.mjs",
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "node scripts/brand-check.mjs --built",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test:unit": "node -e \"require('node:fs').mkdirSync('test-reports',{recursive:true})\" && node --import tsx --test --test-reporter=tap --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=test-reports/unit-junit.xml tests/unit/*.test.ts",

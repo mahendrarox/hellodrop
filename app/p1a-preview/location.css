@@ -30,7 +30,7 @@
 .location-auto { font-size:13px; border-bottom:1px solid #eee8e3; margin-bottom:16px; padding-bottom:6px; }
 .location-auto div { color:#665e59; justify-content:flex-start; }
 .location-auto svg { flex:none; }
-.location-auto button { color:#b53214; font-weight:750; flex:none; }
+.location-auto button { color:var(--brand); font-weight:750; flex:none; }
 .location-form label,.p1b-sheet .location-form h3 { display:block; font-size:14px; font-weight:750; margin:16px 0 8px; }
 .metro-select { position:relative; }
 .metro-select select {
@@ -40,7 +40,7 @@
 .metro-select svg { position:absolute; top:15px; right:14px; pointer-events:none; }
 .city-grid { display:flex; flex-wrap:wrap; gap:6px; }
 .city-grid button { font-weight:600; font-size:14px; border:1px solid #e6e1dd; border-radius:30px; padding:0 13px; }
-.city-grid button[aria-pressed=true] { color:#a32b0b; background:#fff2ea; border-color:#f28665; }
+.city-grid button[aria-pressed=true] { color:var(--brand); background:#fff2ea; border-color:#f28665; }
 .range-options { display:grid; grid-template-columns:1fr 1fr 1.35fr; border-radius:15px; background:#f4f2f0; padding:4px; }
 .range-options button { font-size:14px; font-weight:650; border-radius:12px; }
 .range-options button[aria-pressed=true] { background:white; box-shadow:0 1px 6px #20110824; }
@@ -79,11 +79,11 @@
 }
 .location-auto button:disabled,.location-form .location-apply:disabled { opacity:.6; cursor:wait; }
 .drive-preview { display:grid; gap:2px; padding:12px 0; }
-.drive-preview a { display:flex; align-items:center; min-height:44px; color:#ae3117; font-weight:700; }
+.drive-preview a { display:flex; align-items:center; min-height:44px; color:var(--brand); font-weight:700; }
 .drive-preview small { color:#665e59; font-size:13px; }
 
 .location-reset { text-align:center; }
-.location-reset button { font:inherit; font-size:14px; background:none; color:#a32b0b; cursor:pointer; border:0; min-height:44px; }
+.location-reset button { font:inherit; font-size:14px; background:none; color:var(--brand); cursor:pointer; border:0; min-height:44px; }
 @container (max-width: 365px) {
   [data-food=true] .p1a-restaurant .pickup-distance { font-size:13px; }
   [data-food=true] .p1a-restaurant:has(.pickup-distance) { font-size:13px; gap:3px; }

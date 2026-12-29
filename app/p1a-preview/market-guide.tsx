@@ -1,3 +1,4 @@
+import {brandRed} from "../../lib/brand";
 import type { ReactNode } from "react";
 import { LogoLockup } from "../logo-lockup";
 import { ScrollState } from "../scroll-state";
@@ -23,7 +24,7 @@ export function MarketGuide({hero}:{hero?:ReactNode}){
       <style>{`a:focus-visible{outline:3px solid #fff;outline-offset:3px}`}</style>
       {hero ?? <div className="market-intro">
       <section data-testid="hero" aria-label="Introduction">
-        <div className="hd-eyebrow"><svg className="hd-pin" data-testid="hero-pin" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="#f93a25"><path d="M12 22s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zm0-9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>North Texas</div>
+        <div className="hd-eyebrow"><svg className="hd-pin" data-testid="hero-pin" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill={brandRed}><path d="M12 22s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zm0-9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>North Texas</div>
         <h1 data-testid="hero-title">Great food. <br className="hd-br-wide" />Limited Drops. <br /><span>Gone fast.</span></h1>
         <p data-testid="hero-support">{HERO_SUB}</p>
       </section>
@@ -38,7 +39,7 @@ export function MarketGuide({hero}:{hero?:ReactNode}){
             const s=i!==2?step:{...step,title:"Pick up or dine in",body:"Bring your pass during the restaurant's pickup or dine-in window."};
             return (
             <li key={s.title} data-testid="step">
-              <svg aria-hidden="true" data-testid="step-icon" viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#e5321d" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={s.icon} /></svg>
+              <svg aria-hidden="true" data-testid="step-icon" viewBox="0 0 24 24" width="48" height="48" fill="none" stroke={brandRed} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={s.icon} /></svg>
               <h3 data-testid="step-title">{s.title}</h3>
               <p data-testid="step-body">{s.body}</p>
             </li>
@@ -62,7 +63,7 @@ export function MarketGuide({hero}:{hero?:ReactNode}){
       </main>
       <footer>
         <div className="hd-foot">
-          <span className="hd-foot-mark" data-testid="footer-wordmark">hello<b>DROP</b></span>
+          <span role="img" aria-label="HelloDrop" className="hd-foot-mark" data-testid="footer-wordmark">hello<b>DROP</b></span>
           <nav aria-label="Footer">
             <a href="/for-restaurants">For restaurants</a>
             <a href="/terms">Terms</a>

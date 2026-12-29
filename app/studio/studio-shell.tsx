@@ -1,8 +1,9 @@
 "use client";
+import {brandRed} from "../../lib/brand";
 import { useState, type ReactNode } from "react";
 import { LogoIcon } from "../logo-icon";
 
-export const ACCENT = "#F93A25";
+export const ACCENT = brandRed;
 export const TABS = ["Discover", "Agents", "Merchants", "Demand", "Customers"] as const;
 
 /** Studio shell: brand header + top navigation. Discover is the landing tab. */

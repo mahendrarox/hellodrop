@@ -8,5 +8,5 @@ export function studioMarket(env:EnvLike=process.env){
 export function sampleRoute(path:string){
   return /^\/(?:from|creator|d|confirm|local-feed|p1a-fixtures|approved-video)(?:\/|$)/.test(path)||
     /^\/pickup\/(offer|review)$/.test(path)||path==="/api/local-drops"||
-    path.startsWith("/feed-preview/")&&path!=="/feed-preview/hellodrop.jpg";
+    path.startsWith("/feed-preview/")&&path!=="/feed-preview/hellodrop.png";
 }

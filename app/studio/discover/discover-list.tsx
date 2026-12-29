@@ -1,4 +1,5 @@
 "use client";
+import {brandRed} from "../../../lib/brand";
 import { useEffect, useRef, useState } from "react";
 import type { DiscoverEntry, Fact } from "../../../lib/discover/shortlist-file";
 import {
@@ -169,7 +170,7 @@ export function DiscoverList({ entries: allEntries }: { entries: DiscoverEntry[]
         <Chip testId="filter-takeout" on={filters.takeoutOnly} onClick={() => set("takeoutOnly", !filters.takeoutOnly)}>Takeout-ready only</Chip>
         <Chip testId="filter-exclude-scouted" on={filters.excludeScouted} onClick={() => set("excludeScouted", !filters.excludeScouted)}>Exclude already scouted</Chip>
         <button type="button" data-testid="find-merchants" onClick={() => run(filters)} disabled={scanning}
-          style={{ ...ctl, fontSize: 16, fontWeight: 700, background: "#F93A25", color: "#fff", border: 0, borderRadius: 8, fontFamily: "inherit" }}>
+          style={{ ...ctl, fontSize: 16, fontWeight: 700, background: brandRed, color: "#fff", border: 0, borderRadius: 8, fontFamily: "inherit" }}>
           Find merchants
         </button>
         <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -238,7 +239,7 @@ export function DiscoverList({ entries: allEntries }: { entries: DiscoverEntry[]
                 data-testid="pick"
                 disabled={scanning}
                 onClick={() => setPicked(e.rank)}
-                style={{ minHeight: 44, minWidth: 44, padding: "0 16px", fontSize: 16, fontWeight: 700, width: "100%", background: "#F93A25", color: "#fff", border: 0, borderRadius: 8, fontFamily: "inherit", cursor: "pointer" }}
+                style={{ minHeight: 44, minWidth: 44, padding: "0 16px", fontSize: 16, fontWeight: 700, width: "100%", background: brandRed, color: "#fff", border: 0, borderRadius: 8, fontFamily: "inherit", cursor: "pointer" }}
               >
                 Pick {e.name}
               </button>

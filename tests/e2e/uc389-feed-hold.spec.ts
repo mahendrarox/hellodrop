@@ -42,7 +42,7 @@ test("[#391 RD-01] [#391 RD-02] [#391 RD-03] [#389 RD-01] [#389 RD-02] [#389 RD-
     await expect(dialog).toContainText("9 left");
     await dialog.getByTestId("p1b-action").click();
     await expect(dialog).toHaveAccessibleName("Checkout");
-    await expect(dialog.locator('img[src="/feed-preview/hellodrop.jpg"]')).toBeVisible();
+    await expect(dialog.locator('img[src="/feed-preview/hellodrop.png"]')).toBeVisible();
     await expect(dialog).not.toContainText(/@marco|cashier|earnings|5 MB|simulat/i);
     expect(holds).toBe(0);
     for(let i=0;i<3;i++)await dialog.getByRole("button",{name:"Add one"}).click();
