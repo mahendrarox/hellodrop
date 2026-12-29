@@ -2,7 +2,7 @@ import QRCode from "qrcode";
 import {mac} from "./ticket";
 import {buyerReceipts} from "./run";
 import {catalogScope} from "./publications";
-import {runDatabase,studioRun} from "./studio-run";
+import {connected,runPin,runDatabase,studioRun} from "./studio-run";
 
 // Called only after requirePilot("customer"). Do not accept a buyer from URL or form data.
 export async function passLibrary(host:string,visitor:string|undefined){
@@ -26,4 +26,19 @@ export async function passLibrary(host:string,visitor:string|undefined){
    }
  }
  return results;
+}
+
+// Customer-only server render. Return a boolean, never a buyer ID or order.
+export async function hasDevicePass(host:string,visitor:string|undefined){
+ if(!visitor||!/^[a-f0-9]{64}$/.test(visitor))return false;
+ const buyer=mac("studio-buyer:"+visitor);
+ if(catalogScope(process.env,host)){
+   const db=await runDatabase();
+   const result=await db.query<{found:boolean}>(
+     "SELECT EXISTS(SELECT FROM hd_studio.pass_versions($1)) AS found",[buyer]);
+   return result.rows[0]?.found===true;
+ }
+ if(!runPin(process.env,host))return false;
+ const {batch}=await (await connected(host)).store(false).load();
+ return [batch,...batch.history??[]].some(b=>buyerReceipts(b,buyer,Date.now()).length>0);
 }

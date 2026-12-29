@@ -126,6 +126,10 @@ export function useTray(entry:SlideDrop){
   if(value?.studio)return entry.drop.restaurant_id.startsWith("studio-")||entry.drop.id==="biryani-test-tray"&&entry.drop.restaurant_id==="saffron-table"?value:null;
   return entry.drop.id==="biryani"&&entry.drop.restaurant_id==="saffron-table"&&entry.run.id==="run-biryani"?value:null;
 }
+export function claimPrice(offer:Offer|undefined){
+  return offer&&!offer.receipt&&!offer.problem&&!offer.own&&!offer.closed&&offer.free
+    ? wholeDollars(offer.cents) : null;
+}
 export function Reserve({details=false}:{details?:boolean}){
   const r=useContext(Reservation)!;
   const {offer}=r;
@@ -133,7 +137,7 @@ export function Reserve({details=false}:{details?:boolean}){
   return <>{offer?.renewalBlocked&&<p role="status" data-testid="fixture-renewal-status" style={{fontSize:12,color:details?"#6b3026":"white"}}>Test batch needs operator attention. Existing passes are safe.</p>}<button type="button" className={(details?"p1b-action":"p1a-button")+" trial-cta"}
     data-testid={details?"p1b-action":"p1a-action"} disabled={!available&&(r.busy||offer?.soldOut)||!!(offer?.closed&&!offer.own&&!offer.receipt)}
     onClick={available?r.open:()=>void r.update()}>
-    {offer?.receipt?(offer.rehearsal?"View my pass":"View pass"):offer?.problem?"Check payment":offer?.own?"Continue checkout":offer?.closed?"Back soon":offer?.free?"Claim for "+wholeDollars(offer.cents):offer?.soldOut?"Sold out":r.busy?"Checking availability…":"Check again"}
+    {offer?.receipt?(offer.rehearsal?"View my pass":"View pass"):offer?.problem?"Check payment":offer?.own?"Continue checkout":offer?.closed?"Back soon":claimPrice(offer)?"Claim for "+claimPrice(offer):offer?.soldOut?"Sold out":r.busy?"Checking availability…":"Check again"}
   </button></>;
 }
 type PassInfo=Pick<Offer,"name"|"seller"|"address"|"details"|"zone"|"cents"|"pickupStart"|"pickupEnd">;

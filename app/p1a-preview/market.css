@@ -76,7 +76,19 @@
 .market-index button{background:none;border:0;padding:10px 6px}
 .market-index button:before{content:"";display:block;width:5px;height:5px;background:#fff5;border-radius:50%}
 .market-index button[aria-current=true]:before{background:white}
-.market-index span{font-size:12px;color:#bbb;padding-left:9px}
+.market-frame .market-title{display:flex;align-items:baseline;gap:10px}
+.market-frame .market-title h1{min-width:0}
+.market-frame .market-price{font-size:21px;white-space:nowrap}
+.market-frame .market-left{color:#FFDA75;font-weight:800;font-size:16px}
+.market-frame .market-facts{align-items:flex-end}
+.market-frame .market-facts a{display:flex;align-items:center;box-sizing:border-box;min-height:44px;min-width:44px;padding:0}
+.market-frame .market-facts .drop-clock{align-items:flex-end;margin:0 0 9px}
+.market-frame .market-facts .drop-clock-unit b{font-size:clamp(15px,4vw,17px)}
+.market-frame .market-facts .drop-clock-unit{min-width:30px}
+.market-frame .market-facts .drop-clock-label{font-size:10px;letter-spacing:.02em}
+.market-frame .market-facts .drop-clock-unit+.drop-clock-unit:before{font-size:13px;top:0}
+.market-frame .drop-clock:not([role=timer]) .drop-clock-label{flex-wrap:wrap;white-space:normal;max-width:112px;justify-content:end;text-align:right}
+.market-guide .hd-header-inner>a[href="/passes"]{color:white;padding:14px 0;margin-left:auto}
 .market-prev,.market-next{display:none}
 .market-detail{min-height:100dvh}
 .market-window{position:absolute;inset:0;overflow:clip}
