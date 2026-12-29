@@ -6,7 +6,7 @@ import {customerRehearsal,rehearsalOffer} from "./customer-rehearsal";
 import {studioTestGateway,gateway,ready,sweep} from "./stripe";
 import {NextRequest,NextResponse} from "next/server";
 import QRCode from "qrcode";
-import {creatorCode,access,cookieName,privateHeaders,signedIn,type Role} from "../simulation/access";
+import {creatorCode,access,buyerCookie,cookieName,privateHeaders,signedIn,type Role} from "../simulation/access";
 import {readLaunchSettings} from "../env/launch-settings";
 import {isCreator,newId,run,type Input} from "./run";
 import {mac,valid} from "./ticket";
@@ -50,7 +50,7 @@ export async function pilotRequest(req:NextRequest){
   if(!session||!signedIn(g,role,session))return reply({error:"access"},403);
   if(input.action==="visit"&&(!isCreator(input.creator)||!valid(input.ticket,input.creator,session)))
     return reply({error:"expired"},409);
-  const name=(g.local?"":"__Host-")+(studioRun?"hd-studio-buyer":"hd-pilot-buyer");
+  const name=buyerCookie(g,studioRun);
   const cookie=req.cookies.get(name)?.value;
   const visitor=cookie&&/^[0-9a-f]{64}$/.test(cookie)?cookie:undefined;
   if(role==="customer"&&!visitor&&!["offer","visit"].includes(input.action))return reply({error:"retry"},409);

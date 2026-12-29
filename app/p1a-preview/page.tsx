@@ -1,5 +1,7 @@
+import {access,buyerCookie} from "../../lib/simulation/access";
 import {dropTitle} from "../../lib/drops/occasion";
 import {studioMarket} from "../../lib/drops/market";
+import {hasDevicePass} from "../../lib/pilot/pass-library";
 import {Market} from "./market";
 import {PublicationRefresh} from "./publication-refresh";
 import {marketCards} from "../../lib/pilot/publications";
@@ -72,6 +74,8 @@ export default async function Preview(props:Props) {
     const q=await props.searchParams;
     const host=(await headers()).get("host")??"";
     if(q.fixture!==undefined||q.p1a!==undefined)notFound();
+    const visitor=(await cookies()).get(buyerCookie(access(host),true))?.value;
+    const hasPass=await hasDevicePass(host,visitor).catch(()=>false);
     const direct=q.restaurant!==undefined||q.drop!==undefined;
     if(process.env.HD_CATALOG_TEST==="1"){
       let cards;
@@ -79,14 +83,14 @@ export default async function Preview(props:Props) {
       try{cards=await marketCards(host,q.area,q.drop);}
       catch{return <p role="alert">Couldn’t load Drops. Please try again.</p>;}
       if(direct&&!cards.length)notFound();
-      return <>{!direct&&<PublicationRefresh/>}<Market cards={cards} direct={direct} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/></>;
+      return <>{!direct&&<PublicationRefresh/>}<Market hasPass={hasPass} cards={cards} direct={direct} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/></>;
     }
     let card;
     try{if(runPin(process.env,host))card=await (await connected(host)).card(direct,Date.now(),true);}
     catch{return <p role="alert">Couldn’t load Drops. Please try again.</p>;}
     if(direct&&(!card?.studioSeller||q.restaurant!=="studio"||q.area!==card.studioSeller.area.slug||q.drop!==card.drop.slug))notFound();
     const cards=card?.studioSeller?[{...card.studioSeller,drops:[{run:card.run,drop:card.drop}]}]:[];
-    return <Market cards={cards} direct={direct} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/>;
+    return <Market hasPass={hasPass} cards={cards} direct={direct} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/>;
   }
   const {request,view}=await getView(props);
   // The browsing market can come from a saved choice or a shared link.

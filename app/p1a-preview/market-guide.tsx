@@ -9,7 +9,7 @@ import "./market.css";
 
 // www at 92822cae. Preserve the deployed footer and mobile introduction
 // independently of unreleased changes to the public layout.
-export function MarketGuide({hero}:{hero?:ReactNode}){
+export function MarketGuide({hero,passes}:{hero?:ReactNode;passes?:ReactNode}){
   return (
     <div className="hd-site market-guide" style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: SHELL_BG, color: SHELL_TEXT, fontFamily: "'DM Sans', system-ui, sans-serif" }}>
       <header>
@@ -17,6 +17,7 @@ export function MarketGuide({hero}:{hero?:ReactNode}){
           <a href="/" aria-label="HelloDrop" data-testid="home-link" className="hd-logo-link">
             <LogoLockup />
           </a>
+          {passes}
         </div>
         <ScrollState threshold={60} />
       </header>

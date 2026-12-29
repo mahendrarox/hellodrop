@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState,useLayoutEffect} from "react";
 import type {RestaurantSlide} from "../../lib/feed/model";
 import {wholeDollars,type FaceSettings} from "../../lib/feed/face";
-import {Checkout,PickupPass,Reservation,Reserve,useReservation} from "./reservation";
+import {claimPrice,Checkout,PickupPass,Reservation,Reserve,useReservation} from "./reservation";
 import {DropClock} from "./drop-clock";
 import {LogoLockup} from "../logo-lockup";
 import "./face.css";
@@ -22,12 +22,15 @@ export function PassesOnly({run}:{run:string}){
     </>}
   </main>;
 }
-type Props={cards:RestaurantSlide[];direct:boolean;settings:FaceSettings};
+type Props={hasPass?:boolean;cards:RestaurantSlide[];direct:boolean;settings:FaceSettings};
+const cancellationPublished=false;
 const memory="hd-market-position";
-export function Market({cards,direct,settings}:Props){
+export function Market({cards,direct,settings,hasPass=false}:Props){
+  const [received,record]=useState(false);
+  const passes=(hasPass||received)?<a href="/passes">My passes</a>:null;
   const [tag,choose]=useState("All");
   const [id,select]=useState("");
-  const [hint,showHint]=useState(true);
+
   const track=useRef<HTMLDivElement>(null);
   const gesture=useRef<{x:number;y:number;delta:number;id:number}|null>(null);
   const settling=useRef(false);
@@ -41,7 +44,7 @@ export function Market({cards,direct,settings}:Props){
     if(direct)return;
     try{
       const saved=JSON.parse(sessionStorage.getItem(memory)??"null");
-      if(saved?.swiped)showHint(false);
+
       if(saved&&cards.some(s=>s.drops[0].run.id===saved.id)){
         choose(saved.tag==="Indian"?"Indian":"All");select(saved.id);
       }
@@ -51,9 +54,9 @@ export function Market({cards,direct,settings}:Props){
     const next=cards.filter(s=>cuisine==="All"||s.cuisine.label===cuisine)[to];
     if(!next&&cuisine===tag)return;
     const nextId=next?.drops[0].run.id??"";
-    const swiped=!hint||(cuisine===tag&&index!==to);
-    select(nextId);choose(cuisine);showHint(!swiped);
-    try{sessionStorage.setItem(memory,JSON.stringify({tag:cuisine,id:nextId,swiped}));}catch{}
+
+    select(nextId);choose(cuisine);
+    try{sessionStorage.setItem(memory,JSON.stringify({tag:cuisine,id:nextId}));}catch{}
   }
   // Only the selected slide mounts a player or binds a checkout. Its
   // neighbors are inert covers while the finger moves the track.
@@ -80,10 +83,10 @@ export function Market({cards,direct,settings}:Props){
     finish.current=window.setTimeout(complete,240);
   }
   if(direct&&card)return <main className="market-detail">
-    <div><LogoLockup size={64}/><a href="/prosper">Back to Drops</a><a href="/passes">My passes</a></div>
-    <Published card={card} direct settings={settings}/>
+    <div><LogoLockup size={64}/><a href="/prosper">Back to Drops</a>{passes}</div>
+    <Published card={card} onPass={record} direct settings={settings}/>
   </main>;
-  if(!cards.length)return <MarketGuide/>;
+  if(!cards.length)return <MarketGuide passes={passes}/>;
   const neighbor=visible[index+1]??visible[index-1];
   return <MarketGuide hero={<div className="market-hero">
     <div className="market-frame" role="region" aria-label="Published Drops"
@@ -128,7 +131,7 @@ export function Market({cards,direct,settings}:Props){
         <LogoLockup size={58}/>
         <nav aria-label="Cuisines">{["All","Indian"].map(t=>
           <button key={t} aria-pressed={tag===t} onClick={()=>{if(!settling.current)move(0,t);}}>{t}</button>)}</nav>
-        <a href="/passes">My passes</a>
+        {passes}
       </div>
       <div className="market-window"><div className="market-track" ref={track}>
         {many&&[-1,1].map(step=>{
@@ -137,7 +140,7 @@ export function Market({cards,direct,settings}:Props){
             <img className="market-art" alt="" src={other.poster_url}/>
           </div>:null;
         })}
-        {card?<Published key={card.drops[0].run.id} card={card} direct={false} settings={settings}/>:
+        {card?<Published key={card.drops[0].run.id} card={card} onPass={record} direct={false} settings={settings}/>:
           <h1 className="market-empty">No Indian Drops right now.</h1>}
       </div></div>
       {many&&<>
@@ -145,7 +148,7 @@ export function Market({cards,direct,settings}:Props){
         <div className="market-index">
           {visible.map((s,i)=><button key={s.drops[0].run.id} aria-label={"Drop "+(i+1)+" of "+visible.length}
             aria-current={i===index} onClick={()=>move(i)}/>)}
-          {hint&&<span>Swipe for more Drops</span>}
+
         </div>
         <button className="market-prev" aria-label="Previous Drop" disabled={!index} onClick={()=>settle(-1)}>‹</button>
         <button className="market-next" aria-label="Next Drop" disabled={index===visible.length-1} onClick={()=>settle(1)}>›</button>
@@ -185,12 +188,16 @@ function Film({src,poster,covered}:{src:string|null;poster:string;covered:boolea
     </>}
   </>;
 }
-export function Published({card,direct,settings}:{card:RestaurantSlide;direct:boolean;settings:FaceSettings}){
+export function Published({card,direct,settings,onPass}:{onPass?:(yes:boolean)=>void;card:RestaurantSlide;direct:boolean;settings:FaceSettings}){
   const entry=card.drops[0],run=entry.run;
   const [covered,cover]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null);
   const show=()=>{dialog.current?.showModal();cover(true);};
   const reservation=useReservation(true,show,true,true,run.id)!;
+  const {offer}=reservation;
+  useEffect(()=>{
+    if(offer?.receipt||offer?.previousPasses?.length)onPass?.(true);
+  },[offer,onPass]);
   useEffect(()=>{if(direct&&location.hash==="#checkout")show();},[direct]);
   return <Reservation.Provider value={reservation}>
     <article className="market-offer">
@@ -198,16 +205,22 @@ export function Published({card,direct,settings}:{card:RestaurantSlide;direct:bo
       <div className="p1a-content">
         <p>{card.restaurant.name} · {card.area.name}</p>
         {run.occasion&&<p className="market-occasion">{run.occasion}</p>}
-        <h1 aria-live="polite">{run.name}</h1>
-        <strong className="market-price">{wholeDollars(run.price_cents)}</strong>
+        <div className="market-title">
+          <h1 aria-live="polite">{run.name}</h1>
+          {(direct||!claimPrice(offer))&&<strong className="market-price">{wholeDollars(offer?.cents??run.price_cents)}</strong>}
+        </div>
         <div className="market-facts">
-          <div>Pickup {reservation.pickup}<br/>{reservation.stock}</div>
+          <div>Pickup {reservation.pickup}<br/>
+            <strong className={offer?.free?"market-left":undefined}>{reservation.stock}</strong>
+            {!direct&&<a href={"/"+card.area.slug+"/studio/"+entry.drop.slug}>View details</a>}
+          </div>
           <DropClock entry={entry} settings={settings} zone={card.area.time_zone}/>
         </div>
-        {direct?<div><h2>What’s included</h2><p>{run.description}</p><ul>{run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul>
-          <p>Allergens · {run.allergens.join(", ")}</p><p>{card.restaurant.address} · {card.area.name}</p></div>:
-          <a href={"/"+card.area.slug+"/studio/"+entry.drop.slug}>View details</a>}
+        {direct&&<div><h2>What’s included</h2><p>{run.description}</p><ul>{run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul>
+          <p>Allergens · {run.allergens.join(", ")}</p><p>{card.restaurant.address} · {card.area.name}</p></div>}
         <Reserve/>
+        {/* Off until founder approval, published refund terms and a monitored pass address. */}
+        {!direct&&cancellationPublished&&<p>Free cancellation until orders close. <a href="/terms">Terms</a></p>}
       </div>
     </article>
     <dialog ref={dialog} aria-label="Checkout" onClose={()=>cover(false)}

@@ -104,8 +104,11 @@ test("[#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73 T-74 five ho
     assert.equal((await webhook(sig)).status,200);
     assert.equal((await webhook(sig)).status,200);
     const paid=await (await send("customer","offer")).json();
-    const {passLibrary}=await import("../../lib/pilot/pass-library");
+    const {passLibrary,hasDevicePass}=await import("../../lib/pilot/pass-library");
     const visitor=offer.cookies.get("__Host-hd-studio-buyer")!.value;
+    assert.equal(await hasDevicePass(host,visitor),true);
+    assert.equal(await hasDevicePass(host,randomBytes(32).toString("hex")),false);
+    assert.equal(await hasDevicePass(host,undefined),false);
     assert.equal((await passLibrary(host,visitor)).length,1);
     assert.equal((await passLibrary(host,randomBytes(32).toString("hex"))).length,0);
     assert.equal((await passLibrary(host,undefined)).length,0);
@@ -175,6 +178,7 @@ test("[#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73 T-74 five ho
     await db.query("select hd_studio.stop_sales($1,3)",[id]);
     await db.exec("RESET ROLE;SET ROLE hd_run_app");
     assert.equal((await marketCards(host)).length,4);
+    assert.equal(await hasDevicePass(host,visitor),true);
     const library=await passLibrary(host,visitor);
     assert.equal(library.length,1);
     assert.ok(library[0].receipt.used);

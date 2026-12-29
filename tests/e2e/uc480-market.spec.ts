@@ -3,7 +3,7 @@ import {build} from "esbuild";
 
 // Mount the shipping component with two independent offers. No fixture endpoint,
 // deployment flag or extra published Drop is required by the application.
-test("[#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T-73 Studio homepage swipe, scroll and fallback",async({browser})=>{
+test("[#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T-73 Studio homepage swipe, scroll and fallback",async({browser})=>{
   test.setTimeout(90000);
   const bundle=await build({stdin:{loader:"tsx",resolveDir:process.cwd(),contents:`
     import {createRoot} from "react-dom/client";
@@ -20,12 +20,14 @@ test("[#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T
           poster_url:"/"+slug+".webp",video_url:"/"+slug+"-motion.webm"}}]};
     });
     const direct=location.pathname.includes("/studio/");
+    if(location.hash==="#long")cards[0].drops[0].run.name="Saffron Chicken Dum Biryani With Raita and Mirchi Ka Salan Family Feast";
     const visible=direct?cards.filter(s=>location.pathname.endsWith(s.drops[0].drop.slug)):location.search?[]:cards;
-    createRoot(document.getElementById("app")).render(<Market direct={direct} cards={visible} settings={{customerRehearsal:true}}/>);
+    createRoot(document.getElementById("app")).render(<Market hasPass={location.hash==="#past"} direct={direct} cards={visible} settings={{customerRehearsal:true}}/>);
     `},write:false,outdir:"out",jsx:"automatic",bundle:true,define:{"process.env.NODE_ENV":'"production"'}});
   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1});
   const origin="http://127.0.0.1:41981";
   const code=(suffix:string)=>bundle.outputFiles.find(f=>f.path.endsWith(suffix))!.text;
+  let soldOut=false;
   await page.route("**/*",async route=>{
     const url=new URL(route.request().url()),path=url.pathname;
     if(url.origin!==origin)return route.abort();
@@ -33,7 +35,7 @@ test("[#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T
       const i=await page.evaluate(()=>Number(document.querySelector("h1")?.textContent==="Garden Taco Box"));
       const now=Date.now(),cents=i?2700:3200;
       return route.fulfill({json:{version:i+":1",name:i?"Garden Taco Box":"Biryani Test Tray",seller:i?"Cedar Test Kitchen":"Saffron Table",
-        free:12,quantity:20,cents,limit:1,prices:[{tax:0,total:cents}],taxMode:"included",zone:"America/Chicago",
+        free:soldOut?0:12,soldOut,quantity:20,cents,limit:1,prices:[{tax:0,total:cents}],taxMode:"included",zone:"America/Chicago",
         pickupStart:"2027-01-17T00:00:00Z",pickupEnd:"2027-01-17T02:00:00Z",claimWindow:{asOf:now,closesAt:now+39721000}}});
     }
     if(path.endsWith(".png"))return route.fulfill({path:"public/feed-preview/hellodrop.png"});
@@ -43,7 +45,8 @@ test("[#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T
   });
   try{
     await page.goto(origin);
-    await expect(page.getByText("Swipe for more Drops")).toBeVisible();
+    await expect(page.getByText("Swipe for more Drops")).toHaveCount(0);
+    await expect(page.getByText("My passes")).toHaveCount(0);
     await expect(page.getByRole("button",{name:"Next Drop"})).toBeHidden();
     const timer=page.getByRole("timer");await expect(timer).toBeVisible();
     const reading=await timer.textContent();await expect(timer).not.toHaveText(reading!);
@@ -54,7 +57,7 @@ test("[#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T
     for(const width of [320,375,390]){
       await page.setViewportSize({width,height:844});
       expect(await page.locator(".market-toolbar").evaluate(bar=>{
-        const link=bar.querySelector("a")!;
+        const link=bar.querySelector("nav")!;
         return bar.scrollWidth<=bar.clientWidth&&link.clientHeight<=49;
       })).toBe(true);
     }
@@ -121,5 +124,33 @@ test("[#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T
     await page.goto(origin+"/?empty");await expect(page.getByTestId("hero")).toBeVisible();
     await expect(page.getByText("First Drops coming soon")).toBeVisible();
     await expect(page.getByText("How Drops work")).toBeVisible();
+    await page.goto(origin+"/?history#past");
+    await expect(page.getByRole("link",{name:"My passes"})).toBeVisible();
+    await page.goto(origin+"/prosper#long");
+    await page.getByRole("button",{name:"All",exact:true}).click();
+    await expect(page.getByRole("button",{name:"Claim for $32"})).toBeVisible();
+    await expect(page.locator(".market-price")).toHaveCount(0);
+    await expect(page.getByText("Free cancellation",{exact:false})).toHaveCount(0);
+    await expect(page.locator(".market-left")).toHaveText("12 left");
+    await expect(page.locator(".market-left")).toHaveCSS("color","rgb(255, 218, 117)");
+    await expect(page.locator(".market-left")).toHaveCSS("font-weight","800");
+    await expect(page.locator(".market-edge")).toBeVisible();
+    await expect(page.locator(".market-index button")).toHaveCount(2);
+    await expect(page.locator(".drop-clock-unit small")).toHaveText(["HR","MIN","SEC"]);
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:760});
+      expect(await page.evaluate(()=>{
+        const box=(s:string)=>document.querySelector(s)!.getBoundingClientRect();
+        const link=box(".market-facts a"),clock=box(".drop-clock"),cta=box(".trial-cta");
+        return link.height>=44&&link.top>=box(".market-left").bottom-1&&link.right<=clock.left&&
+          clock.bottom>link.top&&Math.abs(clock.right-cta.right)<1&&box("h1").top>=box(".market-toolbar").bottom&&
+          cta.bottom<=innerHeight&&document.body.scrollWidth<=innerWidth;
+      })).toBe(true);
+    }
+    soldOut=true;
+    await page.reload();
+    await expect(page.getByRole("button",{name:"Sold out"})).toBeDisabled();
+    await expect(page.locator(".market-title .market-price")).toHaveText("$32");
+    await expect(page.locator(".market-left")).toHaveCount(0);
   }finally{await page.close();}
 });
