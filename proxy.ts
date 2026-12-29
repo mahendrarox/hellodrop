@@ -18,6 +18,7 @@ export function proxy(req:NextRequest){
   if(path==="/checkout/return"&&read&&gate.host==="staging-site.hellodrop.ai")
     return process.env.HD_STRIPE_TEST==="1" && allowed("customer") ? pass() : deny(401);
   if(studioMarket()){
+    if(read&&["/terms","/privacy","/for-restaurants"].includes(path)&&allowed("customer"))return pass();
     if(sampleRoute(path)||path==="/studio/pilot"&&!process.env.HD_STUDIO_STRIPE_RUN)return deny(404);
     if(read&&(path==="/studio"||path==="/studio/discover")&&permits(gate,"studio"))
       return new NextResponse(null,{status:307,headers:{...privateHeaders,Location:"/studio/drops"}});

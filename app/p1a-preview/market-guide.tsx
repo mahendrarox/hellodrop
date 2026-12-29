@@ -1,0 +1,77 @@
+import type { ReactNode } from "react";
+import { LogoLockup } from "../logo-lockup";
+import { ScrollState } from "../scroll-state";
+
+import {HERO_SUB,STEPS,RESTAURANT_HEADING,RESTAURANT_COPY,CREATOR_HEADING,CREATOR_COPY} from "../home-sections.live";
+import {PROMISE,SHELL_BG,SHELL_TEXT} from "../site-shell.live";
+import "./market.css";
+
+// www at 92822cae. Preserve the deployed footer and mobile introduction
+// independently of unreleased changes to the public layout.
+export function MarketGuide({hero}:{hero?:ReactNode}){
+  return (
+    <div className="hd-site market-guide" style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: SHELL_BG, color: SHELL_TEXT, fontFamily: "'DM Sans', system-ui, sans-serif" }}>
+      <header>
+        <div className="hd-header-inner">
+          <a href="/" aria-label="HelloDrop" data-testid="home-link" className="hd-logo-link">
+            <LogoLockup />
+          </a>
+        </div>
+        <ScrollState threshold={60} />
+      </header>
+      <main style={{ flex: 1, padding: "0 16px" }}>
+      <style>{`a:focus-visible{outline:3px solid #fff;outline-offset:3px}`}</style>
+      {hero ?? <div className="market-intro">
+      <section data-testid="hero" aria-label="Introduction">
+        <div className="hd-eyebrow"><svg className="hd-pin" data-testid="hero-pin" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="#f93a25"><path d="M12 22s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12zm0-9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg>North Texas</div>
+        <h1 data-testid="hero-title">Great food. <br className="hd-br-wide" />Limited Drops. <br /><span>Gone fast.</span></h1>
+        <p data-testid="hero-support">{HERO_SUB}</p>
+      </section>
+      <section id="release-calendar" data-testid="release-calendar" aria-label="Upcoming Drop">
+        <h2>First Drops coming soon</h2>
+      </section>
+      </div>}
+      <section id="how-drops-work" data-testid="how-drops-work" aria-labelledby="how-h">
+        <h2 id="how-h">How Drops work</h2>
+        <ol>
+          {STEPS.map((step,i) => {
+            const s=i!==2?step:{...step,title:"Pick up or dine in",body:"Bring your pass during the restaurant's pickup or dine-in window."};
+            return (
+            <li key={s.title} data-testid="step">
+              <svg aria-hidden="true" data-testid="step-icon" viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#e5321d" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={s.icon} /></svg>
+              <h3 data-testid="step-title">{s.title}</h3>
+              <p data-testid="step-body">{s.body}</p>
+            </li>
+          );})}
+        </ol>
+      </section>
+      <section id="restaurants" data-testid="restaurants" aria-labelledby="rest-h">
+        <div className="hd-twin">
+          <div className="hd-twin-card" data-testid="for-restaurants-card">
+            <h2 id="rest-h" className="hd-twin-h">{RESTAURANT_HEADING}</h2>
+            <p data-testid="restaurant-copy">{RESTAURANT_COPY}</p>
+            <a className="hd-twin-link" href="/for-restaurants">How it works for restaurants →</a>
+          </div>
+          <div className="hd-twin-card" data-testid="for-creators-card">
+            <h2 className="hd-twin-h">{CREATOR_HEADING}</h2>
+            <p data-testid="creator-copy">{CREATOR_COPY}</p>
+            <span className="hd-twin-soon">Coming soon</span>
+          </div>
+        </div>
+      </section>
+      </main>
+      <footer>
+        <div className="hd-foot">
+          <span className="hd-foot-mark" data-testid="footer-wordmark">hello<b>DROP</b></span>
+          <nav aria-label="Footer">
+            <a href="/for-restaurants">For restaurants</a>
+            <a href="/terms">Terms</a>
+            <a href="/privacy">Privacy</a>
+          </nav>
+        </div>
+        <p data-testid="footer-promise" style={{ margin: "12px 0 0", textAlign: "center" }}>{PROMISE}</p>
+      </footer>
+    </div>
+  );
+}
+

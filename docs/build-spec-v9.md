@@ -10,7 +10,7 @@
 
 # HelloDrop build spec v9
 
-**December 16, 2026 · Approved mobile design. Keep the dish tabs, pickup area, video thumbnails and restaurant comparison. Tap View details or swipe up to open the same full sheet. See section 5 and tests T-8, T-10 and T-101–T-105. Original v9 approval remains December 15, 2026.**
+**December 16, 2026 · Approved mobile design. Keep the dish tabs, pickup area, video thumbnails and restaurant comparison. The Studio homepage follows D-30 below. See section 5 and tests T-8, T-10 and T-101–T-105. Original v9 approval remains December 15, 2026.**
 
 This tab is the only source of truth for the build. It replaces every earlier section and amendment, which remain in the History tab for reference only. Where the two differ, this tab wins and the History tab is not to be built from. Status: FINAL — approved by the owner Dec 15, 2026 (the source docx read "draft for owner approval"; that approval has been given).
 
@@ -343,7 +343,9 @@ D-29. Keep the ranked order stable during a visit. Recalculate on a new visit or
 
 Gestures and video
 
-D-30. Tap or click View details, or swipe up by at least 50 CSS pixels with more vertical than horizontal movement on the video, offer information or View details row. All open the same full sheet (D-38) once. A horizontal swipe on the video switches restaurants. A cancelled or short drag must never claim a Drop.
+D-30. On the Studio homepage, swipe sideways between Drops and scroll vertically to the guide. View details opens the exact Drop page. Back restores the same Drop and filter. Claim from either surface. Keep the former swipe-up details sheet only in the legacy test harness.
+
+D-1, D-7. Use one nearly full-height photo-first video with the next edge, dots and a one-time hint only for multiple Drops. No auto advance. Desktop has a centered phone-width column and previous/next controls. Play only the visible video. Keep restaurant and city, occasion, dish, gold price and the existing live clock. Without live Drops show the current www introduction. Reuse the guide through the footer at 92822cae, changing only How Drops work and the third step to Pick up or dine in on staging. Keep www unchanged pending dine-in.
 
 D-31. Tab reaches each control. Enter or Space activates View details. Up opens details from the feed, Left and Right change restaurants and Escape closes a sheet. While a sheet is open keep focus, scrolling and gestures inside it.
 
@@ -1082,7 +1084,7 @@ T-6. Given a run that opened at 10:00 and sold its last unit at 13:05, then "Sol
 
 T-7. Given a swipe to the next slide, then the previous video stops and the new one plays muted. Given a video finishes its loop, then the same drop stays in view.
 
-T-8. Tap View details, click it, press Enter, press Up or swipe up 80 px with 10 px drift. Each opens the same D-38 sheet once. Test swipes from the video, offer text and View details. A 49 px swipe does not open it. A vertical 50 px swipe does. A sideways video swipe of 80 px with 30 px upward drift changes restaurants only.
+T-8. On a phone, scroll vertically from the video without navigation, swipe sideways once, check the hint disappears and only the active video plays. Open details and return to the same Drop. Verify the live seconds, cover on error, Claim, single-Drop and empty states, guide and footer. Desktop buttons change Drops without advancing automatically.
 
 T-9. Given reduced motion, then nothing autoplays and the screen is complete with posters.
 
