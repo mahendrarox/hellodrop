@@ -31,10 +31,10 @@ export default async function Pickup({searchParams}:{searchParams:Promise<{drop?
         {current?<>{locations.length>1&&<p><a href="/pickup">Choose another restaurant</a></p>}
           <p>{current.terms.address} · {current.terms.city}</p>
           <h2>{current.terms.name}</h2>
-          <RehearsalScanner key={current.entry.version} studio dish={current.terms.name} version={current.entry.version}/>
-          <h2>Pickup windows</h2>
+          <RehearsalScanner key={current.entry.version} studio dish={current.terms.name} version={current.entry.version} dineIn={current.terms.format==="dine_in"}/>
+          <h2>Drop times</h2>
           {entries.filter(row=>sameCounter(row.terms,current.terms)).map(({entry,terms})=>
-            <p key={entry.version}><a href={"/pickup?drop="+entry.version}>{terms.date} · {terms.start}–{terms.end} CT · {terms.name}</a></p>)}
+            <p key={entry.version}><a href={"/pickup?drop="+entry.version}>{terms.date} · {terms.start}–{terms.end} CT · {terms.name}{terms.format==="dine_in"?" · Dine in":""}</a></p>)}
         </>:locations.map(({entry,terms})=><p key={entry.version}>
           <a href={"/pickup?drop="+entry.version}>{terms.restaurant} · {terms.address} · {terms.city} · {terms.date} · {terms.start}–{terms.end} CT</a>
         </p>)}
@@ -46,17 +46,17 @@ export default async function Pickup({searchParams}:{searchParams:Promise<{drop?
   const custom=offer?.state.flexible?offer.terms:undefined;
   if(studioMarket())return <main className={css.page}><div className={css.wrap}>
     <header><LogoLockup size={74}/><h1>{custom?.restaurant??"Restaurant orders"}</h1></header>
-    <section className={css.body}>{offer?<RehearsalScanner studio dish={custom?.name??"Pickup"}/>:<p>{pinned?"Pickup lookup unavailable. Try again before handing over.":"No published Drops."}</p>}</section>
+    <section className={css.body}>{offer?<RehearsalScanner studio dish={custom?.name??"Pickup"} dineIn={custom?.format==="dine_in"}/>:<p>{pinned?"Pickup lookup unavailable. Try again before handing over.":"No published Drops."}</p>}</section>
   </div></main>;
   if(pinned?.card)return <main className={css.page}><div className={css.wrap}>
     <header><LogoLockup size={74}/><h1>{custom?.restaurant??"Restaurant orders"}</h1></header>
     <section className={css.body}>
       <p>Stripe test orders only</p>
-      {custom?<RehearsalScanner studio dish={custom.name}/>:<p role="alert">Test order lookup is unavailable. Do not hand over while offline.</p>}
+      {custom?<RehearsalScanner studio dish={custom.name} dineIn={custom.format==="dine_in"}/>:<p role="alert">Test order lookup is unavailable. Do not hand over while offline.</p>}
     </section>
   </div></main>;
   if(pinned)return <main className={css.page}><div className={css.wrap}>
-    <PickupRuns custom={custom?{name:custom.name,restaurant:custom.restaurant,city:custom.city}:undefined} unavailable={!offer}/>
+    <PickupRuns custom={custom?{name:custom.name,restaurant:custom.restaurant,city:custom.city,dineIn:custom.format==="dine_in"}:undefined} unavailable={!offer}/>
   </div></main>;
   return <main className={css.page}><div className={css.wrap}>
     <header><LogoLockup size={74}/><h1>Saffron Table</h1></header>

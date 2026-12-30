@@ -51,7 +51,7 @@ function approvedItem(d:Draft){
   const {price,tax}=settlementTerms(d);
   return {price,tax,name:d.name,limit:Number(d.limit),seller:d.restaurant,
     address:d.address+", "+d.city,unit:d.unit,plural:d.plural,feeds:Number(d.feeds),
-    contents:d.contents,contains:d.contains,poster:d.poster,video:d.video,occasion:d.occasion};
+    contents:d.contents,contains:d.contains,poster:d.poster,video:d.video,occasion:d.occasion,...(d.format==="dine_in"?{dineIn:true as const}:{})};
 }
 // Old receipts do not depend on today's activation rules, phone format,
 // commission, display copy, or media. Never invent a price or pickup time.
@@ -67,7 +67,7 @@ function archive(h:Batch&{archivedTerms?:Draft}):Batch[]{
   return [{...past,quantity:typeof d.stock==="string"&&Number.isSafeInteger(+d.stock)?+d.stock:0,pickupSlot:{start,end},
     practice:{price:price*100,tax:{rate,mode:d.mode},limit:typeof d.limit==="string"?+d.limit:0,name:d.name,seller:d.restaurant,
       address:d.address+", "+d.city,unit:d.unit,plural:d.plural,feeds:+d.feeds,contents:d.contents,
-      contains:d.contains,poster:d.poster,video:d.video,occasion:d.occasion}}];
+      contains:d.contains,poster:d.poster,video:d.video,occasion:d.occasion,...(d.format==="dine_in"?{dineIn:true as const}:{})}}];
 }
 export function studioRun(db:DraftConnection,{id,revision,card}:Pin){
   const args=[id,revision];
@@ -88,7 +88,7 @@ export function studioRun(db:DraftConnection,{id,revision,card}:Pin){
       const start=instant(d.date,d.start)!,end=instant(d.date,d.end)!;
       const history=row.state.history?.flatMap(archive);
       const batch:Batch={...initial(),...row.state,history,practice:row.state.flexible?approvedItem(d):undefined,
-        messageTerms:{name:d.name,restaurant:d.restaurant},version:id+":"+revision,quantity:+d.stock,
+        messageTerms:{name:d.name,restaurant:d.restaurant,...(d.format==="dine_in"?{dineIn:true}:{})},version:id+":"+revision,quantity:+d.stock,
         confirmed:new Date(row.approved_at).getTime(),opened:localTime(d.opens)!,pickupSlot:{start,end},
         leadMinutes:(start-closeTime(d)!)/60000,paused:!row.is_current};
       return {batch,revision:row.generation};

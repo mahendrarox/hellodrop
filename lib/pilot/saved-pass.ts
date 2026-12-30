@@ -1,4 +1,5 @@
 import {createHmac,timingSafeEqual} from "node:crypto";
+import {guests,seatingLine,serving} from "../drops/dine-in";
 import {pickupEnd,type Batch,type Order} from "./run";
 
 // The public Drop revision routes the read. Only a host-bound, order-specific
@@ -18,14 +19,16 @@ export function validEnvelope(token:string,key:string,host:string){
 }
 export function passState(run:Batch,o:Order,now:number){
   if(!o.paid||!o.code||!o.pickupCode||!run.practice)return;
+  const words=serving(run.practice.dineIn);
   if(o.refund)return {status:"Refunded"} as const;
   if(o.stripe?.refundDue)return {status:"Refund pending"} as const;
-  if(o.used)return {status:"Picked up"} as const;
+  if(o.used)return {status:words.used} as const;
   if(run.cancelled)return {status:"Cancelled"} as const;
-  if(now>=pickupEnd(run))return {status:"Pickup ended"} as const;
+  if(now>=pickupEnd(run))return {status:words.ended} as const;
   return {status:"Paid",reference:o.id.slice(-8),pickup:o.pickupCode,code:o.code,
     name:run.practice.name,seller:run.practice.seller,address:run.practice.address,
-    units:o.units,start:run.pickupSlot?.start,end:pickupEnd(run)} as const;
+    units:o.units,window:words.window,instructions:words.instructions,ended:words.ended,
+    seating:run.practice.dineIn?guests(o.units*run.practice.feeds)+". "+seatingLine:undefined,start:run.pickupSlot?.start,end:pickupEnd(run)} as const;
 }
 export function openPass(run:Batch,token:string,key:string,host:string,now:number){
   const supplied=Buffer.from(token);

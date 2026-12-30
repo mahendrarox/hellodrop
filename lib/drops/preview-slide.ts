@@ -20,7 +20,7 @@ export function previewSlide({id,draft:d,revision}:Saved):RestaurantSlide {
     includes:d.contents.split(/\n+/).map(line=>line.trim()).filter(Boolean),
     allergens:d.contains.map(a=>a==="None declared"?a:a.toLowerCase() as Allergen),
     price_cents:+d.price*100,quantity:+d.stock,paid_units:0,held_units:0,
-    max_units_per_phone:Number(d.limit) as DropRun["max_units_per_phone"],format:"pickup",
+    max_units_per_phone:Number(d.limit) as DropRun["max_units_per_phone"],format:d.format??"pickup",
     opens_at:new Date(localTime(d.opens)!).toISOString(),closes_at:new Date(close).toISOString(),
     use_starts_at:new Date(instant(d.date,d.start)!).toISOString(),
     use_ends_at:new Date(instant(d.date,d.end)!).toISOString(),use_window_text:"",

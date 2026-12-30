@@ -1,7 +1,8 @@
 "use client";
 
 import {AlertSection,useDevice} from "../alerts/forms";
-import {fulfillment,placement} from "../../lib/alerts/placement";
+import {placement} from "../../lib/alerts/placement";
+import {guests,seatingLine,serving} from "../../lib/drops/dine-in";
 import {SavePass} from "../passes/save-pass";
 import {AlertsConsent} from "./alerts-consent";
 import {createContext, useContext, useEffect, useRef, useState} from "react";
@@ -14,8 +15,9 @@ import type {SlideDrop} from "../../lib/feed/model";
 
 type CancelTarget={id:string;version:string;closesAt:number;total:number;tax:number};
 type CancellationRecord={reference:string;at:number;total:number;tax:number};
-type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{name?:string;seller?:string;address?:string;contents?:string;total?:number;used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string;lastFour?:string;alertTicked?:boolean;customerCancel?:CancelTarget;customerCancellationClosed?:boolean};
+type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{dineIn?:boolean;feeds?:number;name?:string;seller?:string;address?:string;contents?:string;total?:number;used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string;lastFour?:string;alertTicked?:boolean;customerCancel?:CancelTarget;customerCancellationClosed?:boolean};
 type Offer=CheckoutOffer & {
+  dineIn?:boolean;feeds?:number;
   stopped?:boolean;customerCancellations?:CancellationRecord[];
   prices?:{total:number;tax:number}[];quantity?:number;taxMode?:"added"|"included";sampledAt?:number;passSms?:string;stripe?:boolean;version?:string;
   own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
@@ -159,7 +161,7 @@ export function Reserve({details=false}:{details?:boolean}){
     {offer?.receipt?(offer.rehearsal?"View my pass":"View pass"):offer?.problem?"Check payment":offer?.own?"Continue checkout":offer?.closed?"Back soon":claimPrice(offer)?"Claim for "+claimPrice(offer):offer?.soldOut?"Sold out":r.busy?"Checking availability…":"Check again"}
   </button></>;
 }
-type PassInfo=Pick<Offer,"name"|"seller"|"address"|"details"|"zone"|"cents"|"pickupStart"|"pickupEnd">;
+type PassInfo=Pick<Offer,"name"|"seller"|"address"|"dineIn"|"details"|"zone"|"cents"|"pickupStart"|"pickupEnd">;
 export function CustomerRefunds({records}:{records?:CancellationRecord[]}){
   return records?.length?<section className="p1b-details" aria-label="Cancelled test orders">{records.map(r=><div key={r.reference} data-testid="customer-refund"><strong>Cancelled · simulated refund ${(r.total/100).toFixed(2)}</strong><p>Order {r.reference} · Includes ${(r.tax/100).toFixed(2)} tax. No real money moved.</p></div>)}</section>:null;
 }
@@ -168,18 +170,20 @@ export function PickupPass({receipt,offer,onCancel,busy=false}:{receipt:PickupRe
   const [largeQr,setLargeQr]=useState(false);
   const [confirmCancel,setConfirmCancel]=useState(false);
   const cancel=receipt.customerCancel;
-  const labels=fulfillment();
+  // A receipt keeps its own Drop's terms. Old receipts have no choice and stay pickup.
+  const dineIn=receipt.name?receipt.dineIn:offer.dineIn;
+  const labels=serving(dineIn);
   const when=receipt.pickupStart&&receipt.pickupEnd?pickupSlotText(Date.parse(receipt.pickupStart),Date.parse(receipt.pickupEnd),offer.zone):pickupSlotText(Date.parse(offer.pickupStart),Date.parse(offer.pickupEnd),offer.zone);
   return <section className="customer-pass" data-testid="customer-pass">
     <div className="customer-pass-code">
       <strong>{receipt.used?labels.used:receipt.expired?labels.ended:"Paid"}</strong>
       <h2>{receipt.name??offer.name}</h2>
-      {receipt.used?<p>Picked up {new Date(receipt.used).toLocaleString("en-US",{timeZone:offer.zone})} CT</p>:receipt.expired?<p>Pickup window ended · contact HelloDrop for help</p>:receipt.pickupCode?<><p>{labels.instructions}</p><output aria-label="Pickup code" data-testid="pickup-code">{[...receipt.pickupCode].map((n,i)=><span key={i}>{n}</span>)}</output></>:<p>Original pass code: <b>{receipt.code}</b></p>}
+      {receipt.used?<p>{labels.used} {new Date(receipt.used).toLocaleString("en-US",{timeZone:offer.zone})} CT</p>:receipt.expired?<p>{dineIn?"Dine-in hours ended":"Pickup window ended"} · contact HelloDrop for help</p>:receipt.pickupCode?<><p>{labels.instructions}</p><output aria-label={dineIn?"Pass code":"Pickup code"} data-testid="pickup-code">{[...receipt.pickupCode].map((n,i)=><span key={i}>{n}</span>)}</output></>:<p>Original pass code: <b>{receipt.code}</b></p>}
     </div>
     <div className="customer-pass-body">
       <h3>{receipt.units} × {receipt.name??offer.name} · ${((receipt.total??offer.cents*receipt.units)/100).toFixed(2)} paid</h3>
       {d&&<ul>{d.contents.map(c=><li key={c}>{c}</li>)}</ul>}
-      <dl className="p1b-rows"><div><dt>{labels.window}</dt><dd>{when} CT</dd></div><div><dt>Restaurant</dt><dd>{receipt.seller??offer.seller}</dd></div><div><dt>Address</dt><dd>{d?.address??offer.address}</dd></div></dl>
+      <dl className="p1b-rows"><div><dt>{labels.window}</dt><dd>{when} CT</dd></div>{dineIn&&<div><dt>Seating</dt><dd>{receipt.feeds?guests(receipt.feeds)+". ":""}{seatingLine}</dd></div>}<div><dt>Restaurant</dt><dd>{receipt.seller??offer.seller}</dd></div><div><dt>Address</dt><dd>{d?.address??offer.address}</dd></div></dl>
       {d?.restaurantPhone&&d.supportPhone&&<nav className="customer-pass-links" aria-label="Pickup help">
         <a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(d.address)} target="_blank" rel="noreferrer">Directions</a>
         <a href={"tel:"+d.restaurantPhone}>Call restaurant</a><a href={"sms:"+d.supportPhone+(receipt.reference?"?body="+encodeURIComponent("HelloDrop test order "+receipt.reference):"")}>Text HelloDrop</a>
@@ -235,18 +239,19 @@ export function Checkout(){
   return <div className="p1b-details">
     <CustomerRefunds records={offer?.customerCancellations}/>
     <h2 className="p1b-title">{offer?.name??(studio?"Studio Drop":"Biryani Family Tray")}</h2>
-    <p className="p1b-muted">{simulated?"Simulated payment":"Stripe test mode"} · No real charge or pickup</p>
+    <p className="p1b-muted">{simulated?"Simulated payment":"Stripe test mode"} · {offer?.dineIn?"No real charge or seating":"No real charge or pickup"}</p>
     {offer&&<dl className="p1b-rows">
       <div><dt>Where</dt><dd>{offer.seller} · {offer.details?.city??"Prosper"}</dd></div>
-      <div><dt>{fulfillment().window}</dt><dd>{pickup} CT</dd></div>
+      <div><dt>{serving(offer.dineIn).window}</dt><dd>{pickup} CT</dd></div>
+      {offer.dineIn&&<div><dt>Seating</dt><dd>{offer.feeds?guests(offer.feeds*(hold?.units??count))+". ":""}{seatingLine}</dd></div>}
       <div><dt>{wholeDollars(offer.cents)} each</dt><dd>{stock}</dd></div>
     </dl>}
     {offer&&receipt?<div className="p1b-details" role="status">
       <strong>Already paid · {receipt.units} × {wholeDollars(offer.cents)} · {money(offer.cents*receipt.units)}</strong>
-      {receipt.used?<><strong>Picked up · {new Date(receipt.used).toLocaleString("en-US",{timeZone:"America/Chicago"})} CT</strong>
+      {receipt.used?<><strong>{serving(offer.dineIn).used} · {new Date(receipt.used).toLocaleString("en-US",{timeZone:"America/Chicago"})} CT</strong>
       {pilot&&!offer.closed&&offer.free>0&&<button type="button" className="p1b-action trial-cta"
         disabled={busy} onClick={()=>{setUnits(1);setAgain(receipt.code);}}>Claim again</button>}</>:<>
-      <span>Restaurant pickup · Show this pass at the counter.</span>
+      <span>{offer.dineIn?"Dine in · Show this pass when you arrive.":"Restaurant pickup · Show this pass at the counter."}</span>
       <img src={receipt.qr} alt="Pickup QR code" width={240} height={240} style={{alignSelf:"center",maxWidth:"100%",height:"auto"}}/>
       <strong style={{textAlign:"center"}}>Pass code {receipt.code}</strong></>}
     </div>:offer?.problem?<p role="alert">We couldn’t confirm this payment. Please don’t pay again.</p>:
@@ -284,7 +289,7 @@ export function Checkout(){
         }:{display:"contents"}}>
           <strong>{breakdown(count)??<>Total {money(total(count))} · {offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</>}</strong>
           {offer.customerCancellations&&<small>Full simulated refund including tax until claims close; none after cutoff or for no-shows.</small>}
-          <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
+          <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":offer.dineIn?"Pay now. Eat at the restaurant. No refunds for no-shows.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
           <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(total(count))}</button>
         </div>
       </form>:<button className="p1b-action trial-cta" disabled={busy} onClick={()=>void update()}>Check again</button>}

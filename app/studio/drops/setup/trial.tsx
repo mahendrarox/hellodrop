@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import type {Saved} from "../../../../lib/drops/studio-db";
 import {priceFor,instant} from "../../../../lib/drops/setup";
 import {validTrial} from "../../../../lib/drops/studio-trial";
+import {guests,seatingLine,serving} from "../../../../lib/drops/dine-in";
 import {pickupSlotText} from "../../../../lib/feed/face";
 import {SheetFrame} from "../../../p1a-preview/sheets";
 import {Customer} from "./customer";
@@ -61,7 +62,8 @@ function Exercise({saved,back,stop}:{saved:Saved;back:()=>void;stop:()=>void}){
   const lock=useRef(false);
   const qty=pass?.quantity??quantity;
   const q=priceFor(d,qty)!;
-  const when=pickupSlotText(instant(d.date,d.start)!,instant(d.date,d.end)!,"America/Chicago")+" CT";
+  const words=serving(d.format==="dine_in");
+  const when=words.window+" "+pickupSlotText(instant(d.date,d.start)!,instant(d.date,d.end)!,"America/Chicago")+" CT";
   useEffect(()=>{
     let live=true;
     image("");
@@ -93,18 +95,19 @@ function Exercise({saved,back,stop}:{saved:Saved;back:()=>void;stop:()=>void}){
   }
   function check(){
     if(!pass||entry!==pass.code)warn("Code doesn’t match this test pass.");
-    else if(pass.used)warn("Already picked up. Do not hand over again.");
+    else if(pass.used)warn(words.done+". "+words.refuse);
     else show("handover");
   }
   const sheet=step&&<SheetFrame kind="checkout" onClose={()=>show()}>
     <div key={step} className="p1b-details">
-      <b>Studio test · v{revision} · No real charge or pickup</b>
+      <b>Studio test · v{revision} · No real charge or food</b>
+      {d.format==="dine_in"&&<p>{guests(qty*Number(d.feeds))}. {seatingLine}</p>}
       {pass&&step==="pass"?<>
         <section className="customer-pass">
           <div className="customer-pass-code">
-            <strong>{pass.used?"Picked up":"Paid · Test pass"}</strong>
+            <strong>{pass.used?words.used:"Paid · Test pass"}</strong>
             <h2>{d.name}</h2>
-            {!pass.used&&<output aria-label="Pickup code" data-testid="pickup-code">
+            {!pass.used&&<output aria-label={words.type==="dine_in"?"Pass code":"Pickup code"} data-testid="pickup-code">
               {[...pass.code].map((digit,i)=><span key={i}>{digit}</span>)}</output>}
           </div>
           <div className="customer-pass-body">
@@ -113,7 +116,7 @@ function Exercise({saved,back,stop}:{saved:Saved;back:()=>void;stop:()=>void}){
             <span style={{whiteSpace:"pre-line"}}>{d.contents}</span>
           </div>
         </section>
-        <button className="p1b-action trial-cta" onClick={()=>show("pickup")}>{pass.used?"Try pickup again":"Simulate pickup"}</button>
+        <button className="p1b-action trial-cta" onClick={()=>show("pickup")}>{words.type==="dine_in"?(pass.used?"Try the pass again":"Simulate arrival"):pass.used?"Try pickup again":"Simulate pickup"}</button>
         {qr&&!pass.used&&<div className="customer-pass-backup"><img src={qr} width={152} height={152} alt="Studio test QR code"/>
           <small>Studio only · Use the four digits on this phone.</small></div>}
         <button className="p1b-small" onClick={()=>{show("claim");store(null);choose(1);}}>Reset my test order</button>
@@ -149,7 +152,7 @@ function Exercise({saved,back,stop}:{saved:Saved;back:()=>void;stop:()=>void}){
             {busy?"Checking version…":"Confirm test payment · "+dollars(q.total)}</button>}
           {step==="handover"&&pass&&!pass.used&&<>
             <b>Code matched · Paid</b>
-            <button className="p1b-action trial-cta" onClick={()=>{show("pass");store({...pass,used:true});}}>Hand over</button>
+            <button className="p1b-action trial-cta" onClick={()=>{show("pass");store({...pass,used:true});}}>{words.action}</button>
             <button className="p1b-small" onClick={()=>show("pass")}>Cancel</button>
           </>}
         </>}

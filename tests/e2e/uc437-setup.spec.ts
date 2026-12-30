@@ -100,6 +100,14 @@ for(const enabled of [false,true]) test("[#513 RD-01] D-1 S-3 T-5 [#458 RD-02] K
     await field("Until").fill("20:00");
     await field("Prep time (minutes)").fill("60");
     await field("Pickup phone").fill("2145550100");
+    await button("Dine in").click();
+    await expect(page.getByText("Walk in. Seating is first come, first served.",{exact:false})).toBeVisible();
+    await expect(field("Dine-in date")).toHaveValue(date);
+    await expect(field("Restaurant address")).toHaveValue("123 Sample Way");
+    await fits();
+    if(process.env.HD_EVIDENCE)await page.screenshot({path:process.env.HD_EVIDENCE+"/dine-01-setup.png",fullPage:true});
+    await button("Pickup").click();
+    await expect(field("Pickup date")).toHaveValue(date);
     await expect(page.getByRole("complementary")).toContainText("4:45 PM");
     await fits();
     await button("Continue").click();
@@ -148,7 +156,7 @@ for(const enabled of [false,true]) test("[#513 RD-01] D-1 S-3 T-5 [#458 RD-02] K
     expect(original.draft).toEqual({
       restaurant:"Saffron Table",name:"Biryani Family Tray",contents,poster:expect.stringMatching(/^[a-f0-9-]{36}$/),
       video:"",feeds:"4",contains:["Milk","Wheat"],price:"32",stock:"20",unit:"tray",plural:"trays",limit:"2",
-      address:"123 Sample Way",city:"Prosper",date,start:"18:00",end:"20:00",prep:"60",opens,cutoff,phone:"2145550100",
+      format:"pickup",address:"123 Sample Way",city:"Prosper",date,start:"18:00",end:"20:00",prep:"60",opens,cutoff,phone:"2145550100",
       commission:"15",feeMode:"drop",fee:"5.00",newPay:"fixed",newRate:"1.50",returningPay:"percent",returningRate:"2.50",
       tax:"8.25",mode:"added",remitter:"restaurant",refundStripe:"restaurant"
     });
