@@ -446,7 +446,7 @@ The state machine. This table is the only authority on payment and inventory.
 | refund_pending | Provider confirms refund | refunded | none | Customer told |
 | refund_pending | Provider reports failure | refund_pending | none | Retried hourly, admin alerted |
 
-No other transition exists. refunded and an expired hold are final. A customer cannot start a refund; only a cashier ("Can't fulfil"), a cancellation or an admin can.
+No other transition exists. refunded and an expired hold are final. Except for the private simulated customer-cancellation amendment below, a customer cannot start a refund; only a cashier ("Can't fulfil"), a cancellation or an admin can.
 
 C-11. When a hold's time ends, HelloDrop does not release the units. It asks the provider to expire the session and then reads the session's status. Only a confirmed expired or failed session releases units. A session reported as paid follows the paid row. A session still processing, or a provider that cannot be reached, leaves the claim held and is retried every minute.
 
@@ -481,6 +481,8 @@ C-19. If a claim is still held at that limit, the count is sent with it excluded
 C-20. closes_at is at least the restaurant's preparation time plus COUNT_CONFIRM_MINUTES before use_starts_at.
 
 Refunds
+
+**Private simulated customer cancellation (#518, founder approved Dec 30, 2026).** On a signed-in, owning browser's paid and unredeemed synthetic Studio order, full cancellation is allowed strictly before that exact run's original server-authoritative claims close cutoff. The completed simulated refund retains the original total and tax in integer cents and returns units once. The same request is idempotent; redemption and cancellation compete under one store version/transaction. No new customer refund at or after cutoff, no-show, refund, or redemption. This amendment is not permission for provider, production or real-money customer refunds. Unknown historical prices and non-synthetic orders fail closed. Admin and restaurant failure rules are unchanged. Activation of any hosted migration remains separately gated.
 
 C-21. Refunds are for the full claim only. There are no partial refunds or partial redemptions.
 

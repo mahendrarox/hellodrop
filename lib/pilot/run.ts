@@ -12,6 +12,8 @@ export const day=86400000;
 type Visit={id:string;at:number;creator:Creator;review:boolean};
 export type Order={
   nextDrop?:{version:string;wording:string;at:number};
+  /** Completed synthetic self-service refund. Original tax and cents are retained. */
+  customerRefund?:{at:number;total:number;tax:number};
   id:string;buyer:string;phone:string;units:number;expires:number;visit?:Visit;
   stripe?:{failedRefunds?:string[];failed?:boolean;attempt?:number;checked?:number;session?:string;intent?:string;refundDue?:boolean;refundRequestedAt?:number;event?:string;refundId?:string};
   paid?:number;code?:string;pickupCode?:string;used?:number;refund?:number;fee?:number;
@@ -274,7 +276,36 @@ export function acceptPayment(b:Batch,mine:Order,now:number){
   while(b.orders.some(o=>o!==mine&&o.code===mine.code));
   mine.paid=now;
 }
+// #518: This command is deliberately restricted to the simulated Studio run.
+// It must never call a Stripe provider or apply to an archived/unknown-price order.
+// The Store CAS serializes it with a competing handover or another cancellation.
+function customerCancellation(b:Batch,a:Actor,x:Input,now:number){
+  if(a.role!=="customer"||!a.studioRun||!a.rehearsal||a.stripe||b.mode||!a.buyer||
+     !b.practice||!b.opened||!Number.isSafeInteger(now)||x.version!==b.version||
+     typeof x.id!=="string"||!x.id)return fail("access");
+  const rows=b.orders.filter(o=>o.id===x.id&&o.buyer===a.buyer);
+  if(rows.length!==1)return fail("unavailable");
+  const o=rows[0];
+  if(o.stripe||!o.paid||!o.code||o.used||!testPhone(o.phone,true))return fail("unavailable");
+  // The same owned order can recover its completed result after a response
+  // is lost, even after cutoff. This branch never makes another write.
+  if(o.refund!==undefined){
+    if(o.customerRefund&&o.customerRefund.at===o.refund)
+      return {customerCancellation:{reference:o.id.slice(-8),...o.customerRefund}};
+    return fail("unavailable");
+  }
+  const cutoff=claimCutoff(b);
+  if(b.cancelled||!Number.isSafeInteger(cutoff)||now<b.opened||now>=cutoff||
+     !Number.isSafeInteger(o.paid)||o.paid>now||o.paid<b.opened)return fail("cancellation-closed");
+  let price:ReturnType<typeof quote>;
+  try{price=quote(b.practice.price,o.units,b.practice.tax);}catch{return fail("unavailable");}
+  o.customerRefund={at:now,total:price.total,tax:price.tax};
+  o.refund=now;
+  b.audit.push({at:now,role:a.role,action:"customer-cancel",version:b.version,quantity:b.quantity,order:o.id});
+  return {customerCancellation:{reference:o.id.slice(-8),...o.customerRefund}};
+}
 function apply(b:Batch,a:Actor,x:Input,now:number){
+  if(x.action==="customer-cancel")return customerCancellation(b,a,x,now);
   const {role,buyer}=a;
   const practice=a.studioRun?b.practice:undefined;
   const limit=practice?.limit??(a.studioRun?2:4);

@@ -317,3 +317,9 @@ Local targeted recovery suite: 13 passing. Full repository CI and independent ex
 - [#513 RD-03] S-3. `tests/unit/near-date.test.ts` covers the named empty schedule fields.
 
 Staging and Studio only. No hosted or physical iPhone acceptance claimed. No legacy UC disposition changes.
+
+
+### #518 · Private customer cancellation (in progress)
+
+- [#518 RD-01] C-21 C-22 C-23 C-29 X-8 → T-27 T-31 T-33: `tests/unit/customer-cancellation.test.ts` covers strict cutoff, original browser/version, synthetic-only, atomic competing handover and idempotent full refund.
+- [#518 RD-02] C-21 C-24 C-30 R-14 → T-27 T-31: first test covers original cents/tax and one reopening of stock in the private domain state machine. Database, route, customer receipt UI, accounting integration and RD-03 evidence remain pending. No hosted activation or delivery claimed.
