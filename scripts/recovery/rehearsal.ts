@@ -8,6 +8,18 @@ type Role="founder"|"customer"|"cashier";
 type Actor={role:Role;id:string;restaurant?:string};
 type Contact={orderId:string;email:string};
 type Kind="pass"|"cancelled"|"refund";
+type Notice=Kind|"change";
+type Attempt={first:number;last:number;count:number;email:boolean;done:boolean;unknown?:{id:string;email:boolean}};
+type ProviderStatus="accepted"|"not_accepted"|"unknown";
+const retryMinutes=[0,2,5,10];
+const plain=(s:string)=>s.normalize("NFKD").replace(/\p{M}/gu,"").replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,"-").replace(/\u00d7/g,"x").replace(/\u00b7/g,"-").replace(/\s+/g," ").trim();
+const ascii=(s:string)=>/^[\x20-\x7e]+$/.test(s)&&!s.includes("`");
+function shortPickup(start:number,end:number){
+  const day=(t:number)=>new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",weekday:"short",month:"short",day:"numeric"}).format(t).replace(/,/g,"");
+  const time=(t:number)=>plain(new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",hour:"numeric",minute:"2-digit"}).format(t)).replace(/:00(?= )/,"");
+  const a=time(start),b=time(end);
+  return day(start)===day(end)?day(start)+", "+(a.slice(-2)===b.slice(-2)?a.slice(0,-3):a)+"-"+b+" CT":day(start)+", "+a+" - "+day(end)+", "+b+" CT";
+}
 type Sheet={title:string;window:string;version:string;restaurant:string;printedAt:number;rows:{code:string;units:number}[]};
 export const lostTitle="Lost your pass?";
 export const lostResponse="If the details match an active pass, we’ll send it to the original email address. You can also ask at the restaurant.";
@@ -31,7 +43,7 @@ export function rehearseRecovery(source:Batch,restaurant:string,contacts:Contact
   const requests=new Map<string,number[]>(),marks=new Map<string,{by:string;at:number;recorded:number}>();
   const lostByOrder=new Map<string,number[]>();
   const stopped=new Set<string>(),changed=new Set<string>();
-  const attempts=new Map<string,{first:number;last:number;count:number;email:boolean;done:boolean}>();
+  const attempts=new Map<string,Attempt>();
   const printed=new WeakMap<Sheet,Map<string,string>>();
   const incidents=new Set<string>();
   const staff=(a:Actor)=>a.role==="cashier"&&!!a.id&&a.restaurant===restaurant;
@@ -55,6 +67,17 @@ export function rehearseRecovery(source:Batch,restaurant:string,contacts:Contact
     if(!jobs.has(id))jobs.set(id,{order:o.id,kind:k,state:"queued",attempts:0});
     return id;
   }
+  function currentNotice(o:Order,event:Notice,now:number){
+    const current=kind(o,now);
+    return event==="change"?current==="pass"&&changed.has(o.id):current===event;
+  }
+  function settle(job:Attempt,event:Notice,email:boolean,failed:boolean){
+    job.done=!failed||email;
+    job.email=failed&&(event!=="pass"||job.count===4);
+  }
+  function nextAt(job:Attempt,now:number){
+    return job.done||job.unknown?undefined:job.email?now:Math.max(now,job.first+retryMinutes[job.count]*60000);
+  }
   return {
     // Only the synthetic founder can change fixture state. STOP is number-wide,
     // independent of marketing preferences and independent of the pass itself.
@@ -67,39 +90,58 @@ export function rehearseRecovery(source:Batch,restaurant:string,contacts:Contact
       if(o)changed.add(o.id);
     },
     // One simulated outcome per attempt. No DB, network, provider or send switch.
-    orderMessage(a:Actor,ref:string,event:Kind|"change",now:number,outcome:"failed"|"delivered"){
+    // Unknown means the provider might already have accepted this attempt.
+    // Block every repeat (even STOP/elapsed retries) until its specific status is checked.
+    orderMessage(a:Actor,ref:string,event:Notice,now:number,outcome:"failed"|"delivered"|"unknown"){
       const o=founder(a)?find(ref):undefined;
-      if(!o||!Number.isSafeInteger(now)||!["failed","delivered"].includes(outcome))return;
-      const current=kind(o,now);
-      if(!current)return;
-      if(event==="change"?current!=="pass"||!changed.has(o.id):current!==event)return;
+      if(!o||!Number.isSafeInteger(now)||!["failed","delivered","unknown"].includes(outcome)||!currentNotice(o,event,now))return;
       const key=o.id+":"+event;
-      const job=attempts.get(key)??{first:now,last:now,count:0,email:false,done:false};
-      if(job.done||now<job.last)return;
+      const job:Attempt=attempts.get(key)??{first:now,last:now,count:0,email:false,done:false};
+      if(job.done||job.unknown||now<job.last)return;
+      if(event==="pass"&&!/^\d{4}$/.test(o.pickupCode??""))return;
       const email=job.email||stopped.has(o.phone);
-      // Three further attempts at 2, 5 and 10 minutes after the first failure.
-      const due=job.first+[0,2,5,10][job.count]*60000;
+      const due=job.first+retryMinutes[job.count]*60000;
       if(!email&&now<due)return;
       const subject={pass:"Your pickup pass",refund:"Refund confirmed",
         cancelled:"Drop cancelled",change:"Order update"}[event];
       const detail={
-        pass:"Paid for "+o.units+" × "+offer.name+" at "+offer.seller+". Pickup "+window+" at "+offer.address+".",
+        pass:"You're set! Code "+o.pickupCode+". "+o.units+" x "+offer.name+" from "+offer.seller+". Pickup "+shortPickup(slot.start,slot.end)+", "+offer.address+".",
         refund:"Your refund is confirmed. This pass can no longer be used.",
         cancelled:"This Drop was cancelled. Please do not travel to the restaurant. Refund confirmation is separate.",
         change:"The restaurant reported a count issue with your order. Contact HelloDrop before pickup."
       }[event];
       const link=event==="pass"?"https://"+host+"/saved-pass#"+passToken(signing,host,run.version,o):undefined;
-      const body="HelloDrop test · Order "+ref+" · "+detail+(link?" Anyone with the link can collect. Keep it private. "+link:"");
+      const message="HelloDrop test: "+(link?detail+" Show your code or open your pass (keep it private): "+link:"Order "+ref+". "+detail);
+      const body=email?message:plain(message);
       const recipient=email?box.get(o.id):o.phone;
+      // Don't silently corrupt an address or dish written in an unsupported script.
+      if(!email&&!ascii(body))return {sending:false as const,channel:"sms",to:undefined,subject:undefined,body:undefined,needsHelp:true,nextAt:undefined,statusCheck:undefined};
       const failed=!recipient||outcome==="failed";
       job.last=now;
       if(!email)job.count++;
-      job.done=!failed||email;
-      job.email=failed&&(event!=="pass"||job.count===4);
+      if(recipient&&outcome==="unknown"){
+        job.unknown={id:randomBytes(16).toString("hex"),email};
+      }else settle(job,event,email,failed);
       attempts.set(key,job);
       return {sending:false as const,channel:email?"email":"sms",to:recipient,
-        subject:email?"HelloDrop test · "+subject:undefined,body:recipient?body:undefined,
-        needsHelp:email&&failed,nextAt:job.done?undefined:job.email?now:job.first+[0,2,5,10][job.count]*60000};
+        subject:email?"HelloDrop test - "+subject:undefined,body:recipient?body:undefined,
+        needsHelp:email&&failed,nextAt:nextAt(job,now),statusCheck:job.unknown?.id};
+    },
+    // Offline provider lookup result, bound to the exact ambiguous attempt.
+    // A timeout or unresolved lookup is NOT evidence that it was never accepted.
+    // No send preview is produced by reconciliation; fresh attempts use orderMessage.
+    reconcileOrderMessage(a:Actor,ref:string,event:Notice,attemptId:string,now:number,status:ProviderStatus){
+      const o=founder(a)?find(ref):undefined;
+      if(!o||!Number.isSafeInteger(now)||!["accepted","not_accepted","unknown"].includes(status))return;
+      const job=attempts.get(o.id+":"+event);
+      if(!job?.unknown||job.unknown.id!==attemptId||now<job.last)return;
+      job.last=now;
+      if(!currentNotice(o,event,now)){job.unknown=undefined;job.done=true;return {state:"obsolete" as const,needsHelp:false,nextAt:undefined};}
+      if(status==="unknown")return {state:"unknown" as const,needsHelp:true,nextAt:undefined};
+      const email=job.unknown.email;
+      job.unknown=undefined;
+      settle(job,event,email,status==="not_accepted");
+      return {state:status,needsHelp:email&&status==="not_accepted",nextAt:nextAt(job,now)};
     },
     // Reflect a later state from the synthetic order source, never initiate a refund.
     observe(ref:string,event:"used"|"refund"|"pending"|"cancelled",at:number){
@@ -144,11 +186,12 @@ export function rehearseRecovery(source:Batch,restaurant:string,contacts:Contact
       if(!founder(a)||!job||job.state==="delivered"||job.state==="obsolete")return;
       const o=run.orders.find(row=>row.id===job.order)!;
       if(kind(o,now)!==job.kind){job.state="obsolete";return;}
+      if(job.kind==="pass"&&!/^\d{4}$/.test(o.pickupCode??""))return;
       const ref=reference(o),what=o.units+" × "+offer.name+" at "+offer.seller;
       const subject=job.kind==="refund"?"Refund confirmed":job.kind==="cancelled"?"Drop cancelled":"Your HelloDrop pickup pass";
       const body=job.kind==="refund"?"Your refund has been confirmed. This pass can no longer be used.":
         job.kind==="cancelled"?"This Drop was cancelled. Please do not travel to the restaurant. We’ll confirm your refund separately.":
-        "Pickup "+window+" at "+offer.address+". Show your pass at pickup. Anyone with the link can collect the order. Keep it private.";
+        "Code "+o.pickupCode+". Pickup "+window+" at "+offer.address+". Show your code or open your pass. Keep it private.";
       job.state=result;job.attempts++;
       return {to:box.get(o.id),subject,body:"Order "+ref+" · "+what+"\n"+body,
         ...(job.kind==="pass"?{link:"https://"+host+"/saved-pass#"+passToken(signing,host,run.version,o)}:{}),

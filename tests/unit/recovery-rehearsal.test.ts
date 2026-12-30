@@ -24,7 +24,7 @@ test("[#507 RD-01] C-15 M-17 T-39 T-50 No-send pass, retry, cancellation and ver
   assert.ok(id);assert.equal(r.prepare(founder,ref,cutoff),id);
   assert.equal(r.preview(staff,id,start,"delivered"),undefined);
   const failure=r.preview(founder,id,start,"failed")!;
-  assert.ok(failure.needsHelp);assert.equal(failure.to,email);assert.match(failure.body,/Sample Street/);
+  assert.ok(failure.needsHelp);assert.equal(failure.to,email);assert.match(failure.body,/Code 3011.*Sample Street/);assert.doesNotMatch(failure.subject,/3011/);
   const retry=r.preview(founder,id,start+1,"delivered")!;
   assert.equal(retry.link,failure.link);assert.ok(retry.link?.startsWith("https://preview.invalid/saved-pass#"));
   assert.equal(r.preview(founder,id,start+2,"delivered"),undefined);
@@ -89,18 +89,20 @@ test("[#509 RD-01] M-19 M-22 M-23 T-24 T-43 Preview only current order notices, 
   const pass=r.orderMessage(founder,ref,"pass",start,"delivered")!;
   assert.equal(pass.channel,"sms");assert.equal(pass.sending,false);
   assert.equal(pass.to,b.orders[0].phone);
-  assert.match(pass.body!,/HelloDrop test.*Tray.*Test Kitchen.*Pickup.*CT.*preview\.invalid\/saved-pass#/);
-  assert.doesNotMatch(pass.body!,/DropList|Reply YES|show code|QR1\b|pickup code/i);
+  assert.match(pass.body!,/HelloDrop test: You\x27re set! Code 3011\. 1 x Tray from Test Kitchen\. Pickup Fri Jan 15, 6-8 PM CT, Sample Street\. Show your code or open your pass \(keep it private\): https:\/\/preview\.invalid\/saved-pass#/);
+  assert.doesNotMatch(pass.body!,/DropList|Reply YES|QR1\b/);
+  assert.match(pass.body!,/^[\x20-\x7e]+$/);
   assert.equal(r.orderMessage(founder,ref,"pass",start+1,"delivered"),undefined);
   r.markCountIssue(founder,ref);
   assert.match(r.orderMessage(founder,ref,"change",start+1,"delivered")!.body!,/count issue/);
   r.observe(ref,"cancelled",start+2);
   const cancelled=r.orderMessage(founder,ref,"cancelled",start+2,"delivered")!;
-  assert.match(cancelled.body!,/cancelled/);assert.doesNotMatch(cancelled.body!,/saved-pass|refund is confirmed/i);
+  assert.match(cancelled.body!,/cancelled/);assert.doesNotMatch(cancelled.body!,/saved-pass|refund is confirmed|3011/i);
   r.observe(ref,"pending",start+3);
   assert.equal(r.orderMessage(founder,ref,"refund",start+3,"delivered"),undefined);
   r.observe(ref,"refund",start+4);
-  assert.match(r.orderMessage(founder,ref,"refund",start+4,"delivered")!.body!,/refund is confirmed/);
+  const refund=r.orderMessage(founder,ref,"refund",start+4,"delivered")!;
+  assert.match(refund.body!,/refund is confirmed/);assert.doesNotMatch(refund.body!,/3011|saved-pass/);
   assert.deepEqual(b,before);
   b.orders[0].phone="+12145550200";assert.throws(()=>make(b));
   assert.throws(()=>rehearseRecovery(batch(),"north",[{orderId:"test-abcd0001",email:"buyer@example.com"}]));
@@ -116,7 +118,7 @@ test("[#509 RD-02] C-15 M-17 T-39 T-50 Timed retries, STOP and email fallback ne
   }
   const fallback=r.orderMessage(founder,ref,"pass",start+10*minute,"failed")!;
   assert.equal(fallback.to,email);assert.equal(fallback.channel,"email");assert.equal(fallback.needsHelp,true);
-  assert.match(fallback.subject!,/pickup pass/);
+  assert.match(fallback.subject!,/pickup pass/);assert.doesNotMatch(fallback.subject!,/3011/);assert.match(fallback.body!,/Code 3011/);
   assert.equal(r.orderMessage(founder,ref,"pass",start+11*minute,"failed"),undefined);
   const stopped=make();stopped.stopTexts(founder,ref);
   assert.equal(stopped.orderMessage(founder,ref,"pass",start,"delivered")!.to,email);
@@ -136,4 +138,61 @@ test("[#509 RD-03] X-12 PX-2 T-34 T-74 Recovery stays neutral and caps an order 
   assert.equal(r.pending(founder)?.length,3);
   assert.equal(r.lost("fresh",ref,email,start+3600000),lostResponse);
   assert.equal(r.pending(founder)?.length,4);
+});
+
+test("[#509 RD-02] C-15 M-17 T-39 T-50 Ambiguous provider result never retries before exact reconciliation",()=>{
+  const minute=60000,r=make();
+  const first=r.orderMessage(founder,ref,"pass",start,"unknown")!;
+  assert.equal(first.sending,false);assert.ok(first.statusCheck);assert.equal(first.nextAt,undefined);
+  assert.equal(r.orderMessage(founder,ref,"pass",start+10*minute,"delivered"),undefined);
+  assert.equal(r.reconcileOrderMessage(staff,ref,"pass",first.statusCheck!,start+minute,"not_accepted"),undefined);
+  assert.equal(r.reconcileOrderMessage(founder,ref,"pass","wrong",start+minute,"not_accepted"),undefined);
+  assert.deepEqual(r.reconcileOrderMessage(founder,ref,"pass",first.statusCheck!,start+minute,"unknown"),{state:"unknown",needsHelp:true,nextAt:undefined});
+  assert.equal(r.orderMessage(founder,ref,"pass",start+2*minute,"failed"),undefined);
+  assert.equal(r.reconcileOrderMessage(founder,ref,"pass",first.statusCheck!,start+2*minute,"accepted")?.state,"accepted");
+  r.stopTexts(founder,ref);
+  assert.equal(r.orderMessage(founder,ref,"pass",start+12*minute,"delivered"),undefined);
+  assert.equal(r.reconcileOrderMessage(founder,ref,"pass",first.statusCheck!,start+13*minute,"not_accepted"),undefined);
+});
+test("[#509 RD-02] C-15 T-39 Confirmed never accepted resumes the retry schedule; STOP and stale states fail closed",()=>{
+  const minute=60000,r=make();
+  const first=r.orderMessage(founder,ref,"pass",start,"unknown")!;
+  assert.equal(r.reconcileOrderMessage(founder,ref,"pass",first.statusCheck!,start+minute,"not_accepted")?.nextAt,start+2*minute);
+  assert.equal(r.orderMessage(founder,ref,"pass",start+minute,"delivered"),undefined);
+  const second=r.orderMessage(founder,ref,"pass",start+2*minute,"unknown")!;
+  assert.notEqual(second.statusCheck,first.statusCheck);
+  assert.equal(r.reconcileOrderMessage(founder,ref,"pass",first.statusCheck!,start+3*minute,"not_accepted"),undefined);
+  r.stopTexts(founder,ref);
+  assert.equal(r.orderMessage(founder,ref,"pass",start+5*minute,"delivered"),undefined);
+  assert.equal(r.reconcileOrderMessage(founder,ref,"pass",second.statusCheck!,start+5*minute,"not_accepted")?.state,"not_accepted");
+  const fallback=r.orderMessage(founder,ref,"pass",start+5*minute,"unknown")!;
+  assert.equal(fallback.channel,"email");assert.match(fallback.body!,/Code 3011/);
+  assert.equal(r.orderMessage(founder,ref,"pass",start+10*minute,"delivered"),undefined);
+  assert.equal(r.reconcileOrderMessage(founder,ref,"pass",fallback.statusCheck!,start+11*minute,"accepted")?.state,"accepted");
+  assert.equal(r.orderMessage(founder,ref,"pass",start+12*minute,"delivered"),undefined);
+  for(const state of ["used","cancelled","pending","refund"] as const){
+    const stale=make(),msg=stale.orderMessage(founder,ref,"pass",start,"unknown")!;
+    stale.observe(ref,state,start+1);
+    assert.equal(stale.reconcileOrderMessage(founder,ref,"pass",msg.statusCheck!,start+2,"not_accepted")?.state,"obsolete");
+    assert.equal(stale.orderMessage(founder,ref,"pass",start+10*minute,"delivered"),undefined);
+  }
+});
+test("[#509 RD-01] M-19 M-22 M-23 T-24 T-43 Short plain-character notice, no code in other events or lookup",()=>{
+  const b=batch();b.practice!.name="Café – Tray";b.practice!.seller="Test Kitchen";
+  const r=make(b),msg=r.orderMessage(founder,ref,"pass",start,"delivered")!;
+  assert.match(msg.body!,/Cafe - Tray/);assert.match(msg.body!,/^[\x20-\x7e]+$/);
+  assert.doesNotMatch(JSON.stringify(r.lookup(founder,ref,start)),/3011|QR1|saved-pass/);
+  r.markCountIssue(founder,ref);
+  assert.doesNotMatch(r.orderMessage(founder,ref,"change",start+1,"delivered")!.body!,/3011|saved-pass/);
+});
+
+test("[#509 RD-02] C-15 T-39 Ambiguous final text blocks fallback until never accepted is confirmed",()=>{
+  const r=make(),minute=60000;
+  for(const offset of [0,2,5])assert.equal(r.orderMessage(founder,ref,"pass",start+offset*minute,"failed")!.channel,"sms");
+  const last=r.orderMessage(founder,ref,"pass",start+10*minute,"unknown")!;
+  assert.equal(r.orderMessage(founder,ref,"pass",start+11*minute,"failed"),undefined);
+  assert.equal(r.reconcileOrderMessage(founder,ref,"pass",last.statusCheck!,start+12*minute,"not_accepted")?.nextAt,start+12*minute);
+  const fallback=r.orderMessage(founder,ref,"pass",start+12*minute,"delivered")!;
+  assert.equal(fallback.channel,"email");assert.equal(fallback.to,email);
+  assert.equal(r.orderMessage(founder,ref,"pass",start+13*minute,"delivered"),undefined);
 });
