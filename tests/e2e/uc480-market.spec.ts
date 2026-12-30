@@ -175,6 +175,17 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await page.goBack();await expect(bell).toBeFocused();
     await bell.click();await expect(sheet.getByLabel("Mobile number")).toHaveValue("2145");
     await page.keyboard.press("Escape");await expect(bell).toBeFocused();
+    // The full-width Alerts and checkout sheets must stay inside every supported phone viewport.
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:760});
+      await bell.click();await expect(sheet).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      await page.keyboard.press("Escape");
+      await page.getByRole("button",{name:"Claim for $32"}).click();
+      const checkout=page.getByRole("dialog");await expect(checkout).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      await checkout.getByText("Close",{exact:true}).click();
+    }
     await arrow.click();await expect(page.locator("#after-drops")).toBeInViewport();
   }finally{await page.close();}
 });

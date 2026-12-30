@@ -6,11 +6,13 @@ import { ScrollState } from "../scroll-state";
 import {generalCopy} from "../../lib/alerts/placement";
 import {STEPS,RESTAURANT_HEADING,RESTAURANT_COPY,CREATOR_HEADING,CREATOR_COPY} from "../home-sections.live";
 import {SHELL_BG,SHELL_TEXT} from "../site-shell.live";
+import {studioMarket} from "../../lib/drops/market";
 import "./market.css";
 
 // www at 92822cae. Preserve the deployed footer and mobile introduction
 // independently of unreleased changes to the public layout.
 export function MarketGuide({hero,passes,signup}:{signup?:ReactNode;hero?:ReactNode;passes?:ReactNode}){
+  const staging=studioMarket();
   return (
     <div className="hd-site market-guide" style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: SHELL_BG, color: SHELL_TEXT, fontFamily: "'DM Sans', system-ui, sans-serif" }}>
       {!hero&&<header>
@@ -40,7 +42,7 @@ export function MarketGuide({hero,passes,signup}:{signup?:ReactNode;hero?:ReactN
         <h2 id="how-h">How Drops work</h2>
         <ol>
           {STEPS.map((step,i) => {
-            const s=i!==2?step:{...step,title:"Pick up or dine in",body:"Bring your pass during the restaurant's pickup or dine-in window."};
+            const s=i!==2?step:(staging?{...step,title:"Pick up or dine in",body:"Bring your pass during the restaurant's pickup or dine-in window."}:step);
             return (
             <li key={s.title} data-testid="step">
               <svg aria-hidden="true" data-testid="step-icon" viewBox="0 0 24 24" width="48" height="48" fill="none" stroke={brandRed} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={s.icon} /></svg>
