@@ -12,7 +12,9 @@ import "./market.css";
 // www at 92822cae. Preserve the deployed footer and mobile introduction
 // independently of unreleased changes to the public layout.
 export function MarketGuide({hero,passes,signup}:{signup?:ReactNode;hero?:ReactNode;passes?:ReactNode}){
-  const staging=studioMarket();
+  // The standalone market rehearsal bundle has no Node `process` global.
+  // Keep the environment check server-safe without breaking that browser harness.
+  const staging=typeof process!=="undefined"&&studioMarket(process.env);
   return (
     <div className="hd-site market-guide" style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: SHELL_BG, color: SHELL_TEXT, fontFamily: "'DM Sans', system-ui, sans-serif" }}>
       {!hero&&<header>
