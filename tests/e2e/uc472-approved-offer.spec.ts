@@ -11,7 +11,7 @@ import {PGlite} from "@electric-sql/pglite";
 
 import {differentOffer} from "../approved-offer-fixture";
 import {nextDropCopy,nextDropWordingVersion} from "../../lib/pilot/next-drop";
-test("[#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax, pass and staff handover",async({browser})=>{
+test("[#499 RD-01] [#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax, pass and staff handover",async({browser})=>{
   test.setTimeout(120000);
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
@@ -87,6 +87,18 @@ test("[#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved a
     await expect(optIn).not.toBeChecked();
     const disclosure=buyer.locator("#next-drop-disclosure");
     await expect(disclosure).toBeVisible();
+    await expect(disclosure).toHaveCSS("font-size","12px");
+    const footer=buyer.getByTestId("checkout-total-pay");
+    for(const [width,height] of [[390,664],[320,640]]){
+      await buyer.setViewportSize({width,height});
+      await expect(footer).toBeInViewport({ratio:1});
+      await disclosure.evaluate(el=>el.scrollIntoView({block:"center"}));
+      await expect(footer).toBeInViewport({ratio:1});
+      await expect(disclosure).toBeInViewport({ratio:1});
+      expect((await disclosure.boundingBox())!.y+(await disclosure.boundingBox())!.height)
+        .toBeLessThanOrEqual((await footer.boundingBox())!.y);
+    }
+    await buyer.setViewportSize({width:390,height:844});
     await expect(optIn).toHaveAccessibleDescription(/By checking this box, I agree to receive recurring automated marketing texts from HelloDrop.*STOP.*HELP/);
     expect("Yes, text me about new Drops\n"+await disclosure.textContent()).toBe(nextDropCopy);
     await expect(disclosure.getByRole("link",{name:"Terms"})).toHaveAttribute("href","/terms");
