@@ -64,7 +64,7 @@ test("[#205 RD-05] desktop CTA white on brand red padding 10/20 font 13/700 radi
   await expect(cta(page)).toHaveCSS("color", "rgb(255, 255, 255)");
   // Issue #270 supersedes the solid-red fill: the pill is now an outline.
   await expect(cta(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(cta(page)).toHaveCSS("border-top-color", "rgb(225, 6, 0)");
+  await expect(cta(page)).toHaveCSS("border-top-color", "rgb(229, 9, 20)");
   await expect(cta(page)).toHaveCSS("padding", "10px 14px");
   await expect(cta(page)).toHaveCSS("font-size", "13px");
   await expect(cta(page)).toHaveCSS("font-weight", "700");
@@ -93,7 +93,7 @@ test("[#205 RD-07] mobile scrolled: white .92 blur, lockup 50px, CTA unchanged, 
   await expect(page.getByTestId("wordmark")).toHaveCount(0);
   await expect(cta(page)).toBeVisible();
   await expect(cta(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(cta(page)).toHaveCSS("border-top-color", "rgb(225, 6, 0)");
+  await expect(cta(page)).toHaveCSS("border-top-color", "rgb(229, 9, 20)");
   await expect(header(page).getByText("How Drops Work")).toHaveCount(0);
 });
 

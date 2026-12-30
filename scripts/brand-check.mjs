@@ -7,7 +7,7 @@ import {fileURLToPath} from "node:url";
 
 const palette=JSON.parse(fs.readFileSync(new URL("../lib/brand.json",import.meta.url),"utf8"));
 const approved=parseInt(palette.red.slice(1),16);
-const retired=new Set([16333349,15020573,14686253,14692639,13899791,15541526]);
+const retired=new Set([16333349,15020573,14686253,14692639,13899791,15541526,14747136]);
 const rgb=(r,g,b)=>(r<<16)|(g<<8)|b;
 export function violations(text,source=false){
   const errors=[];

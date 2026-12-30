@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 const active = (page: Page) => page.locator('[data-testid=p1a-slide][data-active=true]');
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const details = (page: Page) => page.getByRole("dialog", { name: "Drop details" });
-const red = "rgb(225, 6, 0)";
+const red = "rgb(229, 9, 20)";
 
 test("[#381 RD-01] D-7 F-4 F-5 T-94 T-95 All is selected and the current cuisine is underlined before the first tap and after Pizza resets", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -227,7 +227,7 @@ test("[#381 RD-03] D-4 D-5 D-40 X-24 T-8 droplet on the feed button, full logo i
   const iconOnly = mark.getByTestId("logo-icon");
   await expect(iconOnly).toHaveAttribute("width", "34");
   await expect(iconOnly.locator("image, img, text")).toHaveCount(0);
-  await expect(iconOnly.locator("rect")).toHaveCSS("fill", "rgb(225, 6, 0)");
+  await expect(iconOnly.locator("rect")).toHaveCSS("fill", "rgb(229, 9, 20)");
   await expect(iconOnly.getByTestId("logo-droplet")).toBeVisible();
   await expect(iconOnly.getByTestId("logo-droplet")).toHaveCSS("fill", "rgb(255, 255, 255)");
   await info.attach("feed-droplet", { body: await mark.screenshot(), contentType: "image/png" });

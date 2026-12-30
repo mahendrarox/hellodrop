@@ -93,7 +93,7 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
       ctx.drawImage(bitmap,0,0);
       return Array.from(ctx.getImageData(10,10,1,1).data);
     });
-    expect(share).toEqual([225,6,0,255]);
+    expect(share).toEqual([229,9,20,255]);
     await swipe(-240,10);
     await expect(page.getByRole("heading",{name:"Garden Taco Box"})).toBeVisible();
     await expect(page.getByText("Swipe for more Drops")).toHaveCount(0);

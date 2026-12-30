@@ -127,7 +127,7 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .p1c-empty a { color:white; min-height:44px; display:flex; align-items:center; }
 @media(prefers-reduced-motion:reduce){.p1a-track,.p1a-media video{transition:none}.p1a-track[data-nudge=true],.p1c-enter-media{animation:none}}
 
-.p1a-shell .preview-claim:disabled {background:var(--hd-logo-red,var(--brand));color:white;-webkit-text-fill-color:white;font-size:19px;font-weight:800;opacity:1}
+.p1a-shell .preview-claim:disabled {background:var(--hd-logo-red,var(--brand));color:white;-webkit-text-fill-color:white;font-size:21px;font-weight:800;opacity:1}
 .p1b-details.drop-sections {gap:0;overflow-wrap:anywhere}
 .drop-ribbon {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-14px -18px 0;padding:12px 18px;background:var(--brand);color:white;font-size:13px}
 .drop-ribbon strong {font-size:12px;letter-spacing:.07em}

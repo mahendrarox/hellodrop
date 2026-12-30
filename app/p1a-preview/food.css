@@ -98,7 +98,7 @@
 .p1a-shell .trial-cta:enabled,.p1a-shell .trial-invite:enabled {
   appearance:none; -webkit-appearance:none; opacity:1;
   background:var(--hd-logo-red); color:#141414; -webkit-text-fill-color:#141414;
-  cursor:pointer; font-weight:800; font-size:18px; letter-spacing:-.02em;
+  cursor:pointer; font-weight:800; font-size:21px; line-height:1.15; text-align:center; letter-spacing:-.02em;
 }
 .trial-cta:focus-visible,.trial-invite:focus-visible {outline:3px solid white;outline-offset:2px}
 .trial-cta:enabled:active { filter:brightness(.88); }

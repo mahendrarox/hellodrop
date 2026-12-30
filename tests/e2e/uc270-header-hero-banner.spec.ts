@@ -8,7 +8,7 @@ test("[#270 RD-01] 390px header outline pill with bell+hamburger, hero lines and
   const cta = page.getByRole("banner").getByRole("link", { name: "Get Drop Alerts", exact: true });
   await expect(cta).toBeVisible();
   await expect(cta).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
-  await expect(cta).toHaveCSS("border-top-color", "rgb(225, 6, 0)");
+  await expect(cta).toHaveCSS("border-top-color", "rgb(229, 9, 20)");
   await expect(cta.locator(".hd-cta-bell")).toBeVisible();
   await expect(cta.locator(".hd-cta-menu")).toBeVisible();
   const h1 = page.getByTestId("hero-title");

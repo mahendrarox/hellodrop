@@ -20,7 +20,7 @@ for(const width of [320,390,430,1440]) {
     expect(c.y).toBeGreaterThanOrEqual(v.y+v.height);
     expect(j.y).toBeGreaterThanOrEqual(c.y+c.height);
     expect(c.width).toBeGreaterThan(d.width-50);
-    await expect(claim).toHaveCSS("background-color","rgb(225, 6, 0)");
+    await expect(claim).toHaveCSS("background-color","rgb(229, 9, 20)");
     await expect(claim).toHaveAttribute("href",pay+"?client_reference_id=hellodrop-site");
     await expect(join.getByRole("button",{name:/Join DropList/})).toBeVisible();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(0);
