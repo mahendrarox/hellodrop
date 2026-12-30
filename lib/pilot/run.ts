@@ -73,7 +73,9 @@ const fixtureCreated=(b:Batch)=>b.audit.some(e=>e.role==="staging_fixture"&&e.ac
 type RenewalBlock="earnings"|"storage"|"codes";
 const bufferedOverlap=(a:Batch,b:Batch)=>pickupStart(a)-2*hour<pickupEnd(b)+day&&pickupStart(b)-2*hour<pickupEnd(a)+day;
 function reservationCode(b:Batch,now:number,studio=false){
-  const allocated=b.orders.filter(o=>o.pickupCode&&reserved(o,now)).length;
+  // Completed customer cancellations release live allocation quota, but all
+  // previously issued codes stay reserved in the used set below.
+  const allocated=b.orders.filter(o=>o.pickupCode&&reserved(o,now)&&!o.customerRefund).length;
   if(allocated>=Math.ceil(b.quantity*1.2))return undefined;
   const used=new Set(allRuns(b).filter(r=>studio||bufferedOverlap(b,r)||codeLookupOpen(r,now)).flatMap(r=>
     r.orders.filter(o=>o.pickupCode&&reserved(o,now)).map(o=>o.pickupCode!)));

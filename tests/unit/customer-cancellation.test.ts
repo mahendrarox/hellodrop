@@ -69,3 +69,24 @@ test("[#518 RD-01] C-29 T-31 T-33 concurrent handover and cancellation mutate on
   assert.equal(f.revision(),1);
   assert.notEqual(!!f.state().orders[0].refund,!!f.state().orders[0].used);
 });
+
+test("[#518 RD-01] [#518 RD-02] C-21 T-27 T-31 repeated pre-cutoff cancellation restores actual claimability without code reuse",async()=>{
+  const f=fixture();
+  assert.ok("customerCancellation" in await f.cancel());
+  const codes=new Set([f.order.pickupCode]);
+  // More than ceil(2*1.2) historical codes, but only one live allocation.
+  for(let i=0;i<6;i++){
+    const held=await run(f.store,actor,{action:"hold",version,units:1,phone:"2145550102"},()=>now);
+    assert.ok("own" in held&&held.own,"restored inventory must actually accept holds");
+    const id=held.own.id;
+    const paid=await run(f.store,actor,{action:"complete",version,id},()=>now);
+    assert.ok("receipt" in paid&&paid.receipt);
+    const code=f.state().orders.find(o=>o.id===id)?.pickupCode;
+    assert.ok(code&&!codes.has(code),"never reissue an old pickup code");
+    codes.add(code);
+    assert.ok("customerCancellation" in await f.cancel(now,actor,id));
+    const offer=await run(f.store,actor,{action:"offer"},()=>now);
+    assert.ok("free" in offer&&offer.free===2);
+  }
+  assert.equal(f.state().orders.filter(o=>o.customerRefund).length,7);
+});
