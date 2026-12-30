@@ -10,7 +10,8 @@ import {tmpdir} from "node:os";
 import {PGlite} from "@electric-sql/pglite";
 
 import {differentOffer} from "../approved-offer-fixture";
-test("[#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax, pass and staff handover",async({browser})=>{
+import {nextDropCopy,nextDropWordingVersion} from "../../lib/pilot/next-drop";
+test("[#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax, pass and staff handover",async({browser})=>{
   test.setTimeout(120000);
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
@@ -81,6 +82,21 @@ test("[#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax
     await claim.click();
     await click(buyer,"Add one");
     await expect(buyer.getByRole("button",{name:"Add one"})).toBeDisabled();
+    const optIn=buyer.getByRole("checkbox",{name:"Yes, text me about new Drops",exact:true});
+    await expect(optIn).toBeVisible();
+    await expect(optIn).not.toBeChecked();
+    const disclosure=buyer.locator("#next-drop-disclosure");
+    await expect(disclosure).toBeVisible();
+    await expect(optIn).toHaveAccessibleDescription(/By checking this box, I agree to receive recurring automated marketing texts from HelloDrop.*STOP.*HELP/);
+    expect("Yes, text me about new Drops\n"+await disclosure.textContent()).toBe(nextDropCopy);
+    await expect(disclosure.getByRole("link",{name:"Terms"})).toHaveAttribute("href","/terms");
+    await expect(disclosure.getByRole("link",{name:"Privacy Policy"})).toHaveAttribute("href","/privacy");
+    for(const name of ["Terms","Privacy Policy"]){
+      const link=disclosure.getByRole("link",{name});
+      await expect(link).toHaveCSS("color","rgb(20, 20, 20)");
+      await expect(link).toHaveCSS("text-decoration-line","underline");
+    }
+    expect(await optIn.evaluate(el=>el.closest("label")?.previousElementSibling?.textContent)).toContain("Mobile number");
     await click(buyer,"Pay $58.46");
     await click(buyer,"Confirm test payment · $58.46");
     await expect(buyer.getByTestId("customer-pass")).toContainText("2 × Garden Taco Box · $58.46 paid");
@@ -102,7 +118,8 @@ test("[#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax
     await buyer.route(api,async route=>{
       const data=route.request().postDataJSON();
       if(data.action==="hold"){
-        expect(data.units).toBe(2);
+        expect(data.units).toBe(2);expect(data.nextDrop).toBe(true);
+        expect(data.nextDropVersion).toBe(nextDropWordingVersion);
         await route.fulfill({json:{redirect:checkout}});return;
       }
       expect(data.action).toBe("offer");
@@ -112,6 +129,8 @@ test("[#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax
     await buyer.goto(origin+"/frisco");
     await buyer.goto(link);
     await claim.click();
+    await expect(optIn).not.toBeChecked();
+    await optIn.check();
     await expect(buyer.getByText(/Use Stripe test details only/)).toBeVisible();
     await click(buyer,"Add one");
     await expect(buyer.getByText("2 × $27.00 = $54.00 · Tax $4.46 · Total $58.46",{exact:true})).toBeVisible();

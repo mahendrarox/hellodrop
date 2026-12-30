@@ -1,3 +1,4 @@
+import {nextDropCopy,nextDropWordingVersion} from "./next-drop";
 // One private, synthetic DFW run. No production grants, SMS or real money.
 import {randomBytes,randomUUID} from "node:crypto";
 import {quote,type Tax} from "../money/calculator";
@@ -10,6 +11,7 @@ export const newId=()=>randomBytes(16).toString("hex");
 export const day=86400000;
 type Visit={id:string;at:number;creator:Creator;review:boolean};
 export type Order={
+  nextDrop?:{version:string;wording:string;at:number};
   id:string;buyer:string;phone:string;units:number;expires:number;visit?:Visit;
   stripe?:{failedRefunds?:string[];failed?:boolean;attempt?:number;checked?:number;session?:string;intent?:string;refundDue?:boolean;refundRequestedAt?:number;event?:string;refundId?:string};
   paid?:number;code?:string;pickupCode?:string;used?:number;refund?:number;fee?:number;
@@ -48,7 +50,7 @@ export type Store={load():Promise<{batch:Batch;revision:number}>;
 export function initial():Batch{
   return {version:"empty",quantity:0,visits:{},orders:[],misses:[],audit:[]};
 }
-export type Input={action:string;version?:string;quantity?:unknown;leadMinutes?:unknown;units?:unknown;phone?:unknown;
+export type Input={action:string;nextDrop?:unknown;nextDropVersion?:unknown;version?:string;quantity?:unknown;leadMinutes?:unknown;units?:unknown;phone?:unknown;
   id?:string;previous?:string;code?:string;creator?:unknown;ticket?:string;method?:"code"|"scan"|"legacy"|"phone";selection?:string;simulatePickup?:boolean;historyPage?:unknown;checkReturn?:boolean};
 export type Actor={messagePreview?:boolean;studioRun?:boolean;role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean;rehearsal?:boolean;handover?:boolean;fixtureBootstrapVersion?:string};
 const iso=(t:number)=>new Date(t).toISOString();
@@ -462,6 +464,10 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     if(a.rehearsal&&!pickupCode)return fail("capacity");
     const visit=v&&sharing(b,v.creator,now)&&now>=v.at&&now<v.at+day&&!b.orders.some(o=>o.visit?.id===v.id)?v:undefined;
     mine={id:randomUUID(),stripe:a.stripe?{}:undefined,buyer,phone,units,expires:now+300000,visit,pickupCode};
+    // Bind pending consent to the newly accepted hold only. Never trust
+    // client-supplied timestamps, text or a second phone number.
+    if(a.studioRun&&a.rehearsal&&x.nextDrop===true&&x.nextDropVersion===nextDropWordingVersion)
+      mine.nextDrop={version:nextDropWordingVersion,wording:nextDropCopy,at:now};
     selected={run:b,order:mine};
     b.orders.push(mine);active.push(mine);
   }
