@@ -120,7 +120,7 @@ export function studioRun(db:DraftConnection,{id,revision,card}:Pin){
   });
   return {read,store,
     async customerCancellationReady(){
-      return !card&&(await db.query<{ready:boolean}>("SELECT to_regprocedure('hd_studio.cancel_test_order(uuid,integer,integer,text,text,bigint,integer,integer)') IS NOT NULL AS ready")).rows[0]?.ready===true;
+      return !card&&(await db.query<{ready:boolean}>("SELECT to_regprocedure('hd_studio.cancel_test_order(uuid,integer,integer,text,text,bigint,integer,integer)') IS NOT NULL AS ready",[])).rows[0]?.ready===true;
     },
     async media(which:string){
       if(!["poster","video"].includes(which))return;
