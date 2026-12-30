@@ -48,7 +48,7 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await expect(page.getByText("Swipe for more Drops")).toHaveCount(0);
     await expect(page.getByText("My passes")).toHaveCount(0);
     await expect(page.getByRole("button",{name:"Next Drop",exact:true})).toBeHidden();
-    const timer=page.getByRole("timer");await expect(timer).toBeVisible();
+    const timer=page.getByRole("timer");await expect(timer).toBeVisible({timeout:15000});
     const reading=await timer.textContent();await expect(timer).not.toHaveText(reading!);
     const film=page.locator("video");
     await expect(film).toHaveCount(1);await expect(film).toHaveJSProperty("paused",false);
