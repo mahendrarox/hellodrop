@@ -16,7 +16,7 @@ export function PassesOnly({run}:{run:string}){
   const r=useReservation(true,()=>{},true,true,run)!;
   const {offer}=r;
   return <main className="passes-page">
-    <CustomerHeader pass={!!(offer?.receipt||offer?.previousPasses?.length)}/><a href="/">Back to Drops</a><h1>My passes</h1>
+    <CustomerHeader pass={!!(offer?.receipt||offer?.previousPasses?.length||offer?.customerCancellations?.length)}/><a href="/">Back to Drops</a><h1>My passes</h1>
     {!offer?<p>{r.notice||"Checking passes…"}</p>:<>
       {offer.receipt&&<PickupPass key={offer.receipt.code} offer={offer} receipt={offer.receipt} busy={r.busy} onCancel={target=>void r.update({cancel:target})}/>}
       <CustomerRefunds records={offer.customerCancellations}/>

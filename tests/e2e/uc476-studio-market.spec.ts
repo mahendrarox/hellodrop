@@ -236,6 +236,9 @@ test("[#518 RD-03] C-2 C-22 X-8 T-33 T-74 [#511 RD-01] P-7 D-1 D-30 D-40 X-11 T-
     await expect(buyer.getByTestId("pickup-code")).toHaveCount(0);
     await buyer.reload();
     await expect(buyer.getByTestId("customer-refund")).toContainText("Includes $2.23 tax");
+    await buyer.goto(origin+"/prosper");
+    await buyer.getByRole("link",{name:"My passes"}).click();
+    await expect(buyer.getByTestId("customer-refund")).toContainText("Includes $2.23 tax");
     const replay=await post(buyer,{action:"customer-cancel",id:target.id,version:target.version});
     expect(replay.ok()).toBe(true);
     const cancelledCopy=await browser.newPage();
