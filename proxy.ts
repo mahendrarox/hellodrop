@@ -22,6 +22,10 @@ export function proxy(req:NextRequest){
     if(read&&path==="/alerts"&&permits(gate,"customer"))return allowed("customer")?pass():loginPage("customer",path);
     if(path==="/api/alerts"&&req.method==="POST")return allowed("customer")?pass():deny(401);
     if(read&&["/terms","/privacy","/for-restaurants"].includes(path)&&allowed("customer"))return pass();
+    // This route has a dedicated, empty shell. Its POST verifies a
+    // pass capability or authenticated ownership before returning any order.
+    if(path==="/saved-pass"&&permits(gate,"customer")&&(read||req.method==="POST"))
+      return NextResponse.next({headers:{...privateHeaders,"Referrer-Policy":"no-referrer"}});
     if(sampleRoute(path)||path==="/studio/pilot"&&!process.env.HD_STUDIO_STRIPE_RUN&&process.env.HD_CATALOG_TEST!=="1")return deny(404);
     if(read&&(path==="/studio"||path==="/studio/discover")&&permits(gate,"studio"))
       return go("/studio/drops");

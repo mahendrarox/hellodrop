@@ -2,6 +2,7 @@
 
 import {AlertSection,useDevice} from "../alerts/forms";
 import {fulfillment,placement} from "../../lib/alerts/placement";
+import {SavePass} from "../passes/save-pass";
 import {AlertsConsent} from "./alerts-consent";
 import {createContext, useContext, useEffect, useRef, useState} from "react";
 import type {CheckoutOffer} from "../../scripts/direct-checkout/commerce";
@@ -167,6 +168,8 @@ export function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:PassInfo
         <a href={"tel:"+d.restaurantPhone}>Call restaurant</a><a href={"sms:"+d.supportPhone+(receipt.reference?"?body="+encodeURIComponent("HelloDrop test order "+receipt.reference):"")}>Text HelloDrop</a>
       </nav>}
       {receipt.reference&&<b>Order {receipt.reference}</b>}
+      {receipt.version&&receipt.pickupCode&&receipt.reference&&!receipt.used&&!receipt.expired&&receipt.name&&
+        <SavePass key={receipt.code} version={receipt.version} code={receipt.code}/>}
       <small>Staging sample · test address and contacts only</small>
       {!receipt.used&&!receipt.expired&&<div className="customer-pass-backup"><strong>Backup</strong><button type="button" className="customer-pass-qr" aria-label={largeQr?"Make QR smaller":"Enlarge backup QR"} aria-expanded={largeQr} onClick={()=>setLargeQr(!largeQr)}><img src={receipt.qr} alt="Pickup QR code" width={largeQr?240:128} height={largeQr?240:128}/></button><small>Staff can also find your order by phone.</small></div>}
     </div>
