@@ -1,3 +1,4 @@
+import {saveRequest} from "../alerts/staging";
 import {referral,referralCookie} from "../alerts/attribution";
 import {pickupLookup} from "./pickup-directory";
 import {catalogScope,publication,publications} from "./publications";
@@ -56,6 +57,12 @@ export async function pilotRequest(req:NextRequest){
   const visitor=cookie&&/^[0-9a-f]{64}$/.test(cookie)?cookie:undefined;
   if(role==="customer"&&!visitor&&!["offer","visit"].includes(input.action))return reply({error:"retry"},409);
   const key=visitor??newId()+newId();
+  // Capture the tick on the server even if inventory fails. A checkout
+  // redirect must never race a separate browser enrollment request.
+  const signup=studioRun&&input.action==="hold"&&input.nextDrop===true&&input.alertRequest
+    ?saveRequest(req,{phone:input.phone,version:input.nextDropVersion,id:input.alertRequest,website:input.website}).catch(()=>null)
+    :null;
+  const purchase=(async()=>{
   try{
     const lookup=!multi?undefined:role==="restaurant"&&input.action==="check"?
       await pickupLookup(await publications(g.host),input):await publication(g.host,input.version,operator);
@@ -156,4 +163,17 @@ export async function pilotRequest(req:NextRequest){
     if(role==="customer"&&!visitor)res.cookies.set(name,key,{httpOnly:true,sameSite:"lax",secure:!g.local,path:"/",maxAge:2592000});
     return res;
   }catch{return reply({error:"retry"},503);}
+  })();
+  const response=await purchase;
+  if(signup){
+    // A missing consent migration, timeout or rejected save must not reject a payment.
+    let timeout:ReturnType<typeof setTimeout>|undefined;
+    const saved=await Promise.race([signup,new Promise<null>(resolve=>{timeout=setTimeout(()=>resolve(null),1800)})]);
+    clearTimeout(timeout);
+    if(saved?.ok){
+      for(const cookie of saved.cookies.getAll())response.cookies.set(cookie);
+      response.headers.set("X-HD-Alert","saved");
+    }
+  }
+  return response;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import {AlertSection,submitAlert,useDevice} from "../alerts/forms";
+import {AlertSection,useDevice} from "../alerts/forms";
 import {fulfillment,placement} from "../../lib/alerts/placement";
 import {SavePass} from "../passes/save-pass";
 import {AlertsConsent} from "./alerts-consent";
@@ -34,6 +34,7 @@ const refusals:Record<string,string>={
 
 export function useReservation(enabled:boolean, open:()=>void, simulated=false, studio=false, expectedRun?:string) {
   const [offer,setOffer]=useState<Offer>();
+  const device=useDevice();
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
   const [saving,setSaving]=useState(false);
@@ -41,7 +42,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
   const timer=useRef<number|undefined>(undefined);
   const historyPage=useRef(0);
   const returned=useRef(false);
-  async function update(order?:{units:number;phone:string;nextDrop?:boolean;nextDropVersion?:string;previous?:string}|"resume"|"reset",page?:number){
+  async function update(order?:{units:number;phone:string;alertRequest?:string;website?:string;nextDrop?:boolean;nextDropVersion?:string;previous?:string}|"resume"|"reset",page?:number){
     if(!enabled||flight.current)return;
     if(order)historyPage.current=0;
     if(page!==undefined)historyPage.current=page;
@@ -59,6 +60,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify({action,...(checkReturn?{checkReturn:true}:{}),version:offer?.version??(studio?expectedRun?.replace(/^studio-(.+)-(\d+)$/,"$1:$2"):undefined),historyPage:historyPage.current,...(order==="resume"?{id:offer?.own?.id}:typeof order==="object"?order:{})})});
       let response=simulated?await simulate(!order?"offer":order==="resume"?"complete":order==="reset"?"reset":"hold"):order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
+      if(response.headers.get("X-HD-Alert")==="saved")device.join();
       if(order&&order!=="reset"&&response.ok&&(!simulated||offer?.stripe&&"redirect" in await response.clone().json())){
         const target=new URL((await response.json()).redirect);
         if(target.origin!=="https://checkout.stripe.com"||!/^\/[cg]\/pay\/cs_test_[A-Za-z0-9]+$/.test(target.pathname)||target.username||target.password)throw Error();
@@ -177,7 +179,6 @@ export function Checkout(){
   const {studio,simulated:pilot,offer,stock,pickup,busy,saving,notice,update}=useContext(Reservation)!;
   const device=useDevice();
   const submission=useRef("");
-  const [alertFailed,failed]=useState(false);
   const simulated=pilot&&!offer?.stripe;
   const [units,setUnits]=useState(1);
   const max=offer?Math.min(offer.limit,offer.free):0;
@@ -193,8 +194,10 @@ export function Checkout(){
     ?paymentLine(n,offer.cents,offer.taxMode,offer.prices[n-1]):null;
   if(offer?.rehearsal&&receipt)return <div className="p1b-details">
     <PickupPass offer={offer} receipt={receipt}/>
-    {studio&&!receipt.used&&!receipt.expired&&!offer.problem&&!receipt.alertTicked&&receipt.lastFour&&<AlertSection kind="purchased" afterPass={receipt.lastFour}/>}
-    {alertFailed&&<p role="status">Alert signup could not be verified. Your order is unaffected.</p>}
+    {studio&&!receipt.used&&!receipt.expired&&!offer.problem&&!device.joined&&receipt.lastFour&&<>
+      {receipt.alertTicked&&<p role="status">We couldn’t verify your Alerts signup. Your order is unaffected.</p>}
+      <AlertSection kind="purchased" afterPass={receipt.lastFour}/>
+    </>}
     {offer.stripe&&<p>Stripe test payment · No real charge</p>}
     {offer.stripe&&receipt.used&&!offer.closed&&offer.free>0&&<button type="button" className="p1b-action trial-cta"
       disabled={busy} onClick={()=>{setUnits(1);setAgain(receipt.code);}}>Claim again</button>}
@@ -231,14 +234,11 @@ export function Checkout(){
       offer&&max>0?<form className="p1b-details" style={studio&&pilot?{gap:5}:undefined} autoComplete="off" onSubmit={event=>{
         event.preventDefault();
         const form=new FormData(event.currentTarget);
-        if(!busy&&studio&&pilot&&form.has("nextDrop")&&!device.joined){
-          submission.current ||= crypto.randomUUID();
-          void submitAlert(form,"checkout",submission.current).then(result=>{
-            failed(!!result.error);if(!result.error)device.join();
-          }).catch(()=>failed(true));
-        }
+        const tick=studio&&pilot&&form.has("nextDrop")&&!device.joined;
+        if(tick)submission.current ||= crypto.randomUUID();
         if(!busy)void update({units:count,previous:repeating?again:undefined,phone:String(form.get("phone")),
-          ...(studio&&pilot&&form.has("nextDrop")?{nextDrop:true,nextDropVersion:String(form.get("nextDropVersion")??"")}:{})});
+          ...(tick?{nextDrop:true,nextDropVersion:String(form.get("nextDropVersion")??""),
+            alertRequest:submission.current,website:String(form.get("website")??"")}:{})});
       }}>
         <div style={{display:"flex",alignItems:"center",gap:14}}>
           <strong style={{marginRight:"auto"}}>Quantity</strong>
@@ -252,6 +252,7 @@ export function Checkout(){
           aria-describedby="fictional" placeholder="202-555-0100" defaultValue="202-555-0100"
           style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:9,marginTop:3}}/></label>
         {studio&&pilot&&placement("checkout",device.joined).form==="optional"&&<AlertsConsent source="checkout" disabled={saving}/>}
+        <input hidden type="text" name="website" tabIndex={-1} autoComplete="off"/>
         <small id="fictional">Test numbers only · 202-555-0100 to 0199{studio&&offer.prices?" or 214-555-0100 to 0199":""}</small>
         <div data-testid="checkout-total-pay" style={studio&&pilot?{
           position:"sticky",bottom:0,zIndex:1,background:"#fff",padding:"8px 0 max(6px, env(safe-area-inset-bottom))",
