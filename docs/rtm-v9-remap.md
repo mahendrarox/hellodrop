@@ -309,3 +309,11 @@ See staging-access.test.ts and uc397-private.spec.ts. This gate does not impleme
 - [#511 RD-03] X-7 X-10 X-19 X-21 X-22 → T-33. Same unit suite covers paper-list count, paid rows only and refusal of unconfirmed codes.
 
 Local targeted recovery suite: 13 passing. Full repository CI and independent exact-head review pending; no hosted deployment or physical iPhone acceptance claimed. The short pass link, Stripe account and lost-pass UI remain deferred. No legacy UC disposition changes.
+
+### #513 · One shared Drop screen for customers and Studio
+
+- [#513 RD-01] D-1 S-3 → T-5. `tests/e2e/uc437-setup.spec.ts` checks that Studio's preview draws the shared customer screen, with one price on Claim and the same video behavior.
+- [#513 RD-02] D-1 D-45 → T-5. `tests/unit/near-date.test.ts` covers dates more than six days away, the actual deadline for a future opening, the 48-hour boundary, closed and sold-out states. The preview shows the real closing time without advancing the clock.
+- [#513 RD-03] S-3. `tests/unit/near-date.test.ts` covers the named empty schedule fields.
+
+Staging and Studio only. No hosted or physical iPhone acceptance claimed. No legacy UC disposition changes.

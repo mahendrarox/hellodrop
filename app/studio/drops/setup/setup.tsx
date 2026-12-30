@@ -92,7 +92,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
   function field(key:TextKey,label:string,hint="",type="text",max=80) {
     const numeric=type==="numeric"||type==="decimal";
     return <label>{label}<input type={numeric?"text":type} inputMode={numeric?type:undefined}
-      placeholder={hint} maxLength={max} value={d[key]} onChange={e=>change({[key]:e.target.value})}/></label>;
+      placeholder={hint} maxLength={max} autoComplete={key==="phone"?"off":undefined} value={d[key]} onChange={e=>change({[key]:e.target.value})}/></label>;
   }
   function pay(kind:"new"|"returning"){
     const key=kind==="new"?"newPay":"returningPay";

@@ -6,6 +6,8 @@ import type {RestaurantSlide} from "../../lib/feed/model";
 import {wholeDollars,type FaceSettings} from "../../lib/feed/face";
 import {claimPrice,Checkout,PickupPass,Reservation,Reserve,useReservation} from "./reservation";
 import {DropClock} from "./drop-clock";
+import {withDate} from "../../lib/feed/near-date";
+import {OfferFace} from "./offer-face";
 
 import "./face.css";
 import {MarketGuide} from "./market-guide";
@@ -177,7 +179,7 @@ function Feed({passes,direct,cards,settings,city,record,joined}:Props&{passes:Re
   </div>}/>;
 }
 
-function Film({src,poster,covered}:{src:string|null;poster:string;covered:boolean}){
+export function Film({src,poster,covered}:{src:string|null;poster:string;covered:boolean}){
   const video=useRef<HTMLVideoElement>(null);
   const [sound,audible]=useState(false);
   const [playing,show]=useState(false);
@@ -243,29 +245,18 @@ export function Published({card,direct,settings,onPass}:{onPass?:(yes:boolean)=>
   const [started,remember]=useState<Situation>();
   const stateForForm=editing&&started?started:state;
   return <Reservation.Provider value={reservation}>
-    <article className="market-offer">
-      <div className="market-picture"><Film src={run.video_url} poster={run.poster_url} covered={covered}/></div>
-      <div className="p1a-content">
-        <p>{card.restaurant.name} · {card.area.name}</p>
-        {run.occasion&&<p className="market-occasion">{run.occasion}</p>}
-        <div className="market-title">
-          <h1 aria-live="polite">{run.name}</h1>
-          {(direct||!claimPrice(offer))&&<strong className="market-price">{wholeDollars(offer?.cents??run.price_cents)}</strong>}
-        </div>
-        <div className="market-facts">
-          <div>{fulfillment(run.format).window} {reservation.pickup}<br/>
-            <strong className={offer?.free?"market-left":undefined}>{reservation.stock}</strong>
-            {!direct&&<a href={"/"+card.area.slug+"/studio/"+entry.drop.slug}>View details</a>}
-          </div>
-          <DropClock entry={entry} settings={settings} zone={card.area.time_zone}/>
-        </div>
-        {direct&&<div><h2>What’s included</h2><p>{run.description}</p><ul>{run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul>
-          <p>Allergens · {run.allergens.join(", ")}</p><p>{card.restaurant.address} · {card.area.name}</p></div>}
-        {!direct||!unavailable||editing&&available?<>{editing&&available&&<p role="status">A tray just opened</p>}<Reserve/></>:null}
-        {/* Off until founder approval, published refund terms and a monitored pass address. */}
-        {!direct&&cancellationPublished&&<p>Free cancellation until orders close. <a href="/terms">Terms</a></p>}
-      </div>
-    </article>
+    <OfferFace run={run} seller={card.restaurant.name} area={card.area.name}
+      film={<Film src={run.video_url} poster={run.poster_url} covered={covered}/>}
+      price={direct||!claimPrice(offer)?wholeDollars(offer?.cents??run.price_cents):undefined}
+      pickup={fulfillment(run.format).window+" "+(offer?withDate(reservation.pickup,Date.parse(offer.pickupStart),Date.now(),offer.zone):reservation.pickup)} stock={reservation.stock} left={!!offer?.free}
+      details={!direct&&<a href={"/"+card.area.slug+"/studio/"+entry.drop.slug}>View details</a>}
+      clock={<DropClock entry={entry} settings={settings} zone={card.area.time_zone}/>}>
+      {direct&&<div><h2>What’s included</h2><p>{run.description}</p><ul>{run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul>
+        <p>Allergens · {run.allergens.join(", ")}</p><p>{card.restaurant.address} · {card.area.name}</p></div>}
+      {!direct||!unavailable||editing&&available?<>{editing&&available&&<p role="status">A tray just opened</p>}<Reserve/></>:null}
+      {/* Off until founder approval, published refund terms and a monitored pass address. */}
+      {!direct&&cancellationPublished&&<p>Free cancellation until orders close. <a href="/terms">Terms</a></p>}
+    </OfferFace>
     {direct&&(!offer?.problem&&!offer?.receipt&&!offer?.own)&&(unavailable||editing)&&
       <AlertSection kind={stateForForm} hideMessage={editing&&available} onEdit={value=>{edit(value);if(value)remember(stateForForm);}}/>}
     <dialog ref={dialog} aria-label="Checkout" onClose={()=>cover(false)}
