@@ -74,6 +74,16 @@ test("[#504 RD-01] [#504 RD-02] [#504 RD-03] DL-8 M-5 M-12 X-24 [#491 RD-02] [#4
     await expect(pay).toBeInViewport({ratio:1});
     for(const path of ["/from/maya","/local-feed","/prosper?fixture=pizza"])
       expect((await buyer.request.get(origin+path)).status()).toBe(404);
+    // Deliberately over the inventory limit. A checked request still
+    // commits before the hold response, without any browser save request.
+    const interest={action:"hold",units:99,version:id+":3",phone:"2145550124",nextDropVersion:nextDropWordingVersion,alertRequest:crypto.randomUUID(),website:""};
+    const hold=(nextDrop:boolean)=>buyer.request.post(api,{headers:{origin,referer:link},data:{...interest,nextDrop}});
+    const no=await hold(false);
+    expect(no.ok()).toBe(false);expect(no.headers()["x-hd-alert"]).toBeUndefined();
+    const yes=await hold(true);
+    expect(yes.ok()).toBe(false);expect(yes.headers()["x-hd-alert"]).toBe("saved");
+    expect((await buyer.context().cookies()).some(c=>c.name==="hd-alerts"&&c.httpOnly)).toBe(true);
+    await buyer.context().clearCookies({name:"hd-alerts"});
     await buyer.goto(origin+"/prosper/saffron-table/biryani");
     await expect(buyer.getByText("That Drop is gone.")).toBeVisible();
     await expect(buyer.getByRole("button",{name:/Claim/})).toHaveCount(0);

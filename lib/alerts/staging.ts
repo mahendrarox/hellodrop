@@ -25,7 +25,7 @@ export async function alertVisitor() {
   return {joined:false,pass};
 }
 
-export async function saveRequest(req:NextRequest) {
+export async function saveRequest(req:NextRequest,checkout?:{phone:unknown;version:unknown;id:unknown;website:unknown}) {
   const host=req.headers.get("host")??"",g=access(host);
   const reply=(status:number)=>NextResponse.json({ok:status===200},{status,headers:{"Cache-Control":"private, no-store"}});
   if(typeof g!=="object"||(!g.local&&host!=="staging-site.hellodrop.ai")||
@@ -34,7 +34,7 @@ export async function saveRequest(req:NextRequest) {
   const origin=(g.local?"http://":"https://")+host;
   if(req.headers.get("origin")!==origin||req.headers.get("content-type")?.split(";")[0]!=="application/json")return reply(403);
   if(Number(req.headers.get("content-length"))>1500)return reply(413);
-  const raw=await req.text();
+  const raw=checkout?JSON.stringify({...checkout,surface:"checkout",zip:"",consent:true}):await req.text();
   if(raw.length>1500)return reply(413);
   let data;
   try{data=JSON.parse(raw);}catch{return reply(400);}
@@ -42,6 +42,7 @@ export async function saveRequest(req:NextRequest) {
     data.website!==""||typeof data.surface!=="string"||typeof data.id!=="string"||
     !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(data.id))return reply(400);
   const source=data.surface;
+  if(source==="checkout"&&!checkout)return reply(400);
   const input=validateEntry({phone:data.phone,zip:data.zip,localZip:source==="zip",consent:data.consent,version:data.version});
   if(input.error||!input.phone)return reply(400);
   let path="";
