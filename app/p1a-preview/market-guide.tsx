@@ -11,10 +11,10 @@ import "./market.css";
 
 // www at 92822cae. Preserve the deployed footer and mobile introduction
 // independently of unreleased changes to the public layout.
-export function MarketGuide({hero,passes,signup}:{signup?:ReactNode;hero?:ReactNode;passes?:ReactNode}){
+export function MarketGuide({hero,passes,signup,staging=false}:{signup?:ReactNode;hero?:ReactNode;passes?:ReactNode;staging?:boolean}){
   // The standalone market rehearsal bundle has no Node `process` global.
   // Keep the environment check server-safe without breaking that browser harness.
-  const staging=typeof process!=="undefined"&&studioMarket(process.env);
+  const isStaging=staging||(typeof process!=="undefined"&&studioMarket(process.env));
   return (
     <div className="hd-site market-guide" style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: SHELL_BG, color: SHELL_TEXT, fontFamily: "'DM Sans', system-ui, sans-serif" }}>
       {!hero&&<header>
@@ -44,7 +44,7 @@ export function MarketGuide({hero,passes,signup}:{signup?:ReactNode;hero?:ReactN
         <h2 id="how-h">How Drops work</h2>
         <ol>
           {STEPS.map((step,i) => {
-            const s=i!==2?step:(staging?{...step,title:"Pick up or dine in",body:"Bring your pass during the restaurant's pickup or dine-in window."}:step);
+            const s=i!==2?step:(isStaging?{...step,title:"Pick up or dine in",body:"Bring your pass during the restaurant's pickup or dine-in window."}:step);
             return (
             <li key={s.title} data-testid="step">
               <svg aria-hidden="true" data-testid="step-icon" viewBox="0 0 24 24" width="48" height="48" fill="none" stroke={brandRed} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={s.icon} /></svg>
