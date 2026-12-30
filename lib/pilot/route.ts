@@ -46,7 +46,7 @@ export async function pilotRequest(req:NextRequest){
   if(!input||typeof input.action!=="string")return reply({},400);
   const role:Role=input.action==="report"&&isCreator(input.id)?input.id:["staff","check","redeem","confirm"].includes(input.action)||
     input.action==="report"&&input.id==="restaurant"?"restaurant":
-    ["offer","hold","complete","visit","reset"].includes(input.action)?"customer":"studio";
+    ["offer","hold","complete","visit","reset","customer-cancel"].includes(input.action)?"customer":"studio";
   if(card&&operator!==(role==="studio"))return reply({error:"access"},403);
   const session=req.cookies.get(cookieName(g,role))?.value;
   if(!session||!signedIn(g,role,session))return reply({error:"access"},403);
@@ -72,8 +72,12 @@ export async function pilotRequest(req:NextRequest){
     const source=selected?.source??(studioRun?await connected(g.host,operator):undefined);
     if(studioMarket()&&source&&!card&&["hold","reset"].includes(input.action)&&!(await source.read()).state.flexible)
       return reply({error:"paused"},409);
-    const store=selected?.store??(source?source.store(!card&&["hold","complete"].includes(input.action)):pilotStore());
     const buyer=mac((studioRun?"studio-buyer:":"buyer:")+key);
+    const cancel=input.action==="customer-cancel";
+    const customerCancellation=role==="customer"&&studioRun&&!card&&!multi&&!!source&&customerRehearsal(process.env,g.host)&&
+      (input.action==="offer"||input.action==="complete"||input.action==="hold"||input.action==="reset"||cancel)&&await source.customerCancellationReady();
+    if(cancel&&(!customerCancellation||typeof input.id!=="string"||!/^[-a-f0-9]{36}$/.test(input.id)))return reply({error:"access"},403);
+    const store=selected?.store??(source?source.store(!card&&["hold","complete"].includes(input.action),cancel?{buyer,id:input.id!}:undefined):pilotStore());
     const provider=selected?await selected.payments(process.env,fetch):card?await studioTestGateway(store,process.env,fetch):!studioRun&&ready(process.env)?gateway(store,process.env):undefined;
     const rehearsal=card||customerRehearsal(process.env,g.host)&&!provider;
     const selectionSession=studioRun?"studio:"+(selected?.version??"")+session:session;
@@ -82,7 +86,7 @@ export async function pilotRequest(req:NextRequest){
     if(rehearsal&&role==="restaurant"&&input.action==="redeem"&&!handover&&(input.method!==undefined||input.selection!==undefined))
       return reply({error:"selection"},409);
     const bootstrap=process.env.HD_CUSTOMER_REHEARSAL_BOOTSTRAP_VERSION;
-    const actor={role,studioRun,buyer,
+    const actor={role,studioRun,buyer,customerCancellation,
       messagePreview:studioRun&&rehearsal&&process.env.HD_SMS_PREVIEW==="1"&&process.env.HELLODROP_ALLOW_SMS==="false",
       paused:readLaunchSettings(process.env).claimsPaused,stripe:!!provider,rehearsal,handover,
       fixtureBootstrapVersion:rehearsal&&/^[a-f0-9]{32}$/.test(bootstrap??"")?bootstrap:undefined};
