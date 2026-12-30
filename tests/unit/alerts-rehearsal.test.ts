@@ -42,8 +42,12 @@ test("[#499 RD-02] M-4 DL-10 DL-11 DL-14 T-74 One simulated match across four so
   assert.deepEqual(f.previewOpening(run),{receipts:4,uniqueNumbers:1,newlyMatched:1});
   assert.equal(f.previewOpening(run).newlyMatched,0);
   f.stop("2145550123");
-  assert.equal(f.request({...context,requestId:"e"},input),"stopped");
+  assert.equal(f.request({...context,requestId:"a"},input),"duplicate");
   assert.deepEqual(f.previewOpening({...run,id:"two"}),{receipts:4,uniqueNumbers:1,newlyMatched:0});
+  assert.equal(f.request({...context,requestId:"e"},input),"pending");
+  assert.equal(f.verifiedReply(input.phone,"a",125),false);
+  assert.equal(f.verifiedReply(input.phone,"e",126),true);
+  assert.equal(f.previewOpening({...run,id:"three",area:"Prosper"}).newlyMatched,1);
 });
 
 test("[#499 RD-02] M-7 DL-10 T-74 Only an exact checkout receipt can cover a checked order",()=>{

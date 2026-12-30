@@ -7,7 +7,7 @@ export function PublicationRefresh(){
  const router=useRouter();
  useEffect(()=>{
    function refresh(){
-     if(document.visibilityState==="visible"&&!document.querySelector("dialog[open],.market-track[data-moving]"))router.refresh();
+     if(document.visibilityState==="visible"&&!document.querySelector("dialog[open],.market-track[data-moving],.hd-join:focus-within,.hd-join[data-editing]"))router.refresh();
    }
    const timer=setInterval(refresh,30000);
    document.addEventListener("visibilitychange",refresh);

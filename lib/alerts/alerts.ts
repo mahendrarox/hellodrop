@@ -1,6 +1,3 @@
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
 
 export const AREAS = ["Prosper", "Frisco"] as const;
 export const PHONE_REFUSAL = "Enter a valid 10-digit US mobile number.";
@@ -28,21 +25,4 @@ export function validateAlert(i: AlertInput): Validated {
   if (!phone) return { ok: false, error: PHONE_REFUSAL };
   if (i.consent !== true) return { ok: false, error: CONSENT_REFUSAL };
   return { ok: true, area: i.area as (typeof AREAS)[number], phone };
-}
-
-/**
- * No database exists yet, so signups are appended to a local file
- * (ALERTS_FILE, default: the OS temp dir). On serverless hosting this is NOT durable.
- */
-const file = () => process.env.ALERTS_FILE || join(tmpdir(), "hellodrop-alerts.jsonl");
-
-export function saveAlert(area: string, phone: string): void {
-  const f = file();
-  if (!existsSync(dirname(f))) mkdirSync(dirname(f), { recursive: true });
-  appendFileSync(f, JSON.stringify({ area, phone, consentAt: new Date().toISOString() }) + "\n");
-}
-
-export function countAlerts(): number {
-  const f = file();
-  return existsSync(f) ? readFileSync(f, "utf8").split("\n").filter(Boolean).length : 0;
 }

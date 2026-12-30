@@ -25,7 +25,7 @@ export default async function Pickup({searchParams}:{searchParams:Promise<{drop?
       entries.find(row=>row.entry.version===target);
     if(target!==undefined&&!current)notFound();
     return <main className={css.page}><div className={css.wrap}>
-      <header><LogoLockup size={74}/><h1>{current?.terms.restaurant??"Restaurant pickup"}</h1></header>
+      <header><LogoLockup size={74}/><h1>{current?.terms.restaurant??"Restaurant orders"}</h1></header>
       <section className={css.body}>
         <a href="/pickup/approvals">Review submitted Drops</a>
         {current?<>{locations.length>1&&<p><a href="/pickup">Choose another restaurant</a></p>}
@@ -45,11 +45,11 @@ export default async function Pickup({searchParams}:{searchParams:Promise<{drop?
   const offer=pinned?await connected(host).then(source=>source.read()).catch(()=>undefined):undefined;
   const custom=offer?.state.flexible?offer.terms:undefined;
   if(studioMarket())return <main className={css.page}><div className={css.wrap}>
-    <header><LogoLockup size={74}/><h1>{custom?.restaurant??"Restaurant pickup"}</h1></header>
+    <header><LogoLockup size={74}/><h1>{custom?.restaurant??"Restaurant orders"}</h1></header>
     <section className={css.body}>{offer?<RehearsalScanner studio dish={custom?.name??"Pickup"}/>:<p>{pinned?"Pickup lookup unavailable. Try again before handing over.":"No published Drops."}</p>}</section>
   </div></main>;
   if(pinned?.card)return <main className={css.page}><div className={css.wrap}>
-    <header><LogoLockup size={74}/><h1>{custom?.restaurant??"Restaurant pickup"}</h1></header>
+    <header><LogoLockup size={74}/><h1>{custom?.restaurant??"Restaurant orders"}</h1></header>
     <section className={css.body}>
       <p>Stripe test orders only</p>
       {custom?<RehearsalScanner studio dish={custom.name}/>:<p role="alert">Test order lookup is unavailable. Do not hand over while offline.</p>}
@@ -61,7 +61,7 @@ export default async function Pickup({searchParams}:{searchParams:Promise<{drop?
   return <main className={css.page}><div className={css.wrap}>
     <header><LogoLockup size={74}/><h1>Saffron Table</h1></header>
     <section className={css.body}>
-      <h2>Restaurant pickup</h2>
+      <h2>Restaurant orders</h2>
       <p>Simulated orders only · Prosper</p>
       {customerRehearsal(process.env,host)?<RehearsalScanner/>:<Scanner/>}
     </section>

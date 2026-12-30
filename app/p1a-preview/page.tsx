@@ -1,7 +1,9 @@
-import {access,buyerCookie} from "../../lib/simulation/access";
+import {generalCopy} from "../../lib/alerts/placement";
+import {alertVisitor} from "../../lib/alerts/staging";
+import {distantCity} from "../../lib/alerts/location";
 import {dropTitle} from "../../lib/drops/occasion";
 import {studioMarket} from "../../lib/drops/market";
-import {hasDevicePass} from "../../lib/pilot/pass-library";
+
 import {Market} from "./market";
 import {PublicationRefresh} from "./publication-refresh";
 import {marketCards} from "../../lib/pilot/publications";
@@ -58,7 +60,7 @@ async function getView({searchParams}:Props) {
   return {request,view:resolved.view};
 }
 export async function generateMetadata(props:Props):Promise<Metadata> {
-  if(studioMarket())return {title:"HelloDrop",robots:{index:false,follow:false}};
+  if(studioMarket())return {title:"HelloDrop",description:generalCopy.description,robots:{index:false,follow:false}};
   const {view}=await getView(props);
   if("nearby" in await props.searchParams)return {title:"Nearby Drops · HelloDrop",robots:{index:false,follow:false}};
   const slide=view.snapshot.slides[view.index];
@@ -74,23 +76,25 @@ export default async function Preview(props:Props) {
     const q=await props.searchParams;
     const host=(await headers()).get("host")??"";
     if(q.fixture!==undefined||q.p1a!==undefined)notFound();
-    const visitor=(await cookies()).get(buyerCookie(access(host),true))?.value;
-    const hasPass=await hasDevicePass(host,visitor).catch(()=>false);
+    const {joined,pass:hasPass}=await alertVisitor();
+    const h=await headers(),answered=(await cookies()).get("hd-region")?.value==="local";
     const direct=q.restaurant!==undefined||q.drop!==undefined;
+    const settings={...previewSettings(process.env),customerRehearsal:true,trial:"simulate" as const};
+    const problem=(value:"failed"|"gone")=><Market hasPass={hasPass} joined={joined} cards={[]} settings={settings} direct={direct} problem={value}/>;
     if(process.env.HD_CATALOG_TEST==="1"){
       let cards;
-      if(direct&&(q.restaurant!=="studio"||typeof q.drop!=="string"||typeof q.area!=="string"))notFound();
+      if(direct&&(q.restaurant!=="studio"||typeof q.drop!=="string"||typeof q.area!=="string"))return problem("gone");
       try{cards=await marketCards(host,q.area,q.drop);}
-      catch{return <p role="alert">Couldn’t load Drops. Please try again.</p>;}
-      if(direct&&!cards.length)notFound();
-      return <>{!direct&&<PublicationRefresh/>}<Market hasPass={hasPass} cards={cards} direct={direct} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/></>;
+      catch{return problem("failed");}
+      if(direct&&!cards.length)return problem("gone");
+      return <>{!direct&&<PublicationRefresh/>}<Market hasPass={hasPass} joined={joined} city={direct?undefined:distantCity(h,cards.map(c=>c.area.slug),answered)} cards={cards} direct={direct} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/></>;
     }
     let card;
     try{if(runPin(process.env,host))card=await (await connected(host)).card(direct,Date.now(),true);}
-    catch{return <p role="alert">Couldn’t load Drops. Please try again.</p>;}
-    if(direct&&(!card?.studioSeller||q.restaurant!=="studio"||q.area!==card.studioSeller.area.slug||q.drop!==card.drop.slug))notFound();
+    catch{return problem("failed");}
+    if(direct&&(!card?.studioSeller||q.restaurant!=="studio"||q.area!==card.studioSeller.area.slug||q.drop!==card.drop.slug))return problem("gone");
     const cards=card?.studioSeller?[{...card.studioSeller,drops:[{run:card.run,drop:card.drop}]}]:[];
-    return <Market hasPass={hasPass} cards={cards} direct={direct} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/>;
+    return <Market hasPass={hasPass} joined={joined} city={direct?undefined:distantCity(h,cards.map(c=>c.area.slug),answered)} cards={cards} direct={direct} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/>;
   }
   const {request,view}=await getView(props);
   // The browsing market can come from a saved choice or a shared link.

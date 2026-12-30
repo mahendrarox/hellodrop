@@ -70,7 +70,7 @@ export function destination(path:string):Role|undefined {
   if(path==="/creator/leo")return "leo";
   if(path==="/local-feed")return "customer";
   if(path==="/pickup/review")return "restaurant";
-  if(path==="/passes")return "customer";
+  if(path==="/passes"||path==="/alerts")return "customer";
   if(path==="/pickup/offer")return "restaurant";
   if(path==="/from/maya"||path==="/from/leo")return "customer";
   if(path==="/studio/pilot"||path==="/studio/drops/setup")return "studio";

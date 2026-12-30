@@ -3,7 +3,7 @@ import {build} from "esbuild";
 
 // Mount the shipping component with two independent offers. No fixture endpoint,
 // deployment flag or extra published Drop is required by the application.
-test("[#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T-73 Studio homepage swipe, scroll and fallback",async({browser})=>{
+test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T-73 Studio homepage swipe, scroll and fallback",async({browser})=>{
   test.setTimeout(90000);
   const bundle=await build({stdin:{loader:"tsx",resolveDir:process.cwd(),contents:`
     import {createRoot} from "react-dom/client";
@@ -22,12 +22,21 @@ test("[#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#48
     const direct=location.pathname.includes("/studio/");
     if(location.hash==="#long")cards[0].drops[0].run.name="Saffron Chicken Dum Biryani With Raita and Mirchi Ka Salan Family Feast";
     const visible=direct?cards.filter(s=>location.pathname.endsWith(s.drops[0].drop.slug)):location.search?[]:cards;
-    createRoot(document.getElementById("app")).render(<Market hasPass={location.hash==="#past"} direct={direct} cards={visible} settings={{customerRehearsal:true}}/>);
+    createRoot(document.getElementById("app")).render(<Market city={location.hash==="#far"?"Houston":undefined} hasPass={location.hash==="#past"} direct={direct} cards={visible} settings={{customerRehearsal:true}}/>);
     `},write:false,outdir:"out",jsx:"automatic",bundle:true,define:{"process.env.NODE_ENV":'"production"'}});
   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1});
   const origin="http://127.0.0.1:41981";
   const code=(suffix:string)=>bundle.outputFiles.find(f=>f.path.endsWith(suffix))!.text;
   let soldOut=false;
+  async function expectStrip(selector:string,width:number){
+    const strip=page.locator(selector);
+    await expect(strip).toBeVisible();
+    // Overflow can widen innerWidth on phones. Use the requested viewport instead.
+    expect(await strip.evaluate(el=>{
+      const {left,right}=el.getBoundingClientRect();
+      return [left,right,document.documentElement.scrollWidth];
+    })).toEqual([0,width,width]);
+  }
   await page.route("**/*",async route=>{
     const url=new URL(route.request().url()),path=url.pathname;
     if(url.origin!==origin)return route.abort();
@@ -47,8 +56,8 @@ test("[#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#48
     await page.goto(origin);
     await expect(page.getByText("Swipe for more Drops")).toHaveCount(0);
     await expect(page.getByText("My passes")).toHaveCount(0);
-    await expect(page.getByRole("button",{name:"Next Drop"})).toBeHidden();
-    const timer=page.getByRole("timer");await expect(timer).toBeVisible();
+    await expect(page.getByRole("button",{name:"Next Drop",exact:true})).toBeHidden();
+    const timer=page.getByRole("timer");await expect(timer).toBeVisible({timeout:15000});
     const reading=await timer.textContent();await expect(timer).not.toHaveText(reading!);
     const film=page.locator("video");
     await expect(film).toHaveCount(1);await expect(film).toHaveJSProperty("paused",false);
@@ -93,13 +102,13 @@ test("[#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#48
     await expect(page.locator("video")).toHaveCSS("object-fit","contain");
     await page.getByText("Back to Drops").click();
     await page.getByRole("button",{name:"Claim for $27"}).click();
-    await expect(page.getByRole("dialog")).toBeVisible();await page.getByText("Close",{exact:true}).click();
+    await expect(page.getByRole("dialog")).toBeVisible();await page.getByRole("dialog").getByText("Close",{exact:true}).click();
     await swipe(0,-380);
     await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(60);
     await expect(page).toHaveURL(origin+"/prosper");
     await page.locator("#how-drops-work").evaluate(el=>el.scrollIntoView());
     await expect(film).toHaveJSProperty("paused",true);
-    await expect(page.getByText("Pick up or dine in")).toBeVisible();
+    await expect(page.getByText("Pick up or dine in",{exact:true})).toBeVisible();
     await expect(page.getByText("Coming soon",{exact:true})).toBeVisible();
     await page.emulateMedia({reducedMotion:"reduce"});
     // A fast vertical flick can keep scrolling after touchend. Make sure
@@ -122,7 +131,15 @@ test("[#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#48
     await film.evaluate(el=>el.dispatchEvent(new Event("error")));
     await expect(page.locator("img.market-art")).toBeVisible();
     await page.goto(origin+"/?empty");await expect(page.getByTestId("hero")).toBeVisible();
-    await expect(page.getByText("First Drops coming soon")).toBeVisible();
+    await expect(page.getByText("The next Drop is cooking.")).toBeVisible();
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:760});
+      await expectStrip("main>.alert-section",width);
+    }
+    const logo=page.getByTestId("footer-wordmark");
+    await expect(logo).toHaveAttribute("href","/");
+    expect((await logo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.setViewportSize({width:1100,height:840});
     await expect(page.getByText("How Drops work")).toBeVisible();
     await page.goto(origin+"/?history#past");
     await expect(page.getByRole("link",{name:"My passes"})).toBeVisible();
@@ -139,12 +156,13 @@ test("[#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#48
     await expect(page.locator(".drop-clock-unit small")).toHaveText(["HR","MIN","SEC"]);
     for(const width of [320,390,430]){
       await page.setViewportSize({width,height:760});
+      await expectStrip("#after-drops",width);
       expect(await page.evaluate(()=>{
         const box=(s:string)=>document.querySelector(s)!.getBoundingClientRect();
         const link=box(".market-facts a"),clock=box(".drop-clock"),cta=box(".trial-cta");
         return link.height>=44&&link.top>=box(".market-left").bottom-1&&link.right<=clock.left&&
           clock.bottom>link.top&&Math.abs(clock.right-cta.right)<1&&box("h1").top>=box(".market-toolbar").bottom&&
-          cta.bottom<=innerHeight&&document.body.scrollWidth<=innerWidth;
+          cta.bottom<=innerHeight;
       })).toBe(true);
     }
     soldOut=true;
@@ -152,5 +170,40 @@ test("[#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#48
     await expect(page.getByRole("button",{name:"Sold out"})).toBeDisabled();
     await expect(page.locator(".market-title .market-price")).toHaveText("$32");
     await expect(page.locator(".market-left")).toHaveCount(0);
+    await page.goto(origin+"/prosper/studio/biryani");
+    const phone=page.getByRole("textbox",{name:"Mobile number"});
+    await expect(page.getByRole("heading",{name:"Sold out"})).toBeVisible();
+    await expect(page.getByRole("button",{name:/Claim/})).toHaveCount(0);
+    await phone.fill("2145");soldOut=false;
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByText("A tray just opened")).toBeVisible();
+    await expect(phone).toHaveValue("2145");
+    await expect(page.getByRole("button",{name:"Claim for $32"})).toBeEnabled();
+    await page.goto(origin+"/prosper#far");
+    await expect(page.getByRole("button",{name:"Claim for $32"})).toBeEnabled();
+    const arrow=page.getByRole("link",{name:"Next section"});
+    expect((await arrow.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.getByRole("link",{name:/In Houston/}).click();
+    const sheet=page.getByRole("dialog",{name:"Get HelloDrop Alerts"});
+    await expect(sheet.getByLabel("ZIP code")).toBeVisible();
+    await page.keyboard.press("Escape");await expect(sheet).toHaveCount(0);
+    const bell=page.getByRole("link",{name:"Alerts",exact:true});
+    await expect(bell).toHaveAttribute("href","/alerts");
+    await bell.click();await sheet.getByLabel("Mobile number").fill("2145");
+    await page.goBack();await expect(bell).toBeFocused();
+    await bell.click();await expect(sheet.getByLabel("Mobile number")).toHaveValue("2145");
+    await page.keyboard.press("Escape");await expect(bell).toBeFocused();
+    // The full-width Alerts and checkout sheets must stay inside every supported phone viewport.
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:760});
+      await bell.click();await expect(sheet).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+      await page.keyboard.press("Escape");
+      await page.getByRole("button",{name:"Claim for $32"}).click();
+      const checkout=page.getByRole("dialog");await expect(checkout).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+      await checkout.getByText("Close",{exact:true}).click();
+    }
+    await arrow.click();await expect(page.locator("#after-drops")).toBeInViewport();
   }finally{await page.close();}
 });

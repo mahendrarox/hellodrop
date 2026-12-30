@@ -10,8 +10,10 @@ import {basename,join} from "node:path";
 import {tmpdir} from "node:os";
 import {PGlite} from "@electric-sql/pglite";
 
+import {migration} from "../connected-fixture";
+import {nextDropWordingVersion} from "../../lib/pilot/next-drop";
 import {differentOffer} from "../approved-offer-fixture";
-test("[#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
+test("[#504 RD-01] [#504 RD-02] [#504 RD-03] DL-8 M-5 M-12 X-24 [#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
   test.setTimeout(120000);
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
@@ -23,6 +25,7 @@ test("[#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studi
   await db.query("update hd_studio.test_run set state=$1::jsonb where drop_id=$2",
     [JSON.stringify({orders:prior.orders.map(o=>({...o,buyer:older}))}),prior.old]);
   await open();
+  await db.exec("BEGIN;"+migration("014_alerts.up")+"COMMIT;");
   await db.close();
   const probe=createServer().listen(0,"127.0.0.1");await once(probe,"listening");
   const address=probe.address();if(!address||typeof address==="string")throw Error();
@@ -69,10 +72,64 @@ test("[#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studi
     const pay=buyer.getByRole("button",{name:/^Pay /});
     await expect(pay).toHaveCSS("background-color","rgb("+[1,3,5].map(i=>parseInt(brand.red.slice(i,i+2),16)).join(", ")+")");
     await expect(pay).toBeInViewport({ratio:1});
-    for(const path of ["/from/maya","/local-feed","/prosper/saffron-table/biryani","/prosper?fixture=pizza"])
+    for(const path of ["/from/maya","/local-feed","/prosper?fixture=pizza"])
       expect((await buyer.request.get(origin+path)).status()).toBe(404);
+    // Deliberately over the inventory limit. A checked request still
+    // commits before the hold response, without any browser save request.
+    const interest={action:"hold",units:99,version:id+":3",phone:"2145550124",nextDropVersion:nextDropWordingVersion,alertRequest:crypto.randomUUID(),website:""};
+    const hold=(nextDrop:boolean)=>buyer.request.post(api,{headers:{origin,referer:link},data:{...interest,nextDrop}});
+    const no=await hold(false);
+    expect(no.ok()).toBe(false);expect(no.headers()["x-hd-alert"]).toBeUndefined();
+    const yes=await hold(true);
+    expect(yes.ok()).toBe(false);expect(yes.headers()["x-hd-alert"]).toBe("saved");
+    expect((await buyer.context().cookies()).some(c=>c.name==="hd-alerts"&&c.httpOnly)).toBe(true);
+    await buyer.context().clearCookies({name:"hd-alerts"});
+    await buyer.goto(origin+"/prosper/saffron-table/biryani");
+    await expect(buyer.getByText("That Drop is gone.")).toBeVisible();
+    await expect(buyer.getByRole("button",{name:/Claim/})).toHaveCount(0);
+    const bell=buyer.getByRole("link",{name:"Alerts",exact:true});
+    await expect(bell).toHaveCount(0);
+    await buyer.goto(origin+"/alerts");
+    const mobile=buyer.getByRole("textbox",{name:"Mobile number"});
+    const box=buyer.getByRole("checkbox"),send=buyer.getByRole("button",{name:"Text me the next Drop"});
+    await expect(box).not.toBeChecked();
+    for(const width of [320,390,430]){
+      await buyer.setViewportSize({width,height:844});
+      await expect(send).toBeInViewport();
+      expect(await buyer.evaluate(()=>document.body.scrollWidth<=innerWidth)).toBe(true);
+    }
+    await buyer.setViewportSize({width:390,height:844});
+    await buyer.evaluate(()=>document.fonts.ready);
+    await buyer.screenshot({path:test.info().outputPath("HelloDrop-Alerts-Empty.png")});
+    await send.click();await expect(mobile).toBeFocused();
+    await mobile.fill("2145");await send.click();await expect(buyer.getByText("6 more digits needed")).toBeVisible();
+    await mobile.fill("+1 (214) 555-0123");await send.click();await expect(box).toBeFocused();
+    const request={phone:"2145550123",zip:"",surface:"alerts",website:"",id:crypto.randomUUID(),version:nextDropWordingVersion,consent:false};
+    const direct=(data:object)=>buyer.request.post(origin+"/api/alerts",{headers:{origin,referer:origin+"/alerts"},data});
+    expect((await direct(request)).status()).toBe(400);
+    expect((await direct({...request,website:"bot",consent:true})).status()).toBe(400);
+    await box.check();await expect(buyer.getByText("HelloDrop will text you when a new Drop opens near you.")).toBeVisible();
+    await buyer.screenshot({path:test.info().outputPath("HelloDrop-Alerts-Ticked.png")});
+    const ids:string[]=[];
+    await buyer.route("**/api/alerts",async route=>{
+      ids.push(route.request().postDataJSON().id);
+      const response=await route.fetch();
+      expect(response.status()).toBe(200);
+      if(ids.length===1)return route.abort();
+      return route.fulfill({response});
+    });
+    await send.click();await expect(buyer.getByText(/Couldn't save/)).toBeVisible();
+    await expect(mobile).toHaveValue("+1 (214) 555-0123");
+    await send.click();await expect(buyer.getByText(/You're on the DropList!/)).toBeVisible();
+    expect(ids.length).toBe(2);expect(ids[0]).toBe(ids[1]);
+    expect(await buyer.evaluate(()=>JSON.stringify([localStorage,sessionStorage,location.href,document.cookie]))).not.toMatch(/555[- ]?0123/);
+    await buyer.goto(origin+"/prosper");
+    await expect(buyer.getByRole("button",{name:"Text me the next Drop"})).toHaveCount(0);
+    await click(buyer,"Claim for $27");await expect(box).toHaveCount(0);
+    await buyer.goto(origin+"/alerts");await expect(box).not.toBeChecked();await expect(mobile).toHaveValue("");
     await staff.goto(origin+"/pickup");await sign(staff,1);
     await expect(staff.getByRole("heading",{name:"Cedar Test Kitchen"})).toBeVisible();
+    await expect(staff.getByRole("link",{name:"Alerts"})).toHaveCount(0);
     await expect(staff.getByRole("combobox")).toHaveCount(0);
   }finally{
     await buyer.close();await staff.close();

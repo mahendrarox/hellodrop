@@ -27,6 +27,7 @@ function numberForTest(value: unknown) {
 export function rehearseAlerts() {
   const receipts = new Map<string, Receipt>();
   const confirmed = new Set<string>();
+  const revoked = new Set<string>();
   const stopped = new Set<string>();
   const seen = new Map<string, Set<string>>();
 
@@ -37,7 +38,6 @@ export function rehearseAlerts() {
   function request(context: Context, input: Submission) {
     if (input.consent !== true || input.version !== nextDropWordingVersion) return "ignored";
     const phone = numberForTest(input.phone);
-    if (stopped.has(phone)) return "stopped";
     if (!context.requestId.trim() || !Number.isSafeInteger(context.at) || context.at<0) throw Error("Invalid request");
     const dropVersion=context.source==="checkout" ? context.dropVersion : undefined;
     if(context.source==="checkout"&&!dropVersion?.trim())throw Error("Missing Drop revision");
@@ -57,6 +57,7 @@ export function rehearseAlerts() {
           JSON.stringify(previous.scopes) !== JSON.stringify(scopes)) throw Error("Request mismatch");
       return "duplicate";
     }
+    stopped.delete(phone);
     receipts.set(context.requestId, {requestId: context.requestId, at: context.at, source: context.source,
       scopes, phone, dropVersion, version: nextDropWordingVersion, wording: nextDropCopy});
     return "pending";
@@ -92,12 +93,17 @@ export function rehearseAlerts() {
       const phone = numberForTest(raw);
       const receipt = receipts.get(requestId);
       if (!receipt || receipt.phone !== phone || stopped.has(phone) || !Number.isSafeInteger(at) ||
-          at < receipt.at || at - receipt.at >= week || confirmed.has(requestId)) return false;
+          at < receipt.at || at - receipt.at >= week || confirmed.has(requestId) || revoked.has(requestId)) return false;
       confirmed.add(requestId);
       return true;
     },
     stop(raw: string) {
-      stopped.add(numberForTest(raw));
+      const phone = numberForTest(raw);
+      stopped.add(phone);
+      for (const record of receipts.values()) if (record.phone === phone) {
+        confirmed.delete(record.requestId);
+        revoked.add(record.requestId);
+      }
     },
     evidence(id: string) {
       const r = receipts.get(id);
