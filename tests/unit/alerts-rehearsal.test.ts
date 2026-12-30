@@ -31,7 +31,7 @@ test("[#499 RD-02] M-4 DL-10 DL-11 DL-14 T-74 One simulated match across four so
   f.request(context,input);
   f.request({...context,source:"homepage",requestId:"b"},{...input,phone:"+12145550123"});
   f.request({source:"sold_out",requestId:"c",restaurant:"north",at:100},input);
-  f.request({...context,source:"checkout",requestId:"d",restaurant:"north"},input);
+  f.request({...context,source:"checkout",requestId:"d",restaurant:"north",dropVersion:"tray:3"},input);
   assert.deepEqual(f.evidence("d")?.scopes,["area:Prosper","restaurant:north"]);
   assert.equal(f.previewOpening(run).newlyMatched,0);
   assert.equal(f.verifiedReply(input.phone,"c",110),true);
@@ -44,6 +44,55 @@ test("[#499 RD-02] M-4 DL-10 DL-11 DL-14 T-74 One simulated match across four so
   f.stop("2145550123");
   assert.equal(f.request({...context,requestId:"e"},input),"stopped");
   assert.deepEqual(f.previewOpening({...run,id:"two"}),{receipts:4,uniqueNumbers:1,newlyMatched:0});
+});
+
+test("[#499 RD-02] M-7 DL-10 T-74 Only an exact checkout receipt can cover a checked order",()=>{
+  const f=rehearseAlerts();
+  const checkout={...context,source:"checkout",restaurant:"north",dropVersion:"tray:3"} as const;
+  const order={id:"a",phone:"+12145550123",dropVersion:"tray:3",
+    nextDrop:{version:nextDropWordingVersion,wording:nextDropCopy,at:100}};
+  const unchecked={...order,id:"unchecked",nextDrop:undefined};
+  const missing={orderId:"a",dropVersion:"tray:3"};
+  assert.deepEqual(f.auditCheckout([order,unchecked]).mismatches,[missing]);
+  f.request(checkout,input);
+  assert.throws(()=>f.request({...checkout,dropVersion:"tray:4"},input),/mismatch/);
+  f.request({...context,requestId:"other"},input);
+  f.stop(input.phone);
+  assert.deepEqual(f.auditCheckout([order,unchecked]),{receipts:2,uniqueNumbers:1,mismatches:[]});
+  assert.deepEqual(f.auditCheckout([{...order,id:"other"}]).mismatches,[{...missing,orderId:"other"}]);
+  for(const change of [{phone:"2025550199"},{dropVersion:"tray:4"},
+    ...[{at:99},{version:"stale"},{wording:"other"}].map(v=>({nextDrop:{...order.nextDrop,...v}}))]){
+    const result=f.auditCheckout([{...order,...change}]);
+    assert.equal(result.mismatches.length,1);
+    assert.doesNotMatch(JSON.stringify(result),/555|wording|phone|buyer/);
+  }
+  assert.deepEqual(f.auditCheckout([]),{receipts:2,uniqueNumbers:1,mismatches:[]});
+});
+
+test("[#499 RD-01] M-5 M-12 T-73 Reject stale, unchecked or ambiguous standalone fields",()=>{
+  const f=rehearseAlerts(),form=new FormData();
+  form.set("phone",input.phone);
+  form.set("nextDropVersion",input.version);
+  assert.equal(f.submit(context,form),"ignored");
+  form.set("nextDrop","false");
+  assert.equal(f.submit(context,form),"ignored");
+  form.set("nextDrop","on");
+  form.set("nextDropVersion","old");
+  assert.equal(f.submit(context,form),"ignored");
+  form.set("nextDropVersion",input.version);
+  for(const key of ["nextDrop","phone","nextDropVersion"]){
+    const original=String(form.get(key));
+    form.append(key,original);
+    assert.equal(f.submit(context,form),"ignored");
+    form.set(key,original);
+  }
+  assert.equal(f.evidence("a"),null);
+  form.set("source","checkout");
+  form.set("area","other");
+  assert.equal(f.submit(context,form),"pending");
+  assert.equal(f.submit(context,form),"duplicate");
+  assert.deepEqual(f.evidence("a"),{source:"alerts",scopes:["area:Prosper"],at:100,
+    wording:nextDropCopy,version:nextDropWordingVersion});
 });
 
 test("[#499 RD-01] M-12 T-73 All four forms use one wording and checkout remains optional",async()=>{

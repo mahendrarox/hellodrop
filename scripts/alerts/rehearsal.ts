@@ -2,16 +2,19 @@
 // Context is supplied by a trusted fixture, never taken from the submitted form.
 import {samplePhone} from "../../lib/droplist/copy";
 import {nextDropCopy, nextDropWordingVersion} from "../../lib/pilot/next-drop";
+import type {Order} from "../../lib/pilot/run";
 
 type Origin =
   | {source: "homepage" | "alerts"; area: string}
   | {source: "sold_out"; restaurant: string}
-  | {source: "checkout"; restaurant: string; area: string};
+  | {source: "checkout"; restaurant: string; area: string; dropVersion: string};
 type Context = Origin & {requestId: string; at: number};
+type Standalone = Exclude<Context, {source:"checkout"}>;
+type CheckedOrder = Pick<Order,"id"|"phone"|"nextDrop"> & {dropVersion:string};
 type Submission = {phone: unknown; consent: unknown; version: unknown};
 type Receipt = {
   requestId: string; phone: string; at: number; source: Origin["source"];
-  scopes: string[]; wording: string; version: string;
+  scopes: string[]; wording: string; version: string; dropVersion?:string;
 };
 const week = 7 * 24 * 60 * 60 * 1000;
 function numberForTest(value: unknown) {
@@ -27,31 +30,62 @@ export function rehearseAlerts() {
   const stopped = new Set<string>();
   const seen = new Map<string, Set<string>>();
 
+  function counts() {
+    return {receipts:receipts.size, uniqueNumbers:new Set([...receipts.values()].map(r=>r.phone)).size};
+  }
+
+  function request(context: Context, input: Submission) {
+    if (input.consent !== true || input.version !== nextDropWordingVersion) return "ignored";
+    const phone = numberForTest(input.phone);
+    if (stopped.has(phone)) return "stopped";
+    if (!context.requestId.trim() || !Number.isSafeInteger(context.at) || context.at<0) throw Error("Invalid request");
+    const dropVersion=context.source==="checkout" ? context.dropVersion : undefined;
+    if(context.source==="checkout"&&!dropVersion?.trim())throw Error("Missing Drop revision");
+    const scopes: string[] = [];
+    if (context.source === "homepage" || context.source === "alerts" || context.source === "checkout") {
+      if (!context.area.trim()) throw Error("Missing area");
+      scopes.push("area:" + context.area);
+    }
+    if (context.source === "sold_out" || context.source === "checkout") {
+      if (!context.restaurant.trim()) throw Error("Missing restaurant");
+      scopes.push("restaurant:" + context.restaurant);
+    }
+    if (!scopes.length) throw Error("Unknown source");
+    const previous = receipts.get(context.requestId);
+    if (previous) {
+      if (previous.phone !== phone || previous.source !== context.source || previous.dropVersion!==dropVersion ||
+          JSON.stringify(previous.scopes) !== JSON.stringify(scopes)) throw Error("Request mismatch");
+      return "duplicate";
+    }
+    receipts.set(context.requestId, {requestId: context.requestId, at: context.at, source: context.source,
+      scopes, phone, dropVersion, version: nextDropWordingVersion, wording: nextDropCopy});
+    return "pending";
+  }
+
   return {
-    request(context: Context, input: Submission) {
-      if (input.consent !== true || input.version !== nextDropWordingVersion) return "ignored";
-      const phone = numberForTest(input.phone);
-      if (stopped.has(phone)) return "stopped";
-      if (!context.requestId.trim() || !Number.isSafeInteger(context.at)) throw Error("Invalid request");
-      const scopes: string[] = [];
-      if (context.source === "homepage" || context.source === "alerts" || context.source === "checkout") {
-        if (!context.area.trim()) throw Error("Missing area");
-        scopes.push("area:" + context.area);
+    request,
+    // These are the real checkbox and version field names. Source, scope,
+    // time and request ID come exclusively from the trusted test fixture.
+    submit(context: Standalone, form: FormData) {
+      if (!["alerts","homepage","sold_out"].includes(context.source)) throw Error("Invalid surface");
+      if (["phone","nextDrop","nextDropVersion"].some(key=>form.getAll(key).length!==1)) return "ignored";
+      return request(context,{phone:form.get("phone"),consent:form.get("nextDrop")==="on",
+        version:form.get("nextDropVersion")});
+    },
+    // Mirror the read-only checkout audit without installing 013. Compare the
+    // original order snapshot, including its wording, even after a global STOP.
+    auditCheckout(orders: readonly CheckedOrder[]) {
+      const mismatches=[];
+      for(const order of orders){
+        if(!order.nextDrop)continue;
+        const r=receipts.get(order.id);
+        const phone=numberForTest(order.phone);
+        if(!r || r.source!=="checkout" || r.dropVersion!==order.dropVersion || r.phone!==phone ||
+          r.version!==order.nextDrop.version || r.wording!==order.nextDrop.wording || r.at!==order.nextDrop.at){
+          mismatches.push({orderId:order.id,dropVersion:order.dropVersion});
+        }
       }
-      if (context.source === "sold_out" || context.source === "checkout") {
-        if (!context.restaurant.trim()) throw Error("Missing restaurant");
-        scopes.push("restaurant:" + context.restaurant);
-      }
-      if (!scopes.length) throw Error("Unknown source");
-      const previous = receipts.get(context.requestId);
-      if (previous) {
-        if (previous.phone !== phone || previous.source !== context.source ||
-            JSON.stringify(previous.scopes) !== JSON.stringify(scopes)) throw Error("Request mismatch");
-        return "duplicate";
-      }
-      receipts.set(context.requestId, {requestId: context.requestId, at: context.at, source: context.source,
-        scopes, phone, version: nextDropWordingVersion, wording: nextDropCopy});
-      return "pending";
+      return {...counts(), mismatches};
     },
     // Simulates a verified, request-bound YES in a test. Never accepts a client flag.
     verifiedReply(raw: string, requestId: string, at: number) {
@@ -83,8 +117,7 @@ export function rehearseAlerts() {
         }
         seen.set(run.id, prior);
       }
-      return {receipts:receipts.size, uniqueNumbers:new Set([...receipts.values()].map(r=>r.phone)).size,
-        newlyMatched:prior.size-before};
+      return {...counts(), newlyMatched:prior.size-before};
     },
   };
 }
