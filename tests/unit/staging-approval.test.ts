@@ -10,6 +10,7 @@ test("[#501 RD-01] S-3 R-1 Staging merge rules agree and preserve the publicatio
     assert.ok(rule, path);
     return rule;
   });
+  assert.ok(readFileSync("WORKING-RULES.md", "utf8").includes("A fourth attempt is a decision for Mahendra, not the agent."));
   assert.equal(sections[0], sections[1]);
   const rule = sections[0];
   assert.match(rule, /Claude.*PASS.*exact current PR commit.*every required check is green/);

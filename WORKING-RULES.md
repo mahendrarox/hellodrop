@@ -11,7 +11,7 @@ file owns how we work. `HANDOFF.md` is the live board.
   preference, never a quality excuse). Serial by default.
 - **Three repair attempts per root defect**, then stop and report. Do not
   keep trying variations — report what was tried, what was learned, and
-  what is blocked. If the next fix changes the plan, ask Mahendra before proceeding.
+  what is blocked. A fourth attempt is a decision for Mahendra, not the agent.
 
 ## Traceability — v9 ID → issue → PR/commit → acceptance test
 - Every change references v9 requirement IDs; tests tagged
