@@ -1,3 +1,4 @@
+import {referral,referralCookie} from "../alerts/attribution";
 import {pickupLookup} from "./pickup-directory";
 import {catalogScope,publication,publications} from "./publications";
 import {studioMarket} from "../drops/market";
@@ -150,6 +151,8 @@ export async function pilotRequest(req:NextRequest){
       address:d.address+", "+d.city+", TX (test address)"}:rehearsalOffer;
     const res=reply({...result,...(receipt?{receipt:await addQr(receipt)}:{}),
       ...(previous?{previousPasses:previous,details}:{})});
+    if(studioRun&&input.action==="visit"&&isCreator(input.creator)&&"accepted" in result&&result.accepted)
+      res.cookies.set(referralCookie(g.local),referral(input.creator,key),{httpOnly:true,sameSite:"lax",secure:!g.local,path:"/",maxAge:86400});
     if(role==="customer"&&!visitor)res.cookies.set(name,key,{httpOnly:true,sameSite:"lax",secure:!g.local,path:"/",maxAge:2592000});
     return res;
   }catch{return reply({error:"retry"},503);}

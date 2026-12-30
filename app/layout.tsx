@@ -1,3 +1,5 @@
+import "./alerts/forms.css";
+import {generalCopy} from "../lib/alerts/placement";
 import {brandStyle} from "../lib/brand";
 import "./brand.css";
 import { FontLinks } from "./font-links";
@@ -6,12 +8,12 @@ import type { ReactNode } from "react";
 export const metadata = {
   metadataBase: new URL("https://www.hellodrop.ai"),
   title: "HelloDrop",
-  description: "HelloDrop: limited, prepaid food Drops you pick up.",
+  description: generalCopy.description,
   openGraph: {
     siteName: "HelloDrop",
     type: "website",
     title: "HelloDrop",
-    description: "HelloDrop: limited, prepaid food Drops you pick up.",
+    description: generalCopy.description,
   },
   twitter: { card: "summary" },
 };

@@ -105,10 +105,10 @@ test("[#499 RD-01] [#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-
     await expect(disclosure.getByRole("link",{name:"Privacy Policy"})).toHaveAttribute("href","/privacy");
     for(const name of ["Terms","Privacy Policy"]){
       const link=disclosure.getByRole("link",{name});
-      await expect(link).toHaveCSS("color","rgb(20, 20, 20)");
+      await expect(link).toHaveCSS("color","rgb(24, 24, 27)");
       await expect(link).toHaveCSS("text-decoration-line","underline");
     }
-    expect(await optIn.evaluate(el=>el.closest("label")?.previousElementSibling?.textContent)).toContain("Mobile number");
+    expect(await optIn.evaluate(el=>el.closest(".hd-consent")?.previousElementSibling?.textContent)).toContain("Mobile number");
     await click(buyer,"Pay $58.46");
     await click(buyer,"Confirm test payment · $58.46");
     await expect(buyer.getByTestId("customer-pass")).toContainText("2 × Garden Taco Box · $58.46 paid");

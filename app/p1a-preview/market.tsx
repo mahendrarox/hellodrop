@@ -1,10 +1,12 @@
 "use client";
+import {AlertCorner,AlertProvider,AlertSection,CustomerHeader,HomeMark} from "../alerts/forms";
+import {fulfillment,type Situation} from "../../lib/alerts/placement";
 import {useEffect,useRef,useState,useLayoutEffect} from "react";
 import type {RestaurantSlide} from "../../lib/feed/model";
 import {wholeDollars,type FaceSettings} from "../../lib/feed/face";
 import {claimPrice,Checkout,PickupPass,Reservation,Reserve,useReservation} from "./reservation";
 import {DropClock} from "./drop-clock";
-import {LogoLockup} from "../logo-lockup";
+
 import "./face.css";
 import {MarketGuide} from "./market-guide";
 
@@ -12,22 +14,33 @@ export function PassesOnly({run}:{run:string}){
   const r=useReservation(true,()=>{},true,true,run)!;
   const {offer}=r;
   return <main style={{margin:"auto",maxWidth:470,padding:20}}>
-    <a href="/">Back to Drops</a><h1>My passes</h1>
+    <CustomerHeader pass={!!(offer?.receipt||offer?.previousPasses?.length)}/><a href="/">Back to Drops</a><h1>My passes</h1>
     {!offer?<p>{r.notice||"Checking passes…"}</p>:<>
       {offer.receipt&&<PickupPass offer={offer} receipt={offer.receipt}/>}
-      {!offer.receipt&&!offer.previousPasses?.length&&<p>No passes on this device.</p>}
+      {!offer.receipt&&!offer.previousPasses?.length&&<EmptyPasses/>}
       {offer.previousPasses?.map(p=><PickupPass key={p.code} offer={offer} receipt={p}/>)}
       {!!offer.previousPage&&<button disabled={r.busy} onClick={()=>void r.update(undefined,offer.previousPage!-1)}>Newer passes</button>}
       {offer.previousHasMore&&<button disabled={r.busy} onClick={()=>void r.update(undefined,(offer.previousPage??0)+1)}>Older passes</button>}
     </>}
   </main>;
 }
-type Props={hasPass?:boolean;cards:RestaurantSlide[];direct:boolean;settings:FaceSettings};
+export function EmptyPasses(){
+  return <><p>Bought in Instagram? Open your saved pass link, or give your phone number at the restaurant.</p><AlertSection kind="passes"/></>;
+}
+type Props={joined?:boolean;city?:string;problem?:"gone"|"failed";hasPass?:boolean;cards:RestaurantSlide[];direct:boolean;settings:FaceSettings};
 const cancellationPublished=false;
 const memory="hd-market-position";
-export function Market({cards,direct,settings,hasPass=false}:Props){
+export function Market(props:Props){
+  return <AlertProvider joined={props.joined} pass={props.hasPass}><MarketContent {...props}/></AlertProvider>;
+}
+function MarketContent({cards,direct,settings,hasPass=false,city,problem,joined}:Props){
   const [received,record]=useState(false);
-  const passes=(hasPass||received)?<a href="/passes">My passes</a>:null;
+  const passes=<AlertCorner hasPass={hasPass||received}/>;
+  if(problem)return <main className="alerts-page"><CustomerHeader/><AlertSection kind={problem}/></main>;
+  return <Feed {...{passes,direct,cards,settings,city,record,joined}}/>;
+}
+function Feed({passes,direct,cards,settings,city,record,joined}:Props&{passes:React.ReactNode;record:(value:boolean)=>void}){
+
   const [tag,choose]=useState("All");
   const [id,select]=useState("");
 
@@ -45,7 +58,7 @@ export function Market({cards,direct,settings,hasPass=false}:Props){
     try{
       const saved=JSON.parse(sessionStorage.getItem(memory)??"null");
 
-      if(saved&&cards.some(s=>s.drops[0].run.id===saved.id)){
+      if(saved&&(saved.tag==="Indian"||cards.some(s=>s.drops[0].run.id===saved.id))){
         choose(saved.tag==="Indian"?"Indian":"All");select(saved.id);
       }
     }catch{/* Browsing still works with storage disabled. */}
@@ -83,13 +96,14 @@ export function Market({cards,direct,settings,hasPass=false}:Props){
     finish.current=window.setTimeout(complete,240);
   }
   if(direct&&card)return <main className="market-detail">
-    <div><LogoLockup size={64}/><a href="/prosper">Back to Drops</a>{passes}</div>
+    <div><HomeMark size={64}/><a href="/prosper">Back to Drops</a>{passes}</div>
     <Published card={card} onPass={record} direct settings={settings}/>
   </main>;
-  if(!cards.length)return <MarketGuide passes={passes}/>;
+  if(!cards.length)return <MarketGuide passes={passes} signup={<AlertSection kind="empty"/>}/>;
   const neighbor=visible[index+1]??visible[index-1];
-  return <MarketGuide hero={<div className="market-hero">
-    <div className="market-frame" role="region" aria-label="Published Drops"
+  return <MarketGuide signup={<div id="after-drops">{card?<AlertSection kind="homepage"/>:<AlertSection kind="empty_tab" all={()=>move(0,"All")}/>}</div>} hero={<div className="market-hero">
+    {city&&<AlertCorner city={city}/>}
+    <div className="market-frame" data-empty={!card} role="region" aria-label="Published Drops"
       onPointerDown={e=>{
         suppressClick.current=false;
         if(!e.isPrimary){if(gesture.current)settle(0);return;}
@@ -128,7 +142,7 @@ export function Market({cards,direct,settings,hasPass=false}:Props){
         }
       }}>
       <div className="market-toolbar">
-        <LogoLockup size={58}/>
+        <HomeMark/>
         <nav aria-label="Cuisines">{["All","Indian"].map(t=>
           <button key={t} aria-pressed={tag===t} onClick={()=>{if(!settling.current)move(0,t);}}>{t}</button>)}</nav>
         {passes}
@@ -141,8 +155,9 @@ export function Market({cards,direct,settings,hasPass=false}:Props){
           </div>:null;
         })}
         {card?<Published key={card.drops[0].run.id} card={card} onPass={record} direct={false} settings={settings}/>:
-          <h1 className="market-empty">No Indian Drops right now.</h1>}
+          <h1 className="market-empty">Indian</h1>}
       </div></div>
+      <a className="market-down" href="#after-drops" aria-label="Next section"><svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 9 7 7 7-7"/></svg></a>
       {many&&<>
         <img className="market-edge" data-last={!visible[index+1]} src={neighbor.drops[0].run.poster_url} alt=""/>
         <div className="market-index">
@@ -193,12 +208,35 @@ export function Published({card,direct,settings,onPass}:{onPass?:(yes:boolean)=>
   const [covered,cover]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null);
   const show=()=>{dialog.current?.showModal();cover(true);};
+  useEffect(()=>{
+    const viewport=window.visualViewport;
+    if(!viewport||!covered)return;
+    const fit=()=>{
+      const sheet=dialog.current;
+      if(!sheet)return;
+      sheet.style.setProperty("--available-height",viewport.height+"px");
+      const active=document.activeElement;
+      if(active instanceof HTMLInputElement&&sheet.contains(active)){
+        sheet.style.marginTop=viewport.offsetTop+"px";
+        active.scrollIntoView({block:"center"});
+      }else sheet.style.removeProperty("margin-top");
+    };
+    fit();viewport.addEventListener("resize",fit);
+    return ()=>viewport.removeEventListener("resize",fit);
+  },[covered]);
   const reservation=useReservation(true,show,true,true,run.id)!;
   const {offer}=reservation;
   useEffect(()=>{
     if(offer?.receipt||offer?.previousPasses?.length)onPass?.(true);
   },[offer,onPass]);
   useEffect(()=>{if(direct&&location.hash==="#checkout")show();},[direct]);
+  const [editing,edit]=useState(false);
+  const available=!!claimPrice(offer);
+  const initial=(run as typeof run & {initialAvailability?:Situation}).initialAvailability??"open";
+  const state:Situation=!offer?initial:offer.own||offer.receipt||offer.problem?"open":offer.stopped?"stopped":offer.soldOut?"sold_out":offer.closed?"closed":!offer.free?"held":"open";
+  const unavailable=state!=="open";
+  const [started,remember]=useState<Situation>();
+  const stateForForm=editing&&started?started:state;
   return <Reservation.Provider value={reservation}>
     <article className="market-offer">
       <div className="market-picture"><Film src={run.video_url} poster={run.poster_url} covered={covered}/></div>
@@ -210,7 +248,7 @@ export function Published({card,direct,settings,onPass}:{onPass?:(yes:boolean)=>
           {(direct||!claimPrice(offer))&&<strong className="market-price">{wholeDollars(offer?.cents??run.price_cents)}</strong>}
         </div>
         <div className="market-facts">
-          <div>Pickup {reservation.pickup}<br/>
+          <div>{fulfillment(run.format).window} {reservation.pickup}<br/>
             <strong className={offer?.free?"market-left":undefined}>{reservation.stock}</strong>
             {!direct&&<a href={"/"+card.area.slug+"/studio/"+entry.drop.slug}>View details</a>}
           </div>
@@ -218,13 +256,15 @@ export function Published({card,direct,settings,onPass}:{onPass?:(yes:boolean)=>
         </div>
         {direct&&<div><h2>What’s included</h2><p>{run.description}</p><ul>{run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul>
           <p>Allergens · {run.allergens.join(", ")}</p><p>{card.restaurant.address} · {card.area.name}</p></div>}
-        <Reserve/>
+        {!direct||!unavailable||editing&&available?<>{editing&&available&&<p role="status">A tray just opened</p>}<Reserve/></>:<p>{reservation.stock}</p>}
         {/* Off until founder approval, published refund terms and a monitored pass address. */}
         {!direct&&cancellationPublished&&<p>Free cancellation until orders close. <a href="/terms">Terms</a></p>}
       </div>
     </article>
+    {direct&&(!offer?.problem&&!offer?.receipt&&!offer?.own)&&(unavailable||editing)&&
+      <AlertSection kind={stateForForm} hideMessage={editing&&available} onEdit={value=>{edit(value);if(value)remember(stateForForm);}}/>}
     <dialog ref={dialog} aria-label="Checkout" onClose={()=>cover(false)}
-      style={{width:"min(420px,92vw)",maxHeight:"92dvh",border:0,borderRadius:24,boxSizing:"border-box"}}>
+      className="market-checkout">
       <button className="p1b-small" onClick={()=>dialog.current?.close()}>Close</button><Checkout/>
     </dialog>
   </Reservation.Provider>;

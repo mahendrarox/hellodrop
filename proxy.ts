@@ -9,6 +9,7 @@ export function proxy(req:NextRequest){
   const deny=(status:number)=>new NextResponse(null,{status,headers:privateHeaders});
   if(gate==="closed")return deny(503);
   const path=req.nextUrl.pathname;
+  const go=(target:string)=>NextResponse.redirect(new URL(target,(gate.local?"http://":"https://")+gate.host),{status:307,headers:privateHeaders});
   const read=req.method==="GET"||req.method==="HEAD";
   const allowed=(role:Role)=>signedIn(gate,role,req.cookies.get(cookieName(gate,role))?.value);
   const pass=()=>NextResponse.next({headers:privateHeaders});
@@ -18,10 +19,12 @@ export function proxy(req:NextRequest){
   if(path==="/checkout/return"&&read&&gate.host==="staging-site.hellodrop.ai")
     return process.env.HD_STRIPE_TEST==="1" && allowed("customer") ? pass() : deny(401);
   if(studioMarket()){
+    if(read&&path==="/alerts"&&permits(gate,"customer"))return allowed("customer")?pass():loginPage("customer",path);
+    if(path==="/api/alerts"&&req.method==="POST")return allowed("customer")?pass():deny(401);
     if(read&&["/terms","/privacy","/for-restaurants"].includes(path)&&allowed("customer"))return pass();
     if(sampleRoute(path)||path==="/studio/pilot"&&!process.env.HD_STUDIO_STRIPE_RUN&&process.env.HD_CATALOG_TEST!=="1")return deny(404);
     if(read&&(path==="/studio"||path==="/studio/discover")&&permits(gate,"studio"))
-      return new NextResponse(null,{status:307,headers:{...privateHeaders,Location:"/studio/drops"}});
+      return go("/studio/drops");
   }
   if(path==="/api/local-drops")return ["studio","restaurant","customer"].some(role=>allowed(role as Role))?pass():deny(401);
   if(path==="/api/publish-drop"||path==="/pickup/approvals"){
@@ -32,7 +35,7 @@ export function proxy(req:NextRequest){
   if(path==="/api/verify-pilot")return allowed("customer")?pass():deny(401);
   if(path==="/access")return pass();
   if(path==="/feed-preview/hellodrop.png"&&read)return NextResponse.next();
-  if(path==="/")return new NextResponse(null,{status:307,headers:{...privateHeaders,Location:home(gate)}});
+  if(path==="/")return go(home(gate));
   if(path==="/api/simulation")return (allowed("customer")||allowed("restaurant")||process.env.HD_PILOT==="1"&&allRoles.some(allowed))?pass():deny(401);
   if(path==="/p1a-preview/area")return allowed("customer")?pass():deny(401);
   if(!read)return deny(405);

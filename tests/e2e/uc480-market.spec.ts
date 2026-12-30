@@ -3,7 +3,7 @@ import {build} from "esbuild";
 
 // Mount the shipping component with two independent offers. No fixture endpoint,
 // deployment flag or extra published Drop is required by the application.
-test("[#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T-73 Studio homepage swipe, scroll and fallback",async({browser})=>{
+test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T-73 Studio homepage swipe, scroll and fallback",async({browser})=>{
   test.setTimeout(90000);
   const bundle=await build({stdin:{loader:"tsx",resolveDir:process.cwd(),contents:`
     import {createRoot} from "react-dom/client";
@@ -22,7 +22,7 @@ test("[#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#48
     const direct=location.pathname.includes("/studio/");
     if(location.hash==="#long")cards[0].drops[0].run.name="Saffron Chicken Dum Biryani With Raita and Mirchi Ka Salan Family Feast";
     const visible=direct?cards.filter(s=>location.pathname.endsWith(s.drops[0].drop.slug)):location.search?[]:cards;
-    createRoot(document.getElementById("app")).render(<Market hasPass={location.hash==="#past"} direct={direct} cards={visible} settings={{customerRehearsal:true}}/>);
+    createRoot(document.getElementById("app")).render(<Market city={location.hash==="#far"?"Houston":undefined} hasPass={location.hash==="#past"} direct={direct} cards={visible} settings={{customerRehearsal:true}}/>);
     `},write:false,outdir:"out",jsx:"automatic",bundle:true,define:{"process.env.NODE_ENV":'"production"'}});
   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1});
   const origin="http://127.0.0.1:41981";
@@ -47,7 +47,7 @@ test("[#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#48
     await page.goto(origin);
     await expect(page.getByText("Swipe for more Drops")).toHaveCount(0);
     await expect(page.getByText("My passes")).toHaveCount(0);
-    await expect(page.getByRole("button",{name:"Next Drop"})).toBeHidden();
+    await expect(page.getByRole("button",{name:"Next Drop",exact:true})).toBeHidden();
     const timer=page.getByRole("timer");await expect(timer).toBeVisible();
     const reading=await timer.textContent();await expect(timer).not.toHaveText(reading!);
     const film=page.locator("video");
@@ -93,13 +93,13 @@ test("[#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#48
     await expect(page.locator("video")).toHaveCSS("object-fit","contain");
     await page.getByText("Back to Drops").click();
     await page.getByRole("button",{name:"Claim for $27"}).click();
-    await expect(page.getByRole("dialog")).toBeVisible();await page.getByText("Close",{exact:true}).click();
+    await expect(page.getByRole("dialog")).toBeVisible();await page.getByRole("dialog").getByText("Close",{exact:true}).click();
     await swipe(0,-380);
     await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(60);
     await expect(page).toHaveURL(origin+"/prosper");
     await page.locator("#how-drops-work").evaluate(el=>el.scrollIntoView());
     await expect(film).toHaveJSProperty("paused",true);
-    await expect(page.getByText("Pick up or dine in")).toBeVisible();
+    await expect(page.getByText("Pick up or dine in",{exact:true})).toBeVisible();
     await expect(page.getByText("Coming soon",{exact:true})).toBeVisible();
     await page.emulateMedia({reducedMotion:"reduce"});
     // A fast vertical flick can keep scrolling after touchend. Make sure
@@ -122,7 +122,7 @@ test("[#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#48
     await film.evaluate(el=>el.dispatchEvent(new Event("error")));
     await expect(page.locator("img.market-art")).toBeVisible();
     await page.goto(origin+"/?empty");await expect(page.getByTestId("hero")).toBeVisible();
-    await expect(page.getByText("First Drops coming soon")).toBeVisible();
+    await expect(page.getByText("The next Drop is cooking.")).toBeVisible();
     await expect(page.getByText("How Drops work")).toBeVisible();
     await page.goto(origin+"/?history#past");
     await expect(page.getByRole("link",{name:"My passes"})).toBeVisible();
@@ -152,5 +152,29 @@ test("[#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#48
     await expect(page.getByRole("button",{name:"Sold out"})).toBeDisabled();
     await expect(page.locator(".market-title .market-price")).toHaveText("$32");
     await expect(page.locator(".market-left")).toHaveCount(0);
+    await page.goto(origin+"/prosper/studio/biryani");
+    const phone=page.getByRole("textbox",{name:"Mobile number"});
+    await expect(page.getByRole("heading",{name:"Sold out"})).toBeVisible();
+    await expect(page.getByRole("button",{name:/Claim/})).toHaveCount(0);
+    await phone.fill("2145");soldOut=false;
+    await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+    await expect(page.getByText("A tray just opened")).toBeVisible();
+    await expect(phone).toHaveValue("2145");
+    await expect(page.getByRole("button",{name:"Claim for $32"})).toBeEnabled();
+    await page.goto(origin+"/prosper#far");
+    await expect(page.getByRole("button",{name:"Claim for $32"})).toBeEnabled();
+    const arrow=page.getByRole("link",{name:"Next section"});
+    expect((await arrow.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.getByRole("link",{name:/In Houston/}).click();
+    const sheet=page.getByRole("dialog",{name:"Get HelloDrop Alerts"});
+    await expect(sheet.getByLabel("ZIP code")).toBeVisible();
+    await page.keyboard.press("Escape");await expect(sheet).toHaveCount(0);
+    const bell=page.getByRole("link",{name:"Alerts",exact:true});
+    await expect(bell).toHaveAttribute("href","/alerts");
+    await bell.click();await sheet.getByLabel("Mobile number").fill("2145");
+    await page.goBack();await expect(bell).toBeFocused();
+    await bell.click();await expect(sheet.getByLabel("Mobile number")).toHaveValue("2145");
+    await page.keyboard.press("Escape");await expect(bell).toBeFocused();
+    await arrow.click();await expect(page.locator("#after-drops")).toBeInViewport();
   }finally{await page.close();}
 });

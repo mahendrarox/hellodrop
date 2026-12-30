@@ -1,5 +1,7 @@
 "use client";
 
+import {AlertSection,submitAlert,useDevice} from "../alerts/forms";
+import {fulfillment,placement} from "../../lib/alerts/placement";
 import {AlertsConsent} from "./alerts-consent";
 import {createContext, useContext, useEffect, useRef, useState} from "react";
 import type {CheckoutOffer} from "../../scripts/direct-checkout/commerce";
@@ -9,8 +11,9 @@ import {pickupSlotText,wholeDollars} from "../../lib/feed/face";
 
 import type {SlideDrop} from "../../lib/feed/model";
 
-type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{name?:string;seller?:string;address?:string;contents?:string;total?:number;used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string};
+type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{name?:string;seller?:string;address?:string;contents?:string;total?:number;used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string;lastFour?:string;alertTicked?:boolean};
 type Offer=CheckoutOffer & {
+  stopped?:boolean;
   prices?:{total:number;tax:number}[];quantity?:number;taxMode?:"added"|"included";sampledAt?:number;passSms?:string;stripe?:boolean;version?:string;
   own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
   receipt?:PickupReceipt; rehearsal?:boolean;renewalBlocked?:"earnings"|"storage"|"codes";previousPasses?:PickupReceipt[];previousPage?:number;previousHasMore?:boolean;details?:{city?:string;address:string;contents:readonly string[];restaurantPhone?:string;supportPhone?:string};
@@ -145,17 +148,18 @@ type PassInfo=Pick<Offer,"name"|"seller"|"address"|"details"|"zone"|"cents"|"pic
 export function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:PassInfo}){
   const d=receipt.contents&&receipt.address?{...offer.details,address:receipt.address,contents:receipt.contents.split("\n")}:offer.details;
   const [largeQr,setLargeQr]=useState(false);
+  const labels=fulfillment();
   const when=receipt.pickupStart&&receipt.pickupEnd?pickupSlotText(Date.parse(receipt.pickupStart),Date.parse(receipt.pickupEnd),offer.zone):pickupSlotText(Date.parse(offer.pickupStart),Date.parse(offer.pickupEnd),offer.zone);
   return <section className="customer-pass" data-testid="customer-pass">
     <div className="customer-pass-code">
-      <strong>{receipt.used?"Picked up":receipt.expired?"Pickup ended":"Paid"}</strong>
+      <strong>{receipt.used?labels.used:receipt.expired?labels.ended:"Paid"}</strong>
       <h2>{receipt.name??offer.name}</h2>
-      {receipt.used?<p>Picked up {new Date(receipt.used).toLocaleString("en-US",{timeZone:offer.zone})} CT</p>:receipt.expired?<p>Pickup window ended · contact HelloDrop for help</p>:receipt.pickupCode?<><p>Say this code at the counter</p><output aria-label="Pickup code" data-testid="pickup-code">{[...receipt.pickupCode].map((n,i)=><span key={i}>{n}</span>)}</output></>:<p>Original pass code: <b>{receipt.code}</b></p>}
+      {receipt.used?<p>Picked up {new Date(receipt.used).toLocaleString("en-US",{timeZone:offer.zone})} CT</p>:receipt.expired?<p>Pickup window ended · contact HelloDrop for help</p>:receipt.pickupCode?<><p>{labels.instructions}</p><output aria-label="Pickup code" data-testid="pickup-code">{[...receipt.pickupCode].map((n,i)=><span key={i}>{n}</span>)}</output></>:<p>Original pass code: <b>{receipt.code}</b></p>}
     </div>
     <div className="customer-pass-body">
       <h3>{receipt.units} × {receipt.name??offer.name} · ${((receipt.total??offer.cents*receipt.units)/100).toFixed(2)} paid</h3>
       {d&&<ul>{d.contents.map(c=><li key={c}>{c}</li>)}</ul>}
-      <dl className="p1b-rows"><div><dt>Pickup</dt><dd>{when} CT</dd></div><div><dt>Restaurant</dt><dd>{receipt.seller??offer.seller}</dd></div><div><dt>Address</dt><dd>{d?.address??offer.address}</dd></div></dl>
+      <dl className="p1b-rows"><div><dt>{labels.window}</dt><dd>{when} CT</dd></div><div><dt>Restaurant</dt><dd>{receipt.seller??offer.seller}</dd></div><div><dt>Address</dt><dd>{d?.address??offer.address}</dd></div></dl>
       {d?.restaurantPhone&&d.supportPhone&&<nav className="customer-pass-links" aria-label="Pickup help">
         <a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(d.address)} target="_blank" rel="noreferrer">Directions</a>
         <a href={"tel:"+d.restaurantPhone}>Call restaurant</a><a href={"sms:"+d.supportPhone+(receipt.reference?"?body="+encodeURIComponent("HelloDrop test order "+receipt.reference):"")}>Text HelloDrop</a>
@@ -168,6 +172,9 @@ export function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:PassInfo
 }
 export function Checkout(){
   const {studio,simulated:pilot,offer,stock,pickup,busy,saving,notice,update}=useContext(Reservation)!;
+  const device=useDevice();
+  const submission=useRef("");
+  const [alertFailed,failed]=useState(false);
   const simulated=pilot&&!offer?.stripe;
   const [units,setUnits]=useState(1);
   const max=offer?Math.min(offer.limit,offer.free):0;
@@ -183,6 +190,8 @@ export function Checkout(){
     ?paymentLine(n,offer.cents,offer.taxMode,offer.prices[n-1]):null;
   if(offer?.rehearsal&&receipt)return <div className="p1b-details">
     <PickupPass offer={offer} receipt={receipt}/>
+    {studio&&!receipt.used&&!receipt.expired&&!offer.problem&&!receipt.alertTicked&&receipt.lastFour&&<AlertSection kind="purchased" afterPass={receipt.lastFour}/>}
+    {alertFailed&&<p role="status">Alert signup could not be verified. Your order is unaffected.</p>}
     {offer.stripe&&<p>Stripe test payment · No real charge</p>}
     {offer.stripe&&receipt.used&&!offer.closed&&offer.free>0&&<button type="button" className="p1b-action trial-cta"
       disabled={busy} onClick={()=>{setUnits(1);setAgain(receipt.code);}}>Claim again</button>}
@@ -199,7 +208,7 @@ export function Checkout(){
     <p className="p1b-muted">{simulated?"Simulated payment":"Stripe test mode"} · No real charge or pickup</p>
     {offer&&<dl className="p1b-rows">
       <div><dt>Where</dt><dd>{offer.seller} · {offer.details?.city??"Prosper"}</dd></div>
-      <div><dt>Pickup</dt><dd>{pickup} CT</dd></div>
+      <div><dt>{fulfillment().window}</dt><dd>{pickup} CT</dd></div>
       <div><dt>{wholeDollars(offer.cents)} each</dt><dd>{stock}</dd></div>
     </dl>}
     {offer&&receipt?<div className="p1b-details" role="status">
@@ -219,6 +228,12 @@ export function Checkout(){
       offer&&max>0?<form className="p1b-details" style={studio&&pilot?{gap:5}:undefined} autoComplete="off" onSubmit={event=>{
         event.preventDefault();
         const form=new FormData(event.currentTarget);
+        if(!busy&&studio&&pilot&&form.has("nextDrop")&&!device.joined){
+          submission.current ||= crypto.randomUUID();
+          void submitAlert(form,"checkout",submission.current).then(result=>{
+            failed(!!result.error);if(!result.error)device.join();
+          }).catch(()=>failed(true));
+        }
         if(!busy)void update({units:count,previous:repeating?again:undefined,phone:String(form.get("phone")),
           ...(studio&&pilot&&form.has("nextDrop")?{nextDrop:true,nextDropVersion:String(form.get("nextDropVersion")??"")}:{})});
       }}>
@@ -228,14 +243,16 @@ export function Checkout(){
           <output>{count}</output>
           {max>1&&<button type="button" className="p1b-small" aria-label="Add one" disabled={saving||count>=max} onClick={()=>setUnits(count+1)}>+</button>}
         </div>
-        <label>Mobile number<input name="phone" type="tel" inputMode="tel" required maxLength={24} disabled={saving}
+        <label>Mobile number<input name="phone" type="tel" inputMode="tel" autoComplete="tel"
+          onChange={()=>{submission.current="";}}
+          onFocus={event=>{const field=event.currentTarget;requestAnimationFrame(()=>field.scrollIntoView({block:"center"}));}} required maxLength={24} disabled={saving}
           aria-describedby="fictional" placeholder="202-555-0100" defaultValue="202-555-0100"
-          style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:13,marginTop:6}}/></label>
-        {studio&&pilot&&<AlertsConsent source="checkout" disabled={saving}/>}
+          style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:9,marginTop:3}}/></label>
+        {studio&&pilot&&placement("checkout",device.joined).form==="optional"&&<AlertsConsent source="checkout" disabled={saving}/>}
         <small id="fictional">Test numbers only · 202-555-0100 to 0199{studio&&offer.prices?" or 214-555-0100 to 0199":""}</small>
         <div data-testid="checkout-total-pay" style={studio&&pilot?{
           position:"sticky",bottom:0,zIndex:1,background:"#fff",padding:"8px 0 max(6px, env(safe-area-inset-bottom))",
-          borderTop:"1px solid #dedede",display:"grid",gap:6
+          borderTop:"1px solid #d8d1cc",display:"grid",gap:6
         }:{display:"contents"}}>
           <strong>{breakdown(count)??<>Total {money(total(count))} · {offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</>}</strong>
           <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>

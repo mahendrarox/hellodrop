@@ -1,3 +1,5 @@
+import {TextPolicy} from "../alerts/policy";
+import {studioMarket} from "../../lib/drops/market";
 import { SiteShell } from "../site-shell";
 import "../home.css";
 
@@ -10,9 +12,9 @@ export default function TermsPage() {
         <h1>Terms of Use</h1>
         <p>HelloDrop shows limited, prepaid food Drops from local restaurants. By using this site you agree to these terms.</p>
         <h2>Drops and orders</h2>
-        <p>Drops are limited in quantity. Orders are prepaid and picked up at the restaurant during the stated window. Each restaurant is responsible for its food and its pickup.</p>
-        <h2>Drop alerts by text</h2>
-        <p>If you sign up for Drop alerts you agree to receive text messages about new Drops in the area you chose. Consent is not a condition of any purchase. Message and data rates may apply. Reply STOP at any time to opt out. Text alerts are not live yet; until they launch, we only save your signup.</p>
+        <p>Drops are limited in quantity. Prepay, then pick up or dine in during the window shown for that Drop. Each restaurant is responsible for its food and service.</p>
+        {studioMarket()?<TextPolicy/>:<><h2>Drop alerts by text</h2>
+        <p>If you sign up for Drop alerts you agree to receive text messages about new Drops in the area you chose. Consent is not a condition of any purchase. Message and data rates may apply. Reply STOP at any time to opt out. Text alerts are not live yet; until they launch, we only save your signup.</p></>}
         <h2>Acceptable use</h2>
         <p>Do not misuse the site, submit another person&apos;s number without permission, or attempt to disrupt the service.</p>
         <h2>Changes</h2>
