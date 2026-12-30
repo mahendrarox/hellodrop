@@ -13,8 +13,8 @@ import {PGlite} from "@electric-sql/pglite";
 import {migration} from "../connected-fixture";
 import {nextDropWordingVersion} from "../../lib/pilot/next-drop";
 import {differentOffer} from "../approved-offer-fixture";
-test("[#520 RD-02] [#511 RD-01] P-7 D-1 D-30 D-40 X-11 T-5 T-34 T-104 [#498 RD-01] [#498 RD-02] [#498 RD-03] X-6 PX-1 X-12 T-34 T-109 [#504 RD-01] [#504 RD-02] [#504 RD-03] DL-8 M-5 M-12 X-24 [#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
-  test.setTimeout(120000);
+test("[#520 RD-02] [#518 RD-03] C-2 C-22 X-8 T-33 T-74 [#511 RD-01] P-7 D-1 D-30 D-40 X-11 T-5 T-34 T-104 [#498 RD-01] [#498 RD-02] [#498 RD-03] X-6 PX-1 X-12 T-34 T-109 [#504 RD-01] [#504 RD-02] [#504 RD-03] DL-8 M-5 M-12 X-24 [#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
+  test.setTimeout(180000);
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
   const day=new Date(Date.now()+86400000).toISOString().slice(0,10);
@@ -26,6 +26,7 @@ test("[#520 RD-02] [#511 RD-01] P-7 D-1 D-30 D-40 X-11 T-5 T-34 T-104 [#498 RD-0
     [JSON.stringify({orders:prior.orders.map(o=>({...o,buyer:older}))}),prior.old]);
   await open();
   await db.exec("BEGIN;"+migration("014_alerts.up")+"COMMIT;");
+  await db.exec("BEGIN;"+migration("015_customer_cancel.up")+"COMMIT;");
   await db.close();
   const probe=createServer().listen(0,"127.0.0.1");await once(probe,"listening");
   const address=probe.address();if(!address||typeof address==="string")throw Error();
@@ -225,6 +226,50 @@ test("[#520 RD-02] [#511 RD-01] P-7 D-1 D-30 D-40 X-11 T-5 T-34 T-104 [#498 RD-0
     await expect(staff.getByRole("heading",{name:"Cedar Test Kitchen"})).toBeVisible();
     await expect(staff.getByRole("link",{name:"Alerts"})).toHaveCount(0);
     await expect(staff.getByRole("combobox")).toHaveCount(0);
+    // Another private synthetic buyer cancels from My passes. A saved copy
+    // is immediately invalidated; the earlier handed-over pass is unchanged.
+    await buyer.context().clearCookies({name:"hd-studio-buyer"});
+    await buyer.goto(link);
+    await click(buyer,"Claim for $27");
+    await buyer.getByRole("textbox",{name:"Mobile number"}).fill("2145550188");
+    await click(buyer,"Pay $29.23");await click(buyer,"Confirm test payment · $29.23");
+    await expect(buyer.getByRole("button",{name:"Cancel test order"})).toBeVisible();
+    const paid=await (await post(buyer,{action:"offer",version:id+":3"})).json();
+    expect(paid.receipt.customerCancel.total).toBe(2923);
+    const target=paid.receipt.customerCancel;
+    const other=await browser.newPage();
+    try{
+      await other.goto(origin+"/prosper");await sign(other,0);
+      await post(other,{action:"offer",version:id+":3"});
+      expect((await post(other,{action:"customer-cancel",id:target.id,version:target.version})).ok()).toBe(false);
+    }finally{await other.close();}
+    await buyer.evaluate(()=>{
+      Object.defineProperty(navigator,"clipboard",{value:{writeText:async(url:string)=>{(window as any).cancelSaved=url}}});
+    });
+    await click(buyer,"Copy link");
+    const cancelledUrl=await buyer.evaluate(()=>(window as any).cancelSaved as string);
+    await buyer.goto(origin+"/passes");
+    await click(buyer,"Cancel test order");
+    await expect(buyer.getByText(/Simulated refund: \$29.23/)).toBeVisible();
+    await click(buyer,"Keep order");
+    await expect(buyer.getByTestId("pickup-code")).toBeVisible();
+    await click(buyer,"Cancel test order");await click(buyer,"Confirm cancellation");
+    await expect(buyer.getByTestId("customer-refund")).toContainText("Cancelled · simulated refund $29.23");
+    await expect(buyer.getByTestId("pickup-code")).toHaveCount(0);
+    await buyer.reload();
+    await expect(buyer.getByTestId("customer-refund")).toContainText("Includes $2.23 tax");
+    await buyer.goto(origin+"/prosper");
+    await buyer.getByRole("link",{name:"My passes"}).click();
+    await expect(buyer.getByTestId("customer-refund")).toContainText("Includes $2.23 tax");
+    const replay=await post(buyer,{action:"customer-cancel",id:target.id,version:target.version});
+    expect(replay.ok()).toBe(true);
+    const cancelledCopy=await browser.newPage();
+    try{
+      await cancelledCopy.goto(cancelledUrl);
+      await expect(cancelledCopy.getByText("Refunded",{exact:true})).toBeVisible();
+      await expect(cancelledCopy.locator("strong,img")).toHaveCount(0);
+    }finally{await cancelledCopy.close();}
+
   }finally{
     await buyer.close();await staff.close();
     if(server.exitCode===null&&server.signalCode===null){const done=once(server,"exit");server.kill();await done;}

@@ -82,7 +82,7 @@ export function studioRun(db:DraftConnection,{id,revision,card}:Pin){
       throw Error("Unsupported offer");
     return row;
   }
-  const store=(purchase:boolean):Store=>({
+  const store=(purchase:boolean,cancellation?:{buyer:string;id:string}):Store=>({
     async load(){
       const row=await read(),d=row.terms;
       const start=instant(d.date,d.start)!,end=instant(d.date,d.end)!;
@@ -94,6 +94,13 @@ export function studioRun(db:DraftConnection,{id,revision,card}:Pin){
       return {batch,revision:row.generation};
     },
     async save(batch,expected){
+      if(cancellation){
+        const order=batch.orders.find(o=>o.id===cancellation.id&&o.buyer===cancellation.buyer);
+        const refund=order?.customerRefund;
+        if(card||purchase||!refund||order?.refund!==refund.at)throw Error("Invalid cancellation write");
+        return (await db.query<{ok:boolean}>("SELECT hd_studio.cancel_test_order($1,$2,$3,$4,$5,$6,$7,$8) AS ok",
+          [...args,expected,cancellation.id,cancellation.buyer,refund.at,refund.total,refund.tax])).rows[0].ok;
+      }
       const {orders,misses,audit,rehearsalReset}=batch;
       const state=JSON.stringify(batch.mode==="test"?
         {orders,misses,audit,mode:batch.mode,lastCustomerSweep:batch.lastCustomerSweep,cancelled:batch.cancelled}:
@@ -112,6 +119,9 @@ export function studioRun(db:DraftConnection,{id,revision,card}:Pin){
     }
   });
   return {read,store,
+    async customerCancellationReady(){
+      return !card&&(await db.query<{ready:boolean}>("SELECT to_regprocedure('hd_studio.cancel_test_order(uuid,integer,integer,text,text,bigint,integer,integer)') IS NOT NULL AS ready",[])).rows[0]?.ready===true;
+    },
     async media(which:string){
       if(!["poster","video"].includes(which))return;
       return (await db.query<{mime:string;bytes:Uint8Array}>("SELECT * FROM hd_studio.test_media($1,$2,$3)",[...args,which])).rows[0];

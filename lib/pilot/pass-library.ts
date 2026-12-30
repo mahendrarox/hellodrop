@@ -40,5 +40,6 @@ export async function hasDevicePass(host:string,visitor:string|undefined){
  }
  if(!runPin(process.env,host))return false;
  const {batch}=await (await connected(host)).store(false).load();
- return [batch,...batch.history??[]].some(b=>buyerReceipts(b,buyer,Date.now()).length>0);
+ return [batch,...batch.history??[]].some(b=>buyerReceipts(b,buyer,Date.now()).length>0||
+   !b.mode&&b.orders.some(o=>o.buyer===buyer&&o.customerRefund&&o.refund===o.customerRefund.at));
 }
