@@ -217,7 +217,7 @@ export function rehearsalLedger(previousCustomers:readonly string[]=[]){
       }
       // Both cancellations reverse food and tax. Only a restaurant refund
       // may charge processing to the restaurant under its approved terms.
-      if(outcome==="customerCancelled"){
+      if(outcome==="customerCancelled"||outcome==="restaurantRefund"){
         requiredRefunds.push({id,intent:c.payment.intent,total:c.payment.total,reason:outcome,at:c.cancelledAt});
       }
       const order:Order={id,units:c.hold.units,outcome:outcome==="customerCancelled"?"restaurantRefund":outcome,

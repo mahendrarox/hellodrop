@@ -251,8 +251,14 @@ test("[#497 RD-02] C-21 C-30 E-1 T-59 Customer cancellation before closing alway
   assert.throws(()=>ledger.finish("second","customerCancelled",at+1));
   assert.equal(ledger.statement(version).earnings[1].reason,"duplicate");
   ledger.finish("second","restaurantRefund");
-  assert.equal(ledger.statement(version).expected.restaurant,-130);
-  assert.equal(ledger.statement(version).expected.helloDrop,-130);
+  const restaurantRefund=ledger.statement(version);
+  assert.deepEqual(restaurantRefund.requiredRefunds.at(-1),{id:"second",intent:"intent-second",total:3464,reason:"restaurantRefund",at:undefined});
+  const firstRefund={intent:"intent-first",total:3464,reference:"ref-first"};
+  assert.equal(ledger.reconcile(version,{...restaurantRefund.expected,creatorPayments:[],refundReceipts:[firstRefund]}).balanced,false);
+  assert.equal(ledger.reconcile(version,{...restaurantRefund.expected,creatorPayments:[],refundReceipts:[firstRefund,
+    {intent:"intent-second",total:3464,reference:"ref-second"}]}).balanced,true);
+  assert.equal(restaurantRefund.expected.restaurant,-130);
+  assert.equal(restaurantRefund.expected.helloDrop,-130);
 });
 
 test("[#497 RD-02] E-9 T-59 Invalid outcomes are refused before the claim changes",()=>{
