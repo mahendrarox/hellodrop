@@ -1,4 +1,5 @@
 "use client";
+import {seatingLine,serving} from "../../lib/drops/dine-in";
 import {dropTitle,newDropText} from "../../lib/drops/occasion";
 import { SheetLogo } from "../logo-lockup";
 import {showClaimClock,DropClock,ClockReading} from "./drop-clock";
@@ -111,11 +112,12 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
   const pickup=tray?.pickup??facts.find(row=>row.label==="When")?.value??"";
   const address=tray?.offer?.details?.address??slide.restaurant.address;
   const availability=tray?.stock??face.fact.split(" · closes in ")[0];
-  const clock=preview?(live?<ClockReading full={settings.customerRehearsal} zone={slide.area.time_zone} reading={{end,ms:end-now}}/>:null):
+  // Studio may preview a Drop before it opens. The deadline shown stays the real one.
+  const clock=preview?(live?<ClockReading full={settings.customerRehearsal} zone={slide.area.time_zone} reading={{end,ms:end-Math.min(now,Date.now())}}/>:null):
     showClaimClock(face.action,!!tray,settings.trial==="marco")?<DropClock key={run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>:null;
   const ribbon=<div className="drop-ribbon shared-ribbon" data-rehearsal={settings.customerRehearsal||undefined}>
     {clock}
-    <span className="drop-ribbon-inactive">{preview?"PICKUP":tray?.offer?.closed?"Back soon":tray?.offer?.soldOut?"Sold out":tray?.offer?.free===0?"All being claimed":face.fact}</span>
+    <span className="drop-ribbon-inactive">{preview?(run.format==="dine_in"?"DINE IN":"PICKUP"):tray?.offer?.closed?"Back soon":tray?.offer?.soldOut?"Sold out":tray?.offer?.free===0?"All being claimed":face.fact}</span>
   </div>;
   const action=preview?<button type="button" className={"p1b-action"+(live?" preview-claim":"")} disabled={!live||!settings.studioTest} onClick={settings.studioTest?.open} data-testid="p1b-action">{settings.studioTest?.paid?"View my pass":live?"Claim for "+face.price:face.action}</button>:
     tray?<Reserve details/>:settings.trial==="invite"&&face.state==="live"?<TestInvite entry={entry} slide={slide} settings={settings}/>:
@@ -134,7 +136,8 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
       </div>
       <dl className="p1b-rows drop-visible-facts">
         <div><dt>Where</dt><dd>{slide.restaurant.name} · {slide.area.name}</dd></div>
-        <div><dt>Pickup</dt><dd>{pickup}</dd></div>
+        <div><dt>{serving(run.format==="dine_in").window}</dt><dd>{pickup}</dd></div>
+        {run.format==="dine_in"&&<div><dt>Seating</dt><dd>{seatingLine}</dd></div>}
         <div><dt>Available</dt><dd>{availability}</dd></div>
       </dl>
       <details><summary><span>What you get<small>{run.includes[0]}</small></span></summary>
@@ -144,7 +147,7 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
         <p data-testid="p1b-allergens">{run.allergens.join(", ")}</p>
         <p className="p1b-muted">Ask the restaurant about other allergies.</p>
       </section>
-      <details><summary><span>Pickup details<small>{pickup}</small></span></summary>
+      <details><summary><span>{run.format==="dine_in"?"Dine-in":"Pickup"} details<small>{pickup}</small></span></summary>
         <p>{address}</p>
         <p>{pickup}</p>
       </details>

@@ -1,4 +1,5 @@
 "use client";
+import {seatingLine} from "../../lib/drops/dine-in";
 import {AlertCorner,AlertProvider,AlertSection,CustomerHeader,HomeMark} from "../alerts/forms";
 import {fulfillment,type Situation} from "../../lib/alerts/placement";
 import {useEffect,useRef,useState,useLayoutEffect} from "react";
@@ -252,7 +253,8 @@ export function Published({card,direct,settings,onPass}:{onPass?:(yes:boolean)=>
       details={!direct&&<a href={"/"+card.area.slug+"/studio/"+entry.drop.slug}>View details</a>}
       clock={<DropClock entry={entry} settings={settings} zone={card.area.time_zone}/>}>
       {direct&&<div><h2>What’s included</h2><p>{run.description}</p><ul>{run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul>
-        <p>Allergens · {run.allergens.join(", ")}</p><p>{card.restaurant.address} · {card.area.name}</p></div>}
+        <p>Allergens · {run.allergens.join(", ")}</p><p>{card.restaurant.address} · {card.area.name}</p>
+        {run.format==="dine_in"&&<p>Dine in. {seatingLine}</p>}</div>}
       {!direct||!unavailable||editing&&available?<>{editing&&available&&<p role="status">A tray just opened</p>}<Reserve/></>:null}
       {/* Off until founder approval, published refund terms and a monitored pass address. */}
       {!direct&&cancellationPublished&&<p>Free cancellation until orders close. <a href="/terms">Terms</a></p>}

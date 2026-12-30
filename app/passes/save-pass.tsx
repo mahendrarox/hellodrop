@@ -25,7 +25,7 @@ export function SavePass({version,code}:{version:string;code:string}){
   }
   return <div style={{padding:"12px 0",borderTop:"1px solid #d8d1cc"}}>
     <strong>Save your pass</strong>
-    <p>Anyone with this link can collect this order. Share it only with someone you trust.</p>
+    <p>Anyone with this link can use this pass. Share it only with someone you trust.</p>
     {link?<div style={{display:"flex",gap:12,flexWrap:"wrap"}}>
       <button type="button" className="p1b-small" style={{minHeight:44}} onClick={copy}>Copy link</button>
       <button type="button" className="p1b-small" style={{minHeight:44}} onClick={share}>Share</button>

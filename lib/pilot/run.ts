@@ -30,7 +30,7 @@ export type Batch={
   messageTerms?:MessageTerms;
   // Immutable approved Studio terms from the server-side snapshot only.
   practice?:{price:number;tax:Tax;limit:number;name:string;seller:string;address:string;unit:string;plural:string;feeds:number;
-    contents:string;contains:string[];poster:string;video:string;occasion?:string};
+    contents:string;contains:string[];poster:string;video:string;occasion?:string;dineIn?:true};
   leadMinutes?:number;
   pickupSlot?:{start:number;end:number};
   pickupUntil?:number;lastCustomerSweep?:number;mode?:"test";version:string;quantity:number;confirmed?:number;opened?:number;paused?:boolean;cancelled?:number;
@@ -130,7 +130,7 @@ function item(run:Batch,units:number){
   const p=run.practice;
   if(!p)return {};
   return {name:p.name,seller:p.seller,address:p.address,contents:p.contents,contains:[...p.contains],
-    unit:units===1?p.unit:p.plural,feeds:units*p.feeds,total:quote(p.price,units,p.tax).total};
+    unit:units===1?p.unit:p.plural,feeds:units*p.feeds,dineIn:p.dineIn,total:quote(p.price,units,p.tax).total};
 }
 function staffOrder(row:Located,now:number,simulate:boolean){
   const {run,order:o}=row;
@@ -491,7 +491,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     seller:practice?.seller??"Saffron Table",address:practice?.address??"Prosper",zone:"America/Chicago",
     pickupStart:iso(start),pickupEnd:iso(b.opened?end:start+day),version:b.opened?b.version:undefined,
     ...(practice?{taxMode:practice.tax.mode,quantity:b.quantity,unit:practice.unit,plural:practice.plural,feeds:practice.feeds,
-      contents:practice.contents,contains:[...practice.contains],poster:practice.poster,video:practice.video,occasion:practice.occasion,
+      contents:practice.contents,contains:[...practice.contains],poster:practice.poster,video:practice.video,occasion:practice.occasion,...(practice.dineIn?{dineIn:true as const}:{}),
       prices:Array.from({length:limit},(_,i)=>quote(practice.price,i+1,practice.tax))}:{}),
     limit,cents:practice?.price??cents,closed,...(a.paused||b.paused?{stopped:true}:{}),free:b.opened&&!b.cancelled&&!storageFull&&(!practice||b.orders.length<200)?b.quantity-sum(active):0,
     soldOut:!!b.opened&&!b.cancelled&&sum(active.filter(o=>o.paid))===b.quantity,

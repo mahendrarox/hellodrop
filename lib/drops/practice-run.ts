@@ -40,10 +40,10 @@ export function practiceRun(db:PGlite,scope:string,id:string,revision:number){
       const terms=settlementTerms(d),start=instant(d.date,d.start)!,end=instant(d.date,d.end)!;
       const batch:Batch={...initial(),...recorded?.state,version,opened:localTime(d.opens)!,quantity:Number(d.stock),
         paused:!current,pickupSlot:{start,end},leadMinutes:(start-closeTime(d)!)/60000,
-        messageTerms:{restaurant:d.restaurant,name:d.name},
+        messageTerms:{restaurant:d.restaurant,name:d.name,...(d.format==="dine_in"?{dineIn:true}:{})},
         practice:{price:terms.price,tax:terms.tax,name:d.name,limit:Number(d.limit),seller:d.restaurant,
           address:d.address+", "+d.city,unit:d.unit,plural:d.plural,feeds:Number(d.feeds),contents:d.contents,
-          contains:d.contains,poster:d.poster,video:d.video,occasion:d.occasion}};
+          contains:d.contains,poster:d.poster,video:d.video,occasion:d.occasion,...(d.format==="dine_in"?{dineIn:true as const}:{})}};
       const before=JSON.stringify(batch);
       const store:Store={load:async()=>({batch,revision}),save:async updated=>updated===batch};
       const result=await act({draft:d,batch,time,store});

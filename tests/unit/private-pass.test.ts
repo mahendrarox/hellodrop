@@ -41,6 +41,8 @@ test("[#498 RD-03] X-12 PX-2 T-74 [#498 RD-04] SH-12 SH-13 SH-14 T-68 Recovery s
   assert.match(guide,/href="\/passes">Find a pass from Instagram/);
   const {read}=fixture();
   assert.equal(read()?.status,"Paid");
-  assert.match(readFileSync("app/saved-pass/route.ts","utf8"),/Show this code at pickup/);
+  const shown=read();
+  assert.ok(shown&&"instructions" in shown);
+  assert.deepEqual([shown.window,shown.instructions,shown.seating],["Pickup","Show this code at pickup",undefined]);
   assert.doesNotMatch(readFileSync("app/saved-pass/route.ts","utf8"),/dine in/i);
 });

@@ -2,6 +2,7 @@
 import {useEffect,useState} from "react";
 import {LogoLockup} from "../../logo-lockup";
 import type {Saved} from "../../../lib/drops/studio-db";
+import {seatingLine} from "../../../lib/drops/dine-in";
 import s from "../../studio/drops/setup/setup.module.css";
 
 type Row=Saved & {confirmed:boolean;published:boolean;text:string|null};
@@ -41,10 +42,11 @@ function Offer({row,refresh}:{row:Row;refresh:()=>void}){
     <p style={{whiteSpace:"pre-line"}}>{d.contents}</p>
     <p>Serves {d.feeds} per {d.unit} · Allergens — {d.contains.join(", ")}</p>
     <b>{d.stock} {d.plural} at ${d.price} · {d.limit} per phone</b>
-    <details open><summary>Pickup and claims · Central time</summary>
+    <details open><summary>{d.format==="dine_in"?"Dine in":"Pickup"} and claims · Central time</summary>
       <p>{d.date} · {d.start}–{d.end} · {d.prep} minutes prep</p>
       <p>{d.address}, {d.city} · {d.phone}</p>
-      <p>Claims open {d.opens.replace("T"," ")} and close {d.cutoff?d.cutoff.replace("T"," "):"prep time plus 15 minutes before pickup"}.</p>
+      <p>Claims open {d.opens.replace("T"," ")} and close {d.cutoff?d.cutoff.replace("T"," "):"prep time plus 15 minutes before "+(d.format==="dine_in"?"dine-in starts":"pickup")}.</p>
+      {d.format==="dine_in"&&<p>{seatingLine} Each {d.unit} covers {d.feeds}. No table is booked.</p>}
     </details>
     <details open><summary>Money terms</summary>
       <p>HelloDrop commission {d.commission}% · Restaurant fee {d.feeMode==="none"?"none":"$"+d.fee+(d.feeMode==="drop"?" per Drop":" per order")}</p>

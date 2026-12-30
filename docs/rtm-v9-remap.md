@@ -317,3 +317,11 @@ Local targeted recovery suite: 13 passing. Full repository CI and independent ex
 - [#513 RD-03] S-3. `tests/unit/near-date.test.ts` covers the named empty schedule fields.
 
 Staging and Studio only. No hosted or physical iPhone acceptance claimed. No legacy UC disposition changes.
+
+### #515 · Dine-in Drops on staging
+
+- [#515 RD-01] F-11 DI-1 → T-5. `tests/unit/dine-in.test.ts` and `tests/e2e/uc437-setup.spec.ts` cover the Studio choice, the date, address and phone wording, refusal of any other value, and older saved Drops that stay pickup without a change to their stored terms.
+- [#515 RD-02] F-11 DI-3 DI-4 C-2 X-1 X-8 → T-5 T-33. `tests/unit/dine-in.test.ts` and `tests/e2e/uc515-dine-in.spec.ts` follow one order from the customer page to checkout, pass and seating. The pass works once and is refused outside its hours.
+- [#515 RD-03] DI-3 DI-4 M-19 PX-1. The same files cover how many people a pass covers, the seating line, the saved pass, and the text previews. Pickup wording is unchanged.
+
+One date and one time window per Drop. Not built: a range of weekdays (DI-2), the next valid time after a refusal (DI-6), and "could not seat" with a refund or another day (DI-5), which needs the cancellation work. Staging only. No hosted or physical iPhone acceptance claimed. No legacy UC disposition changes.

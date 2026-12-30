@@ -5,7 +5,7 @@ export const allergens = ["Milk","Egg","Wheat","Soy","Peanut","Tree nut","Fish",
 export type Allergen = typeof allergens[number];
 export type PayMode="none"|"fixed"|"percent";
 export type Draft = {
-  occasion?:string; cuisine?:"Indian"|"";
+  occasion?:string; cuisine?:"Indian"|""; format?:"pickup"|"dine_in";
   address:string; city:string; poster:string; video:string; opens:string; cutoff:string;
   commission:string; feeMode:"none"|"drop"|"order"; fee:string;
   newPay:PayMode; newRate:string; returningPay:PayMode; returningRate:string;
@@ -90,8 +90,10 @@ export function isDraft(input:unknown):input is Draft {
   // Never add the optional key to old terms. Their exact JSON is signed.
   const hasOccasion=Object.hasOwn(d,"occasion");
   const tagged=Object.hasOwn(d,"cuisine");
+  const chosen=Object.hasOwn(d,"format");
   if(tagged&&d.cuisine!==""&&d.cuisine!=="Indian")return false;
-  if(Object.keys(d).length!==Object.keys(empty).length+Number(hasOccasion)+Number(tagged))return false;
+  if(chosen&&d.format!=="pickup"&&d.format!=="dine_in")return false;
+  if(Object.keys(d).length!==Object.keys(empty).length+Number(hasOccasion)+Number(tagged)+Number(chosen))return false;
   if(hasOccasion&&typeof d.occasion!=="string")return false;
   for(const key of Object.keys(empty) as (keyof Draft)[]){
     if(!Object.hasOwn(d,key))return false;
@@ -111,6 +113,7 @@ export function isDraft(input:unknown):input is Draft {
 export const windowStock=200;
 export function issues(d:Draft,now:number,maxStock=500) {
   const opens=localTime(d.opens), close=closeTime(d);
+  const eatIn=d.format==="dine_in",what=eatIn?"dine-in":"pickup",What=eatIn?"Dine-in":"Pickup";
   const name=d.name.trim(), cutoff=latestCutoff(d), end=instant(d.date,d.end);
   return [
     !d.restaurant.trim() ? "Enter a restaurant." :
@@ -124,16 +127,16 @@ export function issues(d:Draft,now:number,maxStock=500) {
     !whole(d.stock,5,maxStock) ? "Enter a batch of 5 to "+maxStock+" units." :
     !d.unit.trim() || !d.plural.trim() ? "Enter both unit labels." :
     !whole(d.limit,1,4) ? "Choose a limit of 1 to 4 per phone." : "",
-    !d.date ? "Choose a pickup date." :
-    !d.start||!d.end ? "Choose when pickup starts and ends." :
+    !d.date ? "Choose a "+what+" date." :
+    !d.start||!d.end ? "Choose when "+what+" starts and ends." :
     !d.prep.trim() ? "Enter the prep time in minutes. For example, 120." :
     cutoff===null || end===null ? "Use valid Central times and 0–1,440 minutes of prep. Avoid repeated or missing hours." :
-    end<=instant(d.date,d.start)! ? "Pickup must end after it starts." :
-    !d.address.trim()||!d.city.trim() ? "Enter a pickup address and city." :
+    end<=instant(d.date,d.start)! ? What+" must end after it starts." :
+    !d.address.trim()||!d.city.trim() ? eatIn?"Enter the restaurant address and city.":"Enter a pickup address and city." :
     close===null||close>cutoff ? "Set the cutoff no later than the latest allowed time." :
     opens===null||opens>=close ? "Choose a claims open time before the cutoff." :
-    close<=now ? "Choose a later pickup so there is time to claim and prepare." :
-    !/^(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}$/.test(d.phone.trim()) ? "Enter a US pickup phone number." : "",
+    close<=now ? "Choose a later "+what+" time so there is time to claim and prepare." :
+    !/^(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]?\d{3}[ .-]?\d{4}$/.test(d.phone.trim()) ? "Enter a US "+(eatIn?"restaurant":"pickup")+" phone number." : "",
     moneyError(d)
   ];
 }

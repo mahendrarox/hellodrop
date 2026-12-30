@@ -14,12 +14,13 @@ import { upload } from "./upload";
 import { CopyLink,useDraft,mediaUrl } from "./use-draft";
 import { LogoLockup } from "../../../logo-lockup";
 import { allergens, issues, latestCutoff, priceFor, toggle, type Draft } from "../../../../lib/drops/setup";
+import {seatingLine} from "../../../../lib/drops/dine-in";
 import s from "./setup.module.css";
 
 const steps=["What you are selling","How it is sold","How they get it","Money"];
 const dollars=(cents:number)=>"$"+(cents/100).toFixed(2);
 const when=(ms:number)=>new Date(ms).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});
-type TextKey = Exclude<keyof Draft,"contains"|"mode"|"remitter">;
+type TextKey = Exclude<keyof Draft,"contains"|"mode"|"remitter"|"format">;
 
 function TestLink({saved}:{saved:Saved}){
   const [now,tick]=useState(Date.now);
@@ -48,7 +49,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
   const occasionProblem=occasionError(d);
   const occasionField=useRef<HTMLInputElement>(null);
   const cutoff=latestCutoff(d);
-  const q=priceFor(d,qty);
+  const q=priceFor(d,qty),eatIn=d.format==="dine_in";
   function change(patch:Partial<Draft>) {
     update({...d,...patch});
     clock(Date.now());
@@ -176,17 +177,21 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
         )}</div></fieldset>
       </>)}
       {card(2,<>
-        <p>Pickup only · Central time</p>
-        {field("address","Pickup address","Street and suite","text",160)}
+        <fieldset><legend>How customers get it</legend><div className={s.segment}>
+          <button type="button" aria-pressed={!eatIn} onClick={()=>{if(eatIn)change({format:"pickup"});}}>Pickup</button>
+          <button type="button" aria-pressed={eatIn} onClick={()=>{if(!eatIn)change({format:"dine_in"});}}>Dine in</button>
+        </div></fieldset>
+        <p>{eatIn?"Customers see: "+seatingLine:"Customers collect at the counter."} Central time.</p>
+        {field("address",eatIn?"Restaurant address":"Pickup address","Street and suite","text",160)}
         {field("city","City","Prosper, TX")}
-        {field("date","Pickup date","","date")}
+        {field("date",eatIn?"Dine-in date":"Pickup date","","date")}
         <div className={s.pair}>{field("start","From","","time")}{field("end","Until","","time")}</div>
         {field("prep","Prep time (minutes)","30","numeric",4)}
         <aside aria-live="polite"><b>Latest claim cutoff</b><br/>{cutoff===null?"Allow prep time plus 15 minutes.":when(cutoff)}</aside>
         {field("opens","Claims open","","datetime-local")}
         {field("cutoff","Claim cutoff (optional)","","datetime-local")}
         <p>Leave blank to use the latest cutoff, or choose an earlier time.</p>
-        {field("phone","Pickup phone","(555) 010-1234","tel",24)}
+        {field("phone",eatIn?"Restaurant phone":"Pickup phone","(555) 010-1234","tel",24)}
       </>)}
       {card(3,<>
         {field("commission","HelloDrop commission (%)","15.00","decimal",6)}
@@ -231,7 +236,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
       <div className={s.intro}><strong>Checkout preview</strong><button onClick={()=>dialog.current?.close()}>Close</button></div>
       <p>{d.restaurant}</p><h2 id="preview-heading">{d.name}</h2>
       <p>{d.contents}</p><p>Feeds {d.feeds} per {d.unit} · Allergens — {d.contains.join(", ")}</p>
-      <p>Pickup {d.date}, {d.start}–{d.end} CT</p>
+      <p>{eatIn?"Dine in":"Pickup"} {d.date}, {d.start}–{d.end} CT</p>
       {+d.limit>1&&<fieldset><legend>Quantity</legend><div className={s.segment}>
         {Array.from({length:+d.limit},(_,i)=><button key={i} aria-pressed={qty===i+1} onClick={()=>quantity(i+1)}>{i+1}</button>)}
       </div></fieldset>}

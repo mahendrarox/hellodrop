@@ -69,14 +69,14 @@ body{font:17px/1.5 system-ui;background:#0b0b0b;margin:0;padding:16px;color:whit
 </style><main><b>HelloDrop · Staging pass</b><h1 id="status" role="status">Checking pass…</h1><section></section><p id="notice" role="status"></p><button>Refresh pass</button></main>
 <script nonce="${nonce}">
 const box=document.querySelector("section"),title=document.querySelector("h1"),notice=document.querySelector("#notice");
-let token="",seq=0,lastChecked="",end=0,timer;
+let token="",ended="Pass ended",seq=0,lastChecked="",end=0,timer;
 function clearPass(status){
  ++seq;clearTimeout(timer);end=0;lastChecked="";notice.textContent="";
  box.replaceChildren();title.textContent=status;
 }
 function expire(){
  if(!end)return;
- if(end<=Date.now())clearPass("Pickup ended");
+ if(end<=Date.now())clearPass(ended);
  else timer=setTimeout(expire,Math.min(end-Date.now(),2147483647));
 }
 function add(tag,text){const el=document.createElement(tag);el.textContent=text;box.append(el);return el}
@@ -87,7 +87,7 @@ async function check(){
  const current=location.hash.slice(1);
  if(current!==token){clearPass("Checking pass…");token=current}
  if(!token)return unavailable();
- if(end&&end<=Date.now())return clearPass("Pickup ended");
+ if(end&&end<=Date.now())return clearPass(ended);
  const request=++seq;
  if(document.hidden)return;
  try{
@@ -98,16 +98,16 @@ async function check(){
   const p=await res.json();if(seq!==request||token!==location.hash.slice(1))return;
   if(p.status!=="Paid")return clearPass(p.status||"Pass unavailable");
   if(!Number.isFinite(p.end)||!p.pickup||!p.qr)return unavailable();
-  clearPass("Paid");end=p.end;expire();if(!end)return;
+  ended=p.ended;clearPass("Paid");end=p.end;expire();if(!end)return;
   lastChecked=new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
   add("p",p.units+" × "+p.name);add("p",p.seller+" · "+p.address);
   const local=t=>new Date(t).toLocaleString("en-US",{timeZone:"America/Chicago",weekday:"short",hour:"numeric",minute:"2-digit"});
-  add("p","Pickup "+local(p.start)+" – "+local(p.end)+" CT");
-  add("p","Show this code at pickup");add("strong",p.pickup);add("p","Order "+p.reference);
-  const img=add("img","");img.alt="Backup pickup QR";img.src=p.qr;
+  add("p",p.window+" "+local(p.start)+" – "+local(p.end)+" CT");
+  if(p.seating)add("p",p.seating);add("p",p.instructions);add("strong",p.pickup);add("p","Order "+p.reference);
+  const img=add("img","");img.alt="Backup QR";img.src=p.qr;
  }catch{
   if(request!==seq||token!==location.hash.slice(1))return;
-  if(end&&end<=Date.now())return clearPass("Pickup ended");
+  if(end&&end<=Date.now())return clearPass(ended);
   if(lastChecked)notice.textContent="Couldn't refresh. Last checked "+lastChecked+".";
   else clearPass("Couldn't check pass. Try again.");
  }
