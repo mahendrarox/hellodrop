@@ -81,3 +81,59 @@ test("[#507 RD-03] X-7 X-10 X-19 X-21 X-22 T-33 T-83 Printed backup scopes quant
   assert.deepEqual(r.audit(founder),{entries:[{at:start+3,by:"clerk",recorded:end+10}],incidents:2});
   assert.equal(r.audit(staff),undefined);
 });
+
+test("[#509 RD-01] M-19 M-22 M-23 T-24 T-43 Preview only current order notices, no marketing or real recipients",()=>{
+  const b=batch(),r=make(b),before=structuredClone(b);
+  assert.equal(r.orderMessage(staff,ref,"pass",start,"delivered"),undefined);
+  assert.equal(r.orderMessage(founder,ref,"change",start,"delivered"),undefined);
+  const pass=r.orderMessage(founder,ref,"pass",start,"delivered")!;
+  assert.equal(pass.channel,"sms");assert.equal(pass.sending,false);
+  assert.equal(pass.to,b.orders[0].phone);
+  assert.match(pass.body!,/HelloDrop test.*Tray.*Test Kitchen.*Pickup.*CT.*preview\.invalid\/saved-pass#/);
+  assert.doesNotMatch(pass.body!,/DropList|Reply YES|show code|QR1\b|pickup code/i);
+  assert.equal(r.orderMessage(founder,ref,"pass",start+1,"delivered"),undefined);
+  r.markCountIssue(founder,ref);
+  assert.match(r.orderMessage(founder,ref,"change",start+1,"delivered")!.body!,/count issue/);
+  r.observe(ref,"cancelled",start+2);
+  const cancelled=r.orderMessage(founder,ref,"cancelled",start+2,"delivered")!;
+  assert.match(cancelled.body!,/cancelled/);assert.doesNotMatch(cancelled.body!,/saved-pass|refund is confirmed/i);
+  r.observe(ref,"pending",start+3);
+  assert.equal(r.orderMessage(founder,ref,"refund",start+3,"delivered"),undefined);
+  r.observe(ref,"refund",start+4);
+  assert.match(r.orderMessage(founder,ref,"refund",start+4,"delivered")!.body!,/refund is confirmed/);
+  assert.deepEqual(b,before);
+  b.orders[0].phone="+12145550200";assert.throws(()=>make(b));
+  assert.throws(()=>rehearseRecovery(batch(),"north",[{orderId:"test-abcd0001",email:"buyer@example.com"}]));
+});
+
+test("[#509 RD-02] C-15 M-17 T-39 T-50 Timed retries, STOP and email fallback never send",()=>{
+  const r=make(),minute=60000;
+  for(const [attempt,due] of [[0,2],[2,5],[5,10],[10,10]]){
+    const msg=r.orderMessage(founder,ref,"pass",start+attempt*minute,"failed")!;
+    assert.equal(msg.sending,false);assert.equal(msg.channel,"sms");assert.equal(msg.needsHelp,false);
+    assert.equal(msg.nextAt,start+due*minute);
+    if(due>attempt)assert.equal(r.orderMessage(founder,ref,"pass",msg.nextAt!-1,"failed"),undefined);
+  }
+  const fallback=r.orderMessage(founder,ref,"pass",start+10*minute,"failed")!;
+  assert.equal(fallback.to,email);assert.equal(fallback.channel,"email");assert.equal(fallback.needsHelp,true);
+  assert.match(fallback.subject!,/pickup pass/);
+  assert.equal(r.orderMessage(founder,ref,"pass",start+11*minute,"failed"),undefined);
+  const stopped=make();stopped.stopTexts(founder,ref);
+  assert.equal(stopped.orderMessage(founder,ref,"pass",start,"delivered")!.to,email);
+  assert.equal(stopped.lookup(founder,ref,start)?.status,"Paid");
+  const missing=stopped.orderMessage(founder,"abcd0002","pass",start,"delivered")!;
+  assert.equal(missing.needsHelp,true);assert.equal(missing.body,undefined);
+  for(const state of ["used","cancelled","pending","refund"] as const){
+    const stale=make();stale.orderMessage(founder,ref,"pass",start,"failed");
+    stale.observe(ref,state,start+1);
+    assert.equal(stale.orderMessage(founder,ref,"pass",start+2*minute,"delivered"),undefined);
+  }
+});
+
+test("[#509 RD-03] X-12 PX-2 T-34 T-74 Recovery stays neutral and caps an order across devices",()=>{
+  const r=make();
+  for(let n=0;n<20;n++)assert.equal(r.lost("device"+n,ref,email,start+n*60000),lostResponse);
+  assert.equal(r.pending(founder)?.length,3);
+  assert.equal(r.lost("fresh",ref,email,start+3600000),lostResponse);
+  assert.equal(r.pending(founder)?.length,4);
+});
