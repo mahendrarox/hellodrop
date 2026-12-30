@@ -167,7 +167,11 @@ test("[#520 RD-02] [#511 RD-01] P-7 D-1 D-30 D-40 X-11 T-5 T-34 T-104 [#498 RD-0
     await buyer.goto(origin+"/passes");
     await expect(buyer.getByText("Bought in Instagram? Open your saved pass link, or give your phone number at the restaurant.",{exact:true})).toBeVisible();
     await buyer.goto(link);await click(buyer,"Claim for $27");
-    await bold("Pay $29.23");
+    for(const width of [320,430,390]){
+      await buyer.setViewportSize({width,height:844});
+      await bold("Pay $29.23");
+      expect(await pay.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    }
     if(process.env.HD_EVIDENCE)await buyer.screenshot({path:process.env.HD_EVIDENCE+"/red-pay.png"});
     await buyer.evaluate(()=>{
       Object.defineProperty(navigator,"clipboard",{value:{writeText:async(url:string)=>{(window as any).saved=url}}});
