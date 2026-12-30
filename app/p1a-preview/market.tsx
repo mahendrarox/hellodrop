@@ -99,9 +99,9 @@ function Feed({passes,direct,cards,settings,city,record,joined}:Props&{passes:Re
     <div><HomeMark size={64}/><a href="/prosper">Back to Drops</a>{passes}</div>
     <Published card={card} onPass={record} direct settings={settings}/>
   </main>;
-  if(!cards.length)return <MarketGuide passes={passes} signup={<AlertSection kind="empty"/>}/>;
+  if(!cards.length)return <MarketGuide staging={settings.customerRehearsal} passes={passes} signup={<AlertSection kind="empty"/>}/>;
   const neighbor=visible[index+1]??visible[index-1];
-  return <MarketGuide signup={<div id="after-drops">{card?<AlertSection kind="homepage"/>:<AlertSection kind="empty_tab" all={()=>move(0,"All")}/>}</div>} hero={<div className="market-hero">
+  return <MarketGuide staging={settings.customerRehearsal} signup={<div id="after-drops">{card?<AlertSection kind="homepage"/>:<AlertSection kind="empty_tab" all={()=>move(0,"All")}/>}</div>} hero={<div className="market-hero">
     {city&&<AlertCorner city={city}/>}
     <div className="market-frame" data-empty={!card} role="region" aria-label="Published Drops"
       onPointerDown={e=>{

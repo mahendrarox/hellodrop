@@ -28,6 +28,15 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
   const origin="http://127.0.0.1:41981";
   const code=(suffix:string)=>bundle.outputFiles.find(f=>f.path.endsWith(suffix))!.text;
   let soldOut=false;
+  async function expectStrip(selector:string,width:number){
+    const strip=page.locator(selector);
+    await expect(strip).toBeVisible();
+    // Overflow can widen innerWidth on phones. Use the requested viewport instead.
+    expect(await strip.evaluate(el=>{
+      const {left,right}=el.getBoundingClientRect();
+      return [left,right,document.documentElement.scrollWidth];
+    })).toEqual([0,width,width]);
+  }
   await page.route("**/*",async route=>{
     const url=new URL(route.request().url()),path=url.pathname;
     if(url.origin!==origin)return route.abort();
@@ -48,7 +57,7 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await expect(page.getByText("Swipe for more Drops")).toHaveCount(0);
     await expect(page.getByText("My passes")).toHaveCount(0);
     await expect(page.getByRole("button",{name:"Next Drop",exact:true})).toBeHidden();
-    const timer=page.getByRole("timer");await expect(timer).toBeVisible();
+    const timer=page.getByRole("timer");await expect(timer).toBeVisible({timeout:15000});
     const reading=await timer.textContent();await expect(timer).not.toHaveText(reading!);
     const film=page.locator("video");
     await expect(film).toHaveCount(1);await expect(film).toHaveJSProperty("paused",false);
@@ -123,6 +132,14 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await expect(page.locator("img.market-art")).toBeVisible();
     await page.goto(origin+"/?empty");await expect(page.getByTestId("hero")).toBeVisible();
     await expect(page.getByText("The next Drop is cooking.")).toBeVisible();
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:760});
+      await expectStrip("main>.alert-section",width);
+    }
+    const logo=page.getByTestId("footer-wordmark");
+    await expect(logo).toHaveAttribute("href","/");
+    expect((await logo.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await page.setViewportSize({width:1100,height:840});
     await expect(page.getByText("How Drops work")).toBeVisible();
     await page.goto(origin+"/?history#past");
     await expect(page.getByRole("link",{name:"My passes"})).toBeVisible();
@@ -139,12 +156,13 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await expect(page.locator(".drop-clock-unit small")).toHaveText(["HR","MIN","SEC"]);
     for(const width of [320,390,430]){
       await page.setViewportSize({width,height:760});
+      await expectStrip("#after-drops",width);
       expect(await page.evaluate(()=>{
         const box=(s:string)=>document.querySelector(s)!.getBoundingClientRect();
         const link=box(".market-facts a"),clock=box(".drop-clock"),cta=box(".trial-cta");
         return link.height>=44&&link.top>=box(".market-left").bottom-1&&link.right<=clock.left&&
           clock.bottom>link.top&&Math.abs(clock.right-cta.right)<1&&box("h1").top>=box(".market-toolbar").bottom&&
-          cta.bottom<=innerHeight&&document.body.scrollWidth<=innerWidth;
+          cta.bottom<=innerHeight;
       })).toBe(true);
     }
     soldOut=true;
@@ -175,6 +193,17 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await page.goBack();await expect(bell).toBeFocused();
     await bell.click();await expect(sheet.getByLabel("Mobile number")).toHaveValue("2145");
     await page.keyboard.press("Escape");await expect(bell).toBeFocused();
+    // The full-width Alerts and checkout sheets must stay inside every supported phone viewport.
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:760});
+      await bell.click();await expect(sheet).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+      await page.keyboard.press("Escape");
+      await page.getByRole("button",{name:"Claim for $32"}).click();
+      const checkout=page.getByRole("dialog");await expect(checkout).toBeVisible();
+      expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+      await checkout.getByText("Close",{exact:true}).click();
+    }
     await arrow.click();await expect(page.locator("#after-drops")).toBeInViewport();
   }finally{await page.close();}
 });

@@ -22,6 +22,7 @@ export async function POST(req:NextRequest){
   const g=scope(req);
   if(!g||req.headers.get("origin")!==(g.local?"http://":"https://")+g.host||
     req.headers.get("content-type")!=="application/json"||Number(req.headers.get("content-length"))>300)return reject();
+  let verifiedRead=false;
   try{
     const text=await req.text();
     if(text.length>300)return reject();
@@ -32,6 +33,7 @@ export async function POST(req:NextRequest){
     if(reading){
       if(!validEnvelope(data.token,g.key,g.host))return reject();
     }else if(!signedIn(g,"customer",req.cookies.get(cookieName(g,"customer"))?.value))return reject();
+    verifiedRead=reading;
     const pin=runPin(process.env,g.host);
     const source=pin?(version===pin.id+":"+pin.revision?await connected(g.host):undefined):
       (await publication(g.host,version))?.source;
@@ -53,7 +55,7 @@ export async function POST(req:NextRequest){
     const {code,...shown}=state;
     const qr=await QRCode.toDataURL("HD1:"+code,{width:320,margin:4});
     return NextResponse.json({...shown,qr},{headers});
-  }catch{return reject();}
+  }catch{return verifiedRead?new Response(null,{status:503,headers}):reject();}
 }
 
 // Explicitly isolated shell. The fragment never reaches routing, telemetry or
@@ -64,34 +66,57 @@ export async function GET(req:NextRequest){
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HelloDrop private pass</title><style nonce="${nonce}">
 body{font:17px/1.5 system-ui;background:#0b0b0b;margin:0;padding:16px;color:white}main{margin:4vh auto;max-width:380px;padding:24px;background:#faf8f4;border-radius:20px;color:#18181b;text-align:center;overflow-wrap:anywhere}p,h1{margin:8px 0}strong{display:block;font-size:clamp(48px,14vw,72px);letter-spacing:.08em}button{min-height:44px;font:inherit}img{width:160px;max-width:100%}
-</style><main><b>HelloDrop · Staging pass</b><h1 id="status" role="status">Checking pass…</h1><section></section><button>Refresh pass</button></main>
+</style><main><b>HelloDrop · Staging pass</b><h1 id="status" role="status">Checking pass…</h1><section></section><p id="notice" role="status"></p><button>Refresh pass</button></main>
 <script nonce="${nonce}">
-let token=location.hash.slice(1);const box=document.querySelector("section"),title=document.querySelector("h1");
-history.replaceState(null,"","/saved-pass");
-let seq=0;
+const box=document.querySelector("section"),title=document.querySelector("h1"),notice=document.querySelector("#notice");
+let token="",seq=0,lastChecked="",end=0,timer;
+function clearPass(status){
+ ++seq;clearTimeout(timer);end=0;lastChecked="";notice.textContent="";
+ box.replaceChildren();title.textContent=status;
+}
+function expire(){
+ if(!end)return;
+ if(end<=Date.now())clearPass("Pickup ended");
+ else timer=setTimeout(expire,Math.min(end-Date.now(),2147483647));
+}
 function add(tag,text){const el=document.createElement(tag);el.textContent=text;box.append(el);return el}
+function unavailable(){
+ clearPass("Pass unavailable");add("p","Reopen your original link or ask the restaurant for help.");
+}
 async function check(){
+ const current=location.hash.slice(1);
+ if(current!==token){clearPass("Checking pass…");token=current}
+ if(!token)return unavailable();
+ if(end&&end<=Date.now())return clearPass("Pickup ended");
  const request=++seq;
- if(document.hidden){box.replaceChildren();title.textContent="Checking pass…";return}
+ if(document.hidden)return;
  try{
-  if(!token)throw Error();
   const res=await fetch("/saved-pass",{method:"POST",credentials:"omit",cache:"no-store",headers:{"Content-Type":"application/json"},body:JSON.stringify({token}),signal:AbortSignal.timeout(4000)});
+  if(seq!==request||token!==location.hash.slice(1))return;
+  if([400,401,403,404,410].includes(res.status))return unavailable();
   if(!res.ok)throw Error();
-  const p=await res.json();if(seq!==request)return;
-  title.textContent=p.status;box.replaceChildren();
-  if(p.status!=="Paid")return;
+  const p=await res.json();if(seq!==request||token!==location.hash.slice(1))return;
+  if(p.status!=="Paid")return clearPass(p.status||"Pass unavailable");
+  if(!Number.isFinite(p.end)||!p.pickup||!p.qr)return unavailable();
+  clearPass("Paid");end=p.end;expire();if(!end)return;
+  lastChecked=new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
   add("p",p.units+" × "+p.name);add("p",p.seller+" · "+p.address);
   const local=t=>new Date(t).toLocaleString("en-US",{timeZone:"America/Chicago",weekday:"short",hour:"numeric",minute:"2-digit"});
   add("p","Pickup "+local(p.start)+" – "+local(p.end)+" CT");
   add("p","Show this code at pickup");add("strong",p.pickup);add("p","Order "+p.reference);
   const img=add("img","");img.alt="Backup pickup QR";img.src=p.qr;
- }catch{if(request===seq){box.replaceChildren();title.textContent="Pass unavailable";add("p","Reopen your original link or ask the restaurant for help.")}}
+ }catch{
+  if(request!==seq||token!==location.hash.slice(1))return;
+  if(end&&end<=Date.now())return clearPass("Pickup ended");
+  if(lastChecked)notice.textContent="Couldn't refresh. Last checked "+lastChecked+".";
+  else clearPass("Couldn't check pass. Try again.");
+ }
 }
 document.querySelector("button").onclick=check;
-window.addEventListener("hashchange",()=>{token=location.hash.slice(1);history.replaceState(null,"","/saved-pass");box.replaceChildren();check()});
+window.addEventListener("hashchange",check);
 document.addEventListener("visibilitychange",check);window.addEventListener("pageshow",check);
-window.addEventListener("pagehide",()=>{seq++;box.replaceChildren()});
-setInterval(()=>{if(!document.hidden&&box.querySelector("strong"))check()},5000);
+window.addEventListener("pagehide",()=>clearPass("Checking pass…"));
+setInterval(()=>{if(!document.hidden&&end)check()},5000);
 </script></html>`,{headers:{...headers,"Content-Type":"text/html; charset=utf-8",
     "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
 }

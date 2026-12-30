@@ -184,6 +184,7 @@
 .hd-twin-link:hover{background:#ffffff14}
 .hd-site footer{color:#b3b3b3;font-size:14px}
 .hd-foot{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:16px}
+.hd-foot a.hd-foot-mark{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
 .hd-site footer .hd-foot nav{justify-content:center}
 .hd-site footer nav a,.hd-site footer nav a:last-child{background:transparent;color:#fff;border-radius:0;padding:0}
 .hd-foot-stop{text-align:right}
