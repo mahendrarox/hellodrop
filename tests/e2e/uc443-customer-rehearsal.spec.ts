@@ -30,12 +30,12 @@ test("[#449 RD-01] [#443 RD-01] [#443 RD-02] [#443 RD-03] [#443 RD-04] [#443 RD-
     await expect(slide.getByRole("button",{name:"Claim for $32"})).toBeEnabled();
     const timer=slide.getByRole("timer");
     await expect(timer).toHaveAccessibleName(/Live\. Closes in/);
-    await expect(timer.locator(".drop-live")).toHaveCSS("color","rgb(236, 93, 89)");
+    await expect(timer.locator(".drop-live")).toHaveCSS("color","rgb(238, 95, 102)");
     await checkPhoneLayouts(buyer);
     await shot("01-local-before");
     await slide.getByTestId("p1a-quiet").click();
     const details=buyer.getByTestId("p1b-details-content");
-    await expect(details.locator(".drop-ribbon")).toHaveCSS("background-color","rgb(225, 6, 0)");
+    await expect(details.locator(".drop-ribbon")).toHaveCSS("background-color","rgb(229, 9, 20)");
     await expect(details.locator(".drop-ribbon")).toHaveCSS("min-height","70px");
     await expect(details.locator(".drop-live")).toHaveCSS("font-size","22px");
     await expect(details.locator(".drop-clock-unit b").first()).toHaveCSS("font-size","25px");
@@ -55,7 +55,23 @@ test("[#449 RD-01] [#443 RD-01] [#443 RD-02] [#443 RD-03] [#443 RD-04] [#443 RD-
     await details.locator("summary").filter({hasText:"What you get"}).click();
     await expect(details.getByTestId("p1b-includes")).toBeVisible();
     await buyer.getByLabel("Close details").click();
-    await click(buyer,"Claim for $32");await click(buyer,"Pay $32.00");
+    await click(buyer,"Claim for $32");
+    const rehearsalPay=buyer.getByRole("button",{name:"Pay $32.00",exact:true});
+    for(const width of [320,430,390]){
+      await buyer.setViewportSize({width,height:844});
+      await expect(rehearsalPay).toBeEnabled();
+      await expect(rehearsalPay).toHaveCSS("background-color","rgb(229, 9, 20)");
+      await expect(rehearsalPay).toHaveCSS("color","rgb(255, 255, 255)");
+      await expect(rehearsalPay).toHaveCSS("-webkit-text-fill-color","rgb(255, 255, 255)");
+      await expect(rehearsalPay).toHaveCSS("font-size","21px");
+      await expect(rehearsalPay).toHaveCSS("font-weight","800");
+      expect(await rehearsalPay.evaluate(el=>{
+        const range=document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length===1&&el.scrollWidth<=el.clientWidth;
+      })).toBe(true);
+    }
+    await click(buyer,"Pay $32.00");
     await buyer.getByRole("button",{name:/Confirm test payment/}).click();
     await expect.poll(()=>buyer.getByTestId("pickup-code").textContent()).toMatch(/^\d{4}$/);
     await expect(buyer.getByTestId("pickup-code").locator("span")).toHaveCount(4);

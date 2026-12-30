@@ -104,7 +104,8 @@
 }
 
 /* Keep the total and payment action together at phone width. */
-:is(.market-detail,.market-frame) dialog .trial-cta:enabled{background:var(--brand);color:white}
+:is(.market-detail,.market-frame) dialog .trial-cta:is(:enabled,:disabled){font-size:21px;font-weight:800;line-height:1.15;text-align:center}
+:is(.market-detail,.market-frame) dialog .trial-cta:enabled{background:var(--brand);color:white;-webkit-text-fill-color:white}
 :is(.market-detail,.market-frame) dialog .p1b-details{gap:10px}
 :is(.market-detail,.market-frame) dialog :is(.p1b-muted,.p1b-rows,.p1b-title,.p1b-rows dd){margin:0}
 :is(.market-detail,.market-frame) dialog .p1b-title{margin-top:8px}

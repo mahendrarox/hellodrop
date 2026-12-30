@@ -36,6 +36,6 @@ export async function expectOfficialLogo(surface: Locator) {
 export function expectOfficialFavicon(svg: string) {
   expect(svg).toContain('xlink:href="data:image/png;base64,');
   expect(createHash("sha256").update(svg).digest("hex")).toBe(
-    "6553c561570c0a852cbbdb93e463dab4c22bcb52d5498843fcaccf2cad7be24f"
+    "06b36914d8c94f9e911aaf5d7db8a22bdda742cfdfb0676f7ed5a72716bcc75d"
   );
 }

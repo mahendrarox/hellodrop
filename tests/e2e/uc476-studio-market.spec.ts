@@ -13,7 +13,7 @@ import {PGlite} from "@electric-sql/pglite";
 import {migration} from "../connected-fixture";
 import {nextDropWordingVersion} from "../../lib/pilot/next-drop";
 import {differentOffer} from "../approved-offer-fixture";
-test("[#518 RD-03] C-2 C-22 X-8 T-33 T-74 [#511 RD-01] P-7 D-1 D-30 D-40 X-11 T-5 T-34 T-104 [#498 RD-01] [#498 RD-02] [#498 RD-03] X-6 PX-1 X-12 T-34 T-109 [#504 RD-01] [#504 RD-02] [#504 RD-03] DL-8 M-5 M-12 X-24 [#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
+test("[#520 RD-02] [#518 RD-03] C-2 C-22 X-8 T-33 T-74 [#511 RD-01] P-7 D-1 D-30 D-40 X-11 T-5 T-34 T-104 [#498 RD-01] [#498 RD-02] [#498 RD-03] X-6 PX-1 X-12 T-34 T-109 [#504 RD-01] [#504 RD-02] [#504 RD-03] DL-8 M-5 M-12 X-24 [#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
   test.setTimeout(180000);
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
@@ -56,6 +56,21 @@ test("[#518 RD-03] C-2 C-22 X-8 T-33 T-74 [#511 RD-01] P-7 D-1 D-30 D-40 X-11 T-
     await expect(buyer.getByRole("heading",{name:"Garden Taco Box"})).toBeVisible();
     await expect(buyer.locator("body")).not.toContainText(/Pizza|Saffron Table|Biryani/);
     await expect(buyer.getByRole("button",{name:"Claim for $27"})).toBeEnabled();
+    const bold=async(name:string)=>{
+      const action=buyer.getByRole("button",{name,exact:true});
+      await expect(action).toHaveCSS("background-color","rgb(229, 9, 20)");
+      await expect(action).toHaveCSS("-webkit-text-fill-color","rgb(255, 255, 255)");
+      await expect(action).toHaveCSS("font-size","21px");
+      await expect(action).toHaveCSS("font-weight","800");
+      const lines=await action.evaluate(el=>{const r=document.createRange();r.selectNodeContents(el);return Math.round(r.getBoundingClientRect().height/parseFloat(getComputedStyle(el).fontSize))});
+      expect(lines).toBe(1);
+    };
+    for(const width of [320,430,390]){
+      await buyer.setViewportSize({width,height:844});
+      await bold("Claim for $27");
+      expect(await buyer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    }
+    if(process.env.HD_EVIDENCE)await buyer.screenshot({path:process.env.HD_EVIDENCE+"/red-home.png"});
     await expect(buyer.getByText("Say hello before it's gone.")).toBeVisible();
     await buyer.goto(origin+"/for-restaurants");
     await expect(buyer.getByRole("heading",{level:1})).toHaveText("Sold before it's cooked.");
@@ -153,12 +168,19 @@ test("[#518 RD-03] C-2 C-22 X-8 T-33 T-74 [#511 RD-01] P-7 D-1 D-30 D-40 X-11 T-
     await buyer.goto(origin+"/passes");
     await expect(buyer.getByText("Bought in Instagram? Open your saved pass link, or give your phone number at the restaurant.",{exact:true})).toBeVisible();
     await buyer.goto(link);await click(buyer,"Claim for $27");
+    for(const width of [320,430,390]){
+      await buyer.setViewportSize({width,height:844});
+      await bold("Pay $29.23");
+      expect(await pay.evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+    }
+    if(process.env.HD_EVIDENCE)await buyer.screenshot({path:process.env.HD_EVIDENCE+"/red-pay.png"});
     await buyer.evaluate(()=>{
       Object.defineProperty(navigator,"clipboard",{value:{writeText:async(url:string)=>{(window as any).saved=url}}});
       Object.defineProperty(navigator,"share",{value:undefined});
     });
     await click(buyer,"Pay $29.23");await click(buyer,"Confirm test payment · $29.23");
     const code=await buyer.getByTestId("pickup-code").textContent();
+    if(process.env.HD_EVIDENCE)await buyer.screenshot({path:process.env.HD_EVIDENCE+"/red-pass.png"});
     await click(buyer,"Copy link");
     const url=await buyer.evaluate(()=>(window as any).saved as string);
     expect(url.startsWith(origin+"/saved-pass#")).toBe(true);

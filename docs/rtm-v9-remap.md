@@ -302,6 +302,13 @@ See staging-access.test.ts and uc397-private.spec.ts. This gate does not impleme
 - RD-02 X-13 X-27 T-42 · code, session, expiry, replay, service and destination checks. A typed number never opens another browser's receipts.
 - RD-03 X-1 X-8 X-12 T-33 T-117 · only active test passes for the explicit persona, excluding used, refunded and unrelated orders. External delivery and physical phone acceptance not claimed.
 
+### #520 · Final red and larger Claim text
+
+- [#520 RD-01] D-1 D-7 R-1 → T-5 T-73. `tests/unit/brand.test.ts` and `scripts/brand-check.mjs` hold the one red, #E50914, in source, build and logo pixels, and refuse the earlier #E10600.
+- [#520 RD-02] D-1 X-7 → T-5. `tests/e2e/uc476-studio-market.spec.ts` checks white 21px extra bold text on Claim and Pay, on one line at 320px for Claim.
+
+Staging only. No hosted or physical iPhone acceptance claimed. No legacy UC disposition changes.
+
 ### #511 · Staging restaurant pitch, customer screens and offline recovery
 
 - [#511 RD-01] P-7 D-1 D-30 D-40 X-11 → T-5 T-34 T-104. `tests/e2e/uc476-studio-market.spec.ts` exercises the private pitch, sample dishes, mail contact, feed line, pass styling, empty-filter restoration and details price/count. Staging presentation only; public content unchanged.
