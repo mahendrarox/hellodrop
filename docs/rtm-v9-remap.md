@@ -301,3 +301,11 @@ See staging-access.test.ts and uc397-private.spec.ts. This gate does not impleme
 - RD-01 M-23 X-25 T-117 · pilot-verify.test.ts verifies sender scope, fixed destination, the staging-only branch, parallel requests and daily cap.
 - RD-02 X-13 X-27 T-42 · code, session, expiry, replay, service and destination checks. A typed number never opens another browser's receipts.
 - RD-03 X-1 X-8 X-12 T-33 T-117 · only active test passes for the explicit persona, excluding used, refunded and unrelated orders. External delivery and physical phone acceptance not claimed.
+
+### #511 · Staging restaurant pitch, customer screens and offline recovery
+
+- [#511 RD-01] P-7 D-1 D-30 D-40 X-11 → T-5 T-34 T-104. `tests/e2e/uc476-studio-market.spec.ts` exercises the private pitch, sample dishes, mail contact, feed line, pass styling, empty-filter restoration and details price/count. Staging presentation only; public content unchanged.
+- [#511 RD-02] M-19 C-15 → T-39. `tests/unit/recovery-rehearsal.test.ts` covers unsupported message characters, unchanged fixture email, founder help, missing contact and ambiguous outcome suppression. Sending remains OFF.
+- [#511 RD-03] X-7 X-10 X-19 X-21 X-22 → T-33. Same unit suite covers paper-list count, paid rows only and refusal of unconfirmed codes.
+
+Local targeted recovery suite: 13 passing. Full repository CI and independent exact-head review pending; no hosted deployment or physical iPhone acceptance claimed. The short pass link, Stripe account and lost-pass UI remain deferred. No legacy UC disposition changes.

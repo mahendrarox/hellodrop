@@ -23,3 +23,9 @@
 .alerts-page{min-height:100dvh;background:#0b0b0b;color:white;padding-bottom:54px}
 .alerts-page article{max-width:420px;line-height:1.6;margin:0 auto;padding:0 20px}
 .alerts-page a{color:inherit}
+.hd-join button[type=submit]{text-decoration:none}
+body:has(.passes-page){background:#0b0b0b}
+.passes-page{box-sizing:border-box;margin:auto;max-width:470px;min-height:100dvh;padding:20px;background:#0b0b0b;color:white}
+.passes-page>.alerts-head{margin:-20px -20px 8px;background:none}
+.passes-page>a{color:white;display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px}
+.passes-page .customer-pass{background:white;color:#18181b;margin-bottom:16px}

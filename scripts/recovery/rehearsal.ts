@@ -20,7 +20,7 @@ function shortPickup(start:number,end:number){
   const a=time(start),b=time(end);
   return day(start)===day(end)?day(start)+", "+(a.slice(-2)===b.slice(-2)?a.slice(0,-3):a)+"-"+b+" CT":day(start)+", "+a+" - "+day(end)+", "+b+" CT";
 }
-type Sheet={title:string;window:string;version:string;restaurant:string;printedAt:number;rows:{code:string;units:number}[]};
+type Sheet={title:string;window:string;version:string;restaurant:string;printedAt:number;unconfirmed:number;rows:{code:string;units:number}[]};
 export const lostTitle="Lost your pass?";
 export const lostResponse="If the details match an active pass, we’ll send it to the original email address. You can also ask at the restaurant.";
 const reference=(o:Order)=>o.id.slice(-8);
@@ -99,9 +99,6 @@ export function rehearseRecovery(source:Batch,restaurant:string,contacts:Contact
       const job:Attempt=attempts.get(key)??{first:now,last:now,count:0,email:false,done:false};
       if(job.done||job.unknown||now<job.last)return;
       if(event==="pass"&&!/^\d{4}$/.test(o.pickupCode??""))return;
-      const email=job.email||stopped.has(o.phone);
-      const due=job.first+retryMinutes[job.count]*60000;
-      if(!email&&now<due)return;
       const subject={pass:"Your pickup pass",refund:"Refund confirmed",
         cancelled:"Drop cancelled",change:"Order update"}[event];
       const detail={
@@ -112,10 +109,13 @@ export function rehearseRecovery(source:Batch,restaurant:string,contacts:Contact
       }[event];
       const link=event==="pass"?"https://"+host+"/saved-pass#"+passToken(signing,host,run.version,o):undefined;
       const message="HelloDrop test: "+(link?detail+" Show your code or open your pass (keep it private): "+link:"Order "+ref+". "+detail);
+      // A dish or address that plain text cannot carry goes by email, unchanged.
+      const unsupported=!ascii(plain(message));
+      const email=job.email||stopped.has(o.phone)||unsupported;
+      const due=job.first+retryMinutes[job.count]*60000;
+      if(!email&&now<due)return;
       const body=email?message:plain(message);
       const recipient=email?box.get(o.id):o.phone;
-      // Don't silently corrupt an address or dish written in an unsupported script.
-      if(!email&&!ascii(body))return {sending:false as const,channel:"sms",to:undefined,subject:undefined,body:undefined,needsHelp:true,nextAt:undefined,statusCheck:undefined};
       const failed=!recipient||outcome==="failed";
       job.last=now;
       if(!email)job.count++;
@@ -125,7 +125,7 @@ export function rehearseRecovery(source:Batch,restaurant:string,contacts:Contact
       attempts.set(key,job);
       return {sending:false as const,channel:email?"email":"sms",to:recipient,
         subject:email?"HelloDrop test - "+subject:undefined,body:recipient?body:undefined,
-        needsHelp:email&&failed,nextAt:nextAt(job,now),statusCheck:job.unknown?.id};
+        needsHelp:email&&(failed||unsupported),nextAt:nextAt(job,now),statusCheck:job.unknown?.id};
     },
     // Offline provider lookup result, bound to the exact ambiguous attempt.
     // A timeout or unresolved lookup is NOT evidence that it was never accepted.
@@ -198,8 +198,9 @@ export function rehearseRecovery(source:Batch,restaurant:string,contacts:Contact
         needsHelp:result==="failed"};
     },
     print(a:Actor,now:number):Sheet|undefined{
-      if(!staff(a)||!Number.isFinite(now)||now<cutoff||now>=slot.end||run.cancelled||
-        run.orders.some(o=>!o.paid&&(o.expires>now||o.stripe&&!o.stripe.failed)))return;
+      if(!staff(a)||!Number.isFinite(now)||now<cutoff||now>=slot.end||run.cancelled)return;
+      // One unfinished checkout must not hide every paid order. Count it instead.
+      const unconfirmed=run.orders.filter(o=>!o.paid&&(o.expires>now||!!o.stripe&&!o.stripe.failed)).length;
       const codes=new Map<string,string>();
       const rows=[];
       for(const o of run.orders){
@@ -207,7 +208,7 @@ export function rehearseRecovery(source:Batch,restaurant:string,contacts:Contact
         if(!o.pickupCode||!/^\d{4}$/.test(o.pickupCode)||codes.has(o.pickupCode))return;
         codes.set(o.pickupCode,o.id);rows.push({code:o.pickupCode,units:o.units});
       }
-      const sheet=Object.freeze({version:run.version,restaurant,printedAt:now,rows,title:offer.seller+" · "+offer.name,window});
+      const sheet=Object.freeze({version:run.version,restaurant,printedAt:now,unconfirmed,rows,title:offer.seller+" · "+offer.name,window});
       printed.set(sheet,codes);
       return sheet;
     },
@@ -231,6 +232,7 @@ export function rehearseRecovery(source:Batch,restaurant:string,contacts:Contact
 
 export function paperList(sheet:Sheet){
   return ["HelloDrop · Offline pickup backup",sheet.title,sheet.window,"Keep this list private. Use only when the cashier page is unavailable.",
+    ...(sheet.unconfirmed?[sheet.unconfirmed+" checkout"+(sheet.unconfirmed===1?" was":"s were")+" not confirmed as paid at printing, so not listed. Contact HelloDrop before handing over a code that is not here."]:[]),
     "Check the code, mark one collection and enter its time. Reconcile when online.",
     "Pickup code    Quantity    Collected    Time (CT)",
     ...sheet.rows.map(row=>row.code+"           "+row.units+"           [ ]          __:__")].join("\n");

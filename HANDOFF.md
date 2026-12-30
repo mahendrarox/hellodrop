@@ -17,7 +17,8 @@ Ask Mahendra only before production or www changes, real money, real texts, keys
 
 ## Current task
 
-- #455 · #499 Alerts. Keep the rehearsal offline with synthetic data. Use the shared checkout disclosure from #496. Confirm the full brief against `HelloDrop_Alerts_Requirements.md` before claiming feature completion. Migration 013 is proposed only.
+- #455 · #511: founder-confirmed Claude patch from #510, staging only. Restaurant pitch, Alerts/customer screens, no-send Unicode email fallback, and paper pickup list. Exact-head independent Claude review and all CI checks required. Physical iPhone acceptance pending. Migrations 013 and 014 require verified installation state; do not install without explicit approval.
+- Remaining order (founder confirmed Dec 30): (1) #511; (2) full tax-inclusive customer cancellation/refund until orders close, staging test orders only, none after close or for no-show; (3) connect influencer calculator to staging test orders; (4) Pickup, Dine in, or both; (5) production setup with everything OFF — pause for founder approval first. Stripe and lost-pass screen remain deferred until founder opens Stripe. Do not set keys, send texts, move real money, install DB changes or deploy to production.
 
 ## Earlier work and scope at the time
 
@@ -57,6 +58,8 @@ Ask Mahendra only before production or www changes, real money, real texts, keys
 - **Creator-first amendment #342** — founder directed 24-hour last qualifying referral, one paid purchase per referral, approved metro coverage, $1.50 new / $0.75 returning conditional on redemption and margin review, and minimal creator flow before public launch. Codex builds the spec publication slice; Claude independent review; staging merges follow the standing approval above. #314 remains separate and must be preserved. Creator minimum phase 2e follows F1b/F2 (#296), commerce #319–#322, and precedes public activation. #324 must be scoped to minimum creator delivery after #342 review; advanced features and #323 DropList remain separately gated. No database, real payment, SMS or deployment authorization in this issue.
 
 ## What's done
+
+- #510 merged at `9f0936bc7df79e9fbe7774a3131469b0ceacb67f` after independent Claude PASS on `bd43f9f3d0f21e9b3f24c69aa636a67b54ae4f2d` and green CI. Four-digit code in private pass previews and ambiguous-send reconciliation. Offline only, not deployed or physically accepted. Earlier Alerts work #499–#505 is not claimed fully hosted/accepted.
 
 - F1a #303 and the Phase 1 fixture face, sheets and navigation (#304, #307, #308) reached main a369b0d. Independent follow-ups #314, #316 and #318 were open at this inventory check.
 

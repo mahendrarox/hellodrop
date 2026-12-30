@@ -196,3 +196,34 @@ test("[#509 RD-02] C-15 T-39 Ambiguous final text blocks fallback until never ac
   assert.equal(fallback.channel,"email");assert.equal(fallback.to,email);
   assert.equal(r.orderMessage(founder,ref,"pass",start+13*minute,"delivered"),undefined);
 });
+
+test("[#511 RD-02] M-19 C-15 T-39 A dish plain text cannot carry goes by email once, unchanged, and alerts the founder",()=>{
+  for(const name of ["½ Tray Biryani","Party Pack 🎉","తాలి"]){
+    const b=batch();b.practice!.name=name;
+    const r=make(b),sent=r.orderMessage(founder,ref,"pass",start,"delivered")!;
+    assert.equal(sent.channel,"email");assert.equal(sent.to,email);assert.equal(sent.needsHelp,true);
+    assert.ok(sent.body!.includes(name));assert.match(sent.body!,/Code 3011/);
+    assert.equal(r.orderMessage(founder,ref,"pass",start+600000,"delivered"),undefined);
+    const waiting=make(b),unsure=waiting.orderMessage(founder,ref,"pass",start,"unknown")!;
+    assert.equal(waiting.orderMessage(founder,ref,"pass",start+600000,"delivered"),undefined);
+    assert.equal(waiting.reconcileOrderMessage(founder,ref,"pass",unsure.statusCheck!,start+1,"accepted")?.state,"accepted");
+    assert.equal(waiting.orderMessage(founder,ref,"pass",start+600000,"delivered"),undefined);
+    const failed=make(b),emailFailure=failed.orderMessage(founder,ref,"pass",start,"failed")!;
+    assert.equal(emailFailure.channel,"email");assert.equal(emailFailure.needsHelp,true);
+    assert.equal(failed.orderMessage(founder,ref,"pass",start+600000,"delivered"),undefined);
+    const noContact=failed.orderMessage(founder,"abcd0002","pass",start,"delivered")!;
+    assert.equal(noContact.channel,"email");assert.equal(noContact.needsHelp,true);
+    assert.equal(noContact.to,undefined);assert.equal(noContact.body,undefined);
+  }
+});
+
+test("[#511 RD-03] X-7 X-10 X-19 X-21 X-22 T-33 One unfinished checkout is counted, never listed, and does not hide paid orders",()=>{
+  const b=batch();
+  b.orders[2]={...b.orders[2],paid:undefined,stripe:{session:"cs_test_fixture"}};
+  const r=make(b),list=r.print(staff,start)!;
+  assert.deepEqual(list.rows,[{code:"3011",units:1},{code:"3012",units:2}]);assert.equal(list.unconfirmed,1);
+  const text=paperList(list);assert.match(text,/1 checkout was not confirmed as paid/);assert.doesNotMatch(text,/3013|cs_test/);
+  assert.equal(r.reconcile(staff,list,"3013",start+1,end),"refused");
+  assert.doesNotMatch(paperList(make().print(staff,start)!),/not confirmed/);
+  b.orders[2].stripe!.failed=true;assert.equal(make(b).print(staff,start)!.unconfirmed,0);
+});

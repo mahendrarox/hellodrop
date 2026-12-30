@@ -13,7 +13,7 @@ import {MarketGuide} from "./market-guide";
 export function PassesOnly({run}:{run:string}){
   const r=useReservation(true,()=>{},true,true,run)!;
   const {offer}=r;
-  return <main style={{margin:"auto",maxWidth:470,padding:20}}>
+  return <main className="passes-page">
     <CustomerHeader pass={!!(offer?.receipt||offer?.previousPasses?.length)}/><a href="/">Back to Drops</a><h1>My passes</h1>
     {!offer?<p>{r.notice||"Checking passes…"}</p>:<>
       {offer.receipt&&<PickupPass offer={offer} receipt={offer.receipt}/>}
@@ -58,8 +58,12 @@ function Feed({passes,direct,cards,settings,city,record,joined}:Props&{passes:Re
     try{
       const saved=JSON.parse(sessionStorage.getItem(memory)??"null");
 
-      if(saved&&(saved.tag==="Indian"||cards.some(s=>s.drops[0].run.id===saved.id))){
-        choose(saved.tag==="Indian"?"Indian":"All");select(saved.id);
+      // Never come back to an empty tab while another Drop is open.
+      const indian=saved?.tag==="Indian"&&cards.some(s=>s.cuisine.label==="Indian");
+      if(saved?.tag==="Indian"&&!indian){
+        choose("All");select("");
+      }else if(indian||saved&&cards.some(s=>s.drops[0].run.id===saved.id)){
+        choose(indian?"Indian":"All");select(saved.id);
       }
     }catch{/* Browsing still works with storage disabled. */}
   },[cards,direct]);
@@ -147,6 +151,7 @@ function Feed({passes,direct,cards,settings,city,record,joined}:Props&{passes:Re
           <button key={t} aria-pressed={tag===t} onClick={()=>{if(!settling.current)move(0,t);}}>{t}</button>)}</nav>
         {passes}
       </div>
+      {card&&<p className="market-tagline">Say hello before it&apos;s gone.</p>}
       <div className="market-window"><div className="market-track" ref={track}>
         {many&&[-1,1].map(step=>{
           const other=visible[index+step]?.drops[0].run;
@@ -256,7 +261,7 @@ export function Published({card,direct,settings,onPass}:{onPass?:(yes:boolean)=>
         </div>
         {direct&&<div><h2>What’s included</h2><p>{run.description}</p><ul>{run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul>
           <p>Allergens · {run.allergens.join(", ")}</p><p>{card.restaurant.address} · {card.area.name}</p></div>}
-        {!direct||!unavailable||editing&&available?<>{editing&&available&&<p role="status">A tray just opened</p>}<Reserve/></>:<p>{reservation.stock}</p>}
+        {!direct||!unavailable||editing&&available?<>{editing&&available&&<p role="status">A tray just opened</p>}<Reserve/></>:null}
         {/* Off until founder approval, published refund terms and a monitored pass address. */}
         {!direct&&cancellationPublished&&<p>Free cancellation until orders close. <a href="/terms">Terms</a></p>}
       </div>
