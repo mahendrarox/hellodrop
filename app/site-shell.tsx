@@ -2,6 +2,7 @@ import {studioMarket} from "../lib/drops/market";
 import {AlertProvider,AlertCorner} from "./alerts/forms";
 import {generalCopy} from "../lib/alerts/placement";
 import {alertVisitor} from "../lib/alerts/staging";
+import {stagingEnabled} from "../lib/env/staging-switch";
 import {brandRed} from "../lib/brand";
 import type { ReactNode } from "react";
 import { LogoLockup } from "./logo-lockup";
@@ -35,7 +36,7 @@ export async function SiteShell({ children, ctaHref = "#never-miss" }: { childre
       <main style={{ flex: 1, padding: "0 16px" }}>{children}</main>
       <footer>
         <div className="hd-foot">
-          <a href="/" aria-label="HelloDrop" className="hd-foot-mark" data-testid="footer-wordmark">hello<b>DROP</b></a>
+          {stagingEnabled(process.env) ? <a href="/" aria-label="HelloDrop" className="hd-foot-mark" data-testid="footer-wordmark">hello<b>DROP</b></a> : <span role="img" aria-label="HelloDrop" className="hd-foot-mark" data-testid="footer-wordmark">hello<b>DROP</b></span>}
           <nav aria-label="Footer">
             <a href="/for-restaurants">For restaurants</a>
             {!visitor&&<><a href="/r/fuzzys-taco-shop">Fuzzy&apos;s Taco Shop</a>
