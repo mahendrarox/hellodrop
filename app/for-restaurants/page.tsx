@@ -1,4 +1,4 @@
-import {stagingEnabled} from "../lib/env/staging-switch";
+import {stagingEnabled} from "../../lib/env/staging-switch";
 import { SiteShell } from "../site-shell";
 import "../home.css";
 import "../r/[slug]/restaurant.css";
