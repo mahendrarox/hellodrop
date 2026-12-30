@@ -319,7 +319,8 @@ Local targeted recovery suite: 13 passing. Full repository CI and independent ex
 Staging and Studio only. No hosted or physical iPhone acceptance claimed. No legacy UC disposition changes.
 
 
-### #518 · Private customer cancellation (in progress)
+### #518 · Private customer cancellation (synthetic only)
 
 - [#518 RD-01] C-21 C-22 C-23 C-29 X-8 → T-27 T-31 T-33: `tests/unit/customer-cancellation.test.ts` covers strict cutoff, original browser/version, synthetic-only, atomic competing handover and idempotent full refund.
-- [#518 RD-02] C-21 C-24 C-30 R-14 → T-27 T-31: first test covers original cents/tax and one reopening of stock in the private domain state machine. Database, route, customer receipt UI, accounting integration and RD-03 evidence remain pending. No hosted activation or delivery claimed.
+- [#518 RD-02] C-21 C-24 C-30 R-14 → T-27 T-31: first test covers original cents/tax and one reopening of stock in the private domain state machine. Guarded `015_customer_cancel` RPC and `tests/unit/customer-cancellation-db.test.ts` exercise an append-only refund audit, exact original tax and cents, no double refund or release, restricted grants, and rollback preserving records. No real provider or payout effect.
+- [#518 RD-03] C-2 C-22 X-8 → T-33 T-74: `tests/e2e/uc476-studio-market.spec.ts` covers mobile confirmation, other buyer refusal, My passes refresh, replay, and invalid saved pass. CI and exact-head independent review required; no hosted activation or physical iPhone acceptance claimed.

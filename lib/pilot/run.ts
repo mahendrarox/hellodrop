@@ -54,7 +54,7 @@ export function initial():Batch{
 }
 export type Input={action:string;alertRequest?:unknown;website?:unknown;nextDrop?:unknown;nextDropVersion?:unknown;version?:string;quantity?:unknown;leadMinutes?:unknown;units?:unknown;phone?:unknown;
   id?:string;previous?:string;code?:string;creator?:unknown;ticket?:string;method?:"code"|"scan"|"legacy"|"phone";selection?:string;simulatePickup?:boolean;historyPage?:unknown;checkReturn?:boolean};
-export type Actor={messagePreview?:boolean;studioRun?:boolean;role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean;rehearsal?:boolean;handover?:boolean;fixtureBootstrapVersion?:string};
+export type Actor={customerCancellation?:boolean;messagePreview?:boolean;studioRun?:boolean;role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean;rehearsal?:boolean;handover?:boolean;fixtureBootstrapVersion?:string};
 const iso=(t:number)=>new Date(t).toISOString();
 const fail=(error:string)=>({error});
 const sum=(orders:Order[])=>orders.reduce((s,c)=>s+c.units,0);
@@ -208,10 +208,14 @@ function pruneResetMarkers(b:Batch,now:number){
   }
   if(!Object.keys(b.rehearsalReset).length)delete b.rehearsalReset;
 }
-function receiptFor(row:Located,now:number){
+function receiptFor(row:Located,now:number,allowCancel=false){
   const {run,order:o}=row;
+  const cutoff=claimCutoff(run);
+  const eligible=allowCancel&&run.practice&&!run.mode&&!run.cancelled&&run.opened&&o.paid&&o.code&&!o.used&&!o.refund&&!o.stripe&&testPhone(o.phone,true);
+  const cancel=eligible&&run.practice&&run.opened&&now>=run.opened&&now<cutoff
+    ?{id:o.id,version:run.version,closesAt:cutoff,...quote(run.practice.price,o.units,run.practice.tax)}:undefined;
   return o.paid&&!o.refund&&!o.stripe?.refundDue&&o.code?
-    {...item(run,o.units),lastFour:o.phone.slice(-4),alertTicked:!!o.nextDrop,units:o.units,code:o.code,pickupCode:o.pickupCode,used:o.used?iso(o.used):null,pickupStart:iso(pickupStart(run)),
+    {...item(run,o.units),...(cancel?{customerCancel:cancel}:eligible?{customerCancellationClosed:true}:{}),lastFour:o.phone.slice(-4),alertTicked:!!o.nextDrop,units:o.units,code:o.code,pickupCode:o.pickupCode,used:o.used?iso(o.used):null,pickupStart:iso(pickupStart(run)),
       pickupEnd:iso(pickupEnd(run)),expired:now>=pickupEnd(run)&&!o.used,version:run.version,reference:o.id.slice(-8)}:null;
 }
 // Read without creating a hold, sweeping payments or mutating a past run.
@@ -511,14 +515,17 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
       selected.run.audit.push({at:now,role,action,version:selected.run.version,quantity:selected.run.quantity,order:mine.id});
     }
   }
+  const allowCancel=!!(a.customerCancellation&&a.studioRun&&a.rehearsal&&!a.stripe&&!b.mode);
+  const customerCancellations=allowCancel?located(b).filter(({order:o})=>o.buyer===buyer&&o.customerRefund&&o.refund===o.customerRefund.at)
+    .map(({order:o})=>({reference:o.id.slice(-8),...o.customerRefund!})):undefined;
   const pageSize=5;
-  const prior=a.rehearsal?ownRows.filter(row=>row.order!==mine).map(row=>receiptFor(row,now)).filter(row=>row!==null):[];
+  const prior=a.rehearsal?ownRows.filter(row=>row.order!==mine).map(row=>receiptFor(row,now,allowCancel&&row.run===b)).filter(row=>row!==null):[];
   const requestedPage=typeof x.historyPage==="number"&&Number.isSafeInteger(x.historyPage)&&x.historyPage>=0?x.historyPage:0;
   const previousPage=Math.min(requestedPage,Math.max(0,Math.ceil(prior.length/pageSize)-1));
   const start=b.opened?pickupStart(b):now;
   const passSms=a.studioRun&&a.messagePreview&&a.rehearsal&&mine&&selected?.run===b
     ?buyerPreview(b,mine,buyer,now):undefined;
-  return {...(passSms?{passSms}:{}),claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:practice?.name??(a.studioRun?"Biryani Test Tray":"Biryani Family Tray"),
+  return {...(passSms?{passSms}:{}),...(customerCancellations?{customerCancellations}:{}),claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:practice?.name??(a.studioRun?"Biryani Test Tray":"Biryani Family Tray"),
     seller:practice?.seller??"Saffron Table",address:practice?.address??"Prosper",zone:"America/Chicago",
     pickupStart:iso(start),pickupEnd:iso(b.opened?end:start+day),version:b.opened?b.version:undefined,
     ...(practice?{taxMode:practice.tax.mode,quantity:b.quantity,unit:practice.unit,plural:practice.plural,feeds:practice.feeds,
@@ -527,7 +534,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     limit,cents:practice?.price??cents,closed,...(a.paused||b.paused?{stopped:true}:{}),free:b.opened&&!b.cancelled&&!storageFull&&(!practice||b.orders.length<200)?b.quantity-sum(active):0,
     soldOut:!!b.opened&&!b.cancelled&&sum(active.filter(o=>o.paid))===b.quantity,
     own:mine&&!mine.paid&&!(a.studioRun&&closed)?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:mismatch||!!mine.stripe&&now>=mine.expires}:null,
-    receipt:a.rehearsal?(selected?receiptFor(selected,now):null):mine?.paid&&!mine.stripe?.refundDue&&(now<end||mine.used)?{units:mine.units,code:mine.code!,used:mine.used?iso(mine.used):null}:null,
+    receipt:a.rehearsal?(selected?receiptFor(selected,now,allowCancel&&selected.run===b):null):mine?.paid&&!mine.stripe?.refundDue&&(now<end||mine.used)?{units:mine.units,code:mine.code!,used:mine.used?iso(mine.used):null}:null,
     ...(a.rehearsal?{rehearsal:true,renewalBlocked:storageFull?"storage":renewalBlock,previousPasses:prior.slice(previousPage*pageSize,(previousPage+1)*pageSize),previousPage,previousHasMore:(previousPage+1)*pageSize<prior.length}:{})};
 }
 export async function run(store:Store,actor:Actor,input:Input,clock=Date.now){

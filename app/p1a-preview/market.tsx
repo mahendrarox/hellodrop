@@ -4,7 +4,7 @@ import {fulfillment,type Situation} from "../../lib/alerts/placement";
 import {useEffect,useRef,useState,useLayoutEffect} from "react";
 import type {RestaurantSlide} from "../../lib/feed/model";
 import {wholeDollars,type FaceSettings} from "../../lib/feed/face";
-import {claimPrice,Checkout,PickupPass,Reservation,Reserve,useReservation} from "./reservation";
+import {claimPrice,Checkout,CustomerRefunds,PickupPass,Reservation,Reserve,useReservation} from "./reservation";
 import {DropClock} from "./drop-clock";
 import {withDate} from "../../lib/feed/near-date";
 import {OfferFace} from "./offer-face";
@@ -18,9 +18,11 @@ export function PassesOnly({run}:{run:string}){
   return <main className="passes-page">
     <CustomerHeader pass={!!(offer?.receipt||offer?.previousPasses?.length)}/><a href="/">Back to Drops</a><h1>My passes</h1>
     {!offer?<p>{r.notice||"Checking passes…"}</p>:<>
-      {offer.receipt&&<PickupPass offer={offer} receipt={offer.receipt}/>}
-      {!offer.receipt&&!offer.previousPasses?.length&&<EmptyPasses/>}
-      {offer.previousPasses?.map(p=><PickupPass key={p.code} offer={offer} receipt={p}/>)}
+      {offer.receipt&&<PickupPass key={offer.receipt.code} offer={offer} receipt={offer.receipt} busy={r.busy} onCancel={target=>void r.update({cancel:target})}/>}
+      <CustomerRefunds records={offer.customerCancellations}/>
+      {r.notice&&<p role="status">{r.notice}</p>}
+      {!offer.receipt&&!offer.previousPasses?.length&&!offer.customerCancellations?.length&&<EmptyPasses/>}
+      {offer.previousPasses?.map(p=><PickupPass key={p.code} offer={offer} receipt={p} busy={r.busy} onCancel={target=>void r.update({cancel:target})}/>)}
       {!!offer.previousPage&&<button disabled={r.busy} onClick={()=>void r.update(undefined,offer.previousPage!-1)}>Newer passes</button>}
       {offer.previousHasMore&&<button disabled={r.busy} onClick={()=>void r.update(undefined,(offer.previousPage??0)+1)}>Older passes</button>}
     </>}
