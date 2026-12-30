@@ -87,6 +87,7 @@ test("[#509 RD-01] M-19 M-22 M-23 T-24 T-43 Preview only current order notices, 
   assert.equal(r.orderMessage(staff,ref,"pass",start,"delivered"),undefined);
   assert.equal(r.orderMessage(founder,ref,"change",start,"delivered"),undefined);
   const pass=r.orderMessage(founder,ref,"pass",start,"delivered")!;
+  assert.equal(pass.previewLogo,"/icon.svg");
   assert.equal(pass.channel,"sms");assert.equal(pass.sending,false);
   assert.equal(pass.to,b.orders[0].phone);
   assert.match(pass.body!,/HelloDrop test: You\x27re set! Code 3011\. 1 x Tray from Test Kitchen\. Pickup Fri Jan 15, 6-8 PM CT, Sample Street\. Show your code or open your pass \(keep it private\): https:\/\/preview\.invalid\/saved-pass#/);
@@ -117,6 +118,7 @@ test("[#509 RD-02] C-15 M-17 T-39 T-50 Timed retries, STOP and email fallback ne
     if(due>attempt)assert.equal(r.orderMessage(founder,ref,"pass",msg.nextAt!-1,"failed"),undefined);
   }
   const fallback=r.orderMessage(founder,ref,"pass",start+10*minute,"failed")!;
+  assert.equal(fallback.previewLogo,"/hellodrop.svg");
   assert.equal(fallback.to,email);assert.equal(fallback.channel,"email");assert.equal(fallback.needsHelp,true);
   assert.match(fallback.subject!,/pickup pass/);assert.doesNotMatch(fallback.subject!,/3011/);assert.match(fallback.body!,/Code 3011/);
   assert.equal(r.orderMessage(founder,ref,"pass",start+11*minute,"failed"),undefined);

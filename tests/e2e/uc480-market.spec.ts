@@ -47,6 +47,7 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
         free:soldOut?0:12,soldOut,quantity:20,cents,limit:1,prices:[{tax:0,total:cents}],taxMode:"included",zone:"America/Chicago",
         pickupStart:"2027-01-17T00:00:00Z",pickupEnd:"2027-01-17T02:00:00Z",claimWindow:{asOf:now,closesAt:now+39721000}}});
     }
+    if(path==="/hellodrop.svg"||path==="/icon.svg")return route.fulfill({path:path==="/icon.svg"?"app/icon.svg":"public/hellodrop.svg",contentType:"image/svg+xml"});
     if(path.endsWith(".png"))return route.fulfill({path:"public/feed-preview/hellodrop.png"});
     if(/^\/(biryani|taco)(-motion\.webm|\.webp)$/.test(path))return route.fulfill({path:"public/p1a-fixtures"+path});
     if(path==="/app.js")return route.fulfill({body:code(".js"),contentType:"text/javascript"});

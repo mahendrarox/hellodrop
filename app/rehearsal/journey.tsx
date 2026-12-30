@@ -1,4 +1,5 @@
 "use client";
+import {PassQr} from "../pass-qr";
 import { useEffect, useRef, useState } from "react";
 import type { PGlite } from "@electric-sql/pglite";
 import QRCode from "qrcode";
@@ -140,7 +141,7 @@ export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }
     ready(false);
     show("");
     if (s?.token)
-      QRCode.toDataURL(s.token, { width: 260, margin: 3, color: { dark: "#19191c", light: "#ffffff" } })
+      QRCode.toDataURL(s.token, { width: 260, margin: 4, errorCorrectionLevel: "H", color: { dark: "#19191c", light: "#ffffff" } })
         .then((value) => {
           if (live) show(value);
         })
@@ -451,8 +452,7 @@ export function Journey({ schema, offer }: { schema: string; offer?: FoodOffer }
                         {usd(s.gross)} paid
                       </p>
                       {qr && (
-                        <img
-                          className={css.qr}
+                        <PassQr size={215}
                           ref={img}
                           src={qr}
                           alt="Test pickup QR code"

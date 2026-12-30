@@ -1,4 +1,5 @@
 "use client";
+import {PassQr} from "../../../pass-qr";
 import {useEffect,useRef,useState} from "react";
 import QRCode from "qrcode";
 import type {Saved} from "../../../../lib/drops/studio-db";
@@ -67,7 +68,7 @@ function Exercise({saved,back,stop}:{saved:Saved;back:()=>void;stop:()=>void}){
   useEffect(()=>{
     let live=true;
     image("");
-    if(pass&&!pass.used)QRCode.toDataURL("STUDIO-TEST:"+pass.serial,{width:240,margin:3})
+    if(pass&&!pass.used)QRCode.toDataURL("STUDIO-TEST:"+pass.serial,{width:240,margin:4,errorCorrectionLevel:"H"})
       .then(src=>{if(live)image(src);}).catch(()=>{if(live)warn("Use the four-digit code instead.");});
     return ()=>{live=false;};
   },[pass]);
@@ -117,7 +118,7 @@ function Exercise({saved,back,stop}:{saved:Saved;back:()=>void;stop:()=>void}){
           </div>
         </section>
         <button className="p1b-action trial-cta" onClick={()=>show("pickup")}>{words.type==="dine_in"?(pass.used?"Try the pass again":"Simulate arrival"):pass.used?"Try pickup again":"Simulate pickup"}</button>
-        {qr&&!pass.used&&<div className="customer-pass-backup"><img src={qr} width={152} height={152} alt="Studio test QR code"/>
+        {qr&&!pass.used&&<div className="customer-pass-backup"><PassQr src={qr} size={152} alt="Studio test QR code"/>
           <small>Studio only · Use the four digits on this phone.</small></div>}
         <button className="p1b-small" onClick={()=>{show("claim");store(null);choose(1);}}>Reset my test order</button>
       </>:<>

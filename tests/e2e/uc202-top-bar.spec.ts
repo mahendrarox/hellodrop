@@ -141,7 +141,7 @@ test("[#202 RD-08] the supplied hello DROP artwork replaces the drawn mark", asy
   await page.goto("/");
   await expectOfficialLogo(page.getByTestId("logo-lockup"));
   await expect(page.getByTestId("wordmark")).toHaveCount(0);
-  await expect(header(page).locator("img, picture, image:not([href='/feed-preview/hellodrop.png'])")).toHaveCount(0);
+  await expect(header(page).locator("img, picture, image:not([href='/hellodrop.svg'])")).toHaveCount(0);
   expect(await header(page).innerHTML()).not.toContain("data:image");
   const txt = await header(page).evaluate((e) => {
     const c = e.cloneNode(true) as HTMLElement;

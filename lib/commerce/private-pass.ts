@@ -14,7 +14,7 @@ export function passUrl(origin:string,token:string,preview=false){
 // Reuse DealsPro app/ticket/[token]/page.tsx QR generator and rendering settings
 // (d5dcf4d); only the opaque HelloDrop pass link is encoded, never buyer data.
 export async function privatePassQr(origin:string,token:string,preview=false){
-  return QRCode.toDataURL(passUrl(origin,token,preview),{width:240,margin:2,color:{dark:"#18181B",light:"#FFFFFF"}});
+  return QRCode.toDataURL(passUrl(origin,token,preview),{width:240,margin:4,errorCorrectionLevel:"H",color:{dark:"#18181B",light:"#FFFFFF"}});
 }
 export function pickupLabel(p:PrivatePass){
   const fmt=new Intl.DateTimeFormat("en-US",{timeZone:p.timeZone,weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});

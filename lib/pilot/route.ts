@@ -153,7 +153,7 @@ export async function pilotRequest(req:NextRequest){
       if("id" in result&&typeof result.id==="string")return reply(sign(result as typeof result & {id:string}));
     }
     const addQr=async<T extends {code:string;used?:string|null;expired?:boolean}>(receipt:T)=>({...receipt,qr:receipt.used||receipt.expired?"":await QRCode.toDataURL(
-      "HD1:"+receipt.code,{width:480,margin:4,errorCorrectionLevel:"M"})});
+      "HD1:"+receipt.code,{width:480,margin:4,errorCorrectionLevel:"H"})});
     const receipt="receipt" in result?result.receipt:null;
     const previous=rehearsal&&"previousPasses" in result&&result.previousPasses?
       await Promise.all(result.previousPasses.filter(row=>row!==null).map(addQr)):undefined;

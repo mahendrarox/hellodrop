@@ -86,7 +86,7 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .p1b-action { width:100%; min-height:56px; background:#141414; color:#fff; border:0; font-size:17px; opacity:1; -webkit-text-fill-color:#fff; cursor:default; }
 .p1b-status,.p1b-feedback { text-align:center; font-size:14px; color:#67656e; }
 .p1b-logo { display:flex; justify-content:center; }
-/* Frame the supplied JPEG along the speech bubble, keeping its aspect ratio. */
+/* Preserve the transparent logo’s original viewBox. */
 .p1b-brand {
   display:block; width:132px; height:auto;
 }

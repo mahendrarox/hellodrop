@@ -176,12 +176,13 @@ test("[#381 RD-03] D-38 D-53 T-8 T-104 return to videos within thumb reach at ev
   for (const fraction of [0, 0.5, 1]) {
     await opener.click();
     await expect(sheet).toBeInViewport({ ratio: 0.99 });
-    await expect(logo).toHaveAttribute("src", "/feed-preview/hellodrop.png");
-    await expect(logo).toHaveJSProperty("naturalWidth", 1057);
+    await expect(logo).toHaveAttribute("src", officialSrc);
+    await expect(logo).toHaveJSProperty("complete", true);
     await scroll.evaluate((el, f) => { el.scrollTop = (el.scrollHeight - el.clientHeight) * f; }, fraction);
     if (fraction) expect(await scroll.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
-    // The speech-bubble clip removes the JPEG's black border. Check the entire
-    // layout box, since IntersectionObserver discounts those clipped pixels.
+    // The transparent artwork must fit inside the header without clipping.
+    await expect(logo).toHaveCSS("clip-path","none");
+    expect(await logo.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
     await expect(logo).toBeVisible();
     await expect(logo).toBeInViewport();
     expect(await logo.evaluate(el => {
@@ -218,7 +219,7 @@ test("[#381 RD-03] D-4 D-5 D-40 X-24 T-8 droplet on the feed button, full logo i
   const logo = await request.get(new URL(officialSrc, page.url()).href);
   expect(logo.ok()).toBe(true);
   expect(createHash("sha256").update(await logo.body()).digest("hex")).toBe(
-    "f88c57ef832a20b73dfce929c93387540dee2b02e0328f90727840f22437badc"
+    "8488051f82b04f21aa01a58bc9e255c94aaa245b82ea16d5121fe40d2388f3dd"
   );
   const mark = page.getByRole("button", { name: "About HelloDrop", exact: true });
   await expect(mark).toBeVisible();
@@ -226,20 +227,19 @@ test("[#381 RD-03] D-4 D-5 D-40 X-24 T-8 droplet on the feed button, full logo i
   await expect(mark).toHaveCSS("height", "44px");
   const iconOnly = mark.getByTestId("logo-icon");
   await expect(iconOnly).toHaveAttribute("width", "34");
-  await expect(iconOnly.locator("image, img, text")).toHaveCount(0);
-  await expect(iconOnly.locator("rect")).toHaveCSS("fill", "rgb(229, 9, 20)");
-  await expect(iconOnly.getByTestId("logo-droplet")).toBeVisible();
-  await expect(iconOnly.getByTestId("logo-droplet")).toHaveCSS("fill", "rgb(255, 255, 255)");
+  await expectOfficialLogo(iconOnly,true);
+  await expect(iconOnly.locator("path,rect,text")).toHaveCount(0);
   await info.attach("feed-droplet", { body: await mark.screenshot(), contentType: "image/png" });
   await mark.click();
   const about = page.getByRole("dialog").getByRole("img", { name: "HelloDrop" });
   await expect(about).toHaveAttribute("src", officialSrc);
-  await expect(about).toHaveJSProperty("naturalWidth", 1057);
+  await expect(about).toHaveJSProperty("complete", true);
+  expect(await about.evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await page.keyboard.press("Escape");
   await active(page).getByTestId("p1a-quiet").click();
   await expect(details(page).getByRole("img", { name: "HelloDrop" })).toHaveAttribute("src", officialSrc);
   await page.goto("/studio/discover");
-  await expectOfficialLogo(page.getByTestId("logo-icon"));
+  await expectOfficialLogo(page.getByTestId("logo-lockup"));
   await page.goto("/");
   await expectOfficialLogo(page.getByTestId("home-link"));
   await expect(page.getByTestId("footer-wordmark")).toHaveText("helloDROP");
@@ -247,7 +247,7 @@ test("[#381 RD-03] D-4 D-5 D-40 X-24 T-8 droplet on the feed button, full logo i
   expect(touch).toBeTruthy();
   const icon = await request.get(new URL(touch!, page.url()).href);
   expect(createHash("sha256").update(await icon.body()).digest("hex")).toBe(
-    "c9d466a70821acdb97a1314171ecd871fdd7a58d2dc659f3007f36caeeb94c77"
+    "1dc60a9c47e2ee84419904abb7951ad4f3307eafb38dfa728d4991cfb3382fbc"
   );
   await info.attach("official-header", { body: await page.getByTestId("home-link").screenshot(), contentType: "image/png" });
 });

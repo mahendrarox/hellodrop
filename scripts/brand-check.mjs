@@ -3,6 +3,22 @@
 import fs from "node:fs";
 import path from "node:path";
 import sharp from "sharp";
+import {createHash} from "node:crypto";
+
+// Original Dec 30 files, including their transparent margins and metadata.
+const assets = {
+  "public/hellodrop.svg": "8488051f82b04f21aa01a58bc9e255c94aaa245b82ea16d5121fe40d2388f3dd",
+  "app/icon.svg": "ca74593aac9958a17b5cca0a070e6f4f3f5e89bf897922f576116b4f285a9edc",
+  "public/feed-preview/hellodrop.png": "caa8b5abcd56ab23226756c544ae28a1639fe9348a89d6d881db5dde30739303",
+  "public/feed-preview/hellodrop-bubble.png": "28d59186cecf7e8063e436c7b3d124c1c956257f9a911f2c249e137b53c84669",
+  "app/apple-icon.png": "1dc60a9c47e2ee84419904abb7951ad4f3307eafb38dfa728d4991cfb3382fbc"
+};
+export function checkBrandFiles(){
+  for(const [path,hash] of Object.entries(assets)){
+    if(createHash("sha256").update(fs.readFileSync(path)).digest("hex")!==hash)
+      throw Error("Unexpected brand asset "+path);
+  }
+}
 import {fileURLToPath} from "node:url";
 
 const palette=JSON.parse(fs.readFileSync(new URL("../lib/brand.json",import.meta.url),"utf8"));
@@ -27,8 +43,7 @@ export function violations(text,source=false){
 }
 
 async function checkImage(file,logo){
-  const src=file.endsWith(".svg")?Buffer.from(fs.readFileSync(file,"utf8").split("base64,")[1].split('"')[0],"base64"):file;
-  const {data,info}=await sharp(src).removeAlpha().raw().toBuffer({resolveWithObject:true});
+  const {data,info}=await sharp(file).removeAlpha().raw().toBuffer({resolveWithObject:true});
   let match=0,obsolete=0;
   for(let i=0;i<data.length;i+=3){
     const value=rgb(data[i],data[i+1],data[i+2]);
@@ -40,6 +55,7 @@ async function checkImage(file,logo){
 }
 
 export async function inspect(built){
+  checkBrandFiles();
   let checked=0;
   function walk(dir,source){
     if(!fs.existsSync(dir))throw Error("Missing "+dir);
@@ -48,7 +64,7 @@ export async function inspect(built){
       if(item.isDirectory()){walk(file,source);continue;}
       if(!/\.(?:[cm]?[jt]sx?|css|svg|html|json|rsc|body|webmanifest)$/i.test(file))continue;
       const text=fs.readFileSync(file,"utf8");
-      const hits=violations(text,source&&file!=="lib/brand.json");
+      const hits=violations(text,source&&file!=="lib/brand.json"&&!Object.hasOwn(assets,file));
       if(hits.length)throw Error("Use the shared palette in "+file+" ("+hits[0]+")");
       checked++;
     }
@@ -56,7 +72,7 @@ export async function inspect(built){
   for(const folder of ["app","lib","public","scripts"])walk(folder,true);
   if(built)for(const folder of [".next/server",".next/static"])walk(folder,false);
   console.log(checked,"source and bundle files checked");
-  for(const f of ["public/feed-preview/hellodrop.png","app/apple-icon.png","app/icon.svg"])await checkImage(f,true);
+  for(const f of Object.keys(assets))await checkImage(f,true);
   for(const dir of ["public/feed-preview","public/p1a-fixtures"])
     for(const file of fs.readdirSync(dir))if(/-og\.jpg$/.test(file))await checkImage(path.join(dir,file),false);
 }

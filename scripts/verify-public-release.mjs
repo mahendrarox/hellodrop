@@ -78,8 +78,9 @@ try {
   for (const [path, file] of [["/", "homepage"], ["/for-restaurants", "for-restaurants"], ["/terms","terms"], ["/privacy","privacy"]]) {
     await page.goto(origin + path);
     assert.equal(await page.locator("form").count(), 0);
-    assert.equal(await page.locator('header image[href="/feed-preview/hellodrop.png"]').count(), 1);
-    assert.equal((await page.request.get(origin + "/feed-preview/hellodrop.png")).status(), 200);
+    assert.equal(await page.locator('header image[href="/hellodrop.svg"]').count(), 1);
+    for (const path of ["/hellodrop.svg", "/feed-preview/hellodrop.png"])
+      assert.equal((await page.request.get(origin + path)).status(), 200);
     const mark = page.locator("footer").getByTestId("footer-wordmark");
     assert.equal(await mark.count(), 1);
     assert.equal(await mark.textContent(), "helloDROP");
