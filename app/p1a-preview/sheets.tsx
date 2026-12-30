@@ -159,7 +159,7 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
       </details>
       {preview&&run.occasion&&<details><summary>Sharing preview</summary>
         <h3>Link preview</h3><p>{dropTitle(run)} at {slide.restaurant.name}</p>
-        <h3>New-Drop text · Preview only</h3><p>{newDropText(run.name,run.occasion,"[Drop link]")}</p>
+        <h3>New-Drop text · Preview only</h3><p>{newDropText(run.name,run.occasion,"[Drop link]")}{run.format==="dine_in"&&" Dine in. "+run.description+" "+seatingLine}</p>
       </details>}
       {!preview&&<div className="drop-detail-links">
         {tray?.offer?.details&&<a className="p1b-outline" target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address)}>Directions (test)</a>}

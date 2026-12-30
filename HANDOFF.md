@@ -17,8 +17,8 @@ Ask Mahendra only before production or www changes, real money, real texts, keys
 
 ## Current task
 
-- #455 · #511: founder-confirmed Claude patch from #510, staging only. Restaurant pitch, Alerts/customer screens, no-send Unicode email fallback, and paper pickup list. Exact-head independent Claude review and all CI checks required. Physical iPhone acceptance pending. Migrations 013 and 014 require verified installation state; do not install without explicit approval.
-- Remaining order (founder confirmed Dec 30): (1) #511; (2) full tax-inclusive customer cancellation/refund until orders close, staging test orders only, none after close or for no-show; (3) connect influencer calculator to staging test orders; (4) Pickup, Dine in, or both; (5) production setup with everything OFF — pause for founder approval first. Stripe and lost-pass screen remain deferred until founder opens Stripe. Do not set keys, send texts, move real money, install DB changes or deploy to production.
+- #455 · #518: full tax-inclusive synthetic cancellation via PR #519, strictly before original claims cutoff. Migration 015 is a candidate only; do not install (including staging) without explicit approval. Exact-head Claude review and all CI checks required. No deployment; physical iPhone acceptance pending.
+- Remaining sequence (founder updated Dec 30): finish #518; claim #515 and independently review Claude-built #516 (dine-in) and merge only if all gates pass; connect influencer calculator to private staging test orders; #517 shared Studio/customer Details design; production setup remains deferred pending founder approval. No real money, texts, keys, hosted DB installs or deployments.
 
 ## Earlier work and scope at the time
 

@@ -4,7 +4,7 @@ import QRCode from "qrcode";
 import type {Saved} from "../../../../lib/drops/studio-db";
 import {priceFor,instant} from "../../../../lib/drops/setup";
 import {validTrial} from "../../../../lib/drops/studio-trial";
-import {serving} from "../../../../lib/drops/dine-in";
+import {guests,seatingLine,serving} from "../../../../lib/drops/dine-in";
 import {pickupSlotText} from "../../../../lib/feed/face";
 import {SheetFrame} from "../../../p1a-preview/sheets";
 import {Customer} from "./customer";
@@ -101,6 +101,7 @@ function Exercise({saved,back,stop}:{saved:Saved;back:()=>void;stop:()=>void}){
   const sheet=step&&<SheetFrame kind="checkout" onClose={()=>show()}>
     <div key={step} className="p1b-details">
       <b>Studio test · v{revision} · No real charge or food</b>
+      {d.format==="dine_in"&&<p>{guests(qty*Number(d.feeds))}. {seatingLine}</p>}
       {pass&&step==="pass"?<>
         <section className="customer-pass">
           <div className="customer-pass-code">

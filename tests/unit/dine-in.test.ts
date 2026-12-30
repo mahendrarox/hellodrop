@@ -75,6 +75,11 @@ test("[#515 RD-03] DI-3 DI-4 M-19 PX-1 Saved pass and order texts say dine in, a
   assert.match(buyerPreview(eat.b,eat.o,"b",start)!,/Dine in Sat, Jan 16.*Show your pass when you arrive\.$/);
   assert.match(buyerPreview(carry.b,carry.o,"b",start)!,/Pickup Sat, Jan 16.*Show your pass at pickup\.$/);
   assert.match(kitchenPreview(eat.b,start,start)!,/Final count: 2 x Thali at Test\. Dine in Sat/);
+  for(const preview of [buyerPreview(eat.b,eat.o,"b",start),kitchenPreview(eat.b,start,start)]){
+    assert.ok(preview?.includes("Covers 4 people. "+seatingLine));
+  }
+  assert.ok(!buyerPreview(carry.b,carry.o,"b",start)?.includes(seatingLine));
+  assert.ok(!kitchenPreview(carry.b,start,start)?.includes(seatingLine));
   eat.o.used=start;assert.deepEqual(eat.pass(start+1),{status:"Dined in"});
   assert.equal(guests(1),"Covers 1 person");
   assert.equal(serving(undefined).action,"Hand over");

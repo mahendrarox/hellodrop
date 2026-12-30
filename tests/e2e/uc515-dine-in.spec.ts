@@ -56,12 +56,15 @@ test("[#515 RD-02] [#515 RD-03] F-11 DI-3 DI-4 C-2 X-1 X-8 T-5 T-33 a dine-in Dr
     await expect(sheet).not.toContainText(/Pickup|Pick up/);
     await shot(buyer,"03-checkout");
     await click(buyer,"Pay $58.46");
+    await expect(sheet.getByRole("button",{name:"Confirm test payment · $58.46"})).toBeVisible();
+    await expect(sheet).toContainText("Covers 4 people. "+line);
     await click(buyer,"Confirm test payment · $58.46");
     const pass=buyer.getByTestId("customer-pass");
     await expect(pass).toContainText("Show this code when you arrive");
     await expect(pass).toContainText("Covers 4 people. "+line);
     await expect(pass).not.toContainText(/pickup|picked up/i);
     await expect(buyer.getByTestId("buyer-text-preview")).toContainText("Dine in");
+    await expect(buyer.getByTestId("buyer-text-preview")).toContainText("Covers 4 people. "+line);
     await shot(buyer,"04-pass");
     const code=await buyer.getByTestId("pickup-code").textContent();
     expect(code).toMatch(/^\d{4}$/);
@@ -71,9 +74,10 @@ test("[#515 RD-02] [#515 RD-03] F-11 DI-3 DI-4 C-2 X-1 X-8 T-5 T-33 a dine-in Dr
     // Before the dine-in hours the pass is refused.
     await lookup();
     await expect(staff.getByText("Outside the dine-in hours for this pass.")).toBeVisible();
-    await staff.getByLabel(/Simulate pickup/).check();
+    await staff.getByLabel(/Simulate arrival/).check();
     await lookup();
     await expect(staff.getByText("Dine in · Covers 4 people")).toBeVisible();
+    await expect(staff.getByText(line,{exact:true})).toBeVisible();
     await shot(staff,"05-staff");
     await click(staff,"Seat guests");
     await expect(staff.getByText(/Dine-in confirmed/)).toBeVisible();

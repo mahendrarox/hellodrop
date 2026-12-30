@@ -1,5 +1,5 @@
 import type {Batch,Order} from "./run";
-import {serving} from "../drops/dine-in";
+import {guests,seatingLine,serving} from "../drops/dine-in";
 
 // Server-only projection of an already authorized rehearsal snapshot. No
 // delivery, contact lookup, links, credentials or changes to stored orders.
@@ -10,8 +10,10 @@ const time=new Intl.DateTimeFormat("en-US",{timeZone:zone,hour:"numeric",minute:
 function pickup(b:Batch,units:number){
   const slot=b.pickupSlot,terms=b.messageTerms;
   if(!slot||!terms||!Number.isSafeInteger(units)||units<0||units>b.quantity||!(slot.end>slot.start))return;
+  if(terms.dineIn&&!b.practice?.feeds)return;
+  const seating=terms.dineIn&&b.practice?" "+guests(units*b.practice.feeds)+". "+seatingLine:"";
   return units+" x "+terms.name+" at "+terms.restaurant+". "+serving(terms.dineIn).window+" "+date.format(slot.start)+", "+
-    time.format(slot.start)+" - "+time.format(slot.end)+" CT.";
+    time.format(slot.start)+" - "+time.format(slot.end)+" CT."+seating;
 }
 export function buyerPreview(b:Batch,o:Order,buyer:string,now:number){
   if(!buyer||o.buyer!==buyer||!b.orders.includes(o)||!o.paid||!o.code||o.used||o.refund||o.stripe||

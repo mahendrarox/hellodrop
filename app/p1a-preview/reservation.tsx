@@ -13,16 +13,21 @@ import {pickupSlotText,wholeDollars} from "../../lib/feed/face";
 
 import type {SlideDrop} from "../../lib/feed/model";
 
-type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{dineIn?:boolean;feeds?:number;name?:string;seller?:string;address?:string;contents?:string;total?:number;used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string;lastFour?:string;alertTicked?:boolean};
+type CancelTarget={id:string;version:string;closesAt:number;total:number;tax:number};
+type CancellationRecord={reference:string;at:number;total:number;tax:number};
+type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{dineIn?:boolean;feeds?:number;name?:string;seller?:string;address?:string;contents?:string;total?:number;used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string;lastFour?:string;alertTicked?:boolean;customerCancel?:CancelTarget;customerCancellationClosed?:boolean};
 type Offer=CheckoutOffer & {
   dineIn?:boolean;feeds?:number;
-  stopped?:boolean;
+  stopped?:boolean;customerCancellations?:CancellationRecord[];
   prices?:{total:number;tax:number}[];quantity?:number;taxMode?:"added"|"included";sampledAt?:number;passSms?:string;stripe?:boolean;version?:string;
   own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
   receipt?:PickupReceipt; rehearsal?:boolean;renewalBlocked?:"earnings"|"storage"|"codes";previousPasses?:PickupReceipt[];previousPage?:number;previousHasMore?:boolean;details?:{city?:string;address:string;contents:readonly string[];restaurantPhone?:string;supportPhone?:string};
 };
 const refusals:Record<string,string>={
   expired:"Checkout expired. Start a new claim.",
+  "cancellation-closed":"Claims have closed. This test order cannot be refunded.",
+  unavailable:"This order is no longer eligible for cancellation.",
+  access:"Cancellation is unavailable for this order.",
   paused:"Claims are paused.",
   input:"Enter a fictional number in the range shown.",
   wait:"A checkout is already open for this number. Finish it in the original browser.",
@@ -44,8 +49,10 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
   const timer=useRef<number|undefined>(undefined);
   const historyPage=useRef(0);
   const returned=useRef(false);
-  async function update(order?:{units:number;phone:string;alertRequest?:string;website?:string;nextDrop?:boolean;nextDropVersion?:string;previous?:string}|"resume"|"reset",page?:number){
+  async function update(order?:{units:number;phone:string;alertRequest?:string;website?:string;nextDrop?:boolean;nextDropVersion?:string;previous?:string}|{cancel:CancelTarget}|"resume"|"reset",page?:number){
     if(!enabled||flight.current)return;
+    const cancellation=typeof order==="object"&&"cancel" in order?order.cancel:undefined;
+    if(cancellation&&(!studio||!simulated||offer?.stripe||!offer?.customerCancellations))return;
     if(order)historyPage.current=0;
     if(page!==undefined)historyPage.current=page;
     clearTimeout(timer.current);
@@ -60,19 +67,24 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
       const checkReturn=studio&&!order&&!returned.current&&location.hash==="#checkout";
       const simulate=(action:string)=>fetch(studio?"/api/simulation?run=studio":"/api/simulation",{...opts,method:"POST",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action,...(checkReturn?{checkReturn:true}:{}),version:offer?.version??(studio?expectedRun?.replace(/^studio-(.+)-(\d+)$/,"$1:$2"):undefined),historyPage:historyPage.current,...(order==="resume"?{id:offer?.own?.id}:typeof order==="object"?order:{})})});
-      let response=simulated?await simulate(!order?"offer":order==="resume"?"complete":order==="reset"?"reset":"hold"):order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
+        body:JSON.stringify({action,...(checkReturn?{checkReturn:true}:{}),version:offer?.version??(studio?expectedRun?.replace(/^studio-(.+)-(\d+)$/,"$1:$2"):undefined),historyPage:historyPage.current,...(action==="customer-cancel"&&cancellation?{id:cancellation.id,version:cancellation.version}:order==="resume"?{id:offer?.own?.id}:typeof order==="object"&&!cancellation?order:{})})});
+      let response=simulated?await simulate(!order?"offer":order==="resume"?"complete":order==="reset"?"reset":cancellation?"customer-cancel":"hold"):order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
       if(response.headers.get("X-HD-Alert")==="saved")device.join();
-      if(order&&order!=="reset"&&response.ok&&(!simulated||offer?.stripe&&"redirect" in await response.clone().json())){
+      if(order&&!cancellation&&order!=="reset"&&response.ok&&(!simulated||offer?.stripe&&"redirect" in await response.clone().json())){
         const target=new URL((await response.json()).redirect);
         if(target.origin!=="https://checkout.stripe.com"||!/^\/[cg]\/pay\/cs_test_[A-Za-z0-9]+$/.test(target.pathname)||target.username||target.password)throw Error();
         if(flight.current===request)location.assign(target.href);
         return;
       }
       let message="";
-      if(order&&!response.ok){
+      if(cancellation&&response.ok){
+        const confirmed=(await response.json()).customerCancellation;
+        if(!confirmed||confirmed.reference!==cancellation.id.slice(-8)||confirmed.total!==cancellation.total||confirmed.tax!==cancellation.tax)throw Error();
+        message="Test order cancelled. Full simulated refund, including tax.";
+        response=await simulate("offer");
+      }else if(order&&!response.ok){
         const {error}=await response.json();
-        message=refusals[error]??"Couldn’t start checkout. Please try again.";
+        message=refusals[error]??(cancellation?"Couldn’t confirm cancellation. Check My passes before trying again.":"Couldn’t start checkout. Please try again.");
         response=simulated?await simulate("offer"):await fetch("/offer",opts);
       }
       if(!response.ok)throw Error();
@@ -92,10 +104,10 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
       if(checkReturn)returned.current=true;
       if(data.previousPage!==undefined)historyPage.current=data.previousPage;
       setOffer({...data,sampledAt:performance.now()});
-      if(order||data.own||data.receipt&&!data.receipt.used)setNotice(data.receipt&&!data.receipt.used&&order!=="reset"?"":message);
+      if(order||data.own||data.receipt&&!data.receipt.used)setNotice(cancellation?message:data.receipt&&!data.receipt.used&&order!=="reset"?"":message);
       delay=data.own?2500:simulated&&data.receipt&&!data.receipt.used?4000:data.free?15000:5000;
     }catch{
-      if(flight.current===request){setOffer(undefined);setNotice("Couldn’t confirm availability. Check again.");}
+      if(flight.current===request){setOffer(undefined);setNotice(cancellation?"Couldn’t confirm cancellation. Reload My passes to check before retrying.":"Couldn’t confirm availability. Check again.");}
     }finally{
       clearTimeout(timeout);
       if(flight.current===request){
@@ -150,9 +162,14 @@ export function Reserve({details=false}:{details?:boolean}){
   </button></>;
 }
 type PassInfo=Pick<Offer,"name"|"seller"|"address"|"dineIn"|"details"|"zone"|"cents"|"pickupStart"|"pickupEnd">;
-export function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:PassInfo}){
+export function CustomerRefunds({records}:{records?:CancellationRecord[]}){
+  return records?.length?<section className="p1b-details" aria-label="Cancelled test orders">{records.map(r=><div key={r.reference} data-testid="customer-refund"><strong>Cancelled · simulated refund ${(r.total/100).toFixed(2)}</strong><p>Order {r.reference} · Includes ${(r.tax/100).toFixed(2)} tax. No real money moved.</p></div>)}</section>:null;
+}
+export function PickupPass({receipt,offer,onCancel,busy=false}:{receipt:PickupReceipt;offer:PassInfo;onCancel?:(target:CancelTarget)=>void;busy?:boolean}){
   const d=receipt.contents&&receipt.address?{...offer.details,address:receipt.address,contents:receipt.contents.split("\n")}:offer.details;
   const [largeQr,setLargeQr]=useState(false);
+  const [confirmCancel,setConfirmCancel]=useState(false);
+  const cancel=receipt.customerCancel;
   // A receipt keeps its own Drop's terms. Old receipts have no choice and stay pickup.
   const dineIn=receipt.name?receipt.dineIn:offer.dineIn;
   const labels=serving(dineIn);
@@ -174,6 +191,11 @@ export function PickupPass({receipt,offer}:{receipt:PickupReceipt;offer:PassInfo
       {receipt.reference&&<b>Order {receipt.reference}</b>}
       {receipt.version&&receipt.pickupCode&&receipt.reference&&!receipt.used&&!receipt.expired&&receipt.name&&
         <SavePass key={receipt.code} version={receipt.version} code={receipt.code}/>}
+      {receipt.customerCancellationClosed&&!receipt.used&&<small>Claims closed. No refund after claims close or for no-shows.</small>}
+      {cancel&&onCancel&&!receipt.used&&!receipt.expired&&<div className="p1b-details">
+        <small>Cancel before {new Date(cancel.closesAt).toLocaleString("en-US",{timeZone:offer.zone})} CT for a full refund including tax. No refund after claims close or for no-shows.</small>
+        {confirmCancel?<div role="group" aria-label="Confirm test cancellation"><p>Cancel this test order and its pickup pass? Simulated refund: ${(cancel.total/100).toFixed(2)} (includes ${(cancel.tax/100).toFixed(2)} tax).</p><button type="button" className="p1b-small" disabled={busy} onClick={()=>onCancel(cancel)}>Confirm cancellation</button> <button type="button" className="p1b-small" disabled={busy} onClick={()=>setConfirmCancel(false)}>Keep order</button></div>:<button type="button" className="p1b-small" disabled={busy} onClick={()=>setConfirmCancel(true)}>Cancel test order</button>}
+      </div>}
       <small>Staging sample · test address and contacts only</small>
       {!receipt.used&&!receipt.expired&&<div className="customer-pass-backup"><strong>Backup</strong><button type="button" className="customer-pass-qr" aria-label={largeQr?"Make QR smaller":"Enlarge backup QR"} aria-expanded={largeQr} onClick={()=>setLargeQr(!largeQr)}><img src={receipt.qr} alt="Pickup QR code" width={largeQr?240:128} height={largeQr?240:128}/></button><small>Staff can also find your order by phone.</small></div>}
     </div>
@@ -197,7 +219,8 @@ export function Checkout(){
   const breakdown=(n:number)=>offer?.stripe&&offer.taxMode&&offer.prices?.[n-1]
     ?paymentLine(n,offer.cents,offer.taxMode,offer.prices[n-1]):null;
   if(offer?.rehearsal&&receipt)return <div className="p1b-details">
-    <PickupPass offer={offer} receipt={receipt}/>
+    <PickupPass key={receipt.code} offer={offer} receipt={receipt} busy={busy} onCancel={target=>void update({cancel:target})}/>
+    <CustomerRefunds records={offer.customerCancellations}/>
     {studio&&!receipt.used&&!receipt.expired&&!offer.problem&&!device.joined&&receipt.lastFour&&<>
       {receipt.alertTicked&&<p role="status">We couldn’t verify your Alerts signup. Your order is unaffected.</p>}
       <AlertSection kind="purchased" afterPass={receipt.lastFour}/>
@@ -214,12 +237,13 @@ export function Checkout(){
     {notice&&<p role="alert">{notice}</p>}
   </div>;
   return <div className="p1b-details">
+    <CustomerRefunds records={offer?.customerCancellations}/>
     <h2 className="p1b-title">{offer?.name??(studio?"Studio Drop":"Biryani Family Tray")}</h2>
-    <p className="p1b-muted">{simulated?"Simulated payment":"Stripe test mode"} · No real charge or pickup</p>
+    <p className="p1b-muted">{simulated?"Simulated payment":"Stripe test mode"} · {offer?.dineIn?"No real charge or seating":"No real charge or pickup"}</p>
     {offer&&<dl className="p1b-rows">
       <div><dt>Where</dt><dd>{offer.seller} · {offer.details?.city??"Prosper"}</dd></div>
       <div><dt>{serving(offer.dineIn).window}</dt><dd>{pickup} CT</dd></div>
-      {offer.dineIn&&<div><dt>Seating</dt><dd>{offer.feeds?guests(offer.feeds*count)+". ":""}{seatingLine}</dd></div>}
+      {offer.dineIn&&<div><dt>Seating</dt><dd>{offer.feeds?guests(offer.feeds*(hold?.units??count))+". ":""}{seatingLine}</dd></div>}
       <div><dt>{wholeDollars(offer.cents)} each</dt><dd>{stock}</dd></div>
     </dl>}
     {offer&&receipt?<div className="p1b-details" role="status">
@@ -264,11 +288,12 @@ export function Checkout(){
           borderTop:"1px solid #d8d1cc",display:"grid",gap:6
         }:{display:"contents"}}>
           <strong>{breakdown(count)??<>Total {money(total(count))} · {offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</>}</strong>
+          {offer.customerCancellations&&<small>Full simulated refund including tax until claims close; none after cutoff or for no-shows.</small>}
           <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":offer.dineIn?"Pay now. Eat at the restaurant. No refunds for no-shows.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
           <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(total(count))}</button>
         </div>
       </form>:<button className="p1b-action trial-cta" disabled={busy} onClick={()=>void update()}>Check again</button>}
-    {offer?.rehearsal&&!!offer.previousPasses?.length&&<details><summary>Previous test passes</summary>{offer.previousPasses.map(p=><PickupPass key={p.code} offer={offer} receipt={p}/>)}{(offer.previousPage??0)>0&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)-1)}>Newer passes</button>}{offer.previousHasMore&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)+1)}>Older passes</button>}</details>}
+    {offer?.rehearsal&&!!offer.previousPasses?.length&&<details><summary>Previous test passes</summary>{offer.previousPasses.map(p=><PickupPass key={p.code} offer={offer} receipt={p} busy={busy} onCancel={target=>void update({cancel:target})}/>)}{(offer.previousPage??0)>0&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)-1)}>Newer passes</button>}{offer.previousHasMore&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)+1)}>Older passes</button>}</details>}
     {notice&&<p role="alert">{notice}</p>}
   </div>;
 }

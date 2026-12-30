@@ -1,5 +1,5 @@
 "use client";
-import {guests,serving} from "../../lib/drops/dine-in";
+import {guests,seatingLine,serving} from "../../lib/drops/dine-in";
 import {brandRed} from "../../lib/brand";
 
 import {useEffect,useRef,useState} from "react";
@@ -185,7 +185,7 @@ export function RehearsalScanner({studio=false,dish,version,dineIn=false}:{dineI
       else if(Array.isArray(data.matches)&&data.matches.length){setRows(data.matches);if(data.matches.length===1)setChoice(data.matches[0]);}
       else if(data.selection&&data.id)setChoice(data);
       else throw Error();
-    }catch{setMessage("Couldn’t verify pickup. Check again before handing over.");}
+    }catch{setMessage(dineIn?"Couldn’t verify this pass. Check again before seating guests.":"Couldn’t verify pickup. Check again before handing over.");}
     finally{lock.current=false;setBusy(false);}
   }
   async function handover(){
@@ -196,7 +196,7 @@ export function RehearsalScanner({studio=false,dish,version,dineIn=false}:{dineI
       if(data.error)setMessage(error(data));
       else if(data.used){setSuccess(true);setMessage(serving(choice.dineIn).ready+" · "+data.units+" × "+(data.name??title)+" · "+time(data.used));setPending(undefined);void request({action:"staff"}).then(s=>{if(Number.isInteger(s.pendingCount))setPending(s.pendingCount);setOrders(s.pending??[]);}).catch(()=>{});}
       else throw Error();
-    }catch{setMessage("Couldn’t confirm handover. Look up the order again before handing it over.");}
+    }catch{setMessage(choice.dineIn?"Couldn’t confirm seating. Look up the pass again.":"Couldn’t confirm handover. Look up the order again before handing it over.");}
     finally{
       lock.current=false;setBusy(false);setChoice(undefined);setRows([]);setCode("");setPhone("");setLegacy("");
     }
@@ -237,22 +237,22 @@ export function RehearsalScanner({studio=false,dish,version,dineIn=false}:{dineI
     </details>}
     {studio&&orders.length>0&&<section aria-label="Pending orders">{orders.map(o=>
       <p key={o.reference}>Order {o.reference} · {o.units} × {o.name??title}</p>)}</section>}
-    <label className={css.simulatePickup}><input type="checkbox" checked={simulate} disabled={busy} onChange={e=>{clear();setSimulate(e.target.checked);}}/>Simulate pickup now (staging only)</label>
+    <label className={css.simulatePickup}><input type="checkbox" checked={simulate} disabled={busy} onChange={e=>{clear();setSimulate(e.target.checked);}}/>{dineIn?"Simulate arrival":"Simulate pickup"} now (staging only)</label>
     {message&&<p role={success?"status":"alert"}>{message}</p>}
     {choice?<section className={css.staffOrder}><h2>{choice.units} × {choice.name??title}</h2>
       <p>Paid · Phone ending {choice.lastFour}</p><p>{time(choice.pickupStart)} – {time(choice.pickupEnd)}</p>
-      {choice.dineIn&&<p><b>Dine in{choice.feeds?" · "+guests(choice.feeds):""}</b></p>}
+      {choice.dineIn&&<><p><b>Dine in{choice.feeds?" · "+guests(choice.feeds):""}</b></p><p>{seatingLine}</p></>}
       {choice.pickupCode&&<p>{choice.dineIn?"Pass":"Pickup"} code: {choice.pickupCode}</p>}
       <button className={css.primary+" "+css.handOver} disabled={busy} onClick={()=>void handover()}>{serving(choice.dineIn).action}</button>
       <button disabled={busy} onClick={clear}>Cancel</button>
     </section>:rows.length>1?<><h3>Select the order</h3>{rows.map(row=><button key={row.id} onClick={()=>setChoice(row)}>{row.units} × {row.name??title} · {time(row.pickupStart)} · {row.pickupCode??"Original pass"}</button>)}<button onClick={clear}>Cancel</button></>:<>
-      <nav className={css.staffMethods} aria-label="Pickup lookup">
+      <nav className={css.staffMethods} aria-label={dineIn?"Pass lookup":"Pickup lookup"}>
         {(["code","scan","phone"] as const).map(m=><button key={m} disabled={busy} aria-pressed={method===m} onClick={()=>{clear();setMethod(m);}}>{m==="code"?"Code":m==="scan"?"Scan":"Phone"}</button>)}
       </nav>
       {method==="code"?<>
         <h3>Enter the 4-digit code</h3>
         {version&&<p>Checks all Drops at this restaurant location.</p>}
-        <output className={css.staffDigits} aria-label="Entered pickup code">{Array.from({length:4},(_,i)=><span key={i}>{code[i]??"–"}</span>)}</output>
+        <output className={css.staffDigits} aria-label={dineIn?"Entered pass code":"Entered pickup code"}>{Array.from({length:4},(_,i)=><span key={i}>{code[i]??"–"}</span>)}</output>
         <div className={css.staffKeypad}>{["1","2","3","4","5","6","7","8","9","Clear","0","Delete"].map(n=><button key={n} disabled={busy} onClick={()=>{
           if(n==="Clear"){setCode("");setMessage("");return;}
           if(n==="Delete"){setCode(code.slice(0,-1));return;}
