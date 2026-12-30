@@ -210,14 +210,28 @@ function pruneResetMarkers(b:Batch,now:number){
   }
   if(!Object.keys(b.rehearsalReset).length)delete b.rehearsalReset;
 }
+// The current Drop revision owns the allowance. All browser sessions use the
+// normalized order phone. Preserve the original paid row and codes for audit.
+function customerRefunded(o:Order){
+  return !!o.paid&&!o.stripe&&!!o.customerRefund&&o.customerRefund.at===o.refund;
+}
+function cancellationLimit(b:Batch,phone:string){
+  const cancelled=new Set<string>();
+  for(const o of b.orders){
+    if(o.phone===phone&&customerRefunded(o))cancelled.add(o.id);
+    if(cancelled.size===2)return true;
+  }
+  return false;
+}
 function receiptFor(row:Located,now:number,allowCancel=false){
   const {run,order:o}=row;
   const cutoff=claimCutoff(run);
   const eligible=allowCancel&&run.practice&&!run.mode&&!run.cancelled&&run.opened&&o.paid&&o.code&&!o.used&&!o.refund&&!o.stripe&&testPhone(o.phone,true);
-  const cancel=eligible&&run.practice&&run.opened&&now>=run.opened&&now<cutoff
+  const limited=eligible&&now<cutoff&&cancellationLimit(run,o.phone);
+  const cancel=eligible&&!limited&&run.practice&&run.opened&&now>=run.opened&&now<cutoff
     ?{id:o.id,version:run.version,closesAt:cutoff,...quote(run.practice.price,o.units,run.practice.tax)}:undefined;
   return o.paid&&!o.refund&&!o.stripe?.refundDue&&o.code?
-    {...item(run,o.units),...(cancel?{customerCancel:cancel}:eligible?{customerCancellationClosed:true}:{}),lastFour:o.phone.slice(-4),alertTicked:!!o.nextDrop,units:o.units,code:o.code,pickupCode:o.pickupCode,used:o.used?iso(o.used):null,pickupStart:iso(pickupStart(run)),
+    {...item(run,o.units),...(cancel?{customerCancel:cancel}:limited?{customerCancellationLimited:true}:eligible?{customerCancellationClosed:true}:{}),lastFour:o.phone.slice(-4),alertTicked:!!o.nextDrop,units:o.units,code:o.code,pickupCode:o.pickupCode,used:o.used?iso(o.used):null,pickupStart:iso(pickupStart(run)),
       pickupEnd:iso(pickupEnd(run)),expired:now>=pickupEnd(run)&&!o.used,version:run.version,reference:o.id.slice(-8)}:null;
 }
 // Read without creating a hold, sweeping payments or mutating a past run.
@@ -303,6 +317,7 @@ function customerCancellation(b:Batch,a:Actor,x:Input,now:number){
   const cutoff=claimCutoff(b);
   if(b.cancelled||!Number.isSafeInteger(cutoff)||now<b.opened||now>=cutoff||
      !Number.isSafeInteger(o.paid)||o.paid>now||o.paid<b.opened)return fail("cancellation-closed");
+  if(cancellationLimit(b,o.phone))return fail("cancellation-limit");
   let price:ReturnType<typeof quote>;
   try{price=quote(b.practice.price,o.units,b.practice.tax);}catch{return fail("unavailable");}
   o.customerRefund={at:now,total:price.total,tax:price.tax};
@@ -484,15 +499,18 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     }
   }
   const active=liveOrders(b,now);
+  const synthetic=!!(practice&&a.studioRun&&a.rehearsal&&!a.stripe&&!b.mode);
+  const orderCount=()=>synthetic?b.orders.filter(o=>!customerRefunded(o)).length:b.orders.length;
   if(action==="hold"&&(!mine||mine.used)){
     if(storageFull)return fail("fixture-storage");
     if(closed)return fail("paused");
     // Keep the original pilot cap. The flexible Studio path uses its
     // approved stock ceiling, code pool and serialized-state budget.
-    if(b.orders.length>=(practice?200:maxOrders))return fail("limit");
+    if(orderCount()>=(practice?200:maxOrders))return fail("limit");
     if(x.version!==b.version||x.previous!==mine?.code)return fail("expired");
     const phone=testPhone(x.phone,!!practice),units=x.units;
     if(!phone||typeof units!=="number"||!Number.isInteger(units)||units<1||units>limit)return fail("input");
+    if(synthetic&&cancellationLimit(b,phone))return fail("cancellation-limit");
     const same=active.filter(o=>o.phone===phone);
     if(same.some(o=>!o.paid))return fail("wait");
     if(sum(same)+units>limit)return fail("limit");
@@ -512,6 +530,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     if(!mine||mine.id!==x.id||selected?.run.cancelled||!selected)return fail("expired");
     if(!mine.paid){
       if(mine.stripe)return fail("provider");
+      if(synthetic&&cancellationLimit(selected.run,mine.phone))return fail("cancellation-limit");
       if(now>=mine.expires)return fail("expired");
       acceptPayment(selected.run,mine,now);
       selected.run.audit.push({at:now,role,action,version:selected.run.version,quantity:selected.run.quantity,order:mine.id});
@@ -533,7 +552,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     ...(practice?{taxMode:practice.tax.mode,quantity:b.quantity,unit:practice.unit,plural:practice.plural,feeds:practice.feeds,
       contents:practice.contents,contains:[...practice.contains],poster:practice.poster,video:practice.video,occasion:practice.occasion,...(practice.dineIn?{dineIn:true as const}:{}),
       prices:Array.from({length:limit},(_,i)=>quote(practice.price,i+1,practice.tax))}:{}),
-    limit,cents:practice?.price??cents,closed,...(a.paused||b.paused?{stopped:true}:{}),free:b.opened&&!b.cancelled&&!storageFull&&(!practice||b.orders.length<200)?b.quantity-sum(active):0,
+    limit,cents:practice?.price??cents,closed,...(a.paused||b.paused?{stopped:true}:{}),free:b.opened&&!b.cancelled&&!storageFull&&(!practice||orderCount()<200)?b.quantity-sum(active):0,
     soldOut:!!b.opened&&!b.cancelled&&sum(active.filter(o=>o.paid))===b.quantity,
     own:mine&&!mine.paid&&!(a.studioRun&&closed)?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:mismatch||!!mine.stripe&&now>=mine.expires}:null,
     receipt:a.rehearsal?(selected?receiptFor(selected,now,allowCancel&&selected.run===b):null):mine?.paid&&!mine.stripe?.refundDue&&(now<end||mine.used)?{units:mine.units,code:mine.code!,used:mine.used?iso(mine.used):null}:null,

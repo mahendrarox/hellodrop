@@ -15,7 +15,7 @@ import type {SlideDrop} from "../../lib/feed/model";
 
 type CancelTarget={id:string;version:string;closesAt:number;total:number;tax:number};
 type CancellationRecord={reference:string;at:number;total:number;tax:number};
-type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{dineIn?:boolean;feeds?:number;name?:string;seller?:string;address?:string;contents?:string;total?:number;used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string;lastFour?:string;alertTicked?:boolean;customerCancel?:CancelTarget;customerCancellationClosed?:boolean};
+type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{dineIn?:boolean;feeds?:number;name?:string;seller?:string;address?:string;contents?:string;total?:number;used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string;lastFour?:string;alertTicked?:boolean;customerCancel?:CancelTarget;customerCancellationLimited?:boolean;customerCancellationClosed?:boolean};
 type Offer=CheckoutOffer & {
   dineIn?:boolean;feeds?:number;
   stopped?:boolean;customerCancellations?:CancellationRecord[];
@@ -25,6 +25,7 @@ type Offer=CheckoutOffer & {
 };
 const refusals:Record<string,string>={
   expired:"Checkout expired. Start a new claim.",
+  "cancellation-limit":"This number has reached the 2-cancellation limit for this Drop. No more claims or cancellations are available.",
   "cancellation-closed":"Claims have closed. This test order cannot be refunded.",
   unavailable:"This order is no longer eligible for cancellation.",
   access:"Cancellation is unavailable for this order.",
@@ -191,10 +192,11 @@ export function PickupPass({receipt,offer,onCancel,busy=false}:{receipt:PickupRe
       {receipt.reference&&<b>Order {receipt.reference}</b>}
       {receipt.version&&receipt.pickupCode&&receipt.reference&&!receipt.used&&!receipt.expired&&receipt.name&&
         <SavePass key={receipt.code} version={receipt.version} code={receipt.code}/>}
+      {receipt.customerCancellationLimited&&!receipt.used&&<small>2-cancellation limit reached for this number on this Drop. Your paid pass stays valid.</small>}
       {receipt.customerCancellationClosed&&!receipt.used&&<small>Claims closed. No refund after claims close or for no-shows.</small>}
       {cancel&&onCancel&&!receipt.used&&!receipt.expired&&<div className="p1b-details">
         <small>Cancel before {new Date(cancel.closesAt).toLocaleString("en-US",{timeZone:offer.zone})} CT for a full refund including tax. No refund after claims close or for no-shows.</small>
-        {confirmCancel?<div role="group" aria-label="Confirm test cancellation"><p>Cancel this test order and its pickup pass? Simulated refund: ${(cancel.total/100).toFixed(2)} (includes ${(cancel.tax/100).toFixed(2)} tax).</p><button type="button" className="p1b-small" disabled={busy} onClick={()=>onCancel(cancel)}>Confirm cancellation</button> <button type="button" className="p1b-small" disabled={busy} onClick={()=>setConfirmCancel(false)}>Keep order</button></div>:<button type="button" className="p1b-small" disabled={busy} onClick={()=>setConfirmCancel(true)}>Cancel test order</button>}
+        {confirmCancel?<div role="group" aria-label="Confirm test cancellation" style={{display:"grid",gap:12}}><p>Cancel this test order and its {dineIn?"pass":"pickup pass"}? Simulated refund: ${(cancel.total/100).toFixed(2)} (includes ${(cancel.tax/100).toFixed(2)} tax).</p><button type="button" className="p1b-small" disabled={busy} onClick={()=>onCancel(cancel)}>Confirm cancellation</button> <button type="button" className="p1b-small" disabled={busy} onClick={()=>setConfirmCancel(false)}>Keep order</button></div>:<button type="button" className="p1b-small" disabled={busy} onClick={()=>setConfirmCancel(true)}>Cancel test order</button>}
       </div>}
       <small>Staging sample · test address and contacts only</small>
       {!receipt.used&&!receipt.expired&&<div className="customer-pass-backup"><strong>Backup</strong><button type="button" className="customer-pass-qr" aria-label={largeQr?"Make QR smaller":"Enlarge backup QR"} aria-expanded={largeQr} onClick={()=>setLargeQr(!largeQr)}><img src={receipt.qr} alt="Pickup QR code" width={largeQr?240:128} height={largeQr?240:128}/></button><small>Staff can also find your order by phone.</small></div>}
@@ -288,7 +290,7 @@ export function Checkout(){
           borderTop:"1px solid #d8d1cc",display:"grid",gap:6
         }:{display:"contents"}}>
           <strong>{breakdown(count)??<>Total {money(total(count))} · {offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</>}</strong>
-          {offer.customerCancellations&&<small>Full simulated refund including tax until claims close; none after cutoff or for no-shows.</small>}
+          {offer.customerCancellations&&<small>Full simulated refund including tax until claims close. No refunds after cutoff or for no-shows. Limit 2 cancellations per phone per Drop. After 2, this number cannot claim again on this Drop.</small>}
           <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":offer.dineIn?"Pay now. Eat at the restaurant. No refunds for no-shows.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
           <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(total(count))}</button>
         </div>

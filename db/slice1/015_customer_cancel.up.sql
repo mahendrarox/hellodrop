@@ -27,6 +27,11 @@ BEGIN
     OR coalesce(o->>'phone','') !~ '^\+1(202|214)55501[0-9]{2}$' OR coalesce(o->>'code','')=''
     OR (o->>'paid')::bigint>requested_at OR (o->>'paid')::bigint<floor(extract(epoch FROM hd_studio.central_wall(snap.terms->>'opens'))*1000)
     OR ((o->>'units')::integer BETWEEN 1 AND (snap.terms->>'limit')::integer) IS NOT TRUE THEN RETURN false; END IF;
+  -- The current revision is locked above. A replay is handled by the application
+  -- before writing. Only original, completed customer refunds use the allowance.
+  IF (SELECT count(DISTINCT n->>'id') FROM jsonb_array_elements(active.state->'orders') n
+      WHERE n->>'phone'=o->>'phone' AND n ? 'paid' AND NOT n ? 'stripe'
+        AND n->'refund'=n->'customerRefund'->'at')>=2 THEN RETURN false; END IF;
   -- Integer cents, original immutable approved terms, same positive half-up rounding as quote().
   base:=(snap.terms->>'price')::integer*100*(o->>'units')::integer;
   rate:=((snap.terms->>'tax')::numeric*100)::integer;

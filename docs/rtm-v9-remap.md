@@ -326,6 +326,12 @@ Local targeted recovery suite: 13 passing. Full repository CI and independent ex
 Staging and Studio only. No hosted or physical iPhone acceptance claimed. No legacy UC disposition changes.
 
 
+### #525 · Customer cancellation limit on private staging
+
+- [#525 RD-01] C-21 C-22 C-23 C-29 X-8 → T-27 T-31 T-33. `tests/unit/customer-cancellation.test.ts` covers browser races, number normalization, ownership and replay. `tests/unit/customer-cancellation-db.test.ts` also tries the guarded function directly.
+- [#525 RD-02] C-21 C-24 R-14 → T-27 T-31. `tests/unit/customer-cancellation.test.ts` exercises 200 historical customer refunds and reuse of released stock without resetting the ledger or reissuing a pass code.
+- [#525 RD-03] C-2 C-22 X-8 → T-33 T-74. `tests/e2e/uc476-studio-market.spec.ts` checks disclosure before Pay, two refunds, and no third checkout. The test runs on an isolated fixture.
+
 ### #518 · Private customer cancellation (synthetic only)
 
 - [#518 RD-01] C-21 C-22 C-23 C-29 X-8 → T-27 T-31 T-33: `tests/unit/customer-cancellation.test.ts` covers strict cutoff, original browser/version, synthetic-only, atomic competing handover and idempotent full refund.
