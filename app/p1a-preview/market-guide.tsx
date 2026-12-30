@@ -69,6 +69,7 @@ export function MarketGuide({hero,passes,signup}:{signup?:ReactNode;hero?:ReactN
         <div className="hd-foot">
           <a href="/" aria-label="HelloDrop" className="hd-foot-mark" data-testid="footer-wordmark">hello<b>DROP</b></a>
           <nav aria-label="Footer">
+            <a href="/passes">Find a pass from Instagram</a>
             <a href="/for-restaurants">For restaurants</a>
             <a href="/terms">Terms</a>
             <a href="/privacy">Privacy</a>

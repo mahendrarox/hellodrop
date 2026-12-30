@@ -13,7 +13,7 @@ import {PGlite} from "@electric-sql/pglite";
 import {migration} from "../connected-fixture";
 import {nextDropWordingVersion} from "../../lib/pilot/next-drop";
 import {differentOffer} from "../approved-offer-fixture";
-test("[#504 RD-01] [#504 RD-02] [#504 RD-03] DL-8 M-5 M-12 X-24 [#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
+test("[#498 RD-01] [#498 RD-02] [#498 RD-03] X-6 PX-1 X-12 T-34 T-109 [#504 RD-01] [#504 RD-02] [#504 RD-03] DL-8 M-5 M-12 X-24 [#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
   test.setTimeout(120000);
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
@@ -117,7 +117,43 @@ test("[#504 RD-01] [#504 RD-02] [#504 RD-03] DL-8 M-5 M-12 X-24 [#491 RD-02] [#4
     await expect(buyer.getByRole("button",{name:"Text me the next Drop"})).toHaveCount(0);
     await click(buyer,"Claim for $27");await expect(box).toHaveCount(0);
     await buyer.goto(origin+"/alerts");await expect(box).not.toBeChecked();await expect(mobile).toHaveValue("");
-    await staff.goto(origin+"/pickup");await sign(staff,1);
+    await buyer.context().clearCookies({name:"hd-studio-buyer"});
+    await buyer.goto(origin+"/passes");
+    await expect(buyer.getByText("Bought in Instagram? Open your saved pass link, or give your phone number at the restaurant.",{exact:true})).toBeVisible();
+    await buyer.goto(link);await click(buyer,"Claim for $27");
+    await buyer.evaluate(()=>{
+      Object.defineProperty(navigator,"clipboard",{value:{writeText:async(url:string)=>{(window as any).saved=url}}});
+      Object.defineProperty(navigator,"share",{value:undefined});
+    });
+    await click(buyer,"Pay $29.23");await click(buyer,"Confirm test payment · $29.23");
+    const code=await buyer.getByTestId("pickup-code").textContent();
+    await click(buyer,"Copy link");
+    const url=await buyer.evaluate(()=>(window as any).saved as string);
+    expect(url.startsWith(origin+"/saved-pass#")).toBe(true);
+    await click(buyer,"Share");await expect(buyer.getByText("Link copied.")).toBeVisible();
+    const fresh=await browser.newPage({viewport:{width:320,height:640}});
+    try{
+      const shell=await fresh.goto(url);
+      expect(shell!.headers()["cache-control"]).toContain("no-store");
+      expect(shell!.headers()["referrer-policy"]).toBe("no-referrer");
+      await expect(fresh.locator("strong")).toHaveText(code!);
+      expect((await fresh.context().cookies()).length).toBe(0);
+      expect(fresh.url()===origin+"/saved-pass").toBe(true);
+      await expect(fresh.locator("img")).toHaveCount(1);
+      await expect(fresh.locator("body")).not.toContainText(/555-01|passes|phone/i);
+      await fresh.goto("about:blank");await fresh.goto(origin+"/saved-pass#invalid");
+      await expect(fresh.getByText("Pass unavailable")).toBeVisible();
+      await expect(fresh.locator("strong,img")).toHaveCount(0);
+      await staff.goto(origin+"/pickup");await sign(staff,1);
+      await staff.getByLabel(/Simulate pickup/).check();
+      for(const digit of code!)await click(staff,digit);
+      await click(staff,"Hand over");await expect(staff.getByText(/Pickup confirmed/)).toBeVisible();
+      await fresh.goto(origin+"/saved-pass");
+      await fresh.goto("about:blank");await fresh.goto(url);
+      await expect(fresh.getByText("Picked up")).toBeVisible();
+      await expect(fresh.locator("strong,img")).toHaveCount(0);
+    }finally{await fresh.close();}
+    await staff.goto(origin+"/pickup");
     await expect(staff.getByRole("heading",{name:"Cedar Test Kitchen"})).toBeVisible();
     await expect(staff.getByRole("link",{name:"Alerts"})).toHaveCount(0);
     await expect(staff.getByRole("combobox")).toHaveCount(0);
