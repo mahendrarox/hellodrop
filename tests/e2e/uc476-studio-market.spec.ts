@@ -148,10 +148,25 @@ test("[#498 RD-01] [#498 RD-02] [#498 RD-03] X-6 PX-1 X-12 T-34 T-109 [#504 RD-0
       expect(shell!.headers()["referrer-policy"]).toBe("no-referrer");
       await expect(fresh.locator("strong")).toHaveText(code!);
       expect((await fresh.context().cookies()).length).toBe(0);
-      expect(fresh.url()===origin+"/saved-pass").toBe(true);
+      expect(fresh.url()===url).toBe(true);
+      await fresh.reload();
+      await expect(fresh.locator("strong")).toHaveText(code!);
+      expect(fresh.url()===url).toBe(true);
+      const qr=await fresh.locator("img").getAttribute("src");
+      for(const failure of ["offline","busy"]){
+        await fresh.route("**/saved-pass",r=>failure==="offline"?r.abort():r.fulfill({status:503}));
+        await click(fresh,"Refresh pass");
+        await expect(fresh.getByText(/Couldn't refresh[.] Last checked [0-9]+:[0-9]{2} [AP]M[.]/)).toBeVisible();
+        await expect(fresh.locator("strong")).toHaveText(code!);
+        expect(await fresh.locator("img").getAttribute("src")===qr).toBe(true);
+        await fresh.unroute("**/saved-pass");
+        await click(fresh,"Refresh pass");
+        await expect(fresh.locator("#notice")).toBeEmpty();
+      }
+      expect((await fresh.context().cookies()).length).toBe(0);
       await expect(fresh.locator("img")).toHaveCount(1);
       await expect(fresh.locator("body")).not.toContainText(/555-01|passes|phone/i);
-      await fresh.goto("about:blank");await fresh.goto(origin+"/saved-pass#invalid");
+      await fresh.goto(origin+"/saved-pass#invalid");
       await expect(fresh.getByText("Pass unavailable")).toBeVisible();
       await expect(fresh.locator("strong,img")).toHaveCount(0);
       await staff.goto(origin+"/pickup");await sign(staff,1);

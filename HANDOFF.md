@@ -1,8 +1,25 @@
 # HANDOFF — HelloDrop (mahendrarox/hellodrop)
 
-The shared board for this repo. Every agent working here (Claude Code, ChatGPT, Muse) reads this file first. One task at a time; the human (Mahendra) is the trigger and the approver.
+Every agent reads this board first. Work on one task at a time.
+
+## Standing approval for staging
+
+Mahendra authorizes Codex to merge staging work into `main` without another approval when Claude has independently posted PASS for the exact current PR commit and every required check is green. Verify the head SHA again at merge. A changed head needs a fresh Claude PASS and green checks. Never bypass a failing or pending gate.
+
+Codex records the builder and claim on every new delivery issue using the repository owner's authorized account. Post both lines in one issue comment, replacing N with the issue number.
+
+```text
+Delivery builder: codex
+Delivery claim: delivery/issue-N
+```
+
+Ask Mahendra only before production or www changes, real money, real texts, keys, database installs in any environment, or a change to the plan. Merging proposed SQL leaves it uninstalled. A merge does not publish a Drop. Restaurant confirmation and founder authorization still apply to each offer.
 
 ## Current task
+
+- #455 · #499 Alerts. Keep the rehearsal offline with synthetic data. Use the shared checkout disclosure from #496. Confirm the full brief against `HelloDrop_Alerts_Requirements.md` before claiming feature completion. Migration 013 is proposed only.
+
+## Earlier work and scope at the time
 
 - **#409 · D-13 D-45 T-5 T-72** — The founder’s December 23 countdown reference supersedes the last-day-only text format on private staging. In the feed and details, show Opens in before a known release and Closes in until the new-claim cutoff. At 42 minutes remaining, the four DAY / HR / MIN / SEC groups read 00 / 00 / 42 / 00. Keep pickup and individual hold expiry separate. Unpublished, paused, cancelled, fully held, sold-out and ended offers have no running timer. Covered by the drop-window, pilot and uc409 tests. Stacked on #408 with production unchanged.
 
@@ -37,7 +54,7 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 - LIVE_PAYMENTS=off until v9 §13 gates. Do not set the legacy payment
   URL in production until F1a merges.
 
-- **Creator-first amendment #342** — founder directed 24-hour last qualifying referral, one paid purchase per referral, approved metro coverage, $1.50 new / $0.75 returning conditional on redemption and margin review, and minimal creator flow before public launch. Codex builds the spec publication slice; Claude independent review; no merge without owner approval. #314 remains separate and must be preserved. Creator minimum phase 2e follows F1b/F2 (#296), commerce #319–#322, and precedes public activation. #324 must be scoped to minimum creator delivery after #342 review; advanced features and #323 DropList remain separately gated. No database, real payment, SMS or deployment authorization in this issue.
+- **Creator-first amendment #342** — founder directed 24-hour last qualifying referral, one paid purchase per referral, approved metro coverage, $1.50 new / $0.75 returning conditional on redemption and margin review, and minimal creator flow before public launch. Codex builds the spec publication slice; Claude independent review; staging merges follow the standing approval above. #314 remains separate and must be preserved. Creator minimum phase 2e follows F1b/F2 (#296), commerce #319–#322, and precedes public activation. #324 must be scoped to minimum creator delivery after #342 review; advanced features and #323 DropList remain separately gated. No database, real payment, SMS or deployment authorization in this issue.
 
 ## What's done
 
@@ -52,14 +69,14 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 - Repo is the board: GitHub Issues + Projects is the tracker. Linear is NOT used for build tracking (MAH-5 stays as the Scout record only). RTM: v9 ID → GitHub issue → PR/commit → acceptance test (remap in `docs/rtm-v9-remap.md`); RTM report committed with every release.
 - Continuous delivery: automated tests are the gate (suite green + CI on every change). No upfront agreement phase.
 
-## What's next (in order)
+## Earlier roadmap
 
-1. Test gate (Issue #1) — **done on branch, awaiting merge approval.**
+1. Test gate (Issue #1) — **done on branch, subject to the staging gates.**
 2. Scout — first slice: area search → ranked top-10 shortlist with evidence (area picker State → Metro → Sub-city, default Texas → DFW → Frisco; segment + sub-segment; Scout score + Quality/Demand/Offer-fit breakdown; "Why this merchant, why now"). Scout never contacts anyone; runs weekly sweeps + scout-now button; shortlist sits at "Needs review" until Mahendra picks 1–3. (Linear MAH-5 is the old record of this; the build issue will be a GitHub issue.)
 3. Hunter — drafts up to 5 Drops per picked merchant, one live at a time; restaurant confirms each, Mahendra authorizes each publish.
 4. Then the rest, one agent and one use case at a time.
 
-## Open questions (do not decide these alone — ask Mahendra)
+## Earlier open questions (check current decisions before proposing a plan change)
 
 - §55 SMS list-building & RCS Drop cards (UC-607–UC-612, PROPOSED) — yes or no?
 - HyperDrop.ai purchase — bought yet?
@@ -71,6 +88,6 @@ The shared board for this repo. Every agent working here (Claude Code, ChatGPT, 
 
 - Read the spec from `docs/build-spec-v9.md` — never recreate requirements from memory.
 - One slice at a time. One change at a time. Never batch 10.
-- Never merge to main without Mahendra's approval. Never auto-publish. Never move real money.
+- Follow the standing staging approval above. Never auto-publish or move real money.
 - Old code is forgotten; reference it only case by case when a need arises (QR code is the named example).
 - Update this file when the current task changes: move the finished task to "What's done", set the new current task, add open questions the same day they arise.

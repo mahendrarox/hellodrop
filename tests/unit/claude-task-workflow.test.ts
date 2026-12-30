@@ -114,6 +114,7 @@ interface Fixtures {
   issueBody?: string;
   specSha?: string;
   externalRefs?: string[];
+  repoLabels?: string[];
   fail?: string[];
 }
 
@@ -144,7 +145,7 @@ function setupFixtures(fx: Fixtures = {}): string {
   // The labels that exist in the repository, for Preflight's existence check.
   writeFileSync(
     join(fixtures, "labels.repo"),
-    ["approved-task", "building", "ready-for-review", "blocked"].join("\n"),
+    (fx.repoLabels ?? ["approved-task", "building", "ready-for-review", "blocked"]).join("\n"),
   );
   writeFileSync(
     join(fixtures, "contents.json"),
@@ -965,6 +966,18 @@ describe("ownership and provenance are not weakened", () => {
     assert.equal(r.code, 0);
     assert.notEqual(r.outputs.skip, "true");
     assert.equal(r.outputs.rev, REV);
+  });
+  it("[#280 RD-08] preflight checks every exact label even when the list exceeds a pipe buffer", () => {
+    const required = ["approved-task", "building", "ready-for-review", "blocked"];
+    const extra = Array.from({ length: 8000 }, (_, i) => "unrelated-label-" + i);
+    const ok = preflight({}, { repoLabels: [...required, ...extra] });
+    assert.equal(ok.code, 0, ok.out);
+    assert.equal(ok.outputs.rev, REV);
+    const missing = preflight({}, { repoLabels: ["approved-task-extra", ...required.slice(1), ...extra] });
+    assert.equal(missing.code, 1);
+    assert.match(missing.out, /do not exist in this repository: approved-task\./);
+    assert.equal(missing.log.trim(), "");
+    assert.deepEqual(readLabels(missing.fixtures), ["approved-task"]);
   });
   it("[#280 RD-10] unavailable ownership lookup fails closed before changing labels", () => {
     const r = preflight({}, { fail: ["external_claim"] });

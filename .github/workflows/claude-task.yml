@@ -433,7 +433,9 @@ jobs:
           fi
           missing=""
           for want in approved-task building ready-for-review blocked; do
-            printf '%s\n' "$repo_labels" | grep -qxF "$want" || missing="${missing} ${want}"
+            # With pipefail, grep -q can close a pipe early and make a
+            # successful match look missing. Read the complete label list.
+            grep -xF -- "$want" <<<"$repo_labels" >/dev/null || missing="${missing} ${want}"
           done
           if [ -n "$missing" ]; then
             echo "::error::These task labels do not exist in this repository:${missing}. Create them under Issues -> Labels, then re-apply approved-task. Nothing was started and no label was changed."
