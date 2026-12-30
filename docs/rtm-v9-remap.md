@@ -313,7 +313,7 @@ Local targeted recovery suite: 13 passing. Full repository CI and independent ex
 ### #513 · One shared Drop screen for customers and Studio
 
 - [#513 RD-01] D-1 S-3 → T-5. `tests/e2e/uc437-setup.spec.ts` checks that Studio's preview draws the shared customer screen, with one price on Claim and the same video behavior.
-- [#513 RD-02] D-1 → T-5. `tests/unit/near-date.test.ts` covers dates more than six days away. The preview shows the real closing time.
+- [#513 RD-02] D-1 D-45 → T-5. `tests/unit/near-date.test.ts` covers dates more than six days away, the actual deadline for a future opening, the 48-hour boundary, closed and sold-out states. The preview shows the real closing time without advancing the clock.
 - [#513 RD-03] S-3. `tests/unit/near-date.test.ts` covers the named empty schedule fields.
 
 Staging and Studio only. No hosted or physical iPhone acceptance claimed. No legacy UC disposition changes.

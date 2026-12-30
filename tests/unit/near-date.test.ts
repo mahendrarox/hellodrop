@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {withDate} from "../../lib/feed/near-date";
+import {withDate,previewAvailability} from "../../lib/feed/near-date";
 import {empty,issues} from "../../lib/drops/setup";
 
 const zone="America/Chicago",at=Date.parse("2027-01-15T00:30:00Z"),day=86400000;
@@ -20,4 +20,17 @@ test("[#513 RD-03] S-3 The schedule warning names the box that is empty",()=>{
   assert.match(warning({end:""}),/^Choose when pickup starts/);
   assert.match(warning({prep:"9999"}),/^Use valid Central times/);
   assert.equal(warning({}),"");
+});
+
+test("[#513 RD-02] D-45 T-5 Studio uses the actual deadline even when a future opening is days away",()=>{
+  const now=at-14*day,opens=at-day;
+  const preview=previewAvailability(at,now,20,0);
+  assert.equal(preview.stock,"20 left");
+  assert.equal(preview.reading?.ms,14*day);
+  // At the future opening, only then is the actual deadline under 48h.
+  assert.equal(previewAvailability(at,opens,20,0).reading?.ms,day);
+  assert.equal(previewAvailability(at,at-48*3600000,20,0).reading?.ms,48*3600000);
+  assert.deepEqual(previewAvailability(at,at,20,0),{stock:"Closed",left:20,closed:true,reading:null});
+  assert.deepEqual(previewAvailability(at,now,20,20),{stock:"Sold out",left:0,closed:false,reading:null});
+  assert.equal(previewAvailability(at,now,20,25).reading,null);
 });

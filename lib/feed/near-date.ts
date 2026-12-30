@@ -6,3 +6,12 @@ export function withDate(text:string,at:number,now:number,zone:string){
   const date=name({month:"short",day:"numeric"}),day=name({weekday:"short"});
   return text.includes(date)?text:text.replace(new RegExp("^"+day+",? "),day+", "+date+", ");
 }
+
+/** Preview as live is a visual rehearsal, not permission to advance the clock.
+ * Retain the actual deadline and never show LIVE after cutoff or at zero stock. */
+export function previewAvailability(end:number,now:number,quantity:number,paid:number){
+  const left=Math.max(0,quantity-paid);
+  const closed=!Number.isFinite(end)||!Number.isFinite(now)||end<=now;
+  const stock=closed?"Closed":left===0?"Sold out":left+" left";
+  return {stock,left,closed,reading:closed||left===0?null:{end,ms:end-now}};
+}

@@ -6,7 +6,7 @@ import {OfferFace} from "../../../p1a-preview/offer-face";
 import {ClockReading} from "../../../p1a-preview/drop-clock";
 import {FeedSheet} from "../../../p1a-preview/sheets";
 import {anonymous,pickupSlotText,wholeDollars,type FaceSettings} from "../../../../lib/feed/face";
-import {withDate} from "../../../../lib/feed/near-date";
+import {withDate,previewAvailability} from "../../../../lib/feed/near-date";
 import {fulfillment} from "../../../../lib/alerts/placement";
 import type {Saved} from "../../../../lib/drops/studio-db";
 import {previewSlide} from "../../../../lib/drops/preview-slide";
@@ -25,11 +25,13 @@ export function Customer({saved,back,trial}:{saved:Saved;back:()=>void;trial?:{p
     const timer=setInterval(()=>tick(Date.now()),1000);
     return ()=>clearInterval(timer);
   },[]);
-  // The real closing time. A Drop that opens later is shown as it will look at opening.
+  // Rehearse the live design without advancing its deadline to a future opening.
   // Never enable checkout or change the dates on the saved revision.
   const now=Math.max(clock,Date.parse(run.opens_at));
-  const start=Date.parse(run.use_starts_at),end=Date.parse(run.closes_at),zone=slide.area.time_zone,left=run.quantity-run.paid_units;
-  const price=wholeDollars(run.price_cents);
+  const start=Date.parse(run.use_starts_at),end=Date.parse(run.closes_at),zone=slide.area.time_zone;
+  const {stock,left,closed,reading}=previewAvailability(end,clock,run.quantity,run.paid_units);
+  const price=wholeDollars(run.price_cents),hasPass=!!trial?.paid;
+  const unavailable=closed||left===0;
   const props={slide,entry,now,
     settings:trial?{...settings,studioTest:{paid:trial.paid,open:()=>{show(false);trial.open();}}}:settings,customer:anonymous};
   return <main className="p1a-shell" style={{"--hd-logo-red":LOGO_RED} as CSSProperties}>
@@ -44,12 +46,12 @@ export function Customer({saved,back,trial}:{saved:Saved;back:()=>void;trial?:{p
           <p className="market-tagline">Say hello before it&apos;s gone.</p>
           <OfferFace run={run} seller={slide.restaurant.name} area={slide.area.name}
             film={<Film src={run.video_url} poster={run.poster_url} covered={covered}/>}
-            pickup={fulfillment(run.format).window+" "+withDate(pickupSlotText(start,Date.parse(run.use_ends_at),zone),start,now,zone)}
-            stock={left+" left"} left={left>0}
+            pickup={fulfillment(run.format).window+" "+withDate(pickupSlotText(start,Date.parse(run.use_ends_at),zone),start,clock,zone)}
+            stock={stock} left={!unavailable} price={hasPass||unavailable?price:undefined}
             details={<button type="button" className="market-more" data-testid="p1a-quiet" onClick={()=>show(true)}>View details</button>}
-            clock={<ClockReading full reading={{end,ms:end-now}} zone={zone}/>}>
+            clock={<ClockReading full reading={reading} zone={zone}/>}>
             <button type="button" className={trial?"p1a-button trial-cta":"p1a-button preview-claim"} data-testid="p1a-action"
-              disabled={!trial} onClick={trial&&(()=>{show(false);trial.open();})}>{trial?.paid?"View my pass":"Claim for "+price}</button>
+              disabled={!trial||unavailable&&!hasPass} onClick={trial&&(()=>{show(false);trial.open();})}>{hasPass?"View my pass":closed?"Back soon":left===0?"Sold out":"Claim for "+price}</button>
           </OfferFace>
         </div>
       </div>
