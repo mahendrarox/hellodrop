@@ -13,7 +13,7 @@ import {PGlite} from "@electric-sql/pglite";
 import {migration} from "../connected-fixture";
 import {nextDropWordingVersion} from "../../lib/pilot/next-drop";
 import {differentOffer} from "../approved-offer-fixture";
-test("[#498 RD-01] [#498 RD-02] [#498 RD-03] X-6 PX-1 X-12 T-34 T-109 [#504 RD-01] [#504 RD-02] [#504 RD-03] DL-8 M-5 M-12 X-24 [#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
+test("[#511 RD-01] P-7 D-1 D-30 D-40 X-11 T-5 T-34 T-104 [#498 RD-01] [#498 RD-02] [#498 RD-03] X-6 PX-1 X-12 T-34 T-109 [#504 RD-01] [#504 RD-02] [#504 RD-03] DL-8 M-5 M-12 X-24 [#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
   test.setTimeout(120000);
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
@@ -55,6 +55,21 @@ test("[#498 RD-01] [#498 RD-02] [#498 RD-03] X-6 PX-1 X-12 T-34 T-109 [#504 RD-0
     await expect(buyer.getByRole("heading",{name:"Garden Taco Box"})).toBeVisible();
     await expect(buyer.locator("body")).not.toContainText(/Pizza|Saffron Table|Biryani/);
     await expect(buyer.getByRole("button",{name:"Claim for $27"})).toBeEnabled();
+    await expect(buyer.getByText("Say hello before it's gone.")).toBeVisible();
+    await buyer.goto(origin+"/for-restaurants");
+    await expect(buyer.getByRole("heading",{level:1})).toHaveText("Sold before it's cooked.");
+    await expect(buyer.getByText("Sample dishes.")).toBeVisible();
+    await expect(buyer.getByTestId("for-restaurants")).not.toContainText(/Fuzzy|See a live Drop|% off|discount/i);
+    await expect(buyer.getByRole("link",{name:"Run a Drop with us"})).toHaveCount(2);
+    await expect(buyer.locator(".hd-pitch-dishes li")).toHaveCount(6);
+    for(const button of await buyer.getByRole("link",{name:"Run a Drop with us"}).all())
+      await expect(button).toHaveAttribute("href",/^mailto:hello@hellodrop\.ai\?/);
+    for(const width of [320,390,430,1100]){
+      await buyer.setViewportSize({width,height:844});
+      expect(await buyer.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
+    }
+    await buyer.setViewportSize({width:390,height:844});
+    await buyer.goto(origin+"/prosper");
     const passes=buyer.getByRole("link",{name:"My passes"});
     await expect(passes).toHaveCount(0);
     await buyer.context().addCookies([{url:origin,name:"hd-studio-buyer",value:oldCookie}]);
@@ -62,11 +77,17 @@ test("[#498 RD-01] [#498 RD-02] [#498 RD-03] X-6 PX-1 X-12 T-34 T-109 [#504 RD-0
     await expect(passes).toBeVisible();
     await passes.click();
     await expect(buyer.getByTestId("customer-pass")).toHaveCount(2);
+    await expect(buyer.locator(".passes-page")).toHaveCSS("background-color","rgb(11, 11, 11)");
+    await expect(buyer.getByRole("link",{name:"Back to Drops"})).toHaveCSS("color","rgb(255, 255, 255)");
     await buyer.goto(origin+"/prosper");
     await click(buyer,"Indian");await expect(buyer.getByText("No Indian Drops right now.")).toBeVisible();
-    await click(buyer,"All");
+    await buyer.reload();
+    await expect(buyer.getByRole("button",{name:"All",exact:true})).toHaveAttribute("aria-pressed","true");
+    await expect(buyer.getByRole("heading",{name:"Garden Taco Box"})).toBeVisible();
     await buyer.getByText("View details").click();
     await expect(buyer.getByText("Eight garden tacos")).toBeVisible();
+    await expect(buyer.locator(".market-price")).toHaveCSS("color","rgb(255, 218, 117)");
+    await expect(buyer.locator(".market-left")).toHaveCSS("color","rgb(255, 218, 117)");
     await expect(buyer.getByRole("button",{name:"Claim for $27"})).toBeEnabled();
     await click(buyer,"Claim for $27");
     const pay=buyer.getByRole("button",{name:/^Pay /});

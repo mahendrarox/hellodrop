@@ -1,33 +1,38 @@
 import { SiteShell, stagingMarketEnabled } from "../site-shell";
 import "../home.css";
 import "../r/[slug]/restaurant.css";
+import {Pitch,pitch} from "./pitch";
 
 /** Restaurant landing page (Issue #232). Static, honest: no testimonials,
  *  counts, food photos, or signup form until intake is real. */
+// Read the staging market for each request, like the homepage.
+export const dynamic = "force-dynamic";
+const staging = stagingMarketEnabled();
+const title = staging ? "HelloDrop for Restaurants — Sold Before It's Cooked" : "HelloDrop for Restaurants — Know What to Sell Before You Cook";
+const description = staging ? pitch.line :
+  "HelloDrop is the AI partner that fills a restaurant's slow hours with prepaid customers — exclusive, limited bundle Drops at real menu prices, never discounts.";
 export const metadata = {
-  title: "HelloDrop for Restaurants — Know What to Sell Before You Cook",
-  description:
-    "HelloDrop is the AI partner that fills a restaurant's slow hours with prepaid customers — exclusive, limited bundle Drops at real menu prices, never discounts.",
+  title,
+  description,
   alternates: { canonical: "https://www.hellodrop.ai/for-restaurants" },
   openGraph: {
-    title: "HelloDrop for Restaurants — Know What to Sell Before You Cook",
-    description:
-      "HelloDrop is the AI partner that fills a restaurant's slow hours with prepaid customers — exclusive, limited bundle Drops at real menu prices, never discounts.",
+    title,
+    description,
     url: "https://www.hellodrop.ai/for-restaurants",
     siteName: "HelloDrop",
     type: "website",
   },
 };
 
-const staging = stagingMarketEnabled();
 const STEPS = [
-  ["1. We propose a Drop", `Our Hunter studies your menu and neighborhood demand, then proposes a limited bundle — dish, price, quantity and ${staging ? "pickup or dine-in" : "pickup"} window — with the evidence behind it.`],
+  ["1. We propose a Drop", "Our Hunter studies your menu and neighborhood demand, then proposes a limited bundle — dish, price, quantity and pickup window — with the evidence behind it."],
   ["2. You approve it", "Nothing publishes without you. You set the quantity cap and the window, so your kitchen only ever cooks what it can handle."],
-  ["3. Customers prepay", `The Drop sells as a limited release. Every order is prepaid before ${staging ? "they arrive" : "pickup"} — no no-show risk on the meals you prepared.`],
-  [staging ? "4. They pick up or dine in, you get paid" : "4. They pick up, you get paid", "Customers give their name and phone number at the counter. You keep the customer relationship; we bring you orders you would not otherwise have received."],
+  ["3. Customers prepay", "The Drop sells as a limited release. Every order is prepaid before pickup — no no-show risk on the meals you prepared."],
+  ["4. They pick up, you get paid", "Customers give their name and phone number at the counter. You keep the customer relationship; we bring you orders you would not otherwise have received."],
 ] as const;
 
 export default function ForRestaurantsPage() {
+  if (staging) return <SiteShell><Pitch /></SiteShell>;
   return (
     <SiteShell ctaHref="/#never-miss">
       <section className="hd-restaurant" data-testid="for-restaurants">
