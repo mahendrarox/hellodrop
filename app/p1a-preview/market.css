@@ -110,8 +110,7 @@
 :is(.market-detail,.market-frame) dialog .p1b-title{margin-top:8px}
 :is(.market-detail,.market-frame) dialog .p1b-rows>div{box-sizing:border-box}
 .market-guide main{box-sizing:border-box;width:100%;min-width:0}
-.market-guide .alert-section,.market-guide #after-drops{margin-inline:0}
-.market-guide #after-drops .alert-section{margin:0}
+.market-guide main>.alert-section,.market-guide #after-drops{margin-inline:0}
 .market-guide:not(:has(.market-hero)) main>.alert-section{padding-top:98px}
 .market-guide:not(:has(.market-hero)) .market-intro{background:#0b0b0b;padding-top:10px}
 .market-guide:not(:has(.market-hero)) .market-intro h1 span{color:white;background:none;-webkit-text-fill-color:white}
@@ -149,4 +148,3 @@
 .market-frame .market-toolbar .alert-sheet button[type=submit]{background:var(--brand);color:#fff}
 .hd-site .alert-sheet a{white-space:normal}
 .market-toolbar .alert-sheet,.market-detail .alert-sheet{font-family:'DM Sans',system-ui,sans-serif}
-.hd-foot-mark{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}

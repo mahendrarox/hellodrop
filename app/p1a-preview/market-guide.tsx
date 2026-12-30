@@ -26,7 +26,7 @@ export function MarketGuide({hero,passes,signup,staging=false}:{signup?:ReactNod
         </div>
         <ScrollState threshold={60} />
       </header>}
-      <main style={{ flex: 1, padding: "0 16px" }}>
+      <main style={{ flex: 1 }}>
       <style>{`a:focus-visible{outline:3px solid #fff;outline-offset:3px}`}</style>
       {!hero&&signup}
       {hero ?? <div className="market-intro">

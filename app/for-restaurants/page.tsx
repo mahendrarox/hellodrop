@@ -1,5 +1,4 @@
-import {stagingEnabled} from "../../lib/env/staging-switch";
-import { SiteShell } from "../site-shell";
+import { SiteShell, stagingMarketEnabled } from "../site-shell";
 import "../home.css";
 import "../r/[slug]/restaurant.css";
 
@@ -20,18 +19,12 @@ export const metadata = {
   },
 };
 
+const staging = stagingMarketEnabled();
 const STEPS = [
-  ["1. We propose a Drop", "Our Hunter studies your menu and neighborhood demand, then proposes a limited bundle — dish, price, quantity and pickup window — with the evidence behind it."],
+  ["1. We propose a Drop", `Our Hunter studies your menu and neighborhood demand, then proposes a limited bundle — dish, price, quantity and ${staging ? "pickup or dine-in" : "pickup"} window — with the evidence behind it.`],
   ["2. You approve it", "Nothing publishes without you. You set the quantity cap and the window, so your kitchen only ever cooks what it can handle."],
-  ["3. Customers prepay", "The Drop sells as a limited release. Every order is prepaid before pickup — no no-show risk on the meals you prepared."],
-  ["4. They pick up, you get paid", "Customers give their name and phone number at the counter. You keep the customer relationship; we bring you orders you would not otherwise have received."],
-] as const;
-
-const STAGING_STEPS = [
-  ["1. We propose a Drop", "Our Hunter studies your menu and neighborhood demand, then proposes a limited bundle — dish, price, quantity and pickup or dine-in window — with the evidence behind it."],
-  ["2. You approve it", "Nothing publishes without you. You set the quantity cap and the window, so your kitchen only ever cooks what it can handle."],
-  ["3. Customers prepay", "The Drop sells as a limited release. Every order is prepaid before they arrive — no no-show risk on the meals you prepared."],
-  ["4. They pick up or dine in, you get paid", "Customers give their name and phone number at the counter. You keep the customer relationship; we bring you orders you would not otherwise have received."],
+  ["3. Customers prepay", `The Drop sells as a limited release. Every order is prepaid before ${staging ? "they arrive" : "pickup"} — no no-show risk on the meals you prepared.`],
+  [staging ? "4. They pick up or dine in, you get paid" : "4. They pick up, you get paid", "Customers give their name and phone number at the counter. You keep the customer relationship; we bring you orders you would not otherwise have received."],
 ] as const;
 
 export default function ForRestaurantsPage() {
@@ -53,7 +46,7 @@ export default function ForRestaurantsPage() {
       </section>
       <section className="hd-restaurant-how" aria-labelledby="how-drop-h">
         <h2 id="how-drop-h">How a Drop works</h2>
-        {(stagingEnabled(process.env) ? STAGING_STEPS : STEPS).map(([title, body]) => (
+        {STEPS.map(([title, body]) => (
           <p key={title} style={{ marginBottom: 16 }}>
             <strong style={{ color: "#fff" }}>{title}.</strong> {body}
           </p>

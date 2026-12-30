@@ -1,8 +1,8 @@
 import {studioMarket} from "../lib/drops/market";
+import {stagingEnabled} from "../lib/env/staging-switch";
 import {AlertProvider,AlertCorner} from "./alerts/forms";
 import {generalCopy} from "../lib/alerts/placement";
 import {alertVisitor} from "../lib/alerts/staging";
-import {stagingEnabled} from "../lib/env/staging-switch";
 import {brandRed} from "../lib/brand";
 import type { ReactNode } from "react";
 import { LogoLockup } from "./logo-lockup";
@@ -15,9 +15,13 @@ export const SHELL_TEXT = "#fff";
 export const SHELL_MUTED = "#b3b3b3";
 export const PROMISE = "Limited quantities. Prepaid orders. Fresh pickup.";
 
+export function stagingMarketEnabled() {
+  return stagingEnabled(process.env) && studioMarket();
+}
+
 /** Customer-facing brand shell: fixed top bar (Issues #205/#218: hello DROP lockup alone, no duplicate wordmark), main, footer. No drop data. */
 export async function SiteShell({ children, ctaHref = "#never-miss" }: { children?: ReactNode; ctaHref?: string }) {
-  const visitor=studioMarket()?await alertVisitor():null;
+  const visitor=stagingMarketEnabled()?await alertVisitor():null;
   return (
     <div className="hd-site" style={{ minHeight: "100vh", display: "flex", flexDirection: "column", background: SHELL_BG, color: SHELL_TEXT, fontFamily: "'DM Sans', system-ui, sans-serif" }}>
       <header>
@@ -36,7 +40,9 @@ export async function SiteShell({ children, ctaHref = "#never-miss" }: { childre
       <main style={{ flex: 1, padding: "0 16px" }}>{children}</main>
       <footer>
         <div className="hd-foot">
-          {stagingEnabled(process.env) ? <a href="/" aria-label="HelloDrop" className="hd-foot-mark" data-testid="footer-wordmark">hello<b>DROP</b></a> : <span role="img" aria-label="HelloDrop" className="hd-foot-mark" data-testid="footer-wordmark">hello<b>DROP</b></span>}
+          {visitor
+            ? <a href="/" aria-label="HelloDrop" className="hd-foot-mark" data-testid="footer-wordmark">hello<b>DROP</b></a>
+            : <span role="img" aria-label="HelloDrop" className="hd-foot-mark" data-testid="footer-wordmark">hello<b>DROP</b></span>}
           <nav aria-label="Footer">
             <a href="/for-restaurants">For restaurants</a>
             {!visitor&&<><a href="/r/fuzzys-taco-shop">Fuzzy&apos;s Taco Shop</a>
