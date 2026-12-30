@@ -124,6 +124,9 @@ export function issues(d:Draft,now:number,maxStock=500) {
     !whole(d.stock,5,maxStock) ? "Enter a batch of 5 to "+maxStock+" units." :
     !d.unit.trim() || !d.plural.trim() ? "Enter both unit labels." :
     !whole(d.limit,1,4) ? "Choose a limit of 1 to 4 per phone." : "",
+    !d.date ? "Choose a pickup date." :
+    !d.start||!d.end ? "Choose when pickup starts and ends." :
+    !d.prep.trim() ? "Enter the prep time in minutes. For example, 120." :
     cutoff===null || end===null ? "Use valid Central times and 0–1,440 minutes of prep. Avoid repeated or missing hours." :
     end<=instant(d.date,d.start)! ? "Pickup must end after it starts." :
     !d.address.trim()||!d.city.trim() ? "Enter a pickup address and city." :

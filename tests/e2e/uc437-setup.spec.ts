@@ -5,7 +5,7 @@ import {createServer} from "node:net";
 import {once} from "node:events";
 import {createHash,randomBytes} from "node:crypto";
 
-for(const enabled of [false,true]) test("[#458 RD-02] K-7 K-9 T-62 [#437 RD-01] [#437 RD-02] [#437 RD-03] S-3 X-7 T-33 R-1 T-5 Studio draft "+(enabled?"on":"off"),async({page},info)=>{
+for(const enabled of [false,true]) test("[#513 RD-01] D-1 S-3 T-5 [#458 RD-02] K-7 K-9 T-62 [#437 RD-01] [#437 RD-02] [#437 RD-03] S-3 X-7 T-33 R-1 T-5 Studio draft "+(enabled?"on":"off"),async({page},info)=>{
   test.setTimeout(120000);
   const probe=createServer().listen(0,"127.0.0.1");
   await once(probe,"listening");
@@ -212,16 +212,17 @@ for(const enabled of [false,true]) test("[#458 RD-02] K-7 K-9 T-62 [#437 RD-01] 
       if(evidence)await split.screenshot({path:evidence+"/HelloDrop-05-Split.png"});
       await p.getByText("Preview as live").click();
       await expect(p.getByTestId("p1a-name")).toHaveText(original.draft.name);
-      await expect(p.getByTestId("p1a-price")).toHaveText("$32");
+      // One shared screen: the price is on the Claim button, exactly as customers see it.
+      await expect(p.locator(".market-preview .market-offer")).toHaveCount(1);
+      await expect(p.getByTestId("p1a-price")).toHaveCount(0);
       await expect(p.getByTestId("p1a-action")).toHaveText("Claim for $32");
       await expect(p.getByTestId("p1a-action")).toBeDisabled();
       await expect(p.getByText(/Live preview/)).toBeVisible();
-      await expect(p.getByTestId("drop-clock")).toContainText("LIVE");
+      // The real closing time, never a rehearsed countdown.
+      await expect(p.locator(".market-facts .drop-clock")).toContainText(/LIVE.*Closes/);
       await p.emulateMedia({reducedMotion:"no-preference"});
       await expect.poll(()=>p.locator(".drop-live").evaluate(el=>getComputedStyle(el,"::before").animationDuration)).toBe("2.6s");
-      const firstTick=await p.getByTestId("drop-clock").textContent();
-      await expect.poll(()=>p.getByTestId("drop-clock").textContent()).not.toBe(firstTick);
-      await p.locator(".p1a-poster").evaluate(el=>(el as HTMLImageElement).decode());
+      await p.locator("img.market-art").evaluate(el=>(el as HTMLImageElement).decode());
       await shot("06-Card",false);
       await p.getByTestId("p1a-quiet").click();
       const details=p.getByTestId("p1b-details-content");
@@ -289,13 +290,13 @@ for(const enabled of [false,true]) test("[#458 RD-02] K-7 K-9 T-62 [#437 RD-01] 
       await p.reload();
       await expect(p.getByText("Video attached")).toBeVisible();
       await p.getByText("Preview as live").click();
-      await expect(p.locator(".p1a-poster")).toHaveAttribute("src", "/api/studio-drafts?media="+stored.poster);
-      await expect(p.locator(".p1a-media video")).toHaveAttribute("data-ready","true",{timeout:15000});
-      const clipElement=p.locator(".p1a-media video");
+      await expect(p.locator("img.market-art")).toHaveAttribute("src", "/api/studio-drafts?media="+stored.poster);
+      const clipElement=p.locator(".market-picture video");
+      await expect(clipElement).toHaveCSS("opacity","1",{timeout:15000});
       await expect(clipElement).toHaveJSProperty("loop",true);
       await expect(clipElement).toHaveJSProperty("muted",true);
       await expect(clipElement).toHaveJSProperty("paused",false);
-      const sound=p.getByRole("button",{name:"Unmute video"});
+      const sound=p.getByRole("button",{name:"Play with sound"});
       if(mobile)await sound.tap();else await sound.click();
       await expect(clipElement).toHaveJSProperty("muted",false);
       await expect(p.getByTestId("p1a-action")).toBeDisabled();

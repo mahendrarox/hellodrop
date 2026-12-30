@@ -4,6 +4,7 @@ import {createContext,useEffect,useState} from "react";
 import type {SlideDrop} from "../../lib/feed/model";
 import type {FaceSettings} from "../../lib/feed/face";
 import {remaining,runWindow,localClaimDeadline} from "../../lib/feed/window";
+import {withDate} from "../../lib/feed/near-date";
 import {FIXTURE_NOW} from "../../lib/feed/fixtures";
 import {available,receiptKey,testNow} from "../../lib/rehearsal/offers";
 import {stockFact} from "../../lib/rehearsal/stock";
@@ -68,7 +69,7 @@ export function ClockReading({reading,zone,full=false}:{reading:Reading|null;zon
   if(!reading||!Number.isFinite(reading.ms)||reading.ms<=0)return null;
   const live=<span className="drop-live">LIVE</span>;
   if(reading.ms>=horizon){
-    const close=localClaimDeadline(reading.end,zone);
+    const close=withDate(localClaimDeadline(reading.end,zone),reading.end,reading.end-reading.ms,zone);
     return <div className="drop-clock" role="status" aria-label={"Live. Closes "+close}><span className="drop-clock-label">{live}</span><strong>Closes {close}</strong></div>;
   }
   const seconds=Math.min(48*3600-1,Math.ceil(reading.ms/1000));
