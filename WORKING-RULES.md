@@ -28,8 +28,20 @@ No change is done until Mahendra has seen a **plain-words receipt**:
 two or three lines — what changed, why — plus a preview link. Not a diff,
 not a test log. If he has not seen it, it is not done.
 
-## Never
-- Never merge to `main` without Mahendra's approval.
+## Standing approval for staging
+
+Mahendra authorizes Codex to merge staging work into `main` without another approval when Claude has independently posted PASS for the exact current PR commit and every required check is green. Verify the head SHA again at merge. A changed head needs a fresh Claude PASS and green checks. Never bypass a failing or pending gate.
+
+Codex records the builder and claim on every new delivery issue using the repository owner's authorized account. Post both lines in one issue comment, replacing N with the issue number.
+
+```text
+Delivery builder: codex
+Delivery claim: delivery/issue-N
+```
+
+Ask Mahendra only before production or www changes, real money, real texts, keys, database installs in any environment, or a change to the plan. Merging proposed SQL leaves it uninstalled. A merge does not publish a Drop. Restaurant confirmation and founder authorization still apply to each offer.
+
+## Release safeguards
 - Never auto-publish. Two human gates, always: the restaurant confirms the
   exact offer version, and Mahendra authorizes every publish.
 - Never move real money. Staging carries test Stripe keys only; startup
