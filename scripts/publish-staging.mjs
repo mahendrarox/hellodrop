@@ -9,9 +9,14 @@ const shaOK=s=>typeof s==="string"&&/^[a-f0-9]{40}$/.test(s);
 const idOK=s=>typeof s==="string"&&/^dpl_[a-zA-Z0-9]+$/.test(s);
 const require=(ok,reason)=>{if(!ok)throw Error(reason);};
 const gates=["Typecheck · unit · RTM","Fast feedback · affected mobile Playwright","Public loopback · startup and content","Playwright E2E (mobile-first)","Secret scan (gitleaks)",...Array.from({length:4},(_,i)=>"Playwright shard "+(i+1)+"/4 (mobile and desktop)")];
+/** @param {any} env
+ * @param {any} event
+ * @param {(url: string, init?: RequestInit) => Promise<Response>} [send]
+ */
 export async function publishStaging(env,event,send=fetch,pause=ms=>new Promise(r=>setTimeout(r,ms)),pin=projectPin){
   const names=["STAGING_DEPLOY_TOKEN","STAGING_READ_TOKEN","STAGING_AUTOMATION","STAGING_CUSTOMER_SESSION","STAGING_STUDIO_SESSION","STAGING_PROJECT_ID","VERCEL_ORG_ID","GH_TOKEN"];
-  if(env.STAGING_AUTO_DEPLOY!=="true"||names.some(k=>!env[k]))return {skipped:true};
+  if(env.STAGING_AUTO_DEPLOY!=="true")return {skipped:true};
+  require(names.every(k=>typeof env[k]==="string"&&env[k].trim().length>0),"Missing enabled staging configuration");
   const project=env.STAGING_PROJECT_ID,team=env.VERCEL_ORG_ID,run=event?.workflow_run;
   require(env.GITHUB_REPOSITORY===repo&&env.GITHUB_REF==="refs/heads/main"&&env.GITHUB_EVENT_NAME==="workflow_run"&&
     event?.action==="completed"&&run?.event==="push"&&run?.conclusion==="success"&&run?.head_branch==="main"&&
@@ -47,9 +52,14 @@ export async function publishStaging(env,event,send=fetch,pause=ms=>new Promise(
   }
   async function configured(){
     const d=await api("/v9/projects/"+project+"/domains?limit=100").then(data);
-    require(Array.isArray(d.domains)&&!d.pagination?.next&&d.domains.length===hosts.length&&hosts.every(host=>d.domains.filter(x=>x.name===host&&x.projectId===project&&x.verified===true&&!x.gitBranch&&!x.redirect&&!x.customEnvironmentId).length===1),"Unexpected staging domain configuration");
+    // Provider-generated aliases are not custom role aliases. Accept only project-owned
+    // vercel.app names; never assign or forward protection credentials to those aliases here.
+    require(Array.isArray(d.domains)&&!d.pagination?.next&&
+      d.domains.every(x=>x?.projectId===project&&(hosts.includes(x.name)||(typeof x.name==="string"&&/^[a-z0-9-]+\.vercel\.app$/.test(x.name))))&&
+      hosts.every(host=>d.domains.filter(x=>x.name===host&&x.verified===true&&!x.gitBranch&&!x.redirect&&!x.customEnvironmentId).length===1)&&
+      hosts.every(host=>d.domains.filter(x=>x.name===host).length===1),"Unexpected staging domain configuration");
   }
-  const lookup=ref=>api("/v13/deployments/"+ref,env.STAGING_READ_TOKEN).then(data);
+  const lookup=ref=>api("/v13/deployments/"+ref+"?withGitRepoInfo=true",env.STAGING_READ_TOKEN).then(data);
   function preview(d){return d?.projectId===project&&d.name===projectName&&(d.target===null||d.target==="preview")&&idOK(d.id);}
   const exact=d=>preview(d)&&d.readyState==="READY"&&d.gitSource?.sha===sha&&(d.gitSource?.ref??d.meta?.githubCommitRef)==="main"&&(!d.meta?.githubCommitSha||d.meta.githubCommitSha===sha);
   await scope(env.STAGING_DEPLOY_TOKEN);await scope(env.STAGING_READ_TOKEN);await configured();
@@ -79,17 +89,20 @@ export async function publishStaging(env,event,send=fetch,pause=ms=>new Promise(
     await configured();
     require(exact(await lookup(created.id)),"Candidate drift");
     for(let j=0;j<hosts.length;j++)require((await lookup(hosts[j])).id===(j<i?created.id:old[j].id),"Alias drift before write");
+    require(await current(),"Main advanced immediately before alias assignment");
     await api("/v2/deployments/"+created.id+"/aliases",env.STAGING_DEPLOY_TOKEN,"POST",{alias:hosts[i]}).then(data);
     require(exact(await lookup(hosts[i])),"Alias assignment failed; stop and recover manually");
   }
   require(await current()&&(await Promise.all(hosts.map(lookup))).every(exact),"Final staging identity mismatch");
   return {deployment:created.id,sha};
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+async function main(){
   try{
     const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,"utf8"));
     const result=await publishStaging(process.env,event);
     appendFileSync(process.env.GITHUB_OUTPUT,result.skipped?"skipped=true\n":"skipped=false\ndeployment="+result.deployment+"\nsha="+result.sha+"\n");
-    console.log(result.skipped?"Staging publish skipped: missing configuration or superseded CI.":"Staging aliases assigned; protected smoke must pass.");
+    console.log(result.skipped?"Staging publish skipped: disabled or superseded CI.":"Staging aliases assigned; protected smoke must pass.");
   }catch{console.error("Staging publish refused/failed. Check configuration and immutable alias bindings; no automatic recovery.");process.exitCode=1;}
 }
+
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)void main();

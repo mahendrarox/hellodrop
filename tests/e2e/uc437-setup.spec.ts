@@ -309,11 +309,11 @@ for(const enabled of [false,true]) test("[#533 RD-02] [#533 RD-03] [#513 RD-01] 
       await input.setInputFiles(largeClip);
       await expect(stale.getByText("Video attached")).toBeVisible({timeout:20000});
       await expect(stale.getByText("Saved locally · v"+(original.revision+2))).toBeVisible();
-      const stored=(await (await stale.request.get(read)).json()).draft;
+      const stored=(await (await stale.request.get(read,{maxRetries:2})).json()).draft;
       expect(stored.poster).not.toBe(original.draft.poster);
       expect(stored.video).toBeTruthy();
       const videoURL=api+"?media="+stored.video;
-      const uploaded=await stale.request.get(videoURL);
+      const uploaded=await stale.request.get(videoURL,{maxRetries:2});
       expect(uploaded.status()).toBe(200);
       expect((await uploaded.body()).equals(full)).toBe(true);
       if(videoFile)await p.route(videoURL,route=>route.fulfill({status:200,contentType:"video/mp4",body:Buffer.from(videoFile)}));
