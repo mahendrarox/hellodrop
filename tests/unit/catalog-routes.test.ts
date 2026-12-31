@@ -43,16 +43,17 @@ test("[#536 RD-01] [#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T
       NEXT_PUBLIC_SUPABASE_URL:"https://"+ref+".supabase.co",NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"t".repeat(64),
       HD_STUDIO_REF:ref,HD_STUDIO_POOL:"aws-0-us-west-2.pooler.supabase.com",HD_RUN_PASSWORD:randomBytes(32).toString("hex")};
     server.hdConnected=async()=>db;
-    let expectedCheckoutVersion=version;
+    let expectedCheckoutVersion=version,expectedCheckoutUnits=1;
     globalThis.fetch=async(url,opts)=>{
       const u=new URL(String(url));assert.equal(u.origin,"https://api.stripe.com");
       if(u.pathname==="/v1/checkout/sessions"&&opts?.method==="POST"){
         const data=new URLSearchParams(String(opts.body));
         assert.equal(data.get("success_url"),origin+"/checkout/return?drop="+encodeURIComponent(expectedCheckoutVersion));
         assert.equal(data.get("cancel_url"),data.get("success_url")+"&cancelled=1");
-        const units=Number(data.get("line_items[0][quantity]"));
+        const units=expectedCheckoutUnits;
         const subtotal=(expectedCheckoutVersion===version?2700:2600)*units;
         const tax=Math.round(subtotal*825/10000),money=(cents:number)=>"$"+(cents/100).toFixed(2);
+        assert.equal(Number(data.get("line_items[0][price_data][unit_amount]"))*Number(data.get("line_items[0][quantity]")),subtotal+tax);
         assert.equal(data.get("custom_text[submit][message]"),units+" × "+money(subtotal/units)+" = "+money(subtotal)+" · Tax "+money(tax)+" · Total "+money(subtotal+tax));
       }
       if(u.pathname.startsWith("/v1/checkout/sessions/")||u.pathname==="/v1/events")
@@ -166,6 +167,7 @@ test("[#536 RD-01] [#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T
     assert.equal((await send("studio","refund",{id:order})).status,409);
     assert.deepEqual(fake.refunds,[2923]);
     assert.equal((await send("restaurant","check",{code:paid.receipt.pickupCode,method:"code",simulatePickup:true})).status,409);
+    expectedCheckoutUnits=2;
     const second=await send("customer","hold",{phone:"2145550117",units:2});
     assert.equal(second.status,200);
     const pending=await (await send("customer","offer",{checkReturn:true})).json();
@@ -195,6 +197,7 @@ test("[#536 RD-01] [#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T
     assert.deepEqual(pair.map(r=>r.status).sort(),[200,409]);
     const after=await (await send("customer","offer")).json();
     assert.ok(after.receipt.used);
+    expectedCheckoutUnits=1;
     const third=await send("customer","hold",{previous:after.receipt.code,phone:"2145550118",units:1});
     assert.equal(third.status,200);
     assert.equal(fake.lines.length,3);
@@ -217,6 +220,7 @@ test("[#536 RD-01] [#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T
     assert.equal((await marketCards(host,"frisco","drop-"+id+"-3")).length,1);
     // Same device/phone, a different pack: independent stock and totals.
     expectedCheckoutVersion=ids[1]+":1";
+    expectedCheckoutUnits=1;
     const alternateBefore=await (await send("customer","offer",{version:expectedCheckoutVersion})).json();
     assert.equal(alternateBefore.free,13);
     const otherPack=await send("customer","hold",{version:expectedCheckoutVersion,phone:"2145550117",units:1});

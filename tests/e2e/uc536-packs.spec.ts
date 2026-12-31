@@ -13,7 +13,7 @@ test("[#536 RD-01] [#536 RD-02] D-23 D-50 C-13 T-33 mobile catalog pack switchin
     const now=Date.now(),params=new URLSearchParams(location.search);
     const cards=names.slice(0,Number(params.get("n")||4)).map((name,i)=>({
       restaurant:{name:"Test Kitchen",address:"1 Test Way"},area:{slug:"prosper",name:"Prosper",time_zone:"America/Chicago"},cuisine:{label:"Indian"},
-      drops:[{drop:{slug:"drop-pack-"+i+"-1"},run:{id:"studio-pack-"+i+"-1",name:"Sankranti Party Pack "+name,short_name:null,
+      drops:[{drop:{restaurant_id:"studio-"+i,slug:"drop-pack-"+i+"-1"},run:{id:"studio-pack-"+i+"-1",name:"Sankranti Party Pack "+name,short_name:null,
         price_cents:2000+i*1000,allergens:[],includes:["Contents "+name],description:name,poster_url:"/biryani.webp",video_url:"/biryani-motion.webm",
         opens_at:new Date(now-1000).toISOString(),closes_at:new Date(now+3600000).toISOString(),use_starts_at:new Date(now+7200000).toISOString(),
         initialAvailability:i===3?"sold_out":"open"}}]
