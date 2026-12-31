@@ -17,8 +17,7 @@ Ask Mahendra only before production or www changes, real money, real texts, keys
 
 ## Current task
 
-- #455 · #518: full tax-inclusive synthetic cancellation via PR #519, strictly before original claims cutoff. Migration 015 is a candidate only; do not install (including staging) without explicit approval. Exact-head Claude review and all CI checks required. No deployment; physical iPhone acceptance pending.
-- Remaining sequence (founder updated Dec 30): finish #518; claim #515 and independently review Claude-built #516 (dine-in) and merge only if all gates pass; connect influencer calculator to private staging test orders; #517 shared Studio/customer Details design; production setup remains deferred pending founder approval. No real money, texts, keys, hosted DB installs or deployments.
+- #455 · #527 / #532 after #526. Pinned simulated Studio offers only. Signed placements, durable visits, independent #497 ledger replay and aggregate reconciliation. See docs/test-order-sources.md. Candidate 016 is uninstalled. Await independent Claude PASS on the current commit and green checks. No hosted change or deployment. #517 then #522.
 
 ## Earlier work and scope at the time
 

@@ -68,7 +68,9 @@ export function signedIn(g:Gate,role:Role,value?:string,now=Date.now()){
 export function destination(path:string):Role|undefined {
   if(path==="/creator/maya")return "maya";
   if(path==="/creator/leo")return "leo";
+  if(/^\/@(?:maya|leo)\/drop-[a-f0-9-]{36}-[1-9]\d{0,8}$/.test(path))return "customer";
   if(path==="/local-feed")return "customer";
+  if(/^\/[a-z][a-z0-9-]*\/studio\/drop-[a-f0-9-]{36}-[1-9]\d{0,8}\?hdsrc=[a-f0-9]{64}$/.test(path)&&findCity(path.split("/")[1]))return "customer";
   if(path==="/pickup/review")return "restaurant";
   if(path==="/passes"||path==="/alerts")return "customer";
   if(path==="/pickup/offer")return "restaurant";

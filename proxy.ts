@@ -30,6 +30,14 @@ export function proxy(req:NextRequest){
     if(read&&(path==="/studio"||path==="/studio/discover")&&permits(gate,"studio"))
       return go("/studio/drops");
   }
+  const campaign=/^\/@(maya|leo)\/drop-([a-f0-9-]{36})-([1-9]\d{0,8})$/.exec(path);
+  if(campaign){
+    const version=campaign[2]+":"+campaign[3];
+    if(!read||!permits(gate,"customer")||!studioMarket()||process.env.HD_STUDIO_RUN!==version||
+      process.env.HD_STUDIO_STRIPE_RUN!==undefined||process.env.HD_CATALOG_TEST==="1")return deny(404);
+    if(!allowed("customer"))return loginPage("customer",path);
+    return go("/api/simulation?run=studio&version="+version+"&campaign="+campaign[1]);
+  }
   if(path==="/api/local-drops")return ["studio","restaurant","customer"].some(role=>allowed(role as Role))?pass():deny(401);
   if(path==="/api/publish-drop"||path==="/pickup/approvals"){
     if(process.env.HD_CATALOG_TEST!=="1")return deny(404);
@@ -49,7 +57,9 @@ export function proxy(req:NextRequest){
   if(/^\/(feed-preview|p1a-fixtures)\/[a-zA-Z0-9_.-]+$/.test(path))
     return allowed("customer")?NextResponse.next():deny(401);
   if(path==="/api/version")return pass(); // Read-only, two allowlisted build identity fields.
-  const next=path==="/confirm"?path+req.nextUrl.search:path;
+  const tag=req.nextUrl.search;
+  const next=path==="/confirm"||(/^\?hdsrc=[a-f0-9]{64}$/.test(tag)&&destination(path+tag)==="customer")
+    ?path+tag:path;
   const role=destination(next);
   if(!role||!permits(gate,role))return deny(404);
   return allowed(role)?pass():loginPage(role,next);

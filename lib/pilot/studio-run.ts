@@ -104,7 +104,9 @@ export function studioRun(db:DraftConnection,{id,revision,card}:Pin){
       const {orders,misses,audit,rehearsalReset}=batch;
       const state=JSON.stringify(batch.mode==="test"?
         {orders,misses,audit,mode:batch.mode,lastCustomerSweep:batch.lastCustomerSweep,cancelled:batch.cancelled}:
-        {orders,misses,audit,rehearsalReset});
+        {orders,misses,audit,rehearsalReset,...(batch.practice?{
+          sourceVisits:batch.sourceVisits,distribution:batch.distribution,attributionPolicy:batch.attributionPolicy
+        }:{})});
       const sql="SELECT hd_studio.save_test($1,$2,$3,$4::text::jsonb,$5::text::boolean) AS ok";
       try{
         return (await db.query<{ok:boolean}>(sql,[...args,expected,state,String(purchase)])).rows[0].ok;

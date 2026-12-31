@@ -1,6 +1,10 @@
 import {catalogScope,publication} from "../../../lib/pilot/publications";
 import {connected,runPin} from "../../../lib/pilot/studio-run";
 import {serveMedia} from "../../../lib/drops/serve-media";
+import {testLinks} from "../../../lib/pilot/source-links";
+import {customerRehearsal} from "../../../lib/pilot/customer-rehearsal";
+import {privatePath} from "../../../lib/drops/private-path";
+import {mac} from "../../../lib/pilot/ticket";
 import {pilotRequest} from "../../../lib/pilot/route";
 import {access,cookieName,signedIn,type Role} from "../../../lib/simulation/access";
 import {NextRequest,NextResponse} from "next/server";
@@ -25,6 +29,22 @@ export async function GET(req:NextRequest){
   if(!signedIn(gate,"customer",req.cookies.get(cookieName(gate,"customer"))?.value))return reply({},403);
   try{
     const version=req.nextUrl.searchParams.get("version");
+    if(req.nextUrl.searchParams.has("campaign")){
+      const pin=runPin(process.env,host);
+      if(!pin||pin.card||process.env.HD_CATALOG_TEST==="1"||!customerRehearsal(process.env,host)||
+        version!==pin.id+":"+pin.revision||req.nextUrl.searchParams.getAll("version").length!==1)return reply({},404);
+      const source=await connected(host);
+      const {batch}=await source.store(false).load();
+      if(!batch.practice||batch.mode)return reply({},404);
+      const {terms}=await source.read();
+      const names=req.nextUrl.searchParams.getAll("campaign");
+      const match=names.length===1&&testLinks(batch,terms.city,Date.now(),mac)
+        .find(c=>c.source.kind==="influencer"&&c.source.creatorId===names[0]);
+      const target=match?match.path:privatePath(terms.city,pin.id,pin.revision).path;
+      return NextResponse.redirect(new URL(target,(gate.local?"http://":"https://")+gate.host),{
+        status:307,headers:{"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer"}
+      });
+    }
     if(process.env.HD_CATALOG_TEST==="1"){
       const selected=await publication(host,version);
       if(!selected||req.nextUrl.searchParams.getAll("version").length!==1)return reply({},404);
