@@ -39,7 +39,7 @@ export function groupMarketPacks(cards:RestaurantSlide[],now:number,target?:stri
     return [{...card,drops,selectedRun:first.run.id}];
   });
 }
-export function packLabels(entries:SlideDrop[]):string[]{
+export function packLabels(entries:readonly SlideDrop[]):string[]{
   const words=entries.map(e=>e.run.name.trim().split(/\s+/));
   if(words.length>1){
     while(words.every(w=>w.length&&w[0].toLowerCase()===words[0][0].toLowerCase()))words.forEach(w=>w.shift());
