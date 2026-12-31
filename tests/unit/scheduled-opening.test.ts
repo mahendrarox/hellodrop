@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {initial,run,type Batch,type Actor,type Store} from "../../lib/pilot/run";
-import {openingRemaining} from "../../lib/feed/window";
+import {openingPollDelay,openingRemaining} from "../../lib/feed/window";
 
 const opens=Date.parse("2027-01-08T00:00:00Z"),version="sample:1";
 function fixture(card=false,patch:Partial<Batch>={}){
@@ -58,4 +58,17 @@ test("[#549 RD-02] Monotonic elapsed time only drives the display; zero does not
   assert.equal(openingRemaining(window,-1),null);
   assert.equal(openingRemaining(window,NaN),null);
   assert.equal(openingRemaining({asOf:opens,opensAt:opens},0),null);
+});
+
+
+test("[#549 RD-02] Scheduled refresh wakes at the server boundary without changing availability",()=>{
+  const window={asOf:opens-60000,opensAt:opens};
+  assert.equal(openingPollDelay(window,0,15000),15000);
+  assert.equal(openingPollDelay(window,59000,15000),1000);
+  assert.equal(openingPollDelay(window,59999,15000),250);
+  assert.equal(openingPollDelay(window,60000,15000),250);
+  assert.equal(openingPollDelay(window,120000,15000),250);
+  assert.equal(openingPollDelay(window,NaN,15000),15000);
+  assert.equal(openingPollDelay(undefined,0,15000),15000);
+  assert.equal(openingPollDelay({asOf:opens,opensAt:opens},0,15000),15000);
 });

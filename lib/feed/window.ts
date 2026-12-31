@@ -39,3 +39,12 @@ export function openingRemaining(window:OpeningWindow,elapsed:number){
     window.opensAt<=window.asOf||!Number.isFinite(elapsed)||elapsed<0)return null;
   return Math.max(0,window.opensAt-window.asOf-elapsed);
 }
+
+// Keep the ordinary poll cadence, but ask the server as soon as a scheduled
+// opening is due. A zero countdown still does not open the offer. Clamp to
+// a small retry floor if a timer fires late, or if the server repeats a sample.
+export function openingPollDelay(window:OpeningWindow|undefined,elapsed:number,normalDelay:number){
+  if(!window)return normalDelay;
+  const ms=openingRemaining(window,elapsed);
+  return ms===null?normalDelay:Math.min(normalDelay,Math.max(250,Math.ceil(ms)));
+}
