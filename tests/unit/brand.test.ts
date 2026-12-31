@@ -13,3 +13,8 @@ test("[#520 RD-01] [#482 RD-01] D-1 D-7 T-5 reject retired brand colors in every
   assert.equal(violations("#E50914",true).length,1);
   assert.deepEqual(violations("#ffda75 #000 #fff #fbf3ea"),[]);
 });
+test("[#523 RD-01] [#523 RD-02] [#523 RD-03] D-1 D-7 T-5 exact Dec 30 originals and all brand pixels",async()=>{
+  const file="../../scripts/brand-check.mjs";
+  const {inspect}=await import(file);
+  await inspect(false);
+});

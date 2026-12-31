@@ -1,5 +1,7 @@
 "use client";
 
+import {LogoIcon} from "../logo-icon";
+import {PassQr} from "../pass-qr";
 import {AlertSection,useDevice} from "../alerts/forms";
 import {placement} from "../../lib/alerts/placement";
 import {guests,seatingLine,serving} from "../../lib/drops/dine-in";
@@ -197,7 +199,7 @@ export function PickupPass({receipt,offer,onCancel,busy=false}:{receipt:PickupRe
         {confirmCancel?<div role="group" aria-label="Confirm test cancellation"><p>Cancel this test order and its pickup pass? Simulated refund: ${(cancel.total/100).toFixed(2)} (includes ${(cancel.tax/100).toFixed(2)} tax).</p><button type="button" className="p1b-small" disabled={busy} onClick={()=>onCancel(cancel)}>Confirm cancellation</button> <button type="button" className="p1b-small" disabled={busy} onClick={()=>setConfirmCancel(false)}>Keep order</button></div>:<button type="button" className="p1b-small" disabled={busy} onClick={()=>setConfirmCancel(true)}>Cancel test order</button>}
       </div>}
       <small>Staging sample · test address and contacts only</small>
-      {!receipt.used&&!receipt.expired&&<div className="customer-pass-backup"><strong>Backup</strong><button type="button" className="customer-pass-qr" aria-label={largeQr?"Make QR smaller":"Enlarge backup QR"} aria-expanded={largeQr} onClick={()=>setLargeQr(!largeQr)}><img src={receipt.qr} alt="Pickup QR code" width={largeQr?240:128} height={largeQr?240:128}/></button><small>Staff can also find your order by phone.</small></div>}
+      {!receipt.used&&!receipt.expired&&<div className="customer-pass-backup"><strong>Backup</strong><button type="button" className="customer-pass-qr" aria-label={largeQr?"Make QR smaller":"Enlarge backup QR"} aria-expanded={largeQr} onClick={()=>setLargeQr(!largeQr)}><PassQr src={receipt.qr} alt="Pickup QR code" size={largeQr?240:128}/></button><small>Staff can also find your order by phone.</small></div>}
     </div>
   </section>;
 }
@@ -231,7 +233,7 @@ export function Checkout(){
     {!offer.stripe&&<><button type="button" className="p1b-small" disabled={busy} onClick={()=>void update("reset")}>Reset my test order</button>
     <small>Start another test without deleting or cancelling this pass.</small></>}
     {studio&&offer.passSms&&!receipt.used&&!receipt.expired&&<details>
-      <summary>Text preview · Nothing sent</summary>
+      <summary><span style={{display:"inline-flex",alignItems:"center",gap:6}}><LogoIcon size={24}/>Text preview · Nothing sent</span></summary>
       <p data-testid="buyer-text-preview">{offer.passSms}</p>
     </details>}
     {notice&&<p role="alert">{notice}</p>}
@@ -252,7 +254,7 @@ export function Checkout(){
       {pilot&&!offer.closed&&offer.free>0&&<button type="button" className="p1b-action trial-cta"
         disabled={busy} onClick={()=>{setUnits(1);setAgain(receipt.code);}}>Claim again</button>}</>:<>
       <span>{offer.dineIn?"Dine in · Show this pass when you arrive.":"Restaurant pickup · Show this pass at the counter."}</span>
-      <img src={receipt.qr} alt="Pickup QR code" width={240} height={240} style={{alignSelf:"center",maxWidth:"100%",height:"auto"}}/>
+      <PassQr src={receipt.qr} alt="Pickup QR code" size={240}/>
       <strong style={{textAlign:"center"}}>Pass code {receipt.code}</strong></>}
     </div>:offer?.problem?<p role="alert">We couldn’t confirm this payment. Please don’t pay again.</p>:
       offer&&hold?<div className="p1b-details">

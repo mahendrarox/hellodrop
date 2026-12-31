@@ -1,4 +1,5 @@
 "use client";
+import {LogoIcon} from "../logo-icon";
 import {guests,seatingLine,serving} from "../../lib/drops/dine-in";
 import {brandRed} from "../../lib/brand";
 
@@ -232,7 +233,7 @@ export function RehearsalScanner({studio=false,dish,version,dineIn=false}:{dineI
   return <div className={css.staffV2}>
     <div className={css.staffBar}><strong>{dineIn?"HelloDrop Dine-in":"HelloDrop Pickup"}</strong>{pending!==undefined&&<span>{pending} {dineIn?"to arrive":"to pick up"}</span>}</div>
     {studio&&kitchenSms&&<details>
-      <summary>Kitchen text preview · Nothing sent</summary>
+      <summary><span style={{display:"inline-flex",alignItems:"center",gap:6}}><LogoIcon size={24}/>Kitchen text preview · Nothing sent</span></summary>
       <p data-testid="kitchen-text-preview">{kitchenSms}</p>
     </details>}
     {studio&&orders.length>0&&<section aria-label="Pending orders">{orders.map(o=>

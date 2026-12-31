@@ -154,12 +154,6 @@
   min-height: 22px;
   accent-color: var(--brand);
 }
-.qr {
-  width: min(215px, 90%);
-  height: auto;
-  display: block;
-  margin: auto;
-}
 .code {
   display: block;
   text-align: center;

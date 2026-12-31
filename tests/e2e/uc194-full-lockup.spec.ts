@@ -22,7 +22,11 @@ test("[#194 RD-01] header renders the hello DROP lockup alone as the home link n
 test("[#194 RD-02] the supplied hello DROP artwork replaces the drawn mark", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("logo-lockup")).toBeVisible();
-  await expect(page.locator("img, picture, image:not([href='/feed-preview/hellodrop.png'])")).toHaveCount(0);
+  await expectOfficialLogo(link(page).getByTestId("logo-lockup"));
+  // The placeholder for the food video carries the compact kit asset.
+  await expectOfficialLogo(page.getByTestId("logo-icon"), true);
+  await expect(page.locator("img, picture")).toHaveCount(0);
+  await expect(page.locator("image")).toHaveCount(2);
   expect(await page.content()).not.toContain("data:image");
   await expect(page.getByTestId("logo-lockup")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(link(page)).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
@@ -64,8 +68,8 @@ test("[#194 RD-05] linked icon uses the founder artwork", async ({ page, request
   expect(pngRes.status()).toBe(200);
   const buf = await pngRes.body();
   expect([...buf.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  expect(buf.readUInt32BE(16)).toBe(180);
-  expect(buf.readUInt32BE(20)).toBe(180);
+  expect(buf.readUInt32BE(16)).toBe(1080);
+  expect(buf.readUInt32BE(20)).toBe(1080);
 });
 
 test("[#194 RD-06] title, meta description and robots are exact", async ({ page }) => {

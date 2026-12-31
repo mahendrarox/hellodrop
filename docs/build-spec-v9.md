@@ -360,6 +360,8 @@ D-29. Keep the ranked order stable during a visit. Recalculate on a new visit or
 
 Gestures and video
 
+**Dec 30 artwork update (#523).** D-1, D-7, S-3, X-8, T-5, T-33, T-73, T-104. [The founder's brand guide](HelloDrop_Brand_Guide.md) supersedes earlier artwork instructions. Use the original full SVG for identification and the bubble SVG for compact marks. Keep the full PNG for social cards and the supplied white square for phone icons. Keep text messages plain and render marks separately in previews. Preserve #517's bubble-free Details wordmark when that design is built. #521's colors and typography remain in force.
+
 **Brand and Studio update, Dec 29. Red and Claim text changed Dec 30 (#520).** D-1, D-7, R-1, T-5, T-73. The brand red is #E50914 (it was #E10600) with pure white #FFFFFF text. The Claim and Pay buttons use 21px extra bold text. The red comes from lib/brand.json across the supplied artwork, app icons, actions, line under the selected tab, guide icons, passes, Studio, generated share cards and future emails. Tint small red text on black for legibility. Keep the white hello and red DROP footer. Errors use a warning symbol and words. Run the source, build and pixel checks on every build. Default only new staging drafts to Indian. Never reclassify an existing offer.
 
 D-30. Follow the finger horizontally and settle or return in 200 ms with no bounce. Disable motion for reduced motion. Show the full portrait frame on the Drop page. On the Studio homepage, swipe sideways between Drops and scroll vertically to the guide. View details opens the exact Drop page. Back restores the same Drop and filter. Claim from either surface. Keep the former swipe-up details sheet only in the legacy test harness.

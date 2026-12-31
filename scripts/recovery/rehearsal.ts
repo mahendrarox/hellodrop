@@ -1,3 +1,4 @@
+import {artwork,bubble} from "../../app/brand-art";
 import {randomBytes} from "node:crypto";
 import {passState,passToken} from "../../lib/pilot/saved-pass";
 import {type Batch,type Order} from "../../lib/pilot/run";
@@ -124,6 +125,7 @@ export function rehearseRecovery(source:Batch,restaurant:string,contacts:Contact
       }else settle(job,event,email,failed);
       attempts.set(key,job);
       return {sending:false as const,channel:email?"email":"sms",to:recipient,
+        previewLogo:email?artwork.src:bubble.src,
         subject:email?"HelloDrop test - "+subject:undefined,body:recipient?body:undefined,
         needsHelp:email&&(failed||unsupported),nextAt:nextAt(job,now),statusCheck:job.unknown?.id};
     },
@@ -193,7 +195,7 @@ export function rehearseRecovery(source:Batch,restaurant:string,contacts:Contact
         job.kind==="cancelled"?"This Drop was cancelled. Please do not travel to the restaurant. We’ll confirm your refund separately.":
         "Code "+o.pickupCode+". Pickup "+window+" at "+offer.address+". Show your code or open your pass. Keep it private.";
       job.state=result;job.attempts++;
-      return {to:box.get(o.id),subject,body:"Order "+ref+" · "+what+"\n"+body,
+      return {to:box.get(o.id),subject,previewLogo:artwork.src,body:"Order "+ref+" · "+what+"\n"+body,
         ...(job.kind==="pass"?{link:"https://"+host+"/saved-pass#"+passToken(signing,host,run.version,o)}:{}),
         needsHelp:result==="failed"};
     },

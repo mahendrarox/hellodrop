@@ -1,5 +1,5 @@
 import {brandRed} from "../../../lib/brand";
-import { artwork, outlinePath } from "../../brand-art";
+import { artwork } from "../../brand-art";
 import { cardFacts, type Demand } from "../../../lib/demand/report";
 
 // Render once. The preview, native share and download all use these same pixels.
@@ -30,14 +30,10 @@ export async function renderDemoCard(report: Demand) {
   box(0, 0, 1080, 1920, 0, red);
   box(52, 95, 976, 1730, 48, cream);
   const logo = new Image();
-  logo.src = artwork.src;
+  logo.src = artwork.social;
   await logo.decode();
-  c.save();
-  c.translate(424, 116);
-  c.scale(0.24, 0.24);
-  c.clip(new Path2D(outlinePath));
-  c.drawImage(logo, 0, 0);
-  c.restore();
+  const logoWidth = 232;
+  c.drawImage(logo, (canvas.width-logoWidth)/2, 116, logoWidth, logoWidth*logo.naturalHeight/logo.naturalWidth);
   text(facts.restaurant, 410, 96, ink);
   text(facts.area + "   /   " + facts.dish, 488, 49, ink, 810, 600);
   // Stopwatch face and the receipt tear line.

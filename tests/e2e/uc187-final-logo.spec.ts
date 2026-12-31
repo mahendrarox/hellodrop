@@ -19,7 +19,11 @@ test("[#187 RD-01][#190 RD-08] the supplied hello DROP artwork replaces the draw
 test("[#187 RD-02] the icon is an SVG node with no img or data:image logo", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("logo-lockup")).toBeVisible();
-  await expect(page.locator("img, picture, image:not([href='/feed-preview/hellodrop.png'])")).toHaveCount(0);
+  await expectOfficialLogo(link(page).getByTestId("logo-lockup"));
+  // The placeholder for the food video carries the compact kit asset.
+  await expectOfficialLogo(page.getByTestId("logo-icon"), true);
+  await expect(page.locator("img, picture")).toHaveCount(0);
+  await expect(page.locator("image")).toHaveCount(2);
   expect(await page.content()).not.toContain("data:image");
 });
 
@@ -40,7 +44,7 @@ test("[#187 RD-04] linked icon uses the founder artwork", async ({ page, request
   expectOfficialFavicon(svg);
 });
 
-test("[#187 RD-05] the apple-touch-icon is a 180x180 PNG", async ({ page, request }) => {
+test("[#187 RD-05] the apple-touch-icon is a 1080x1080 PNG", async ({ page, request }) => {
   await page.goto("/");
   const href = await page.locator('head link[rel="apple-touch-icon"]').first().getAttribute("href");
   expect(href).toBeTruthy();
@@ -48,8 +52,8 @@ test("[#187 RD-05] the apple-touch-icon is a 180x180 PNG", async ({ page, reques
   expect(res.status()).toBe(200);
   const buf = await res.body();
   expect([...buf.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  expect(buf.readUInt32BE(16)).toBe(180);
-  expect(buf.readUInt32BE(20)).toBe(180);
+  expect(buf.readUInt32BE(16)).toBe(1080);
+  expect(buf.readUInt32BE(20)).toBe(1080);
 });
 
 test("[#187 RD-06] title, meta description and robots are the locked values", async ({ page }) => {
