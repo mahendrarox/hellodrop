@@ -120,7 +120,7 @@ for(const enabled of [false,true]) test("[#528 RD-01] [#528 RD-02] [#533 RD-02] 
     await page.getByTestId("p1a-action").click();
     const dialog=page.getByRole("dialog");
     await expect(dialog).toContainText("$32.00");
-    await dialog.getByRole("button",{name:"2"}).click();
+    await dialog.getByRole("button",{name:"2",exact:true}).click();
     await expect(dialog).toContainText("$64.00");
     await expect(dialog).toContainText("2 trays");
     const viewport=page.viewportSize()!;
@@ -138,7 +138,7 @@ for(const enabled of [false,true]) test("[#528 RD-01] [#528 RD-02] [#533 RD-02] 
     await dialog.getByRole("button",{name:/Back to Drop/}).click();
     await expect(page.getByTestId("p1a-action")).toBeEnabled();
     await page.getByRole("button",{name:/← Studio/}).click();
-    await page.getByRole("button",{name:/How it is sold/}).click();
+    await page.getByRole("button",{name:/^How it is sold/}).click();
     await button("1").click();
     await button("Preview as live").click();
     await page.getByTestId("p1a-action").click();
@@ -219,10 +219,10 @@ for(const enabled of [false,true]) test("[#528 RD-01] [#528 RD-02] [#533 RD-02] 
         if(evidence)await p.screenshot({path:evidence+"/HelloDrop-"+name+".png",fullPage,animations:"disabled"});
       };
       await shot("01-Offer");
-      await p.getByRole("button",{name:/How it is sold/}).click();
+      await p.getByRole("button",{name:/^How it is sold/}).click();
       await expect(p.getByLabel("Price ($)",{exact:true})).toHaveValue("32");
       await shot("02-Sale");
-      await p.getByRole("button",{name:/How they get it/}).click();
+      await p.getByRole("button",{name:/^How they get it/}).click();
       await expect(p.getByLabel("Claim cutoff (optional)")).toHaveValue(cutoff);
       await shot("03-Pickup");
       await p.getByRole("button",{name:/^Money/}).click();
