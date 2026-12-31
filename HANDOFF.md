@@ -17,8 +17,7 @@ Ask Mahendra only before production or www changes, real money, real texts, keys
 
 ## Current task
 
-- #455 · #518: full tax-inclusive synthetic cancellation via PR #519, strictly before original claims cutoff. Migration 015 is a candidate only; do not install (including staging) without explicit approval. Exact-head Claude review and all CI checks required. No deployment; physical iPhone acceptance pending.
-- Remaining sequence (founder updated Dec 30): finish #518; claim #515 and independently review Claude-built #516 (dine-in) and merge only if all gates pass; connect influencer calculator to private staging test orders; #517 shared Studio/customer Details design; production setup remains deferred pending founder approval. No real money, texts, keys, hosted DB installs or deployments.
+- #455 · #527 (after #526 merged at `037c8e86`): **draft implementation in progress**, not review-ready. Initial source precedence, immutable hold snapshot and paid-order reporting domain are in this branch with unit tests. Still required: trusted server-generated/validated deliberate-arrival links on the pinned Studio flow, durable replay-safe visit and order guards, bridge to existing #497 calculator with verified synthetic identity evidence and unchanged terms, full lifecycle and mobile tests, exact-head independent Claude PASS and all CI. No hosted migration or deployment. #517 then #522 only after this merges.
 
 ## Earlier work and scope at the time
 

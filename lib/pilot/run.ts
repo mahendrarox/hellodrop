@@ -1,4 +1,5 @@
 import {nextDropCopy,nextDropWordingVersion} from "./next-drop";
+import {reportingSourceAtHold,type ReportingArrival,type ReportingSource} from "../creators/reporting-source";
 // One private, synthetic DFW run. No production grants, SMS or real money.
 import {randomBytes,randomUUID} from "node:crypto";
 import {quote,type Tax} from "../money/calculator";
@@ -11,6 +12,8 @@ export const newId=()=>randomBytes(16).toString("hex");
 export const day=86400000;
 type Visit={id:string;at:number;creator:Creator;review:boolean};
 export type Order={
+  // Immutable reporting source, separate from creator commission eligibility.
+  reportingSource?:ReportingSource;
   nextDrop?:{version:string;wording:string;at:number};
   /** Completed synthetic self-service refund. Original tax and cents are retained. */
   customerRefund?:{at:number;total:number;tax:number};
@@ -54,7 +57,7 @@ export function initial():Batch{
 }
 export type Input={action:string;alertRequest?:unknown;website?:unknown;nextDrop?:unknown;nextDropVersion?:unknown;version?:string;quantity?:unknown;leadMinutes?:unknown;units?:unknown;phone?:unknown;
   id?:string;previous?:string;code?:string;creator?:unknown;ticket?:string;method?:"code"|"scan"|"legacy"|"phone";selection?:string;simulatePickup?:boolean;historyPage?:unknown;checkReturn?:boolean};
-export type Actor={customerCancellation?:boolean;messagePreview?:boolean;studioRun?:boolean;role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean;rehearsal?:boolean;handover?:boolean;fixtureBootstrapVersion?:string};
+export type Actor={reportingArrival?:ReportingArrival;customerCancellation?:boolean;messagePreview?:boolean;studioRun?:boolean;role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean;rehearsal?:boolean;handover?:boolean;fixtureBootstrapVersion?:string};
 const iso=(t:number)=>new Date(t).toISOString();
 const fail=(error:string)=>({error});
 const sum=(orders:Order[])=>orders.reduce((s,c)=>s+c.units,0);
@@ -518,7 +521,8 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     const pickupCode=a.rehearsal?reservationCode(b,now,a.studioRun):undefined;
     if(a.rehearsal&&!pickupCode)return fail("capacity");
     const visit=v&&sharing(b,v.creator,now)&&now>=v.at&&now<v.at+day&&!b.orders.some(o=>o.visit?.id===v.id)?v:undefined;
-    mine={id:randomUUID(),stripe:a.stripe?{}:undefined,buyer,phone,units,expires:now+300000,visit,pickupCode};
+    mine={id:randomUUID(),stripe:a.stripe?{}:undefined,buyer,phone,units,expires:now+300000,visit,pickupCode,
+      ...(synthetic?{reportingSource:reportingSourceAtHold(b.version,a.reportingArrival,now)}:{})};
     // Bind pending consent to the newly accepted hold only. Never trust
     // client-supplied timestamps, text or a second phone number.
     if(a.studioRun&&a.rehearsal&&x.nextDrop===true&&x.nextDropVersion===nextDropWordingVersion)
