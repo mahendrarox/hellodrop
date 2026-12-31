@@ -36,10 +36,10 @@ test("[#458 RD-01] K-7 K-8 N-2 T-7 T-9 one cut, rotation, source timing and exac
   }
 });
 
-test("[#533 RD-01] [#458 RD-02] K-7 K-9 T-62 Studio accepts 6–20 seconds and rejects sideways, too long or too big",async()=>{
-  for(const seconds of [6,10,15,15.001,19,20])assert.equal(videoProblem(8000000,seconds,720,1280),undefined);
+test("[#533 RD-01] [#458 RD-02] K-7 K-9 T-62 Studio accepts 6–20.5 seconds and rejects sideways, too long or too big",async()=>{
+  for(const seconds of [6,10,15,15.001,19,20,20.001,20.5])assert.equal(videoProblem(8000000,seconds,720,1280),undefined);
   assert.equal(videoProblem(5000,5,720,1280),"Video is too short. Use at least 6 seconds.");
-  for(const seconds of [20.001,21])assert.equal(videoProblem(5000,seconds,720,1280),"Video is too long. Use 20 seconds or less.");
+  for(const seconds of [20.501,21])assert.equal(videoProblem(5000,seconds,720,1280),"Video is too long. Use 20 seconds or less.");
   assert.equal(videoProblem(5000,10,1280,720),"Turn your phone upright and film again.");
   assert.ok(videoProblem(5000,NaN,720,1280));
   for(const hosted of [false,true]){
