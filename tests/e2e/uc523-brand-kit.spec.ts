@@ -14,6 +14,7 @@ test("[#523 RD-01] [#523 RD-03] D-1 D-7 S-3 T-5 T-73 T-104 kit artwork over blac
       expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
       for(const background of ["black","white"]){
         await mark.evaluate((el,color)=>{el.style.backgroundColor=color;},background);
+        await expect(mark).toHaveCSS("background-color", background==="black" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)");
         await info.attach(path.slice(1).replace("/","-")+"-"+width+"-"+background,{
           body:await mark.screenshot(),contentType:"image/png"});
       }
