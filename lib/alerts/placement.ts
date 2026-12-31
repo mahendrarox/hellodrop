@@ -39,7 +39,7 @@ export function validateEntry(input:Entry) {
   const phone=input.phone.trim().replace(/[\s().-]/g,"").replace(/^\+1/,"").replace(/^1(?=\d{10}$)/,"");
   if(!phone)return {field:"phone",error:"Enter your mobile number"} as const;
   if(/^\d{1,9}$/.test(phone))return {field:"phone",error:(10-phone.length)+(phone.length===9?" more digit needed":" more digits needed")} as const;
-  if(!/^(202|214)55501\d{2}$/.test(phone))return {field:"phone",error:"Check this number"} as const;
+  if(!/^(202|214|972)55501\d{2}$/.test(phone))return {field:"phone",error:"Check this number"} as const;
   if((input.localZip||input.zip)&&!/^(?!00000)\d{5}$/.test(input.zip))return {field:"zip",error:"Enter a 5-digit ZIP"} as const;
   if(input.consent!==true||input.version!==nextDropWordingVersion)return {field:"nextDrop",error:"Tick this box so we can text you"} as const;
   return {phone:"+1"+phone} as const;

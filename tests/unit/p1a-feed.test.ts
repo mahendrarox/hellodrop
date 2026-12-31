@@ -58,7 +58,7 @@ test("[#302 RD-03] D-19 D-20 D-21 R-7/R-20 refresh/state/cancelled and unapprove
 });
 test("[#302 RD-04] whole dollars, remaining units and exact countdown D-13 D-17 D-45",()=>{
   assert.equal(wholeDollars(2400),"$24");
-  for(const v of [2499,0,20100,Infinity])assert.throws(()=>wholeDollars(v));
+  for(const v of [2499,0,75100,Infinity])assert.throws(()=>wholeDollars(v));
   assert.equal(countdown((3*60+12)*60000),"closes in 3h 12m");
   assert.equal(countdown(42*60000),"closes in 42m");
   assert.equal(countdown(59999),"closes in under 1m");
@@ -76,7 +76,7 @@ test("[#302 RD-05] dimming applies to sold out, closed and paused; payment-off a
 });
 test("[#302 RD-04] §4 fixture fields and §12 template limits, all seeded posters present",()=>{
   for(const r of fixtureTables.drop_runs){
-    assert.equal(r.price_cents%100,0);assert.ok(r.price_cents>=500&&r.price_cents<=20000);
+    assert.equal(r.price_cents%100,0);assert.ok(r.price_cents>=500&&r.price_cents<=75000);
     assert.ok(r.quantity>=5&&r.quantity<=500);assert.ok(r.paid_units+r.held_units<=r.quantity);
     assert.ok(r.name.split(/\s+/).length<=4&&r.name.length<=28);
     assert.ok(!r.short_name||r.short_name.length<=10);assert.ok(r.description.length<=120);

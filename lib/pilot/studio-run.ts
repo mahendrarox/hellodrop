@@ -1,3 +1,4 @@
+import {maxPriceDollars} from "../drops/limits";
 // One operator-pinned private staging offer. Decisions stay outside application logins.
 import {settlementTerms} from "../drops/money-preview";
 import {privatePath} from "../drops/private-path";
@@ -62,7 +63,7 @@ function archive(h:Batch&{archivedTerms?:Draft}):Batch[]{
   if(!d||![d.price,d.tax,d.feeds,d.start,d.end,d.date,d.name,d.restaurant,d.address,d.city,d.contents,d.unit,d.plural].every(
     v=>typeof v==="string"&&v.trim())||!Array.isArray(d.contains)||!d.contains.every(a=>typeof a==="string"))return [];
   const start=instant(d.date,d.start),end=instant(d.date,d.end),price=Number(d.price),rate=decimal(d.tax,100);
-  if(start===null||end===null||end<=start||!Number.isInteger(price)||price<5||price>200||rate===null||
+  if(start===null||end===null||end<=start||!Number.isInteger(price)||price<5||price>maxPriceDollars||rate===null||
      !["added","included"].includes(d.mode)||!Number.isInteger(+d.feeds)||+d.feeds<1||+d.feeds>999)return [];
   return [{...past,quantity:typeof d.stock==="string"&&Number.isSafeInteger(+d.stock)?+d.stock:0,pickupSlot:{start,end},
     practice:{price:price*100,tax:{rate,mode:d.mode},limit:typeof d.limit==="string"?+d.limit:0,name:d.name,seller:d.restaurant,

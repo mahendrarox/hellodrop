@@ -1,3 +1,4 @@
+import {maxPriceDollars,maxStockUnits} from "./limits";
 import { occasionError } from "./occasion";
 import { quote, type Tax } from "../money/calculator";
 
@@ -53,7 +54,7 @@ export function latestCutoff(d:Draft) {
   return start!==null && whole(d.prep,0,1440) ? start-(Number(d.prep)+15)*60000 : null;
 }
 export function priceFor(d:Draft,qty:number) {
-  if (!whole(d.price,5,200) || !whole(d.limit,1,4) || !Number.isInteger(qty) ||
+  if (!whole(d.price,5,maxPriceDollars) || !whole(d.limit,1,4) || !Number.isInteger(qty) ||
       qty<1 || qty>Number(d.limit) || !/^\d{1,3}(\.\d{1,2})?$/.test(d.tax) || +d.tax>100) return null;
   const [pct,frac=""]=d.tax.split(".");
   return quote(+d.price*100,qty,{rate:Number(pct)*100+Number(frac.padEnd(2,"0")),mode:d.mode});
@@ -109,9 +110,7 @@ export function isDraft(input:unknown):input is Draft {
     [d.poster,d.video].every(v=>!v||/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v))&&
     (!d.video||!!d.poster)&&["1","2","3","4"].includes(d.limit);
 }
-// One pickup window can accommodate at most 200 individual claims.
-export const windowStock=200;
-export function issues(d:Draft,now:number,maxStock=500) {
+export function issues(d:Draft,now:number) {
   const opens=localTime(d.opens), close=closeTime(d);
   const eatIn=d.format==="dine_in",what=eatIn?"dine-in":"pickup",What=eatIn?"Dine-in":"Pickup";
   const name=d.name.trim(), cutoff=latestCutoff(d), end=instant(d.date,d.end);
@@ -123,8 +122,8 @@ export function issues(d:Draft,now:number,maxStock=500) {
     !whole(d.feeds,1,999) ? "Enter a whole number of people served." :
     !d.poster ? "Choose a photo or video." :
     !d.contains.length ? "Choose allergens or explicitly select None declared." : ""),
-    !whole(d.price,5,200) ? "Use a whole-dollar price from $5 to $200." :
-    !whole(d.stock,5,maxStock) ? "Enter a batch of 5 to "+maxStock+" units." :
+    !whole(d.price,5,maxPriceDollars) ? "Use a whole-dollar price from $5 to $"+maxPriceDollars+"." :
+    !whole(d.stock,5,maxStockUnits) ? "Enter 5 to "+maxStockUnits+" units." :
     !d.unit.trim() || !d.plural.trim() ? "Enter both unit labels." :
     !whole(d.limit,1,4) ? "Choose a limit of 1 to 4 per phone." : "",
     !d.date ? "Choose a "+what+" date." :
@@ -144,5 +143,5 @@ export function issues(d:Draft,now:number,maxStock=500) {
 // One predicate for both the authenticated save and the pinned reader.
 // A draft may be saved while incomplete, but it receives no activation check.
 export function readyOffer(input:unknown):input is Draft {
-  return isDraft(input)&&!issues(input,0,windowStock).some(Boolean);
+  return isDraft(input)&&!issues(input,0).some(Boolean);
 }

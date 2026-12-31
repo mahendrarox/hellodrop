@@ -1,3 +1,4 @@
+import {validPriceCents} from "../drops/limits";
 // #319 no deployed database client. The trusted server will provide separately
 // scoped, parameterized reservation and recovery-worker connections after F2.
 import type {CheckoutStore,HeldClaim} from "./test-checkout-candidate";
@@ -7,7 +8,7 @@ export interface SqlCandidateConnection {
 function claim(value:unknown):HeldClaim {
   if(!value||typeof value!=="object")throw new Error("Missing claim projection");
   const c=value as HeldClaim;
-  if(typeof c.id!=="string"||typeof c.name!=="string"||!Number.isInteger(c.unitCents)||c.unitCents<500||c.unitCents>20000||c.unitCents%100!==0
+  if(typeof c.id!=="string"||typeof c.name!=="string"||!validPriceCents(c.unitCents)
     ||!Number.isInteger(c.units)||c.units<1||c.units>4||!Number.isFinite(Date.parse(c.createdAt))||!Number.isFinite(Date.parse(c.expiresAt))
     ||Date.parse(c.expiresAt)<=Date.parse(c.createdAt)||!(c.sessionId===null||typeof c.sessionId==="string")
     ||!(c.url===null||typeof c.url==="string"))throw new Error("Invalid claim projection");

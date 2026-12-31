@@ -120,16 +120,16 @@ test("[#525 RD-01] [#525 RD-03] C-21 C-22 C-29 X-8 T-27 T-31 T-33 second refund 
   assert.ok("own" in await hold(fresh,"2145550103"));
 });
 
-test("[#525 RD-02] C-24 R-14 T-27 T-31 200 refunded orders retain history without using active stock or leaking between Drops",async()=>{
+test("[#525 RD-02] C-24 R-14 T-27 T-31 [#530 RD-02] 300 refunded orders retain history without using active stock or leaking between Drops",async()=>{
   const {order}=fixture();
-  const cancelled=Array.from({length:200},(_,i)=>({...order,id:"old-"+i,phone:"+121455501"+String(i%100).padStart(2,"0"),
+  const cancelled=Array.from({length:300},(_,i)=>({...order,id:"old-"+i,phone:"+1"+["202","214","972"][Math.floor(i/100)]+"55501"+String(i%100).padStart(2,"0"),
     buyer:"previous-"+i,code:"OLD"+i,pickupCode:undefined,refund:now,customerRefund:{at:now,total:21434,tax:1634}}));
   const f=fixture("added",{}, {orders:cancelled});
   const offer=await run(f.store,actor,{action:"offer"},()=>now);
   assert.ok("free" in offer&&offer.free===2);
   const hold={action:"hold",phone:"2025550102",version,units:1};
   assert.ok("own" in await run(f.store,actor,hold,()=>now));
-  assert.equal(f.state().orders.filter(o=>o.customerRefund).length,200);
+  assert.equal(f.state().orders.filter(o=>o.customerRefund).length,300);
   const next=fixture("added",{}, {orders:[],history:[{...f.state(),orders:cancelled,version:"previous:1"}]});
   assert.ok("own" in await run(next.store,actor,{...hold,phone:"2145550102"},()=>now));
   const admin=fixture("added",{}, {orders:[{...order,refund:now},{...order,id:"admin",refund:now}]});

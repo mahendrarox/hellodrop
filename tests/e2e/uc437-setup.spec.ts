@@ -86,7 +86,8 @@ for(const enabled of [false,true]) test("[#513 RD-01] D-1 S-3 T-5 [#458 RD-02] K
     await expect(page.getByText("Photo attached")).toBeVisible({timeout:20000});
     await button("Continue").click();
     await field("Price ($)").fill("32");
-    await field("Batch size").fill("20");
+    await expect(page.getByText("Whole dollars from $5 to $750. Offer 5 to 300 units.")).toBeVisible();
+    await field("How many to sell").fill("20");
     await field("One unit").fill("tray");
     await field("More than one").fill("trays");
     await button("2").click();
