@@ -1,5 +1,6 @@
 import {nextDropCopy,nextDropWordingVersion} from "./next-drop";
 import {reportingSourceAtHold,type ReportingArrival,type ReportingSource} from "../creators/reporting-source";
+import {rememberArrival,heldCredit,verifiedCustomer,type AttributionPolicy,type Touches} from "./source-links";
 // One private, synthetic DFW run. No production grants, SMS or real money.
 import {randomBytes,randomUUID} from "node:crypto";
 import {quote,type Tax} from "../money/calculator";
@@ -14,6 +15,8 @@ type Visit={id:string;at:number;creator:Creator;review:boolean};
 export type Order={
   // Immutable reporting source, separate from creator commission eligibility.
   reportingSource?:ReportingSource;
+  testCredit?:{creator:Creator;eventId:string;at:number};
+  verifiedCustomer?:string;
   nextDrop?:{version:string;wording:string;at:number};
   /** Completed synthetic self-service refund. Original tax and cents are retained. */
   customerRefund?:{at:number;total:number;tax:number};
@@ -33,6 +36,8 @@ type Audit={at:number;role:string;action:string;version:string;quantity:number;o
 import {buyerPreview,kitchenPreview,type MessageTerms} from "./message-preview";
 export type Batch={
   messageTerms?:MessageTerms;
+  sourceVisits?:Record<string,Touches>;
+  attributionPolicy?:AttributionPolicy;
   // Immutable approved Studio terms from the server-side snapshot only.
   practice?:{price:number;tax:Tax;limit:number;name:string;seller:string;address:string;unit:string;plural:string;feeds:number;
     contents:string;contains:string[];poster:string;video:string;occasion?:string;dineIn?:true};
@@ -55,7 +60,7 @@ export type Store={load():Promise<{batch:Batch;revision:number}>;
 export function initial():Batch{
   return {version:"empty",quantity:0,visits:{},orders:[],misses:[],audit:[]};
 }
-export type Input={action:string;alertRequest?:unknown;website?:unknown;nextDrop?:unknown;nextDropVersion?:unknown;version?:string;quantity?:unknown;leadMinutes?:unknown;units?:unknown;phone?:unknown;
+export type Input={action:string;sourceToken?:unknown;alertRequest?:unknown;website?:unknown;nextDrop?:unknown;nextDropVersion?:unknown;version?:string;quantity?:unknown;leadMinutes?:unknown;units?:unknown;phone?:unknown;
   id?:string;previous?:string;code?:string;creator?:unknown;ticket?:string;method?:"code"|"scan"|"legacy"|"phone";selection?:string;simulatePickup?:boolean;historyPage?:unknown;checkReturn?:boolean};
 export type Actor={reportingArrival?:ReportingArrival;customerCancellation?:boolean;messagePreview?:boolean;studioRun?:boolean;role:"customer"|"restaurant"|"studio"|Creator;buyer:string;paused?:boolean;stripe?:boolean;rehearsal?:boolean;handover?:boolean;fixtureBootstrapVersion?:string};
 const iso=(t:number)=>new Date(t).toISOString();
@@ -360,6 +365,9 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   const closesAt=claimCutoff(b);
   const open=!!b.opened&&!b.cancelled&&now>=b.opened&&now<closesAt;
   const closed=mismatch||!open||a.paused||b.paused||storageFull;
+  if(!closed&&role==="customer"&&action==="offer"&&practice&&a.rehearsal&&!a.stripe&&!b.mode&&
+     x.version===b.version&&a.reportingArrival&&Buffer.byteLength(JSON.stringify(b.sourceVisits??{}))<120000)
+    rememberArrival(b,buyer,a.reportingArrival,now);
   const record=(order?:Order)=>b.audit.push({at:now,role,action,version:b.version,quantity:b.quantity,order:order?.id});
   if(action==="report"&&role!=="customer")return summary(b,now,role);
   if(action==="staff"&&role==="restaurant")return {staff:true,...(a.rehearsal?{...(a.studioRun?{kitchenSms:a.messagePreview?kitchenPreview(b,now,closesAt):undefined,pending:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!o.stripe?.refundDue&&!run.cancelled&&now<pickupEnd(run)).map(({run,order:o})=>({...(run.practice?{name:run.practice.name}:{}),units:o.units,reference:o.id.slice(-8)}))}:{}),pendingCount:located(b).filter(({run,order:o})=>o.paid&&!o.used&&!o.refund&&!o.stripe?.refundDue&&!run.cancelled&&now<pickupEnd(run)).length}:{})};
@@ -520,9 +528,12 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     if(sum(active)+units>b.quantity)return fail("capacity");
     const pickupCode=a.rehearsal?reservationCode(b,now,a.studioRun):undefined;
     if(a.rehearsal&&!pickupCode)return fail("capacity");
-    const visit=v&&sharing(b,v.creator,now)&&now>=v.at&&now<v.at+day&&!b.orders.some(o=>o.visit?.id===v.id)?v:undefined;
+    const visit=!synthetic&&v&&sharing(b,v.creator,now)&&now>=v.at&&now<v.at+day&&!b.orders.some(o=>o.visit?.id===v.id)?v:undefined;
     mine={id:randomUUID(),stripe:a.stripe?{}:undefined,buyer,phone,units,expires:now+300000,visit,pickupCode,
-      ...(synthetic?{reportingSource:reportingSourceAtHold(b.version,a.reportingArrival,now)}:{})};
+      ...(synthetic?{
+        reportingSource:reportingSourceAtHold(b.version,b.sourceVisits?.[buyer]?.last,now),
+        testCredit:heldCredit(b,buyer,now)
+      }:{})};
     // Bind pending consent to the newly accepted hold only. Never trust
     // client-supplied timestamps, text or a second phone number.
     if(a.studioRun&&a.rehearsal&&x.nextDrop===true&&x.nextDropVersion===nextDropWordingVersion)
@@ -536,6 +547,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
       if(mine.stripe)return fail("provider");
       if(synthetic&&cancellationLimit(selected.run,mine.phone))return fail("cancellation-limit");
       if(now>=mine.expires)return fail("expired");
+      if(synthetic)mine.verifiedCustomer=verifiedCustomer(selected.run,mine);
       acceptPayment(selected.run,mine,now);
       selected.run.audit.push({at:now,role,action,version:selected.run.version,quantity:selected.run.quantity,order:mine.id});
     }

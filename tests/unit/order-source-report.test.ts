@@ -46,6 +46,7 @@ test("[#527 RD-01] [#527 RD-03] A-8 T-59 T-122 synthetic hold stamps source once
   }};
   const actor:Actor={role:"customer",buyer:"browser",studioRun:true,rehearsal:true,reportingArrival:social,customerCancellation:true};
   const send=(a:Actor,input:Input)=>run(store,a,input,()=>now);
+  await send({...actor,reportingArrival:{...social,eventId:"a".repeat(64)}},{action:"offer",version});
   const held=await send(actor,{action:"hold",version,phone:"2025550101",units:1});
   assert.ok("own" in held&&held.own);
   const id=held.own.id;

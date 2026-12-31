@@ -17,7 +17,7 @@ Ask Mahendra only before production or www changes, real money, real texts, keys
 
 ## Current task
 
-- #455 · #527 (after #526 merged at `037c8e86`): **draft implementation in progress**, not review-ready. Initial source precedence, immutable hold snapshot and paid-order reporting domain are in this branch with unit tests. Still required: trusted server-generated/validated deliberate-arrival links on the pinned Studio flow, durable replay-safe visit and order guards, bridge to existing #497 calculator with verified synthetic identity evidence and unchanged terms, full lifecycle and mobile tests, exact-head independent Claude PASS and all CI. No hosted migration or deployment. #517 then #522 only after this merges.
+- #455 · #527 / #532 after #526. Pinned simulated Studio offers only. Signed placements, durable visits, independent #497 ledger replay and aggregate reconciliation. See docs/test-order-sources.md. Candidate 016 is uninstalled. Await independent Claude PASS on the current commit and green checks. No hosted change or deployment. #517 then #522.
 
 ## Earlier work and scope at the time
 

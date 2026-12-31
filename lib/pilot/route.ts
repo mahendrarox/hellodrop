@@ -14,6 +14,8 @@ import {isCreator,newId,run,type Input} from "./run";
 import {mac,valid} from "./ticket";
 import {connected,runPin} from "./studio-run";
 import {pilotStore} from "./store";
+import {testLinks,validateCampaign} from "./source-links";
+import {testStatement} from "./test-statement";
 
 const selection=(id:string,session:string,simulate:boolean,until=Date.now()+120000)=>{
   const data=id+"."+until;
@@ -44,7 +46,7 @@ export async function pilotRequest(req:NextRequest){
   let input:Input;
   try{input=JSON.parse(text);}catch{return reply({},400);}
   if(!input||typeof input.action!=="string")return reply({},400);
-  const role:Role=input.action==="report"&&isCreator(input.id)?input.id:["staff","check","redeem","confirm"].includes(input.action)||
+  const role:Role=input.action==="report"&&isCreator(input.id)?input.id:["staff","check","redeem","confirm","source-links","source-totals"].includes(input.action)||
     input.action==="report"&&input.id==="restaurant"?"restaurant":
     ["offer","hold","complete","visit","reset","customer-cancel"].includes(input.action)?"customer":"studio";
   if(card&&operator!==(role==="studio"))return reply({error:"access"},403);
@@ -86,7 +88,31 @@ export async function pilotRequest(req:NextRequest){
     if(rehearsal&&role==="restaurant"&&input.action==="redeem"&&!handover&&(input.method!==undefined||input.selection!==undefined))
       return reply({error:"selection"},409);
     const bootstrap=process.env.HD_CUSTOMER_REHEARSAL_BOOTSTRAP_VERSION;
-    const actor={role,studioRun,buyer,customerCancellation,
+    const synthetic=studioRun&&!card&&!multi&&source&&rehearsal&&!provider&&customerRehearsal(process.env,g.host);
+    if(input.action==="source-links"||input.action==="source-totals"){
+      if(!synthetic||!source||role!=="restaurant")return reply({},404);
+      const {batch}=await store.load();
+      if(!batch.practice||batch.mode||input.version!==batch.version)return reply({},404);
+      const {terms}=await source.read();
+      const now=Date.now();
+      if(input.action==="source-links"){
+        if(!batch.opened||batch.opened>now||batch.paused||batch.cancelled||!batch.pickupSlot||
+          now>=batch.pickupSlot.start-(batch.leadMinutes??240)*60000||readLaunchSettings(process.env).claimsPaused)
+          return reply({links:[]});
+        return reply({links:testLinks(batch,terms.city,now,mac)});
+      }
+      // Only aggregates for this authenticated pinned restaurant. Never
+      // disclose buyer IDs, order IDs, creator rates or ledger internals.
+      const {report}=testStatement(batch,terms,now);
+      return reply({simulated:true,report});
+    }
+    let reportingArrival;
+    if(synthetic&&role==="customer"&&input.action==="offer"&&input.sourceToken!==undefined){
+      const {batch}=await store.load();
+      if(batch.practice&&input.version===batch.version)
+        reportingArrival=validateCampaign(batch,input.sourceToken,Date.now(),mac);
+    }
+    const actor={role,studioRun,buyer,customerCancellation,reportingArrival,
       messagePreview:studioRun&&rehearsal&&process.env.HD_SMS_PREVIEW==="1"&&process.env.HELLODROP_ALLOW_SMS==="false",
       paused:readLaunchSettings(process.env).claimsPaused,stripe:!!provider,rehearsal,handover,
       fixtureBootstrapVersion:rehearsal&&/^[a-f0-9]{32}$/.test(bootstrap??"")?bootstrap:undefined};

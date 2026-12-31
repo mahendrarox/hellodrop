@@ -49,7 +49,9 @@ export function proxy(req:NextRequest){
   if(/^\/(feed-preview|p1a-fixtures)\/[a-zA-Z0-9_.-]+$/.test(path))
     return allowed("customer")?NextResponse.next():deny(401);
   if(path==="/api/version")return pass(); // Read-only, two allowlisted build identity fields.
-  const next=path==="/confirm"?path+req.nextUrl.search:path;
+  const tag=req.nextUrl.search;
+  const next=path==="/confirm"||(/^\?hdsrc=[a-f0-9]{64}$/.test(tag)&&destination(path+tag)==="customer")
+    ?path+tag:path;
   const role=destination(next);
   if(!role||!permits(gate,role))return deny(404);
   return allowed(role)?pass():loginPage(role,next);

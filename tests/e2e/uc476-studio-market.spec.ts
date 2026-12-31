@@ -13,7 +13,7 @@ import {PGlite} from "@electric-sql/pglite";
 import {migration} from "../connected-fixture";
 import {nextDropWordingVersion} from "../../lib/pilot/next-drop";
 import {differentOffer} from "../approved-offer-fixture";
-test("[#525 RD-03] [#520 RD-02] [#518 RD-03] C-2 C-22 X-8 T-33 T-74 [#511 RD-01] P-7 D-1 D-30 D-40 X-11 T-5 T-34 T-104 [#498 RD-01] [#498 RD-02] [#498 RD-03] X-6 PX-1 X-12 T-34 T-109 [#504 RD-01] [#504 RD-02] [#504 RD-03] DL-8 M-5 M-12 X-24 [#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
+test("[#527 RD-01] [#527 RD-03] A-2 T-59 T-122 [#525 RD-03] [#520 RD-02] [#518 RD-03] C-2 C-22 X-8 T-33 T-74 [#511 RD-01] P-7 D-1 D-30 D-40 X-11 T-5 T-34 T-104 [#498 RD-01] [#498 RD-02] [#498 RD-03] X-6 PX-1 X-12 T-34 T-109 [#504 RD-01] [#504 RD-02] [#504 RD-03] DL-8 M-5 M-12 X-24 [#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
   test.setTimeout(180000);
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
@@ -27,6 +27,7 @@ test("[#525 RD-03] [#520 RD-02] [#518 RD-03] C-2 C-22 X-8 T-33 T-74 [#511 RD-01]
   await open();
   await db.exec("BEGIN;"+migration("014_alerts.up")+"COMMIT;");
   await db.exec("BEGIN;"+migration("015_customer_cancel.up")+"COMMIT;");
+  await db.exec("BEGIN;"+migration("016_test_sources.up")+"COMMIT;");
   await db.close();
   const probe=createServer().listen(0,"127.0.0.1");await once(probe,"listening");
   const address=probe.address();if(!address||typeof address==="string")throw Error();
@@ -226,10 +227,19 @@ test("[#525 RD-03] [#520 RD-02] [#518 RD-03] C-2 C-22 X-8 T-33 T-74 [#511 RD-01]
     await expect(staff.getByRole("heading",{name:"Cedar Test Kitchen"})).toBeVisible();
     await expect(staff.getByRole("link",{name:"Alerts"})).toHaveCount(0);
     await expect(staff.getByRole("combobox")).toHaveCount(0);
+    const links={action:"source-links",version:id+":3"};
+    expect((await post(buyer,links)).ok()).toBe(false);
+    const tags=(await (await post(staff,links)).json()).links;
+    const story=tags.find((t:{source:{placement?:string}})=>t.source.placement==="instagram-story");
+    expect(origin+story.path.split("?")[0]).toBe(link);
+    const totals=async()=>(await (await post(staff,{action:"source-totals",version:id+":3"})).json()).report;
+    expect((await totals()).bySource["direct-unknown"].redemptions).toBe(1);
     // Another private synthetic buyer cancels from My passes. A saved copy
     // is immediately invalidated; the earlier handed-over pass is unchanged.
     await buyer.context().clearCookies({name:"hd-studio-buyer"});
-    await buyer.goto(link);
+    await buyer.goto(origin+story.path);
+    await expect(buyer).toHaveURL(link);
+    await buyer.reload();
     await click(buyer,"Claim for $27");
     await expect(buyer.getByText(/Limit 2 cancellations per phone per Drop/)).toBeVisible();
     await buyer.getByRole("textbox",{name:"Mobile number"}).fill("2145550188");
@@ -264,6 +274,9 @@ test("[#525 RD-03] [#520 RD-02] [#518 RD-03] C-2 C-22 X-8 T-33 T-74 [#511 RD-01]
     await expect(buyer.getByTestId("customer-refund")).toContainText("Includes $2.23 tax");
     const replay=await post(buyer,{action:"customer-cancel",id:target.id,version:target.version});
     expect(replay.ok()).toBe(true);
+    expect((await totals()).bySource["restaurant-social"]).toEqual({
+      paidOrders:1,grossCents:2923,refundCents:2923,redemptions:0
+    });
     const cancelledCopy=await browser.newPage();
     try{
       await cancelledCopy.goto(cancelledUrl);
