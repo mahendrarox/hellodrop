@@ -123,7 +123,17 @@ for(const enabled of [false,true]) test("[#528 RD-01] [#528 RD-02] [#533 RD-02] 
     await dialog.getByRole("button",{name:"2"}).click();
     await expect(dialog).toContainText("$64.00");
     await expect(dialog).toContainText("2 trays");
-    await fits();
+    const viewport=page.viewportSize()!;
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:844});
+      await fits();
+      for(const control of await dialog.getByRole("button").all()){
+        const bounds=await control.boundingBox();
+        expect(bounds?.height).toBeGreaterThanOrEqual(44);
+        expect(bounds?.width).toBeGreaterThanOrEqual(44);
+      }
+    }
+    await page.setViewportSize(viewport);
     await expect(dialog.getByRole("button",{name:/Pay/})).toBeDisabled();
     await dialog.getByRole("button",{name:/Back to Drop/}).click();
     await expect(page.getByTestId("p1a-action")).toBeEnabled();
