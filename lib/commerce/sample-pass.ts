@@ -9,7 +9,7 @@ export function samplePassOrigin(host: string | null, env: Record<string, string
   const deployment = env.VERCEL_URL;
   if (deployment && /^[a-z0-9-]+\.vercel\.app$/i.test(deployment)) {
     // The named staging alias in docs/DEPLOY.md must also match the cashier origin.
-    if (host === "staging.hellodrop.ai") return "https://staging.hellodrop.ai";
+    if (host === "staging-site.hellodrop.ai" || host === "staging-studio.hellodrop.ai" || host === "staging.hellodrop.ai") return "https://staging-site.hellodrop.ai";
     const branch = env.VERCEL_BRANCH_URL;
     return branch && branch === host && /^[a-z0-9-]+\.vercel\.app$/i.test(branch)
       ? "https://" + branch
