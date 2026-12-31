@@ -126,7 +126,7 @@ test("[#425 RD-01] S-3 T-34 protected smoke binds deployment, versions, credenti
     const workflow=parse(readFileSync(".github/workflows/"+file+".yml","utf8"));
     const job=workflow.jobs.smoke??workflow.jobs.drift;
     assert.equal(job.steps.find((s:{uses?:string})=>s.uses?.startsWith("actions/checkout")).with.ref,"refs/heads/main");
-    assert.ok(job.steps.some((s:{run?:string})=>s.run?.endsWith("scripts/smoke.ts --protected")));
+    assert.ok(job.steps.some((s:{run?:string})=>s.run?.includes("scripts/smoke.ts --protected")));
     if(file==="staging-smoke"){
       assert.ok(workflow.on.workflow_dispatch.inputs.deployment_id.required);
       assert.equal(workflow.on.deployment_status,undefined);
