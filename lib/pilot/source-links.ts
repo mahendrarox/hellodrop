@@ -1,4 +1,4 @@
-import {timingSafeEqual} from "node:crypto";
+import {createHash,timingSafeEqual} from "node:crypto";
 import {placements,type ReportingArrival,type TaggedSource} from "../creators/reporting-source";
 import {privatePath} from "../drops/private-path";
 import type {Batch,Creator,Order} from "./run";
@@ -12,7 +12,7 @@ export type AttributionPolicy={
   priorCustomers?:string[];
   override?:{founder:string;note:string;budget:number};
 };
-export type Touches={seen:string[];last:ReportingArrival;credit?:ReportingArrival};
+export type Touches={seen:string[];last:ReportingArrival;lastCampaign?:string;credit?:ReportingArrival};
 export type SourceContext=Pick<Batch,"version"|"distribution">;
 export const handles=["maya","leo"] as const;
 export function creatorPath(version:string,id:Creator){
@@ -45,9 +45,14 @@ export function validateCampaign(b:SourceContext,value:unknown,now:number,sign:S
 export function rememberArrival(b:Batch,buyer:string,touch:ReportingArrival,now:number){
   if(touch.version!==b.version||touch.at>now||now-touch.at>=90000||!/^[a-f0-9]{64}$/.test(touch.eventId))return;
   const old=b.sourceVisits?.[buyer];
-  // Keep spent links even after another placement wins or the day ends.
-  // The server serializes simultaneous opens by the stored generation.
-  if(old&&(old.seen.includes(touch.eventId)||old.last.at>touch.at))return;
+  // Campaign tokens identify links, not individual visits. Ignore a repeat
+  // of the current link inside its original window (including consumed or
+  // reserved credit); a later deliberate opening can start a new visit.
+  // Exact replay retains the original event identity across storage retries.
+  const campaign=touch.eventId;
+  const eventId=createHash("sha256").update(JSON.stringify([campaign,touch.at])).digest("hex");
+  if(old&&(old.seen.includes(eventId)||old.last.at>touch.at||
+    ((old.lastCampaign??old.last.eventId)===campaign&&touch.at-old.last.at<86400000)))return;
   if(!old&&Object.keys(b.sourceVisits??{}).length>=256)return;
   if(touch.source.kind==="influencer"){
     const name=touch.source.creatorId;
@@ -55,8 +60,9 @@ export function rememberArrival(b:Batch,buyer:string,touch:ReportingArrival,now:
     const d=creator&&b.distribution?.[creator];
     if(!d||d.suspended!==undefined||d.approved>touch.at)return;
   }
-  const row:Touches={seen:[...(old?.seen??[]),touch.eventId],last:touch,
-    credit:touch.source.kind==="influencer"?touch:old?.credit};
+  const arrival={...touch,eventId};
+  const row:Touches={seen:[...(old?.seen??[]),eventId],last:arrival,lastCampaign:campaign,
+    credit:touch.source.kind==="influencer"?arrival:old?.credit};
   (b.sourceVisits??={})[buyer]=row;
 }
 export function heldCredit(b:Batch,buyer:string,now:number){

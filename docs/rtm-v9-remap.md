@@ -353,6 +353,6 @@ One date and one time window per Drop. Not built: a range of weekdays (DI-2), th
 
 ### #527 · Staging source attribution
 
-- [#527 RD-01] A-2 A-7 A-8 A-10 F-23 → T-55 T-59 T-107 T-122. `tests/unit/order-source-report.test.ts` and `test-source-bridge.test.ts` cover publication-bound campaigns, mixed visits, durable replay and hold immutability.
+- [#527 RD-01] A-2 A-7 A-8 A-10 F-23 → T-55 T-59 T-107 T-122. `tests/unit/order-source-report.test.ts` and `test-source-bridge.test.ts` cover publication-bound campaigns, mixed and renewed visits, current-link reload protection, reserved/spent credit, durable replay and hold immutability.
 - [#527 RD-02] C-8 C-13 A-8 E-1 E-2 E-9 → T-59 T-63 T-107 T-108. `tests/unit/test-source-bridge.test.ts` uses PGlite and #497 for approved terms, independent verified identity, redemption, review, exclusions and refund reversals.
 - [#527 RD-03] K-26 R-2 F-23 → T-122. `tests/e2e/uc476-studio-market.spec.ts` exercises the authenticated link, refresh, pickup, refund and totals on a private test server. No hosted or physical acceptance asserted.
