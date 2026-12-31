@@ -14,13 +14,13 @@ test("[#426 RD-01] S-3 T-34 only valid build metadata may leave the server",()=>
   assert.deepEqual(buildIdentity({DEALSPRO_ENV:"production",VERCEL_GIT_COMMIT_SHA:B}),{environment:"production",commit:B});
 });
 
-test("[#426 RD-02] [#426 RD-03] S-3 T-34 verify three independent direct identities against deployment A",async()=>{
+test("[#426 RD-02] [#426 RD-03] S-3 T-34 verify two independent direct identities [#531 RD-01] against deployment A",async()=>{
   const seen:string[]=[];
   await verifyStagingVersions(A,async(url,opts)=>{
     seen.push(String(url));assert.equal(opts?.redirect,"error");assert.equal(opts?.cache,"no-store");
     return Response.json({environment:"staging",commit:A});
   });
-  assert.deepEqual(seen,["staging","staging-site","staging-studio"].map(h=>"https://"+h+".hellodrop.ai/api/version"));
+  assert.deepEqual(seen,["staging-site","staging-studio"].map(h=>"https://"+h+".hellodrop.ai/api/version"));
   for(const bad of [Response.redirect("https://staging-site.hellodrop.ai/api/version"),
     Response.json({commit:A,environment:"production"}),Response.json({commit:B,environment:"staging"}),
     Response.json({commit:null,environment:"staging"}),Response.json({commit:A,environment:"staging",branch:"unexpected"})]){
@@ -80,7 +80,7 @@ test("[#425 RD-01] S-3 T-34 protected smoke binds deployment, versions, credenti
     let reads=0;
     return protectedSmoke(env,async(url,init)=>{
       if(init?.redirect==="manual"){
-        assert.equal(url,"https://staging.hellodrop.ai/api/version");
+        assert.ok(["https://staging-site.hellodrop.ai/api/version","https://staging-studio.hellodrop.ai/api/version"].includes(url));
         assert.equal(init.headers,undefined);
         return new Response(null,{status:mode==="exposed"?200:401});
       }
@@ -90,7 +90,7 @@ test("[#425 RD-01] S-3 T-34 protected smoke binds deployment, versions, credenti
         reads++;
         assert.equal(h.get("authorization"),"Bearer test-read");
         assert.equal(h.has("cookie"),false);
-        return Response.json({id:mode==="stale"&&reads===8?"dpl_other":env.DEPLOYMENT_ID,
+        return Response.json({id:mode==="stale"&&reads===6?"dpl_other":env.DEPLOYMENT_ID,
           projectId:mode==="wrong"?"prj_wrong":env.STAGING_PROJECT_ID,
           name:mode==="name"?"unrelated":"hellodrop-staging",readyState:mode==="building"?"BUILDING":"READY",target:mode==="production"?"production":null,
           meta:{githubCommitSha:mode==="commit"?B:A}});
@@ -129,7 +129,8 @@ test("[#425 RD-01] S-3 T-34 protected smoke binds deployment, versions, credenti
     assert.ok(job.steps.some((s:{run?:string})=>s.run?.endsWith("scripts/smoke.ts --protected")));
     if(file==="staging-smoke"){
       assert.ok(workflow.on.workflow_dispatch.inputs.deployment_id.required);
-      assert.match(job.if,/deployment_status/);
+      assert.equal(workflow.on.deployment_status,undefined);
+      assert.equal(job.environment,"private-staging");
       assert.match(job.if,/github.repository_owner/);
     }
   }
