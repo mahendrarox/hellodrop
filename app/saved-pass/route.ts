@@ -53,7 +53,7 @@ export async function POST(req:NextRequest){
     if(!state)return reject();
     if(state.status!=="Paid")return NextResponse.json(state,{headers});
     const {code,...shown}=state;
-    const qr=await QRCode.toDataURL("HD1:"+code,{width:320,margin:4});
+    const qr=await QRCode.toDataURL("HD1:"+code,{width:320,margin:4,errorCorrectionLevel:"H"});
     return NextResponse.json({...shown,qr},{headers});
   }catch{return verifiedRead?new Response(null,{status:503,headers}):reject();}
 }
@@ -65,7 +65,9 @@ export async function GET(req:NextRequest){
   const nonce=randomBytes(18).toString("base64");
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>HelloDrop private pass</title><style nonce="${nonce}">
-body{font:17px/1.5 system-ui;background:#0b0b0b;margin:0;padding:16px;color:white}main{margin:4vh auto;max-width:380px;padding:24px;background:#faf8f4;border-radius:20px;color:#18181b;text-align:center;overflow-wrap:anywhere}p,h1{margin:8px 0}strong{display:block;font-size:clamp(48px,14vw,72px);letter-spacing:.08em}button{min-height:44px;font:inherit}img{width:160px;max-width:100%}
+body{font:17px/1.5 system-ui;background:#0b0b0b;margin:0;padding:16px;color:white}main{margin:4vh auto;max-width:380px;padding:24px;background:#faf8f4;border-radius:20px;color:#18181b;text-align:center;overflow-wrap:anywhere}p,h1{margin:8px 0}strong{display:block;font-size:clamp(48px,14vw,72px);letter-spacing:.08em}button{min-height:44px;font:inherit}main:before{content:"";display:block;width:80px;height:70px;margin:0 auto 8px;background:center/contain no-repeat url(/hellodrop.svg)}
+.qr{display:block;position:relative;width:160px;max-width:100%;margin:auto}.qr img{display:block;width:100%}
+.qr:after{content:"";position:absolute;inset:43%;background:white url(/icon.svg) center / auto 88% no-repeat}
 </style><main><b>HelloDrop · Staging pass</b><h1 id="status" role="status">Checking pass…</h1><section></section><p id="notice" role="status"></p><button>Refresh pass</button></main>
 <script nonce="${nonce}">
 const box=document.querySelector("section"),title=document.querySelector("h1"),notice=document.querySelector("#notice");
@@ -104,7 +106,8 @@ async function check(){
   const local=t=>new Date(t).toLocaleString("en-US",{timeZone:"America/Chicago",weekday:"short",hour:"numeric",minute:"2-digit"});
   add("p",p.window+" "+local(p.start)+" – "+local(p.end)+" CT");
   if(p.seating)add("p",p.seating);add("p",p.instructions);add("strong",p.pickup);add("p","Order "+p.reference);
-  const img=add("img","");img.alt="Backup QR";img.src=p.qr;
+  const mark=add("span","");mark.className="qr";
+  const img=document.createElement("img");img.alt="Backup QR";img.src=p.qr;mark.append(img);
  }catch{
   if(request!==seq||token!==location.hash.slice(1))return;
   if(end&&end<=Date.now())return clearPass(ended);
@@ -118,5 +121,5 @@ document.addEventListener("visibilitychange",check);window.addEventListener("pag
 window.addEventListener("pagehide",()=>clearPass("Checking pass…"));
 setInterval(()=>{if(!document.hidden&&end)check()},5000);
 </script></html>`,{headers:{...headers,"Content-Type":"text/html; charset=utf-8",
-    "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
+    "Content-Security-Policy":"default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}});
 }

@@ -1,3 +1,4 @@
+import {PassQr} from "../pass-qr";
 import {brandRed} from "../../lib/brand";
 import { LogoLockup } from "../logo-lockup";
 import { pickupLabel, type PrivatePass } from "../../lib/commerce/private-pass";
@@ -20,7 +21,7 @@ export function PassCard({pass,qr}:{pass:PrivatePass;qr:string}){
       {pass.available?<section style={{textAlign:"center",borderTop:"1px dashed #a1a1aa",paddingTop:20}}>
         {/* Server-generated PNG. No external image request, no buyer information. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={qr} alt="Pickup pass QR code" width={240} height={240} style={{maxWidth:"100%",height:"auto",display:"block",margin:"0 auto"}}/>
+        <PassQr src={qr} alt="Pickup pass QR code" size={240}/>
         <p style={{fontSize:19,letterSpacing:2,fontWeight:700,margin:"8px 0 12px",overflowWrap:"anywhere"}}>{pass.code}</p>
         <p style={{fontSize:15,margin:0,fontWeight:600}}>Already paid. Show this pass at the counter.</p>
       </section>:<p>This pass cannot be used for pickup.</p>}

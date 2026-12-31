@@ -84,7 +84,7 @@ export async function POST(req:NextRequest){
     if("error" in result)return reply(result,result.error==="staff"?403:409);
     const receipt="receipt" in result?result.receipt:null;
     const response=reply(receipt?{...result,receipt:{...receipt,qr:receipt.used?"":await QRCode.toDataURL(
-      "HD1:"+receipt.code,{width:480,margin:4,errorCorrectionLevel:"M"}
+      "HD1:"+receipt.code,{width:480,margin:4,errorCorrectionLevel:"H"}
     )}}:result);
     if(!token&&body.action==="offer")response.cookies.set(buyerKey,session,{...cookie,maxAge:172800});
     return response;

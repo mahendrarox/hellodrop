@@ -35,7 +35,7 @@ export async function POST(req:NextRequest){
     if(body.action==="list"&&key&&proof){
       const orders=await api.passes(session,key,proof);
       return reply({orders:await Promise.all(orders.map(async o=>({...o,
-        qr:await QRCode.toDataURL("HD1:"+o.code,{width:480,margin:4})})))});
+        qr:await QRCode.toDataURL("HD1:"+o.code,{width:480,margin:4,errorCorrectionLevel:"H"})})))});
     }
   }catch{return reply({},409);}
   return reply({},403);

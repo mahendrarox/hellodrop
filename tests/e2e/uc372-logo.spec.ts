@@ -41,7 +41,7 @@ test("[#184 RD-04] linked icon uses the founder artwork", async ({ page, request
   expectOfficialFavicon(svg);
 });
 
-test("[#184 RD-05] head links a 180x180 PNG apple-touch-icon", async ({ page, request }) => {
+test("[#184 RD-05] head links a 1080x1080 PNG apple-touch-icon", async ({ page, request }) => {
   await page.goto("/");
   const href = await page.locator('head link[rel="apple-touch-icon"]').first().getAttribute("href");
   expect(href).toBeTruthy();
@@ -49,8 +49,8 @@ test("[#184 RD-05] head links a 180x180 PNG apple-touch-icon", async ({ page, re
   expect(res.status()).toBe(200);
   const buf = await res.body();
   expect([...buf.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-  expect(buf.readUInt32BE(16)).toBe(180);
-  expect(buf.readUInt32BE(20)).toBe(180);
+  expect(buf.readUInt32BE(16)).toBe(1080);
+  expect(buf.readUInt32BE(20)).toBe(1080);
 });
 
 test("[#184 RD-07] the only H1, the footer promise and the opt-in / STOP text are exact", async ({ page }) => {

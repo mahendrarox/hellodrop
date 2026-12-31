@@ -6,7 +6,7 @@ import {showClaimClock,DropClock,PreviewClock,ClockReading} from "./drop-clock";
 import {Reservation,Reserve,useReservation,useTray} from "./reservation";
 import {TestAction,TestStock} from "./reserve";
 import {referral} from "../../lib/rehearsal/offers";
-import { LOGO_RED } from "../logo-icon";
+import { LOGO_RED, LogoIcon } from "../logo-icon";
 import { anonymous,presentFace,quietWhen,refreshDelay,type FaceCustomer,type FaceSettings } from "../../lib/feed/face";
 import { readPreview,fixtureTables,type PreviewRequest } from "../../lib/feed/fixtures";
 import { MAX_RESTAURANTS_PER_AREA,keepVisitOrder,type FeedSnapshot,type RestaurantSlide,type SlideDrop } from "../../lib/feed/model";
@@ -23,16 +23,7 @@ import {RestaurantPicker,RestaurantSheet} from "./restaurants";
 
 // D-4/D-5: only the feed's About button uses the compact mark.
 function FeedMark() {
-  return (
-    <svg data-testid="logo-icon" width="34" height="34" viewBox="0 0 64 64"
-      aria-hidden="true" focusable="false" style={{ display: "block", flex: "none" }}>
-      <g transform="rotate(-6 32 28)" fill={LOGO_RED}>
-        <rect x="6" y="6" width="52" height="42" rx="12" />
-        <path d="M36 44 L56 60 L52 44 Z" />
-      </g>
-      <path data-testid="logo-droplet" d="M32 14 C32 14 22 25 22 31 A10 10 0 0 0 42 31 C42 25 32 14 32 14 Z" fill="#fff" />
-    </svg>
-  );
+  return <LogoIcon size={34} />;
 }
 
 // All can be pressed while a different button identifies the visible restaurant.

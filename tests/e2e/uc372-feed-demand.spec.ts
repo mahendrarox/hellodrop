@@ -93,13 +93,13 @@ test("[#372 RD-01] [#372 RD-02] [#372 RD-03] D-17 D-18 T-6 T-113 T-115 T-116 T-3
     const offset = 4 * (y * png.width + x);
     return Array.from(png.data.subarray(offset, offset + 3));
   };
-  for (const [x, y] of [[480, 177], [474, 241], [542, 231]]) {
-    expect(Math.min(...pixel(x, y))).toBeGreaterThan(210);
+  // #523 · Interior of h, D and O on the original 2400 × 2068 kit PNG,
+  // drawn at (424, 116) with width 232. Avoid the antialiased edges.
+  for (const [x, y] of [[472, 172], [465, 245], [542, 231]]) {
+    expect(pixel(x, y)).toEqual([255, 255, 255]);
   }
   for (const [x, y] of [[512, 156], [560, 232], [590, 278]]) {
-    const [r, g, b] = pixel(x, y);
-    expect(r).toBeGreaterThan(200);
-    expect(Math.max(g, b)).toBeLessThan(90);
+    expect(pixel(x, y)).toEqual([229, 9, 20]);
   }
   // Check the exported pixels, including the cream glyphs inside the dark demo pill.
   let ink = 0, lettering = 0;

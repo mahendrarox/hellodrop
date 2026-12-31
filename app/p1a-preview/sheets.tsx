@@ -1,4 +1,5 @@
 "use client";
+import {LogoIcon} from "../logo-icon";
 import {seatingLine,serving} from "../../lib/drops/dine-in";
 import {dropTitle,newDropText} from "../../lib/drops/occasion";
 import { SheetLogo } from "../logo-lockup";
@@ -159,7 +160,7 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
       </details>
       {preview&&run.occasion&&<details><summary>Sharing preview</summary>
         <h3>Link preview</h3><p>{dropTitle(run)} at {slide.restaurant.name}</p>
-        <h3>New-Drop text · Preview only</h3><p>{newDropText(run.name,run.occasion,"[Drop link]")}{run.format==="dine_in"&&" Dine in. "+run.description+" "+seatingLine}</p>
+        <h3><span style={{display:"inline-flex",alignItems:"center",gap:6}}><LogoIcon size={24}/>New-Drop text · Preview only</span></h3><p>{newDropText(run.name,run.occasion,"[Drop link]")}{run.format==="dine_in"&&" Dine in. "+run.description+" "+seatingLine}</p>
       </details>}
       {!preview&&<div className="drop-detail-links">
         {tray?.offer?.details&&<a className="p1b-outline" target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address)}>Directions (test)</a>}

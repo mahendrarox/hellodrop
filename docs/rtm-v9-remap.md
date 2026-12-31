@@ -345,3 +345,8 @@ Staging and Studio only. No hosted or physical iPhone acceptance claimed. No leg
 - [#515 RD-03] DI-3 DI-4 M-19 PX-1. The same files cover how many people a pass covers, the seating line, the saved pass, and the text previews. Pickup wording is unchanged.
 
 One date and one time window per Drop. Not built: a range of weekdays (DI-2), the next valid time after a refusal (DI-6), and "could not seat" with a refund or another day (DI-5), which needs the cancellation work. Staging only. No hosted or physical iPhone acceptance claimed. No legacy UC disposition changes.
+### #523 · Final logo kit
+
+- [#523 RD-01] D-1 D-7 S-3 → T-5 T-73. `tests/e2e/uc523-brand-kit.spec.ts` and `uc381-iphone-feed.spec.ts` cover the full transparent logo in Studio, the restaurant site and sheets. The social canvas uses the kit PNG.
+- [#523 RD-02] D-1 D-7 X-8 → T-5 T-33. `tests/e2e/uc523-brand-kit.spec.ts` decodes the displayed QR against its payload. `uc381-iphone-feed.spec.ts`, `uc372-logo.spec.ts` and `tests/unit/recovery-rehearsal.test.ts` cover compact artwork, the Apple icon and no-send previews.
+- [#523 RD-03] D-1 D-7 → T-5 T-73 T-104. `tests/unit/brand.test.ts` verifies all five exact file hashes and pixels. `tests/e2e/uc523-brand-kit.spec.ts` checks phone widths 320, 390 and 430 and captures both backgrounds. Hosted and real-device verification remains separate.

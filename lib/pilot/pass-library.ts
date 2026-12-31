@@ -21,7 +21,7 @@ export async function passLibrary(host:string,visitor:string|undefined){
    for(const r of buyerReceipts(batch,buyer,now)){
      const offer={name:d.name,seller:d.restaurant,address:d.address+", "+d.city,zone:"America/Chicago" as const,
        cents:Number(d.price)*100,pickupStart:r.pickupStart,pickupEnd:r.pickupEnd,details:{address:d.address+", "+d.city,contents:d.contents.split("\n")}};
-     const qr=r.used||r.expired?"":await QRCode.toDataURL("HD1:"+r.code,{width:480,margin:4,errorCorrectionLevel:"M"});
+     const qr=r.used||r.expired?"":await QRCode.toDataURL("HD1:"+r.code,{width:480,margin:4,errorCorrectionLevel:"H"});
      results.push({offer,receipt:{...r,qr,code:qr?r.code:""}});
    }
  }

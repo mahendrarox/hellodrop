@@ -38,12 +38,12 @@ export function proxy(req:NextRequest){
   if(path==="/api/studio-drafts")return allowed("studio")?pass():deny(401);
   if(path==="/api/verify-pilot")return allowed("customer")?pass():deny(401);
   if(path==="/access")return pass();
-  if(path==="/feed-preview/hellodrop.png"&&read)return NextResponse.next();
+  if(read&&(path==="/feed-preview/hellodrop.png"||path==="/hellodrop.svg"||path==="/icon.svg"))return NextResponse.next();
   if(path==="/")return go(home(gate));
   if(path==="/api/simulation")return (allowed("customer")||allowed("restaurant")||process.env.HD_PILOT==="1"&&allRoles.some(allowed))?pass():deny(401);
   if(path==="/p1a-preview/area")return allowed("customer")?pass():deny(401);
   if(!read)return deny(405);
-  if(path.startsWith("/_next/static/")||path==="/icon.svg"||path==="/apple-icon.png")
+  if(path.startsWith("/_next/static/")||path==="/apple-icon.png")
     return allRoles.some(allowed)?NextResponse.next():deny(401);
   if(path==="/approved-video/haleem.webm")return allowed("studio")?pass():deny(401);
   if(/^\/(feed-preview|p1a-fixtures)\/[a-zA-Z0-9_.-]+$/.test(path))

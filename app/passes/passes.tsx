@@ -1,4 +1,5 @@
 "use client";
+import {PassQr} from "../pass-qr";
 import {useEffect,useState} from "react";
 import {LogoLockup} from "../logo-lockup";
 import css from "../rehearsal/journey.module.css";
@@ -32,7 +33,7 @@ export function MyPasses(){
           <h2>Saffron Table · Prosper</h2>
           <p>Already paid · {o.units} × Biryani Family Tray</p>
           <p>Restaurant pickup until {new Date(o.until).toLocaleString("en-US",{timeZone:"America/Chicago"})} CT</p>
-          <img alt="Pickup QR code" src={o.qr} width={240} height={240}/><p>Pass code {o.code}</p>
+          <PassQr alt="Pickup QR code" src={o.qr} size={240}/><p>Pass code {o.code}</p>
         </div>)}
         <button disabled={busy} onClick={()=>void send("list")}>Refresh passes</button>
       </>:<form style={{display:"block"}} onSubmit={e=>{e.preventDefault();void send(sent?"check":"start",new FormData(e.currentTarget));}}>

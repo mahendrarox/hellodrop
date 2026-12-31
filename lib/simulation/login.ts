@@ -1,7 +1,7 @@
 import {brandRed} from "../brand";
 import {NextResponse} from "next/server";
 import {privateHeaders,type Role} from "./access";
-import {artwork,outlinePath} from "../../app/brand-art";
+import {artwork} from "../../app/brand-art";
 
 // The only interpolated destination comes from the strict route allow-list.
 export function loginPage(role:Role,next:string,problem=false,logout=false){
@@ -18,8 +18,8 @@ label{font-weight:600}input,button{display:block;width:100%;border-radius:14px;p
 input{margin:8px 0 16px;background:white;border:1px solid #bdb4ae}button{color:white;background:${brandRed};border:none;font-weight:700;cursor:pointer}
 [role=alert]{color:#442a13}[role=alert]:not(:empty)::before{content:"⚠ "}footer{margin-top:32px;font-size:14px;color:#665e59}
 </style></head><body><main>
-<svg viewBox="0 0 105 100" role="img" aria-label="HelloDrop"><g transform="translate(-8 -2) scale(.125)">
-<image href="${artwork.src}" width="${artwork.width}" height="${artwork.height}" style="clip-path:path('${outlinePath}')"/></g></svg>
+<svg viewBox="0 0 ${artwork.width} ${artwork.height}" role="img" aria-label="HelloDrop">
+<image href="${artwork.src}" width="${artwork.width}" height="${artwork.height}"/></svg>
 <small>Private staging</small><h1>${logout?"Sign out of staging?":title}</h1>
 <form action="/access" method="post">
 ${logout?'<input type="hidden" name="action" value="logout"><p>Clear all staging sign-ins for this site in this browser.</p><button>Sign out</button>':
