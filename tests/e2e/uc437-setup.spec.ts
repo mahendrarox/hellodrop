@@ -5,7 +5,7 @@ import {createServer} from "node:net";
 import {once} from "node:events";
 import {createHash,randomBytes} from "node:crypto";
 
-for(const enabled of [false,true]) test("[#513 RD-01] D-1 S-3 T-5 [#458 RD-02] K-7 K-9 T-62 [#437 RD-01] [#437 RD-02] [#437 RD-03] S-3 X-7 T-33 R-1 T-5 Studio draft "+(enabled?"on":"off"),async({page},info)=>{
+for(const enabled of [false,true]) test("[#533 RD-02] [#533 RD-03] [#513 RD-01] D-1 S-3 T-5 [#458 RD-02] K-7 K-9 T-62 [#437 RD-01] [#437 RD-02] [#437 RD-03] S-3 X-7 T-33 R-1 T-5 Studio draft "+(enabled?"on":"off"),async({page},info)=>{
   test.setTimeout(120000);
   const probe=createServer().listen(0,"127.0.0.1");
   await once(probe,"listening");
@@ -74,9 +74,10 @@ for(const enabled of [false,true]) test("[#513 RD-01] D-1 S-3 T-5 [#458 RD-02] K
     await button("Milk").click();
     await button("Wheat").click();
     const picker=field("Photo or video");
-    const oversized=Buffer.alloc(4_000_000);
+    await expect(page.getByText("Photos resize automatically · Upright MP4, best at 10–15 seconds and under 4 MB. Up to 20 seconds and 8 MB.")).toBeVisible();
+    const oversized=Buffer.alloc(8_000_001);
     await picker.setInputFiles({name:"large.mp4",mimeType:"video/mp4",buffer:oversized});
-    await expect(page.getByText("Video is too big. Use a file under 4 MB.",{exact:true})).toBeVisible();
+    await expect(page.getByText("Video is too big. Use a file up to 8 MB.",{exact:true})).toBeVisible();
     const large=Buffer.alloc(6*1024*1024);
     readFileSync("public/feed-preview/biryani.webp").copy(large);
     const sent=page.waitForRequest(r=>r.method()==="PUT"&&r.url().endsWith("/api/studio-drafts"));
@@ -288,13 +289,34 @@ for(const enabled of [false,true]) test("[#513 RD-01] D-1 S-3 T-5 [#458 RD-02] K
         stream.getTracks().forEach(track=>track.stop());
         return result;
       });
-      await stale.getByLabel("Replace photo or video").setInputFiles(videoFile?
-        {name:"fixture.mp4",mimeType:"video/mp4",buffer:Buffer.from(videoFile)}:"public/feed-preview/biryani.mp4");
+      // Always send genuine H.264 bytes. On Chromium without H.264 support
+      // substitute VP9 only at the two decoding surfaces, never at the API.
+      if(videoFile)await stale.evaluate(data=>{
+        const create=URL.createObjectURL.bind(URL);
+        URL.createObjectURL=value=>create(value instanceof File&&value.type==="video/mp4"?
+          new Blob([new Uint8Array(data)],{type:"video/mp4"}):value);
+      },videoFile);
+      const full=Buffer.alloc(8_000_000);
+      clip.copy(full);
+      full.writeUInt32BE(full.length-clip.length,clip.length);
+      full.write("free",clip.length+4);
+      const input=stale.getByLabel("Replace photo or video");
+      const largeClip={name:"large.mp4",mimeType:"video/mp4",buffer:full};
+      await stale.route(api+"?videoPart=first",route=>route.fulfill({status:503,body:"Unavailable"}),{times:1});
+      await input.setInputFiles(largeClip);
+      await expect(stale.getByText("Video upload failed. Try again or choose a smaller MP4.")).toBeVisible();
+      expect((await (await stale.request.get(read)).json()).draft.poster).toBe(original.draft.poster);
+      await input.setInputFiles(largeClip);
       await expect(stale.getByText("Video attached")).toBeVisible({timeout:20000});
       await expect(stale.getByText("Saved locally · v"+(original.revision+2))).toBeVisible();
       const stored=(await (await stale.request.get(read)).json()).draft;
       expect(stored.poster).not.toBe(original.draft.poster);
       expect(stored.video).toBeTruthy();
+      const videoURL=api+"?media="+stored.video;
+      const uploaded=await stale.request.get(videoURL);
+      expect(uploaded.status()).toBe(200);
+      expect((await uploaded.body()).equals(full)).toBe(true);
+      if(videoFile)await p.route(videoURL,route=>route.fulfill({status:200,contentType:"video/mp4",body:Buffer.from(videoFile)}));
       await stale.close();
       await p.reload();
       await expect(p.getByText("Video attached")).toBeVisible();

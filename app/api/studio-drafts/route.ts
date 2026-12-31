@@ -1,4 +1,5 @@
-import {rejectUpload} from "../../../lib/drops/upload-limit";
+import {mp4Problem} from "../../../lib/drops/video-metadata";
+import {rejectUpload,videoPartBytes,videoFormatMessage,videoRetryMessage} from "../../../lib/drops/upload-limit";
 import {NextRequest} from "next/server";
 import {serveMedia} from "../../../lib/drops/serve-media";
 import {studioDatabase,retryable,uuid,type Saved} from "../../../lib/drops/studio-db";
@@ -63,8 +64,8 @@ export const POST=service(async(req,db)=>{
   for(const key of ["poster","video"] as const) {
     const id=data.draft[key];
     if(!id)continue;
-    const item=await db.media(id);
-    if(!item||!item.mime.startsWith(key==="poster"?"image/":"video/"))return json(null,400);
+    const mime=await db.mediaType(id);
+    if(!mime?.startsWith(key==="poster"?"image/":"video/"))return json(null,400);
   }
   return json(await db.save(data));
 });
@@ -78,11 +79,33 @@ export const PUT=service(async(req,db,hosted)=>{
   const bytes=Buffer.from(await req.arrayBuffer());
   const rejection=rejectUpload(bytes.length,hosted,mime);
   if(rejection)return rejection;
+  const step=req.nextUrl.searchParams.get("videoPart");
+  const prefix=req.headers.get("x-video-prefix");
+  if(bytes.length!==Number(req.headers.get("content-length")))return json(null,400);
+  if(step!==null||prefix!==null){
+    if(mime!=="video/mp4"||bytes.length>videoPartBytes)return json(null,400);
+    if(step==="first"&&prefix===null&&bytes.length===videoPartBytes){
+      if(bytes.toString("latin1",4,8)!=="ftyp")return json({error:videoFormatMessage},415);
+      return json({id:await db.startVideo(bytes)});
+    }
+    if(step!=="last"||!prefix||!uuid.test(prefix))return json(null,400);
+    const first=await db.takeVideo(prefix);
+    if(first?.byteLength!==videoPartBytes)return json({error:videoRetryMessage},409);
+    return saveVideo(db,Buffer.concat([first,bytes]),hosted);
+  }
+  if(mime==="video/mp4")return saveVideo(db,bytes,hosted);
   const tag=(i:number,n:number)=>bytes.toString("latin1",i,i+n);
   const valid=mime==="image/jpeg"&&bytes.subarray(0,3).toString("hex")==="ffd8ff" ||
     mime==="image/png"&&bytes.subarray(0,8).toString("hex")==="89504e470d0a1a0a" ||
-    mime==="image/webp"&&tag(0,4)==="RIFF"&&tag(8,4)==="WEBP" ||
-    mime==="video/mp4"&&tag(4,4)==="ftyp";
+    mime==="image/webp"&&tag(0,4)==="RIFF"&&tag(8,4)==="WEBP";
   if(!valid)return json(null,415);
   return json({id:await db.upload(mime,bytes)});
 });
+
+async function saveVideo(db:DB,bytes:Buffer,hosted:boolean){
+  const rejection=rejectUpload(bytes.length,hosted,"video/mp4");
+  if(rejection)return rejection;
+  const error=mp4Problem(bytes);
+  if(error)return json({error},415);
+  return json({id:await db.upload("video/mp4",bytes)});
+}

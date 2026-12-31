@@ -159,10 +159,10 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
           if(file) void chooseFile(file);
         }}/></label>
         {uploading?<p>Uploading…</p>:d.poster?<div className={s.media}>
-          {d.video?<video controls playsInline src={mediaUrl(d.video)} poster={mediaUrl(d.poster)}/>:<img src={mediaUrl(d.poster)} alt={d.name||"Drop photo"}/>}
+          {d.video?<video controls playsInline preload="metadata" src={mediaUrl(d.video)} poster={mediaUrl(d.poster)}/>:<img src={mediaUrl(d.poster)} alt={d.name||"Drop photo"}/>}
           <span>{d.video?"Video":"Photo"} attached</span>
           <button onClick={()=>change({poster:"",video:""})}>Remove</button>
-        </div>:<p>Photos resize automatically · Upright MP4, 6–15 seconds, under 4 MB</p>}
+        </div>:<p>Photos resize automatically · Upright MP4, best at 10–15 seconds and under 4 MB. Up to 20 seconds and 8 MB.</p>}
         {fileError&&<p role="alert">{fileError}</p>}
         {field("feeds","Feeds (people)","4","numeric",3)}
         <fieldset><legend>Allergens</legend><div className={s.chips}>{allergens.map(a=>
