@@ -42,19 +42,16 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
   const [fileError,fail]=useState("");
   const [active,open]=useState(0);
   const [tried,mark]=useState<number[]>([]);
-  const [qty,quantity]=useState(1);
   const [now,clock]=useState(0);
-  const dialog=useRef<HTMLDialogElement>(null);
   const headings=useRef<(HTMLButtonElement|null)[]>([]);
   const errors=issues(d,now|| (saved?Date.now():0));
   const occasionProblem=occasionError(d);
   const occasionField=useRef<HTMLInputElement>(null);
   const cutoff=latestCutoff(d);
-  const q=priceFor(d,qty),eatIn=d.format==="dine_in";
+  const q=priceFor(d,1),eatIn=d.format==="dine_in";
   function change(patch:Partial<Draft>) {
     update({...d,...patch});
     clock(Date.now());
-    quantity(1);
   }
   async function chooseFile(file:File){
     busy(true);
@@ -70,7 +67,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
       headings.current[i]?.scrollIntoView({block:"start"});
     });
   }
-  function advance(i:number,asCustomer=false) {
+  function advance(i:number) {
     const time=Date.now();
     clock(time);
     if(occasionProblem){
@@ -87,8 +84,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
     if(preview){
       const first=invalid.findIndex(Boolean);
       if(first!==-1) jump(first);
-      else if(asCustomer&&saved){window.scrollTo(0,0);showCustomer(true);}
-      else dialog.current?.showModal();
+      else if(saved){window.scrollTo(0,0);showCustomer(true);}
     } else if(!invalid[i]) jump(i+1);
   }
   function field(key:TextKey,label:string,hint="",type="text",max=80) {
@@ -119,7 +115,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
       <div id={"step-"+i} hidden={!expanded} className={s.body}>
         {children}
         {tried.includes(i)&&errors[i]&&errors[i]!==occasionProblem&&<p role="alert">{errors[i]}</p>}
-        {i<3&&<button type="button" className={s.next} onClick={()=>advance(i)}>Continue <span aria-hidden>→</span></button>}
+        {i<3&&<button type="button" className={s.next} onClick={()=>advance(i)}>Next: {steps[i+1]} <span aria-hidden>→</span></button>}
       </div>
     </section>;
   }
@@ -146,13 +142,13 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
         {hosted&&<label>Cuisine<select value={d.cuisine??""} onChange={e=>change({cuisine:e.target.value==="Indian"?"Indian":""})}>
           <option value="">All only</option><option value="Indian">Indian</option>
         </select></label>}
-        {field("name","Drop name","Taco Family Box","text",28)}
+        {field("name","Drop name","Sankranti Party Pack","text",28)}
         <label>Occasion<input ref={occasionField} maxLength={32} value={d.occasion??""} placeholder="Optional"
           aria-invalid={!!occasionProblem} aria-describedby={occasionProblem?"occasion-help occasion-error":"occasion-help"}
           onChange={e=>change({occasion:e.target.value})}/></label>
         {occasionProblem&&<p role="alert" id="occasion-error">{occasionProblem} Changes have not been saved.</p>}
-        <p id="occasion-help">Why would someone order this? Example: Game Day · Feeds 8</p>
-        <label>What’s included<textarea rows={3} maxLength={500} placeholder="12 tacos, 16 oz rice, 2 salsas" value={d.contents} onChange={e=>change({contents:e.target.value})}/></label>
+        <p id="occasion-help">Why would someone order this? Example: Sankranti · Feeds 8</p>
+        <label>What’s included<textarea rows={3} maxLength={500} placeholder="Biryani, 2 curries, 8 naan" value={d.contents} onChange={e=>change({contents:e.target.value})}/></label>
         <label>{d.poster?"Replace photo or video":"Photo or video"}<input className={d.poster?s.replace:undefined} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4" onChange={e=>{
           const file=e.currentTarget.files?.[0];
           e.currentTarget.value="";
@@ -224,8 +220,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
             target="_blank" rel="noreferrer"> Open customer Drop</a>
         </aside>}
       <footer>
-        <button disabled={uploading||state!=="saved"} className={s.preview} onClick={()=>advance(3,true)}>Preview as live</button>
-        <button disabled={uploading||state!=="saved"} onClick={()=>advance(3)}>Preview checkout</button>
+        <button disabled={uploading||state!=="saved"} className={s.preview} onClick={()=>advance(3)}>Preview as live</button>
         {catalog?state==="saved"&&saved&&!uploading&&!errors.some(Boolean)?
           <a href={"/studio/drops#review-"+saved.id}>Review and send version {saved.revision}</a>:
           <p>Save a complete draft first.</p>:publishing&&state==="saved"&&saved&&!uploading?
@@ -233,20 +228,5 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
         <button disabled>Send to restaurant</button>
         <p>{publishing?"Save a complete draft first.":"Sending is disabled until restaurant approvals are ready."}</p></>}<p>{hosted?"Private staging. Use test data only.":"Local test only. Drafts clear when this server stops."}</p></footer>
     </main>
-    <dialog ref={dialog} aria-labelledby="preview-heading">
-      <div className={s.intro}><strong>Checkout preview</strong><button onClick={()=>dialog.current?.close()}>Close</button></div>
-      <p>{d.restaurant}</p><h2 id="preview-heading">{d.name}</h2>
-      <p>{d.contents}</p><p>Feeds {d.feeds} per {d.unit} · Allergens — {d.contains.join(", ")}</p>
-      <p>{eatIn?"Dine in":"Pickup"} {d.date}, {d.start}–{d.end} CT</p>
-      {+d.limit>1&&<fieldset><legend>Quantity</legend><div className={s.segment}>
-        {Array.from({length:+d.limit},(_,i)=><button key={i} aria-pressed={qty===i+1} onClick={()=>quantity(i+1)}>{i+1}</button>)}
-      </div></fieldset>}
-      {q&&<dl aria-live="polite">
-        <dt>{qty} {qty===1?d.unit:d.plural} before tax</dt><dd>{dollars(q.food)}</dd>
-        <dt>Tax {d.mode==="included"?"(included)":""}</dt><dd>{dollars(q.tax)}</dd>
-        <dt><b>Total</b></dt><dd><b>{dollars(q.total)}</b></dd>
-      </dl>}
-      <p>Read-only estimate. No claim or payment.</p>
-    </dialog>
   </div>;
 }
