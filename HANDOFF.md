@@ -17,6 +17,10 @@ Ask Mahendra only before production or www changes, real money, real texts, keys
 
 ## Current task
 
+- #530 · R-1 D-1 C-24 R-14 · Studio setup and staging test orders. $5–$750, 5–300 units, unchanged 1–4 per phone. Candidate 017 follows 016 and stays uninstalled. The separate hd_inventory test fixture has its own 009 and never runs on Studio. Await independent Claude PASS and all required checks. #531 is plan-only pending review. No environment or deployment changes.
+
+## Previous delivery
+
 - #455 · #527 / #532 after #526. Pinned simulated Studio offers only. Signed placements, durable visits, independent #497 ledger replay and aggregate reconciliation. See docs/test-order-sources.md. Candidate 016 is uninstalled. Await independent Claude PASS on the current commit and green checks. No hosted change or deployment. #517 then #522.
 
 ## Earlier work and scope at the time

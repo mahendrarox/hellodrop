@@ -1,4 +1,5 @@
 "use client";
+import {maxPriceDollars,maxStockUnits} from "../../../../lib/drops/limits";
 import {brandRed} from "../../../../lib/brand";
 import {privatePath} from "../../../../lib/drops/private-path";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -45,7 +46,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
   const [now,clock]=useState(0);
   const dialog=useRef<HTMLDialogElement>(null);
   const headings=useRef<(HTMLButtonElement|null)[]>([]);
-  const errors=issues(d,now|| (saved?Date.now():0),hosted?200:500);
+  const errors=issues(d,now|| (saved?Date.now():0));
   const occasionProblem=occasionError(d);
   const occasionField=useRef<HTMLInputElement>(null);
   const cutoff=latestCutoff(d);
@@ -82,7 +83,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
     }
     const preview=i===3;
     mark(preview?[0,1,2,3]:[...new Set([...tried,i])]);
-    const invalid=issues(d,time,hosted?200:500);
+    const invalid=issues(d,time);
     if(preview){
       const first=invalid.findIndex(Boolean);
       if(first!==-1) jump(first);
@@ -169,8 +170,8 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
         )}</div></fieldset>
       </>)}
       {card(1,<>
-        <div className={s.pair}>{field("price","Price ($)","25","numeric",3)}{field("stock","Batch size","20","numeric",3)}</div>
-        <p>Whole dollars from $5 to $200. Offer 5 to {hosted?200:500} units.</p>
+        <div className={s.pair}>{field("price","Price ($)","25","numeric",3)}{field("stock","How many to sell","20","numeric",3)}</div>
+        <p>Whole dollars from $5 to ${maxPriceDollars}. Offer 5 to {maxStockUnits} units.</p>
         <div className={s.pair}>{field("unit","One unit","box","text",24)}{field("plural","More than one","boxes","text",24)}</div>
         <fieldset><legend>Limit per phone</legend><div className={s.segment}>{["1","2","3","4"].map(limit=>
           <button key={limit} aria-pressed={d.limit===limit} onClick={()=>change({limit})}>{limit}</button>

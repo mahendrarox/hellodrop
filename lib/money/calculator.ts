@@ -1,3 +1,4 @@
+import {validPriceCents,maxPriceDollars} from "../drops/limits";
 // All amounts are integer cents. Percentages use basis points (100 = 1%).
 export type Tax = { rate: number; mode: 'added' | 'included' };
 export type Pay = { fixed: number } | { percent: number };
@@ -31,7 +32,7 @@ function rounded(base: number, numerator: number, denominator = 10000) {
 }
 
 export function quote(price: number, units: number, tax: Tax) {
-  if (!Number.isInteger(price) || price % 100 || price < 500 || price > 20000) throw new RangeError('whole-dollar price $5–$200');
+  if (!validPriceCents(price)) throw new RangeError('whole-dollar price $5–$'+maxPriceDollars);
   if (!Number.isInteger(units) || units < 1 || units > 4) throw new RangeError('units 1–4');
   const subtotal = price * units;
   const bps = rate(tax.rate);

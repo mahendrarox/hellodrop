@@ -18,7 +18,14 @@ test("[#437 RD-02] R-1 D-1 T-5 validate the offer, servings and allergen choice"
   assert.deepEqual(toggle(["Milk"],"Milk"),[]);
   for(const patch of [{name:"AN OFFER"},{contains:[]},{restaurant:" "},{feeds:"1.2"},{contents:""}])
     assert.ok(issues({...box,...patch},0)[0]);
-  for(const patch of [{stock:"501"},{stock:"4"},{price:"5.5"},{price:"201"},{limit:"0"},{unit:""}])
+  for(const patch of [{stock:"501"},{stock:"4"},{price:"5.5"},{price:"751"},{limit:"0"},{unit:""}])
+    assert.ok(issues({...box,...patch},0)[1]);
+});
+test("[#530 RD-01] D-1 R-1 T-5 Studio price, quantity and per-phone boundaries",()=>{
+  for(const price of ["5","200","249","750"])
+    for(const stock of ["5","200","300"])
+      assert.equal(issues({...box,price,stock,limit:"4"},0)[1],"");
+  for(const patch of [{price:"4"},{price:"751"},{price:"249.50"},{stock:"4"},{stock:"301"},{stock:"5.5"},{limit:"5"}])
     assert.ok(issues({...box,...patch},0)[1]);
 });
 test("[#437 RD-02] R-1 T-5 Central cutoff uses elapsed time and rejects ambiguous hours",()=>{

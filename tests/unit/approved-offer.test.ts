@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {PGlite} from "@electric-sql/pglite";
 import {differentOffer} from "../approved-offer-fixture";
-import {scope} from "../connected-fixture";
+import {nextDropWordingVersion} from "../../lib/pilot/next-drop";
+import {migration,scope} from "../connected-fixture";
 import {studioRun} from "../../lib/pilot/studio-run";
 import {run,type Input,type Store} from "../../lib/pilot/run";
 
@@ -135,10 +136,13 @@ test("[#472 RD-01] R-1 R-20 S-3 T-73 refused switches preserve the previous run,
  }finally{await db.close();}
 });
 
-test("[#472 RD-01] [#472 RD-02] R-1 R-20 T-73 T-33 raw saves cannot open, 200 units can, and malformed archives are isolated",async()=>{
+test("[#530 RD-02] [#472 RD-01] [#472 RD-02] R-1 R-20 T-73 T-33 raw saves cannot open, 300 units can, and malformed archives are isolated",async()=>{
  const db=new PGlite();
  try{
    const {id,prior,store,draft}=await differentOffer(db,"2099-01-16");
+   for(const name of ["009_studio_card","010_archive","011_catalog","012_pass_versions","013_next_drop","014_alerts",
+     "015_customer_cancel","016_test_sources","017_offer_limits"])
+     await db.exec("BEGIN;"+migration(name+".up")+"\nCOMMIT;");
    const activate=(version:number)=>db.query(`select hd_studio.open_offer($1,$2,$3,$4,hash,$5,hash,cutoff) from
      (select encode(sha256(convert_to(terms::text,'UTF8')),'hex') hash,hd_studio.offer_cutoff(terms) cutoff
       from hd_studio.drop_version where drop_id=$2 and revision=$3) t`,[prior.old,id,version,scope,randomUUID()]);
@@ -148,7 +152,7 @@ test("[#472 RD-01] [#472 RD-02] R-1 R-20 T-73 T-33 raw saves cannot open, 200 un
    await assert.rejects(db.query("select hd_studio.save_checked_offer($1,$2,4,$3)",[scope,id,JSON.stringify(draft)]),/permission denied/);
    await db.exec("RESET ROLE; SET ROLE hd_studio_app");
    await assert.rejects(db.query("select * from hd_studio.offer_check"),/permission denied/);
-   await store.save({id,revision:4,draft:{...draft,stock:"200",limit:"1"}});
+   await store.save({id,revision:4,draft:{...draft,stock:"300",price:"249",limit:"1"}});
    await db.exec("RESET ROLE");
    await activate(5);
    const source=studioRun(db,{id,revision:5}).store(false);
@@ -165,13 +169,13 @@ test("[#472 RD-01] [#472 RD-02] R-1 R-20 T-73 T-33 raw saves cannot open, 200 un
           assert.equal(older.previousPasses?.[0]?.name,"Biryani Test Tray");
         }else assert.equal(older.previousPasses?.length,0);
         const offer=await get("fresh");
-        assert.ok("free" in offer&&offer.free===200&&offer.name===draft.name);
+        assert.ok("free" in offer&&offer.free===300&&offer.name===draft.name);
         const orders=(await db.query<{orders:unknown}>("select state->'orders' orders from hd_studio.test_run where drop_id=$1",[prior.old])).rows[0].orders;
         assert.deepEqual(orders,prior.orders);
       }finally{await db.exec("ROLLBACK");}
    }
    // Use the actual activated snapshot with an isolated optimistic writer
-   // for the 400 state transitions. No test contacts or external payments.
+   // for the 600 state transitions. No test contacts or external payments.
    let state=await source.load();
    const memory:Store={load:async()=>structuredClone(state),save:async(batch,revision)=>{
      if(state.revision!==revision)return false;
@@ -180,16 +184,21 @@ test("[#472 RD-01] [#472 RD-02] R-1 R-20 T-73 T-33 raw saves cannot open, 200 un
    const version=id+":5";
    const act=(buyer:string,input:Input)=>run(memory,{role:"customer",buyer,studioRun:true,rehearsal:true},input);
    assert.deepEqual(await act("no",{action:"hold",phone:"2145550200",units:1,version}),{error:"input"});
-   for(let i=0;i<200;i++){
-     const phone=(i<100?"202":"214")+"55501"+String(i%100).padStart(2,"0");
-     const held=await act(phone,{action:"hold",version,phone,units:1});
+   for(let i=0;i<300;i++){
+     const phone=["202","214","972"][Math.floor(i/100)]+"55501"+String(i%100).padStart(2,"0");
+     const buyer=i.toString(16).padStart(64,"0");
+     const held=await act(buyer,{action:"hold",version,phone,units:1,nextDrop:true,nextDropVersion:nextDropWordingVersion});
      assert.ok("own" in held&&held.own);
-     const paid=await act(phone,{action:"complete",version,id:held.own.id});
-     assert.ok("free" in paid&&paid.free===199-i&&!!paid.receipt);
+     const paid=await act(buyer,{action:"complete",version,id:held.own.id});
+     assert.ok("free" in paid&&paid.free===299-i&&!!paid.receipt);
    }
    const full=await act("new",{action:"offer"});
    assert.ok("soldOut" in full&&full.soldOut&&full.free===0);
-   assert.equal(new Set(state.batch.orders.map(o=>o.pickupCode)).size,200);
+   assert.equal(new Set(state.batch.orders.map(o=>o.pickupCode)).size,300);
+   assert.ok(Buffer.byteLength(JSON.stringify(state.batch))<800000);
+   const size=await db.query<{bytes:number}>("SELECT octet_length(($1::jsonb)::text) AS bytes",[JSON.stringify(state.batch)]);
+   assert.ok(size.rows[0].bytes<1048576);
+   assert.ok(state.batch.orders.every(o=>o.paid&&o.code&&o.pickupCode&&o.nextDrop));
    assert.deepEqual(await act("new",{action:"hold",version,phone:"2025550101",units:1}),{error:"limit"});
  }finally{await db.close();}
 });

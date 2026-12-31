@@ -1,4 +1,5 @@
 "use client";
+import {validPriceCents} from "../../lib/drops/limits";
 
 import {LogoIcon} from "../logo-icon";
 import {PassQr} from "../pass-qr";
@@ -101,7 +102,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
         history.replaceState(history.state,"",current.pathname+current.hash);
       }
       if(studio&&data.prices){
-        if(!data.name||!data.seller||!Number.isInteger(data.cents)||data.cents%100!==0||data.cents<500||data.cents>20000||
+        if(!data.name||!data.seller||!validPriceCents(data.cents)||
           !Number.isInteger(data.limit)||data.limit<1||data.limit>4||!Array.isArray(data.prices)||data.prices.length!==data.limit||
           !["included","added"].includes(data.taxMode??"")||data.prices.some((q,i)=>!Number.isSafeInteger(q.tax)||q.tax<0||
             q.total!==data.cents*(i+1)+(data.taxMode==="added"?q.tax:0))||!Number.isInteger(data.free)||data.free<0||
@@ -293,7 +294,7 @@ export function Checkout(){
           style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:9,marginTop:3}}/></label>
         {studio&&pilot&&placement("checkout",device.joined).form==="optional"&&<AlertsConsent source="checkout" disabled={saving}/>}
         <input hidden type="text" name="website" tabIndex={-1} autoComplete="off"/>
-        <small id="fictional">Test numbers only · 202-555-0100 to 0199{studio&&offer.prices?" or 214-555-0100 to 0199":""}</small>
+        <small id="fictional">Test numbers only · 202-555-0100 to 0199{studio&&offer.prices?", 214-555-0100 to 0199 or 972-555-0100 to 0199":""}</small>
         <div data-testid="checkout-total-pay" style={studio&&pilot?{
           position:"sticky",bottom:0,zIndex:1,background:"#fff",padding:"8px 0 max(6px, env(safe-area-inset-bottom))",
           borderTop:"1px solid #d8d1cc",display:"grid",gap:6

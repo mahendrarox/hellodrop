@@ -1,3 +1,4 @@
+import {maxStockUnits} from "../drops/limits";
 import {nextDropCopy,nextDropWordingVersion} from "./next-drop";
 import {reportingSourceAtHold,type ReportingArrival,type ReportingSource} from "../creators/reporting-source";
 import {rememberArrival,heldCredit,verifiedCustomer,type AttributionPolicy,type Touches} from "./source-links";
@@ -160,7 +161,7 @@ export function testPhone(phone:unknown,flexible:boolean){
   const existing=fixturePhone(phone);
   if(existing||!flexible||typeof phone!=="string"||phone.length>24)return existing;
   const digits=phone.replace(/[(). -]/g,"");
-  if(/^(?:[+]?1)?21455501[0-9]{2}$/.test(digits))return "+1"+digits.slice(-10);
+  if(/^(?:[+]?1)?(?:214|972)55501[0-9]{2}$/.test(digits))return "+1"+digits.slice(-10);
 }
 function rehearsalStaff(b:Batch,a:Actor,x:Input,now:number){
   if(x.action!=="check"&&x.action!=="redeem")return fail("access");
@@ -517,7 +518,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     if(closed)return fail("paused");
     // Keep the original pilot cap. The flexible Studio path uses its
     // approved stock ceiling, code pool and serialized-state budget.
-    if(orderCount()>=(practice?200:maxOrders))return fail("limit");
+    if(orderCount()>=(practice?maxStockUnits:maxOrders))return fail("limit");
     if(x.version!==b.version||x.previous!==mine?.code)return fail("expired");
     const phone=testPhone(x.phone,!!practice),units=x.units;
     if(!phone||typeof units!=="number"||!Number.isInteger(units)||units<1||units>limit)return fail("input");
@@ -568,7 +569,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     ...(practice?{taxMode:practice.tax.mode,quantity:b.quantity,unit:practice.unit,plural:practice.plural,feeds:practice.feeds,
       contents:practice.contents,contains:[...practice.contains],poster:practice.poster,video:practice.video,occasion:practice.occasion,...(practice.dineIn?{dineIn:true as const}:{}),
       prices:Array.from({length:limit},(_,i)=>quote(practice.price,i+1,practice.tax))}:{}),
-    limit,cents:practice?.price??cents,closed,...(a.paused||b.paused?{stopped:true}:{}),free:b.opened&&!b.cancelled&&!storageFull&&(!practice||orderCount()<200)?b.quantity-sum(active):0,
+    limit,cents:practice?.price??cents,closed,...(a.paused||b.paused?{stopped:true}:{}),free:b.opened&&!b.cancelled&&!storageFull&&(!practice||orderCount()<maxStockUnits)?b.quantity-sum(active):0,
     soldOut:!!b.opened&&!b.cancelled&&sum(active.filter(o=>o.paid))===b.quantity,
     own:mine&&!mine.paid&&!(a.studioRun&&closed)?{id:mine.id,units:mine.units,expiresAt:iso(mine.expires),pending:mismatch||!!mine.stripe&&now>=mine.expires}:null,
     receipt:a.rehearsal?(selected?receiptFor(selected,now,allowCancel&&selected.run===b):null):mine?.paid&&!mine.stripe?.refundDue&&(now<end||mine.used)?{units:mine.units,code:mine.code!,used:mine.used?iso(mine.used):null}:null,

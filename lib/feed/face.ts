@@ -1,3 +1,4 @@
+import {validPriceCents,maxPriceDollars} from "../drops/limits";
 import type { LivePayments } from "../env/launch-settings";
 import { runState, type DropRun, type RunState } from "./model";
 
@@ -7,7 +8,7 @@ export const anonymous: FaceCustomer = {unitsClaimed:0,hasUnusedPass:false,remin
 export type FaceSettings = { studioTest?:{open:()=>void;paid:number}; customerRehearsal?:boolean; previewAsLive?:boolean; trial?: "invite"|"marco"|"hold"|"simulate"; livePayments: LivePayments; claimsPaused: boolean; dropListEnabled: boolean };
 export type FacePresentation = { state: Exclude<RunState,"cancelled">; price: string; fact: string; action: string; plainStatus: boolean; dimmed: boolean; row: number };
 export const wholeDollars = (cents: number): string => {
-  if (!Number.isSafeInteger(cents) || cents < 500 || cents > 20000 || cents % 100 !== 0) throw Error("v9 price must be whole dollars, 5–200");
+  if (!validPriceCents(cents)) throw Error("v9 price must be whole dollars, 5–"+maxPriceDollars);
   return "$"+cents/100;
 };
 function duration(ms:number): string {

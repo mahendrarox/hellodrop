@@ -22,7 +22,7 @@ const expire=(claim:HeldClaim,id:string)=>q("select hd_inventory.release_expired
 const count=async(run:string)=>Number((await q("select held_units from hd_inventory.drop_runs where id=$1",[run])).rows[0].held_units);
 async function login(role:string,fn:()=>Promise<void>){await db.close(); db=new PGlite({dataDir:dir,database:"template1",username:role});try{await fn()}finally{await db.close(); db=new PGlite({dataDir:dir,database:"template1"})}}
 before(async()=>{
-  const ddl=["001_inventory.sql","002_reservations.sql"].map(f=>readFileSync(`db/candidates/${f}`,"utf8")).join("\n");
+  const ddl=["001_inventory.sql","002_reservations.sql","009_offer_limits.up.sql","009_offer_limits.down.sql","009_offer_limits.up.sql"].map(f=>readFileSync(`db/candidates/${f}`,"utf8")).join("\n");
   await db.exec(`create role anon; create role authenticated; create role service_role bypassrls; begin; ${ddl} commit; ${setupReservationFixture}`);
   const rows=(await q("select r.id,r.offer_version,d.slug from hd_inventory.drop_runs r join hd_inventory.drops d on d.id=r.drop_id order by d.slug")).rows;
   first=String(rows[0].id);second=String(rows[1].id);
