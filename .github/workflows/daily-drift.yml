@@ -14,10 +14,11 @@ jobs:
   drift:
     name: Staging serves main HEAD
     if: github.repository == 'mahendrarox/hellodrop' && github.ref == 'refs/heads/main' && vars.STAGING_DEPLOYMENT_ID != ''
+    environment: private-staging
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      DEPLOYMENT_ID: ${{ vars.STAGING_DEPLOYMENT_ID }} # fixed pin for staging.hellodrop.ai and both role aliases
+      DEPLOYMENT_ID: ${{ vars.STAGING_DEPLOYMENT_ID }} # fixed pin for both role aliases only
     steps:
       - name: Require staging deployment pin
         run: |
