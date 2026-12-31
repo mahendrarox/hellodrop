@@ -21,8 +21,10 @@ test("[#141 RD-01] smoke passes when pages load and commit equals main HEAD; run
   assert.equal(res.ok, true);
   for (const p of ["/", "/studio", "/studio/discover", "/studio/drops", "/api/version"]) assert.ok(seen.includes("https://s.example" + p));
   const y = wf("staging-smoke.yml");
-  assert.match(y, /deployment_status/);
-  assert.match(y, /scripts\/smoke\.ts/);
+  assert.match(y, /workflow_dispatch:/);
+  assert.doesNotMatch(y, /deployment_status/);
+  assert.match(y, /scripts\/smoke\.ts --protected/);
+  assert.match(wf("publish-staging.yml"), /scripts\/smoke\.ts --protected/);
 });
 
 test("[#141 RD-01] /api/version returns the deployed commit", async () => {
@@ -61,7 +63,8 @@ test("[#141 RD-03] the disabled promotion workflow retains only the manual trigg
 test("[#141 RD-04] daily run checks staging serves main HEAD", () => {
   const y = wf("daily-drift.yml");
   assert.match(y, /schedule:\s*\n\s*- cron:/);
-  assert.match(y, /staging\.hellodrop\.ai/);
+  assert.match(y, /STAGING_RESOLVE_ALIAS/);
+  assert.doesNotMatch(y, /staging\.hellodrop\.ai/);
   assert.match(y, /refs\/heads\/main/);
   assert.match(y, /scripts\/smoke\.ts/);
 });

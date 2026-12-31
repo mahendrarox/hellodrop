@@ -13,7 +13,7 @@ test("[#361 RD-03] T-34 QR uses the configured preview origin without reflecting
     VERCEL_URL: "hd-test.vercel.app",
     VERCEL_BRANCH_URL: "hd-branch.vercel.app",
   };
-  assert.equal(samplePassOrigin("staging.hellodrop.ai", preview), "https://staging.hellodrop.ai");
+  assert.equal(samplePassOrigin("staging.hellodrop.ai", preview), "https://staging-site.hellodrop.ai");
   assert.equal(samplePassOrigin("hd-branch.vercel.app", preview), "https://hd-branch.vercel.app");
   for (const host of ["untrusted.vercel.app", "staging.hellodrop.ai.invalid", "localhost:3000", null])
     assert.equal(samplePassOrigin(host, preview), "https://hd-test.vercel.app");

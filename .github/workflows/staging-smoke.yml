@@ -1,9 +1,8 @@
 name: Staging smoke
 
-# Explicit deployment verification, with optional trusted staging event.
+# Owner-only explicit verification; automatic publishing invokes the same verifier directly.
 # Red = loud alert (an Issue) and a failing "staging-smoke" commit status.
 on:
-  deployment_status:
   workflow_dispatch:
     inputs:
       deployment_id:
@@ -26,15 +25,13 @@ jobs:
     if: >-
       github.repository == 'mahendrarox/hellodrop' &&
       ((github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' &&
-        github.actor == github.repository_owner && github.triggering_actor == github.repository_owner) ||
-       (github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' &&
-        github.event.deployment.environment == 'staging' && github.event.deployment.production_environment == false &&
-        startsWith(github.event.deployment.payload.deployment_id, 'dpl_')))
+        github.actor == github.repository_owner && github.triggering_actor == github.repository_owner))
+    environment: private-staging
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      EXPECTED_COMMIT: ${{ inputs.expected_commit || github.event.deployment.sha }}
-      DEPLOYMENT_ID: ${{ inputs.deployment_id || github.event.deployment.payload.deployment_id }}
+      EXPECTED_COMMIT: ${{ inputs.expected_commit }}
+      DEPLOYMENT_ID: ${{ inputs.deployment_id }}
     steps:
       - name: Validate the requested identity
         id: identity

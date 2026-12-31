@@ -1,0 +1,87 @@
+name: Publish private staging
+# No deployment from PRs or manual dispatch. Repository opt-in remains unset.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+permissions: {}
+concurrency:
+  group: hellodrop-private-staging-publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: >-
+      github.repository == 'mahendrarox/hellodrop' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      vars.STAGING_AUTO_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: private-staging
+    permissions:
+      contents: read
+      actions: read
+      statuses: write
+      issues: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install verifier dependencies without credentials
+        run: npm ci --ignore-scripts
+      - name: Publish only the verified main SHA
+        id: publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STAGING_AUTO_DEPLOY: ${{ vars.STAGING_AUTO_DEPLOY }}
+          STAGING_PROJECT_ID: ${{ vars.STAGING_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          STAGING_DEPLOY_TOKEN: ${{ secrets.STAGING_DEPLOY_TOKEN }}
+          STAGING_READ_TOKEN: ${{ secrets.STAGING_READ_TOKEN }}
+          STAGING_AUTOMATION: ${{ secrets.STAGING_AUTOMATION }}
+          STAGING_CUSTOMER_SESSION: ${{ secrets.STAGING_CUSTOMER_SESSION }}
+          STAGING_STUDIO_SESSION: ${{ secrets.STAGING_STUDIO_SESSION }}
+        run: node scripts/publish-staging.mjs
+      - name: Verify both protected staging roles
+        if: steps.publish.outputs.skipped == 'false'
+        id: smoke
+        env:
+          EXPECTED_COMMIT: ${{ steps.publish.outputs.sha }}
+          DEPLOYMENT_ID: ${{ steps.publish.outputs.deployment }}
+          STAGING_PROJECT_ID: ${{ vars.STAGING_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          STAGING_READ_TOKEN: ${{ secrets.STAGING_READ_TOKEN }}
+          STAGING_AUTOMATION: ${{ secrets.STAGING_AUTOMATION }}
+          STAGING_CUSTOMER_SESSION: ${{ secrets.STAGING_CUSTOMER_SESSION }}
+          STAGING_STUDIO_SESSION: ${{ secrets.STAGING_STUDIO_SESSION }}
+        run: node --import tsx scripts/smoke.ts --protected
+      - name: Record verified staging SHA
+        if: steps.smoke.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ steps.publish.outputs.sha }}
+        run: |
+          [[ "$SHA" =~ ^[a-f0-9]{40}$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=success -f context=staging-smoke -f description="Protected staging roles verified"
+      - name: Alert on failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          [[ "$SHA" =~ ^[a-f0-9]{40}$ ]] || exit 1
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=failure -f context=staging-smoke -f description="Staging publish or smoke failed"
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "ALERT: private staging publish failed" --body "Staging verification failed for $SHA. Stop and inspect before retry or rollback. Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+  disabled:
+    if: github.repository == 'mahendrarox/hellodrop' && vars.STAGING_AUTO_DEPLOY != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo "::notice::Automatic private staging publishing is disabled."
