@@ -50,9 +50,6 @@
 .market-toolbar button[aria-pressed=true]{border-color:var(--brand);color:white;font-weight:800}
 .market-empty{padding:150px 20px;margin:0;font-size:22px;text-align:center}
 .market-picture{background:#000;overflow:hidden}
-/* Only the direct video has no toolbar over the film. */
-.market-video-mark{display:none}
-.market-detail .market-video-mark{display:block;position:absolute;left:12px;top:12px;pointer-events:none}
 .market-frame .market-picture,.market-art,.market-frame .market-picture:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .market-frame .market-picture:after{content:"";background:linear-gradient(#0006,transparent 17%,transparent 46%,#0008 68%,#000b)}
 .market-audio{display:grid;place-items:center;position:absolute;top:max(86px,calc(env(safe-area-inset-top) + 70px));right:19px;width:44px;height:44px;border-radius:50%;color:white;background:#1717179c;border:1px solid #fff4;z-index:2}
