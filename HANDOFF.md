@@ -17,16 +17,15 @@ Ask Mahendra only before production or www changes, real money, real texts, keys
 
 ## Current task
 
-- #533 · K-7 K-9 S-3 T-7 T-33 T-62 · Studio MP4 upload and private playback, 6–20 seconds and 8 MB inclusive. See docs/drop-video.md. Candidate 018 follows 017. No hosted installation, deployment, settings or production work. Require independent Claude PASS on the current commit and all checks.
-- #531 design reviewed with changes. See the revised plan in the issue. Leave the promotion workflow and both projects untouched pending founder approval.
+- #544 · S-3 S-4 T-34 · CI-only four-shard full Playwright suite, merged report and unchanged delivery gate. Await independent exact-head Claude PASS and all checks. No deployment or provider change.
+- #536 is already claimed. The hosted simulated path is pinned to one approved revision; multiple packs require a simulation-only multi-publication path, independently scoped orders, cancellations, source attribution and pickup. Do not switch on the separate Stripe test-card catalog. #528, #517 and #522 remain queued.
+- #531 activation remains blocked. #540 refuses promotion; #542 merged at `62905e312a9a9b3cb3c9d247e521ef013077db19` with documentation and offline crossover tests only. No domain or environment change.
 
 ## Prior staging work
 
-- #530 · R-1 D-1 C-24 R-14 · Studio setup and staging test orders. $5–$750, 5–300 units, unchanged 1–4 per phone. Candidate 017 follows 016 and stays uninstalled. The separate hd_inventory test fixture has its own 009 and never runs on Studio. Await independent Claude PASS and all required checks. No environment or deployment changes.
-
-## Previous delivery
-
-- #455 · #527 / #532 after #526. Pinned simulated Studio offers only. Signed placements, durable visits, independent #497 ledger replay and aggregate reconciliation. See docs/test-order-sources.md. Candidate 016 is uninstalled. Await independent Claude PASS on the current commit and green checks. No hosted change or deployment. #517 then #522.
+- #533 / #543 merged at `89bc7a0a7ae0b5138d9ca224055f5a181c1e6537`. 6–20 seconds and 8 MB; candidate 018 uninstalled. See docs/drop-video.md.
+- #530 / #538 merged at `5622dacd109182078bec7cba66d70b1f314d2ef5`. $5–$750, 5–300 units, 1–4 per phone. Candidate 017 uninstalled.
+- #527 / #532 merged at `9563b644790f7008b21fa6649fee6f6eb11c7e9f`. Pinned simulated source integration; candidate 016 uninstalled. See docs/test-order-sources.md. No hosted or physical acceptance.
 
 ## Earlier work and scope at the time
 

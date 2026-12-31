@@ -82,8 +82,8 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-  e2e:
-    name: Playwright E2E (mobile-first)
+  public-release:
+    name: Public loopback · startup and content
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -135,28 +135,94 @@ jobs:
           if-no-files-found: ignore
           name: partial-public-release-screenshots
           path: public-release-evidence/*.png
-      - name: Run E2E
-        run: npm run test:e2e
+
+  e2e-shard:
+    name: Playwright shard ${{ matrix.shard }}/4 (mobile and desktop)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+      # No project, grep or file filter; the local config retains its single
+      # worker, file-level grouping, retries and both browser projects.
+      - name: Run E2E shard
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/4 --reporter=blob
         env:
           CI: "true"
-      # The committed RTM is generated without a run, so it honestly
-      # claims nothing verified. This regenerates it from the run that
-      # just happened, so the artifact shows evidence-backed coverage.
-      # It is uploaded, not committed — the repo never carries a coverage
-      # number that no run produced.
-      - name: Regenerate RTM from the actual run
-        if: ${{ !cancelled() }}
-        run: npm run rtm
-
+          PLAYWRIGHT_BLOB_OUTPUT_DIR: ${{ github.workspace }}/blob-report
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
+        with:
+          name: playwright-blob-${{ matrix.shard }}
+          path: blob-report/*.zip
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  e2e:
+    # Keep the existing required-check name and dependency for delivery.
+    name: Playwright E2E (mobile-first)
+    needs: [public-release, e2e-shard]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Require every shard and the public verification
+        env:
+          SHARDS: ${{ needs.e2e-shard.result }}
+          PUBLIC: ${{ needs.public-release.result }}
+        run: |
+          test "$SHARDS" = success
+          test "$PUBLIC" = success
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: playwright-blob-*
+          path: shard-artifacts
+      - name: Require all four unique shard artifacts
+        run: node scripts/collect-playwright-shards.mjs shard-artifacts all-blob-reports
+      - name: Merge all shard reports
+        run: npx playwright merge-reports --reporter=html,json,github all-blob-reports
+        env:
+          PLAYWRIGHT_HTML_OUTPUT_DIR: ${{ github.workspace }}/playwright-report
+          PLAYWRIGHT_HTML_OPEN: never
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ github.workspace }}/playwright-results/results.json
+      - name: Require merged reports and regenerate RTM from actual run
+        run: |
+          test -s playwright-report/index.html
+          node -e 'const r=require("./playwright-results/results.json"); if (!Array.isArray(r.suites) || !r.suites.length || !r.stats || r.stats.unexpected !== 0) process.exit(1)'
+          npm run rtm
+      - uses: actions/upload-artifact@v4
         with:
           name: playwright-report
           path: |
             playwright-report/
             playwright-results/
             docs/RTM.md
+          if-no-files-found: error
           retention-days: 7
+          overwrite: true
 
   delivery-trace:
     name: Delivery traceability · executed RD evidence
