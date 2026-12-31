@@ -3,7 +3,7 @@ export const uploadLimitMB=(hosted:boolean)=>hosted?4:12;
 export const videoMaxBytes=8_000_000;
 export const videoPartBytes=videoMaxBytes/2;
 export const videoSizeMessage="Video is too big. Use a file up to 8 MB.";
-export const videoFormatMessage="Choose a playable H.264 MP4.";
+export const videoFormatMessage="This video format won't play on every phone. Export it as MP4 (H.264) and try again.";
 export const videoRetryMessage="Video upload failed. Try again or choose a smaller MP4.";
 
 export function rejectUpload(length:number,hosted:boolean,mime?:string|null){
@@ -19,5 +19,5 @@ export function videoProblem(bytes:number,seconds:number,width:number,height:num
   if(!Number.isFinite(seconds)||!width||!height)return "Choose a playable MP4.";
   if(width>=height)return "Turn your phone upright and film again.";
   if(seconds<6)return "Video is too short. Use at least 6 seconds.";
-  if(seconds>20)return "Video is too long. Use 20 seconds or less.";
+  if(seconds>20.5)return "Video is too long. Use 20 seconds or less.";
 }
