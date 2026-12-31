@@ -13,7 +13,7 @@ test("[#536 RD-01] [#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T
   const {GET:back}=await import("../../app/checkout/return/route");
   const {access,cookieName,issue}=await import("../../lib/simulation/access");
   const {catalogScope,marketCards}=await import("../../lib/pilot/publications");
-  const db=new PGlite(),fake=simulated(),oldEnv=process.env,oldFetch=globalThis.fetch;
+  const db=new PGlite(),fake=simulated(true),oldEnv=process.env,oldFetch=globalThis.fetch;
   const server=globalThis as typeof globalThis & {hdConnected?:()=>Promise<PGlite>};
   const oldDb=server.hdConnected;
   try{
@@ -50,6 +50,10 @@ test("[#536 RD-01] [#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T
         const data=new URLSearchParams(String(opts.body));
         assert.equal(data.get("success_url"),origin+"/checkout/return?drop="+encodeURIComponent(expectedCheckoutVersion));
         assert.equal(data.get("cancel_url"),data.get("success_url")+"&cancelled=1");
+        const units=Number(data.get("line_items[0][quantity]"));
+        const subtotal=(expectedCheckoutVersion===version?2700:2600)*units;
+        const tax=Math.round(subtotal*825/10000),money=(cents:number)=>"$"+(cents/100).toFixed(2);
+        assert.equal(data.get("custom_text[submit][message]"),units+" × "+money(subtotal/units)+" = "+money(subtotal)+" · Tax "+money(tax)+" · Total "+money(subtotal+tax));
       }
       if(u.pathname.startsWith("/v1/checkout/sessions/")||u.pathname==="/v1/events")
         assert.equal(new Headers(opts?.headers).get("Stripe-Version"),"2025-03-31.basil");
@@ -230,7 +234,10 @@ test("[#536 RD-01] [#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T
     assert.ok(twoPacks.some(p=>p.receipt.total===2815));
     const independent=await (await send("studio","report")).json();
     assert.ok(independent.orders.some((o:{dish:string;total:number})=>o.dish==="Garden Taco Box"&&o.total===5846));
-    assert.ok(independent.orders.some((o:{dish:string;total:number})=>o.dish==="Garden 1"&&o.total===2815));
+    const alternateReport=await (await send("studio","report",{version:expectedCheckoutVersion})).json();
+    assert.ok(alternateReport.orders.some((o:{dish:string;total:number})=>o.dish==="Garden 1"&&o.total===2815));
+    assert.ok(!independent.orders.some((o:{dish:string})=>o.dish==="Garden 1"));
+    assert.ok(!alternateReport.orders.some((o:{dish:string})=>o.dish==="Garden Taco Box"));
   }finally{
     globalThis.fetch=oldFetch;process.env=oldEnv;server.hdConnected=oldDb;
     await db.close();

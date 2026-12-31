@@ -163,7 +163,7 @@
 
 /* Pack selection stays above the media, independent of the active offer. */
 .market-packs{display:flex;gap:6px;overflow-x:auto;max-width:100%;padding:4px 12px;box-sizing:border-box;background:#111e;scrollbar-width:thin}
-.market-packs button{flex:1 0 0;min-width:60px;min-height:44px;padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid #fff5;border-radius:8px;background:#222;color:white;font:700 13px inherit;cursor:pointer}
+.market-packs button{flex:1 0 0;min-width:60px;min-height:44px;padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid #fff5;border-radius:8px;background:#222;color:white;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
 .market-packs button[aria-pressed=true]{border:2px solid white;background:#333}
 .market-packs button:focus-visible{outline:2px solid white;outline-offset:-3px}
 .market-frame .market-packs{position:absolute;z-index:3;top:calc(max(10px,env(safe-area-inset-top)) + 88px);left:0;right:0}

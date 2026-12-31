@@ -4,7 +4,7 @@ import {AlertCorner,AlertProvider,AlertSection,CustomerHeader,HomeMark} from "..
 import {fulfillment,type Situation} from "../../lib/alerts/placement";
 import {useEffect,useRef,useState,useLayoutEffect} from "react";
 import type {SlideDrop} from "../../lib/feed/model";
-import {marketCardKey,packHref,packLabel,type MarketCard} from "../../lib/feed/market-packs";
+import {marketCardKey,packHref,packLabels,type MarketCard} from "../../lib/feed/market-packs";
 import {wholeDollars,type FaceSettings} from "../../lib/feed/face";
 import {claimPrice,Checkout,CustomerRefunds,PickupPass,Reservation,Reserve,useReservation} from "./reservation";
 import {DropClock} from "./drop-clock";
@@ -224,14 +224,15 @@ export function Published(props:PublishedProps){
   const {card,direct,sourceTag}=props;
   const [selected,select]=useState(card.selectedRun??card.drops[0].run.id);
   const entry=card.drops.find(d=>d.run.id===selected)??card.drops.find(d=>d.run.id===card.selectedRun)??card.drops[0];
+  const labels=packLabels(card.drops);
   const tabs=card.drops.length>1?<nav className="market-packs" aria-label="Choose a pack" data-testid="pack-tabs">
-    {card.drops.map(pack=><button key={pack.run.id} type="button" aria-pressed={pack.run.id===entry.run.id}
+    {card.drops.map((pack,i)=><button key={pack.run.id} type="button" aria-pressed={pack.run.id===entry.run.id}
       aria-label={pack.run.name+" · "+card.restaurant.name+" · "+card.area.name+" · "+wholeDollars(pack.run.price_cents)}
       onClick={()=>{
         if(pack.run.id===entry.run.id)return;
         if(direct)history.replaceState(history.state,"",packHref(card.area.slug,pack.drop.slug,sourceTag));
         select(pack.run.id);
-      }}>{packLabel(pack)}</button>)}
+      }}>{labels[i]}</button>)}
   </nav>:null;
   return <>{tabs}<PublishedPack key={entry.run.id} {...props} entry={entry}/></>;
 }

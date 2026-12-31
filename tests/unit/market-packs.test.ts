@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {groupMarketPacks,packHref,packLabel} from "../../lib/feed/market-packs";
+import {groupMarketPacks,packHref,packLabels} from "../../lib/feed/market-packs";
 import type {RestaurantSlide} from "../../lib/feed/model";
 
 const now=Date.parse("2027-01-17T00:00:00Z");
@@ -28,7 +28,19 @@ test("[#536 RD-01] D-23 D-48 D-50 D-51 group by exact counter and Central date, 
   const future=offer("future",1000,"future"),held=offer("held",1500,"held");
   assert.equal(groupMarketPacks([future,held,open],now)[0].selectedRun,"open");
   assert.equal(groupMarketPacks([future,open],now,"drop-future")[0].selectedRun,"future");
-  assert.equal(packLabel(open.drops[0]),"open");
+  assert.deepEqual(packLabels([open.drops[0]]),["open"]);
+  assert.equal(groupMarketPacks([future],now).length,0);
+  assert.equal(groupMarketPacks([future,offer("future2",1200,"future")],now).length,0);
+  const variant=offer("variant",5000);variant.restaurant.name=" test   KITCHEN ";variant.restaurant.address=" 1  TEST ";
+  assert.equal(groupMarketPacks([open,variant],now)[0].drops.length,2);
+  const named=["Silver","Gold","Thali"].map((name,i)=>{
+    const row=offer(name,2000+i*1000).drops[0];
+    row.run.name="Sankranti Party Pack "+name;row.run.short_name=null;
+    return row;
+  });
+  assert.deepEqual(packLabels(named),["Silver","Gold","Thali"]);
+  named[1].run.name=named[0].run.name;
+  assert.deepEqual(packLabels(named),["$20","$30","Thali"]);
 });
 test("[#536 RD-02] Keep raw source provenance on direct pack navigation",()=>{
   assert.equal(packHref("frisco","drop-open","a".repeat(64)),"/frisco/studio/drop-open?hdsrc="+"a".repeat(64));
