@@ -5,7 +5,7 @@ import {createServer} from "node:net";
 import {once} from "node:events";
 import {createHash,randomBytes} from "node:crypto";
 
-for(const enabled of [false,true]) test("[#533 RD-02] [#533 RD-03] [#513 RD-01] D-1 S-3 T-5 [#458 RD-02] K-7 K-9 T-62 [#437 RD-01] [#437 RD-02] [#437 RD-03] S-3 X-7 T-33 R-1 T-5 Studio draft "+(enabled?"on":"off"),async({page},info)=>{
+for(const enabled of [false,true]) test("[#528 RD-01] [#528 RD-02] [#533 RD-02] [#533 RD-03] [#513 RD-01] D-1 S-3 T-5 [#458 RD-02] K-7 K-9 T-62 [#437 RD-01] [#437 RD-02] [#437 RD-03] S-3 X-7 T-33 R-1 T-5 Studio draft "+(enabled?"on":"off"),async({page},info)=>{
   test.setTimeout(120000);
   const probe=createServer().listen(0,"127.0.0.1");
   await once(probe,"listening");
@@ -59,7 +59,7 @@ for(const enabled of [false,true]) test("[#533 RD-02] [#533 RD-03] [#513 RD-01] 
     await expect(page.locator("section")).toHaveCount(4);
     const fits=async()=>expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
     await fits();
-    await button("Continue").click();
+    await button("Next: How it is sold").click();
     await expect(page.locator("main").getByRole("alert")).toContainText("restaurant");
     const day=(offset:number)=>new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Chicago"}).format(Date.now()+offset*86400000);
     const date=day(1),opens=day(-1)+"T09:00",cutoff=date+"T16:00";
@@ -85,14 +85,14 @@ for(const enabled of [false,true]) test("[#533 RD-02] [#533 RD-03] [#513 RD-01] 
     const request=await sent;
     expect(request.headers()["content-type"]).toBe("image/jpeg");
     await expect(page.getByText("Photo attached")).toBeVisible({timeout:20000});
-    await button("Continue").click();
+    await button("Next: How it is sold").click();
     await field("Price ($)").fill("32");
     await expect(page.getByText("Whole dollars from $5 to $750. Offer 5 to 300 units.")).toBeVisible();
     await field("How many to sell").fill("20");
     await field("One unit").fill("tray");
     await field("More than one").fill("trays");
     await button("2").click();
-    await button("Continue").click();
+    await button("Next: How they get it").click();
     await field("Pickup address").fill("123 Sample Way");
     await field("City").fill("Prosper");
     await field("Pickup date").fill(date);
@@ -112,24 +112,29 @@ for(const enabled of [false,true]) test("[#533 RD-02] [#533 RD-03] [#513 RD-01] 
     await expect(field("Pickup date")).toHaveValue(date);
     await expect(page.getByRole("complementary")).toContainText("4:45 PM");
     await fits();
-    await button("Continue").click();
+    await button("Next: Money").click();
     await field("Tax rate (%)").fill("8.25");
     await button("Included").click();
     await expect(button("Send to restaurant")).toBeDisabled();
-    await button("Preview checkout").click();
+    await button("Preview as live").click();
+    await page.getByTestId("p1a-action").click();
     const dialog=page.getByRole("dialog");
     await expect(dialog).toContainText("$32.00");
     await dialog.getByRole("button",{name:"2"}).click();
     await expect(dialog).toContainText("$64.00");
     await expect(dialog).toContainText("2 trays");
     await fits();
-    await button("Close").click();
+    await expect(dialog.getByRole("button",{name:/Pay/})).toBeDisabled();
+    await dialog.getByRole("button",{name:/Back to Drop/}).click();
+    await expect(page.getByTestId("p1a-action")).toBeEnabled();
+    await page.getByRole("button",{name:/← Studio/}).click();
     await page.getByRole("button",{name:/How it is sold/}).click();
     await button("1").click();
-    await button("Preview checkout").click();
+    await button("Preview as live").click();
+    await page.getByTestId("p1a-action").click();
     await expect(dialog).toContainText("$32.00");
     await expect(dialog.getByText("Quantity")).toHaveCount(0);
-    await button("Close").click();
+    await dialog.getByRole("button",{name:"Close"}).click();
     await button("2").click();
     await page.getByRole("button",{name:/^Money/}).click();
     await button("Add at checkout").click();
@@ -226,7 +231,7 @@ for(const enabled of [false,true]) test("[#533 RD-02] [#533 RD-03] [#513 RD-01] 
       await expect(p.locator(".market-preview .market-offer")).toHaveCount(1);
       await expect(p.getByTestId("p1a-price")).toHaveCount(0);
       await expect(p.getByTestId("p1a-action")).toHaveText("Claim for $32");
-      await expect(p.getByTestId("p1a-action")).toBeDisabled();
+      await expect(p.getByTestId("p1a-action")).toBeEnabled();
       await expect(p.getByText(/Live preview/)).toBeVisible();
       // The real closing time, never a rehearsed countdown.
       await expect(p.locator(".market-facts .drop-clock")).toContainText(/LIVE.*Closes/);
@@ -243,7 +248,7 @@ for(const enabled of [false,true]) test("[#533 RD-02] [#533 RD-03] [#513 RD-01] 
       await details.locator("summary").filter({hasText:"Pickup details"}).click();
       await expect(details).toContainText("123 Sample Way");
       await details.locator("summary").filter({hasText:"Pickup details"}).click();
-      await expect(p.getByTestId("p1b-action")).toBeDisabled();
+      await expect(p.getByTestId("p1b-action")).toBeEnabled();
       await shot("07-Details",false);
       await expect(p.getByTestId("p1b-allergens")).toBeVisible();
       await details.locator("summary").filter({hasText:"Price and claim limit"}).click();
@@ -330,7 +335,7 @@ for(const enabled of [false,true]) test("[#533 RD-02] [#533 RD-03] [#513 RD-01] 
       const sound=p.getByRole("button",{name:"Play with sound"});
       if(mobile)await sound.tap();else await sound.click();
       await expect(clipElement).toHaveJSProperty("muted",false);
-      await expect(p.getByTestId("p1a-action")).toBeDisabled();
+      await expect(p.getByTestId("p1a-action")).toBeEnabled();
     }finally{await browser.close();}
   } finally {server.kill();}
 });
