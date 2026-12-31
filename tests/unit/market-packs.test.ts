@@ -7,7 +7,7 @@ const now=Date.parse("2027-01-17T00:00:00Z");
 function offer(id:string,cents:number,state="open",address="1 Test",date="2027-01-17T02:00:00Z"){
   return {restaurant:{name:"Test Kitchen",address,id},area:{slug:"frisco",name:"Frisco",time_zone:"America/Chicago"},
     cuisine:{label:"Indian"},drops:[{drop:{id,slug:"drop-"+id},run:{id,name:"Pack "+id,short_name:id,price_cents:cents,
-      use_starts_at:date,closes_at:state==="closed"?"2027-01-16T23:00:00Z":"2027-01-17T01:00:00Z",initialAvailability:state}}]} as unknown as RestaurantSlide;
+      opens_at:state==="future"?"2027-01-17T00:30:00Z":"2027-01-16T22:00:00Z",use_starts_at:date,closes_at:state==="closed"?"2027-01-16T23:00:00Z":"2027-01-17T01:00:00Z",initialAvailability:state}}]} as unknown as RestaurantSlide;
 }
 test("[#536 RD-01] D-23 D-48 D-50 D-51 group by exact counter and Central date, price order, closed siblings and explicit links",()=>{
   for(let n=1;n<=4;n++){
@@ -25,7 +25,12 @@ test("[#536 RD-01] D-23 D-48 D-50 D-51 group by exact counter and Central date, 
   assert.equal(groupMarketPacks([open,sold,closed],now,"drop-closed")[0].selectedRun,"closed");
   assert.equal(groupMarketPacks([open,sold],now,"drop-missing").length,0);
   assert.equal(groupMarketPacks([sold],now).length,0);
+  const future=offer("future",1000,"future"),held=offer("held",1500,"held");
+  assert.equal(groupMarketPacks([future,held,open],now)[0].selectedRun,"open");
+  assert.equal(groupMarketPacks([future,open],now,"drop-future")[0].selectedRun,"future");
   assert.equal(packLabel(open.drops[0]),"open");
+});
+test("[#536 RD-02] Keep raw source provenance on direct pack navigation",()=>{
   assert.equal(packHref("frisco","drop-open","a".repeat(64)),"/frisco/studio/drop-open?hdsrc="+"a".repeat(64));
   assert.equal(packHref("frisco","drop-open","bad"),"/frisco/studio/drop-open");
 });
