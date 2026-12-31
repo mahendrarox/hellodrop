@@ -32,7 +32,7 @@ test("[#141 RD-01] /api/version returns the deployed commit", async () => {
   assert.deepEqual(Object.keys(identity).sort(), ["commit", "environment"]);
 });
 
-test("[#141 RD-02] a failing smoke (page down or wrong commit) is red, and the workflows alert and gate on it", async () => {
+test("[#141 RD-02] a failing smoke (page down or wrong commit) is red, and staging alerts on it", async () => {
   const down = await runSmoke({ baseUrl: "https://s.example", expectedCommit: SHA, fetch: site({ "/studio/drops": { status: 500 } }) });
   assert.equal(down.ok, false);
   const stale = await runSmoke({
@@ -46,12 +46,9 @@ test("[#141 RD-02] a failing smoke (page down or wrong commit) is red, and the w
   const y = wf("staging-smoke.yml");
   assert.match(y, /state=failure -f context=staging-smoke/);
   assert.match(y, /gh issue create/);
-  const p = wf("promote-production.yml");
-  assert.ok(p.indexOf("scripts/smoke.ts") < p.indexOf("vercel promote"), "smoke gate must precede promote");
-  assert.doesNotMatch(p, /continue-on-error/);
 });
 
-test("[#141 RD-03] production promotion is founder-tap only: no automatic trigger anywhere", () => {
+test("[#141 RD-03] the disabled promotion workflow retains only the manual trigger", () => {
   const p = wf("promote-production.yml");
   const on = p.split(/^jobs:/m)[0];
   assert.match(on, /workflow_dispatch:/);
@@ -67,24 +64,6 @@ test("[#141 RD-04] daily run checks staging serves main HEAD", () => {
   assert.match(y, /staging\.hellodrop\.ai/);
   assert.match(y, /refs\/heads\/main/);
   assert.match(y, /scripts\/smoke\.ts/);
-});
-
-test("[#141 RD-02] promotion verifies production serves main HEAD afterwards and alerts if not", () => {
-  const p = wf("promote-production.yml");
-  const promote = p.indexOf("vercel promote");
-  const verify = p.indexOf("studio.hellodrop.ai");
-  assert.ok(promote > 0 && verify > promote, "production verification must follow the promote");
-  assert.ok(p.indexOf("scripts/smoke.ts", promote) > promote, "smoke must run again after promote");
-  assert.match(p, /ALERT: production promotion not verified/);
-  assert.doesNotMatch(p, /Promote the verified staging deployment/);
-});
-
-test("[#141 RD-02] promote argument is a deployment id resolved from Vercel, not the staging alias", () => {
-  const p = wf("promote-production.yml");
-  assert.match(p, /vercel promote "\$DEPLOYMENT_ID"/);
-  assert.doesNotMatch(p, /vercel promote "?\$\{?STAGING_URL/);
-  assert.match(p, /api\.vercel\.com\/v13\/deployments/);
-  assert.match(p, /dpl_\*/);
 });
 
 function runCli(url: string, commit: string): Promise<{ code: number | null; out: string }> {
@@ -120,29 +99,12 @@ test("[#141 RD-05] smoke CLI executes as a subprocess exactly as the workflows i
     assert.equal(bad.code, 1, bad.out);
     assert.match(bad.out, /SMOKE RED/);
   });
-  for (const n of ["staging-smoke.yml", "daily-drift.yml", "promote-production.yml"]) {
+  for (const n of ["staging-smoke.yml", "daily-drift.yml"]) {
     assert.match(wf(n), /node --import tsx scripts\/smoke\.ts/, n);
   }
 });
 
-test("[#141 RD-06] promotion is founder-only: actor check runs first, before any secret or checkout", () => {
+test("[#539 RD-01] S-3 S-4 T-117 no credentials, provider, checkout or conditional bypass in the disabled workflow", () => {
   const p = wf("promote-production.yml");
-  const check = p.indexOf("github.repository_owner");
-  assert.ok(check > 0, "owner check present");
-  assert.match(p, /"\$ACTOR" != "\$OWNER"/);
-  assert.ok(check < p.indexOf("actions/checkout"), "check precedes checkout");
-  assert.ok(check < p.indexOf("secrets.VERCEL_TOKEN"), "check precedes any secret use");
-  assert.ok(p.indexOf("exit 1", check) < p.indexOf("actions/checkout"), "check fails fast");
-});
-
-test("[#141 RD-07] smoke gate is bound to the resolved deployment: resolve, validate commit, smoke its URL, promote same id", () => {
-  const p = wf("promote-production.yml");
-  const resolve = p.indexOf("api.vercel.com/v13/deployments");
-  const validate = p.indexOf('"$sha" != "$EXPECTED_COMMIT"');
-  const smoke = p.indexOf("scripts/smoke.ts");
-  const promote = p.indexOf("vercel promote");
-  assert.ok(resolve > 0 && resolve < validate && validate < smoke && smoke < promote, "order: resolve, validate, smoke, promote");
-  assert.match(p, /STAGING_URL: \$\{\{ env\.DEPLOYMENT_URL \}\}/);
-  assert.match(p, /vercel promote "\$DEPLOYMENT_ID"/);
-  assert.match(p, /githubCommitSha/);
+  assert.doesNotMatch(p, /secrets\.|github\.|uses:|if:|continue-on-error|vercel|STAGING_URL|DEPLOYMENT_ID|gh issue/i);
 });

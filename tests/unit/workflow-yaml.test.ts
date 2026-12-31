@@ -33,8 +33,21 @@ test("[#157 RD-04] daily-drift alert step creates the exact drift Issue title", 
   assert.equal(alertTitle(load("daily-drift.yml")), "ALERT: staging drift - not serving main HEAD");
 });
 
-test("[#157 RD-05] promote-production alert step creates the exact promotion Issue title", () => {
-  assert.equal(alertTitle(load("promote-production.yml")), "ALERT: production promotion not verified");
+test("[#539 RD-01] S-3 S-4 T-117 every dispatch can only report the block and exit unsuccessfully", () => {
+  // Exact allowlist. No additional job, inputs, permissions or executable steps.
+  assert.deepEqual(load("promote-production.yml"), {
+    name: "Promote to production",
+    on: { workflow_dispatch: null },
+    permissions: {},
+    jobs: { refuse: {
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 1,
+      steps: [{
+        name: "Refuse production promotion",
+        run: 'echo "::error::Production promotion is disabled. A separate production build and approval are required."\nexit 1\n',
+      }],
+    } },
+  });
 });
 
 test("[#157 RD-06] triggers are unchanged", () => {
