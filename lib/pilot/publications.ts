@@ -3,6 +3,7 @@ import {hostedRun,hostedCardOperator} from "../simulation/setup-access";
 import {ready} from "./stripe";
 import {catalog} from "./catalog";
 import {runDatabase} from "./studio-run";
+import {groupMarketPacks} from "../feed/market-packs";
 
 // Keep the old pin-only deployments intact. Incoming IDs can select only
 // versions which the publication function returned from this workspace.
@@ -20,15 +21,18 @@ export async function publication(host:string,target:unknown,operator=false){
  return (await publications(host,operator)).find(item=>item.version===target);
 }
 export async function marketCards(host:string,area?:unknown,slug?:unknown){
- const direct=slug!==undefined;
- const entries=(await publications(host)).filter(entry=>direct?
-   "drop-"+entry.version.replace(":","-")===slug:entry.selling);
- const now=Date.now();
+ const direct=slug!==undefined,entries=await publications(host),now=Date.now();
  const slides=await Promise.all(entries.map(async entry=>{
-   // An earlier buyer can still return when a founder pauses new sales.
-   const view=await entry.source.card(direct,now,!direct);
+   const view=await entry.source.card(true,now,true,true);
    if(!view?.studioSeller||direct&&view.studioSeller.area.slug!==area)return;
    return {...view.studioSeller,drops:[{run:view.run,drop:view.drop}]};
  }));
- return slides.filter(slide=>slide!==undefined);
+ const grouped=groupMarketPacks(slides.filter(slide=>slide!==undefined),now,typeof slug==="string"?slug:undefined);
+ if(!direct||grouped.length)return grouped;
+ // A stopped or earlier approved revision remains reachable by its exact
+ // permalink for payment recovery, but must not reappear in discovery.
+ const selected=entries.find(entry=>"drop-"+entry.version.replace(":","-")===slug);
+ const view=await selected?.source.card(true,now,false);
+ return view?.studioSeller&&view.studioSeller.area.slug===area?
+   [{...view.studioSeller,drops:[{run:view.run,drop:view.drop}],selectedRun:view.run.id}]:[];
 }

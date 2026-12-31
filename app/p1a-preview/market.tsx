@@ -3,7 +3,8 @@ import {seatingLine} from "../../lib/drops/dine-in";
 import {AlertCorner,AlertProvider,AlertSection,CustomerHeader,HomeMark} from "../alerts/forms";
 import {fulfillment,type Situation} from "../../lib/alerts/placement";
 import {useEffect,useRef,useState,useLayoutEffect} from "react";
-import type {RestaurantSlide} from "../../lib/feed/model";
+import type {SlideDrop} from "../../lib/feed/model";
+import {marketCardKey,packHref,packLabel,type MarketCard} from "../../lib/feed/market-packs";
 import {wholeDollars,type FaceSettings} from "../../lib/feed/face";
 import {claimPrice,Checkout,CustomerRefunds,PickupPass,Reservation,Reserve,useReservation} from "./reservation";
 import {DropClock} from "./drop-clock";
@@ -32,19 +33,19 @@ export function PassesOnly({run}:{run:string}){
 export function EmptyPasses(){
   return <><p>Bought in Instagram? Open your saved pass link, or give your phone number at the restaurant.</p><AlertSection kind="passes"/></>;
 }
-type Props={joined?:boolean;city?:string;problem?:"gone"|"failed";hasPass?:boolean;cards:RestaurantSlide[];direct:boolean;settings:FaceSettings};
+type Props={joined?:boolean;city?:string;problem?:"gone"|"failed";hasPass?:boolean;cards:MarketCard[];direct:boolean;settings:FaceSettings;catalog?:boolean;sourceTag?:string};
 const cancellationPublished=false;
 const memory="hd-market-position";
 export function Market(props:Props){
   return <AlertProvider joined={props.joined} pass={props.hasPass}><MarketContent {...props}/></AlertProvider>;
 }
-function MarketContent({cards,direct,settings,hasPass=false,city,problem,joined}:Props){
+function MarketContent({cards,direct,settings,hasPass=false,city,problem,joined,catalog,sourceTag}:Props){
   const [received,record]=useState(false);
   const passes=<AlertCorner hasPass={hasPass||received}/>;
   if(problem)return <main className="alerts-page"><CustomerHeader/><AlertSection kind={problem}/></main>;
-  return <Feed {...{passes,direct,cards,settings,city,record,joined}}/>;
+  return <Feed {...{passes,direct,cards,settings,city,record,joined,catalog,sourceTag}}/>;
 }
-function Feed({passes,direct,cards,settings,city,record,joined}:Props&{passes:React.ReactNode;record:(value:boolean)=>void}){
+function Feed({passes,direct,cards,settings,city,record,joined,catalog,sourceTag}:Props&{passes:React.ReactNode;record:(value:boolean)=>void}){
 
   const [tag,choose]=useState("All");
   const [id,select]=useState("");
@@ -56,7 +57,7 @@ function Feed({passes,direct,cards,settings,city,record,joined}:Props&{passes:Re
   const finish=useRef<number|undefined>(undefined);
   useEffect(()=>()=>clearTimeout(finish.current),[]);
   const visible=cards.filter(s=>direct||tag==="All"||s.cuisine.label===tag);
-  const index=Math.max(0,visible.findIndex(s=>s.drops[0].run.id===id));
+  const index=Math.max(0,visible.findIndex(s=>marketCardKey(s)===id));
   const card=visible[index],many=visible.length>1;
   useLayoutEffect(()=>{
     if(direct)return;
@@ -67,7 +68,7 @@ function Feed({passes,direct,cards,settings,city,record,joined}:Props&{passes:Re
       const indian=saved?.tag==="Indian"&&cards.some(s=>s.cuisine.label==="Indian");
       if(saved?.tag==="Indian"&&!indian){
         choose("All");select("");
-      }else if(indian||saved&&cards.some(s=>s.drops[0].run.id===saved.id)){
+      }else if(indian||saved&&cards.some(s=>marketCardKey(s)===saved.id)){
         choose(indian?"Indian":"All");select(saved.id);
       }
     }catch{/* Browsing still works with storage disabled. */}
@@ -75,7 +76,7 @@ function Feed({passes,direct,cards,settings,city,record,joined}:Props&{passes:Re
   function move(to:number,cuisine=tag){
     const next=cards.filter(s=>cuisine==="All"||s.cuisine.label===cuisine)[to];
     if(!next&&cuisine===tag)return;
-    const nextId=next?.drops[0].run.id??"";
+    const nextId=next?marketCardKey(next):"";
 
     select(nextId);choose(cuisine);
     try{sessionStorage.setItem(memory,JSON.stringify({tag:cuisine,id:nextId}));}catch{}
@@ -106,7 +107,7 @@ function Feed({passes,direct,cards,settings,city,record,joined}:Props&{passes:Re
   }
   if(direct&&card)return <main className="market-detail">
     <div><HomeMark size={64}/><a href="/prosper">Back to Drops</a>{passes}</div>
-    <Published card={card} onPass={record} direct settings={settings}/>
+    <Published key={marketCardKey(card)} card={card} onPass={record} direct settings={settings} catalog={catalog} sourceTag={sourceTag}/>
   </main>;
   if(!cards.length)return <MarketGuide staging={settings.customerRehearsal} passes={passes} signup={<AlertSection kind="empty"/>}/>;
   const neighbor=visible[index+1]??visible[index-1];
@@ -117,7 +118,7 @@ function Feed({passes,direct,cards,settings,city,record,joined}:Props&{passes:Re
         suppressClick.current=false;
         if(!e.isPrimary){if(gesture.current)settle(0);return;}
         if(!many||settling.current||e.pointerType==="mouse"||!(e.target instanceof Element)
-          ||e.target.closest("dialog,.market-index,.market-toolbar"))return;
+          ||e.target.closest("dialog,.market-index,.market-toolbar,.market-packs"))return;
         gesture.current={x:e.clientX,y:e.clientY,delta:0,id:e.pointerId};
       }}
       onPointerMove={e=>{
@@ -164,14 +165,14 @@ function Feed({passes,direct,cards,settings,city,record,joined}:Props&{passes:Re
             <img className="market-art" alt="" src={other.poster_url}/>
           </div>:null;
         })}
-        {card?<Published key={card.drops[0].run.id} card={card} onPass={record} direct={false} settings={settings}/>:
+        {card?<Published key={marketCardKey(card)} card={card} onPass={record} direct={false} settings={settings} catalog={catalog} sourceTag={sourceTag}/>:
           <h1 className="market-empty">Indian</h1>}
       </div></div>
       <a className="market-down" href="#after-drops" aria-label="Next section"><svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 9 7 7 7-7"/></svg></a>
       {many&&<>
         <img className="market-edge" data-last={!visible[index+1]} src={neighbor.drops[0].run.poster_url} alt=""/>
         <div className="market-index">
-          {visible.map((s,i)=><button key={s.drops[0].run.id} aria-label={"Drop "+(i+1)+" of "+visible.length}
+          {visible.map((s,i)=><button key={marketCardKey(s)} aria-label={"Drop "+(i+1)+" of "+visible.length}
             aria-current={i===index} onClick={()=>move(i)}/>)}
 
         </div>
@@ -218,8 +219,24 @@ export function Film({src,poster,covered}:{src:string|null;poster:string;covered
     </>}
   </>;
 }
-export function Published({card,direct,settings,onPass}:{onPass?:(yes:boolean)=>void;card:RestaurantSlide;direct:boolean;settings:FaceSettings}){
-  const entry=card.drops[0],run=entry.run;
+type PublishedProps={onPass?:(yes:boolean)=>void;card:MarketCard;direct:boolean;settings:FaceSettings;catalog?:boolean;sourceTag?:string};
+export function Published(props:PublishedProps){
+  const {card,direct,sourceTag}=props;
+  const [selected,select]=useState(card.selectedRun??card.drops[0].run.id);
+  const entry=card.drops.find(d=>d.run.id===selected)??card.drops.find(d=>d.run.id===card.selectedRun)??card.drops[0];
+  const tabs=card.drops.length>1?<nav className="market-packs" aria-label="Choose a pack" data-testid="pack-tabs">
+    {card.drops.map(pack=><button key={pack.run.id} type="button" aria-pressed={pack.run.id===entry.run.id}
+      aria-label={pack.run.name+" · "+card.restaurant.name+" · "+card.area.name+" · "+wholeDollars(pack.run.price_cents)}
+      onClick={()=>{
+        if(pack.run.id===entry.run.id)return;
+        if(direct)history.replaceState(history.state,"",packHref(card.area.slug,pack.drop.slug,sourceTag));
+        select(pack.run.id);
+      }}>{packLabel(pack)}</button>)}
+  </nav>:null;
+  return <>{tabs}<PublishedPack key={entry.run.id} {...props} entry={entry}/></>;
+}
+function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag}:PublishedProps&{entry:SlideDrop}){
+  const run=entry.run;
   const [covered,cover]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null);
   const show=()=>{dialog.current?.showModal();cover(true);};
@@ -239,7 +256,7 @@ export function Published({card,direct,settings,onPass}:{onPass?:(yes:boolean)=>
     fit();viewport.addEventListener("resize",fit);
     return ()=>viewport.removeEventListener("resize",fit);
   },[covered]);
-  const reservation=useReservation(true,show,true,true,run.id)!;
+  const reservation=useReservation(true,show,true,true,run.id,catalog?sourceTag??"":undefined)!;
   const {offer}=reservation;
   useEffect(()=>{
     if(offer?.receipt||offer?.previousPasses?.length)onPass?.(true);
@@ -257,7 +274,7 @@ export function Published({card,direct,settings,onPass}:{onPass?:(yes:boolean)=>
       film={<Film src={run.video_url} poster={run.poster_url} covered={covered}/>}
       price={direct||!claimPrice(offer)?wholeDollars(offer?.cents??run.price_cents):undefined}
       pickup={fulfillment(run.format).window+" "+(offer?withDate(reservation.pickup,Date.parse(offer.pickupStart),Date.now(),offer.zone):reservation.pickup)} stock={reservation.stock} left={!!offer?.free}
-      details={!direct&&<a href={"/"+card.area.slug+"/studio/"+entry.drop.slug}>View details</a>}
+      details={!direct&&<a href={packHref(card.area.slug,entry.drop.slug,sourceTag)}>View details</a>}
       clock={<DropClock entry={entry} settings={settings} zone={card.area.time_zone}/>}>
       {direct&&<div><h2>What’s included</h2><p>{run.description}</p><ul>{run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul>
         <p>Allergens · {run.allergens.join(", ")}</p><p>{card.restaurant.address} · {card.area.name}</p>

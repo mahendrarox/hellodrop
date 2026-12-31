@@ -6,7 +6,7 @@ import {differentOffer} from "../approved-offer-fixture";
 import {migration} from "../connected-fixture";
 import {simulated} from "../catalog-provider";
 import {studioRun} from "../../lib/pilot/studio-run";
-test("[#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73 T-74 five hosted-style routes with independent offers, checkout returns, notices, counter and refunds",async()=>{
+test("[#536 RD-01] [#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73 T-74 five hosted-style routes with independent offers, checkout returns, notices, counter and refunds",async()=>{
   const {NextRequest}=await import("next/server");
   const {POST:submit}=await import("../../app/api/simulation/route");
   const {POST:notice}=await import("../../app/api/pilot-stripe/route");
@@ -78,10 +78,14 @@ test("[#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73
     assert.equal((await send("studio","report",{},"?run=studio",host)).status,403);
     assert.equal((await send("restaurant","refund")).status,403);
     const slides=await marketCards(host);
-    assert.equal(slides.length,5);
-    assert.equal(new Set(slides.map(c=>c.drops[0].run.id)).size,5);
+    assert.equal(slides.length,3);
+    assert.equal(new Set(slides.flatMap(c=>c.drops.map(d=>d.run.id))).size,5);
+    assert.deepEqual(slides.find(c=>c.drops.length===3)?.drops.map(d=>d.run.price_cents),[2600,2700,2900]);
+    const selectedPack=(await marketCards(host,"frisco","drop-"+ids[1]+"-1"))[0];
+    assert.equal(selectedPack.selectedRun,"studio-"+ids[1]+"-1");
+    assert.equal(selectedPack.drops.length,3);
     assert.equal((await marketCards(host,"prosper","drop-"+id+"-3")).length,0);
-    assert.equal((await marketCards(host,"frisco","drop-"+id+"-3"))[0].drops[0].run.price_cents,2700);
+    assert.equal((await marketCards(host,"frisco","drop-"+id+"-3"))[0].drops.find(d=>d.run.id==="studio-"+id+"-3")?.run.price_cents,2700);
     assert.equal((await send("customer","offer",{version:id+":2"})).status,404);
     assert.equal((await send("customer","offer",{version:undefined})).status,404);
     const offer=await send("customer","offer");
@@ -192,7 +196,8 @@ test("[#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73
     await db.exec("RESET ROLE;SET ROLE hd_studio_app");
     await db.query("select hd_studio.stop_sales($1,3)",[id]);
     await db.exec("RESET ROLE;SET ROLE hd_run_app");
-    assert.equal((await marketCards(host)).length,4);
+    assert.equal((await marketCards(host)).length,3);
+    assert.equal((await marketCards(host)).flatMap(c=>c.drops).length,4);
     assert.equal(await hasDevicePass(host,visitor),true);
     const library=await passLibrary(host,visitor);
     assert.equal(library.length,1);

@@ -43,7 +43,7 @@ const refusals:Record<string,string>={
   "fixture-reset-storage":"Test reset is unavailable until the batch storage is reviewed. Your existing pass is safe."
 };
 
-export function useReservation(enabled:boolean, open:()=>void, simulated=false, studio=false, expectedRun?:string) {
+export function useReservation(enabled:boolean, open:()=>void, simulated=false, studio=false, expectedRun?:string,catalogSource?:string) {
   const [offer,setOffer]=useState<Offer>();
   const device=useDevice();
   const [notice,setNotice]=useState("");
@@ -70,11 +70,11 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
       const opts={cache:"no-store" as const,signal:request.signal};
       const checkReturn=studio&&!order&&!returned.current&&location.hash==="#checkout";
       const current=new URL(location.href);
-      const token=studio&&!order&&current.pathname.endsWith("/studio/drop-"+expectedRun?.slice(7))&&
+      const token=catalogSource!==undefined?catalogSource:studio&&!order&&current.pathname.endsWith("/studio/drop-"+expectedRun?.slice(7))&&
         /^\?hdsrc=[a-f0-9]{64}$/.test(current.search)?current.searchParams.get("hdsrc"):null;
       const simulate=(action:string)=>fetch(studio?"/api/simulation?run=studio":"/api/simulation",{...opts,method:"POST",
         headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({action,...(action==="offer"&&token?{sourceToken:token}:{}),...(checkReturn?{checkReturn:true}:{}),version:offer?.version??(studio?expectedRun?.replace(/^studio-(.+)-(\d+)$/,"$1:$2"):undefined),historyPage:historyPage.current,...(action==="customer-cancel"&&cancellation?{id:cancellation.id,version:cancellation.version}:order==="resume"?{id:offer?.own?.id}:typeof order==="object"&&!cancellation?order:{})})});
+        body:JSON.stringify({action,...((action==="offer"||catalogSource!==undefined&&action==="hold")&&token?{sourceToken:token}:{}),...(checkReturn?{checkReturn:true}:{}),version:offer?.version??(studio?expectedRun?.replace(/^studio-(.+)-(\d+)$/,"$1:$2"):undefined),historyPage:historyPage.current,...(action==="customer-cancel"&&cancellation?{id:cancellation.id,version:cancellation.version}:order==="resume"?{id:offer?.own?.id}:typeof order==="object"&&!cancellation?order:{})})});
       let response=simulated?await simulate(!order?"offer":order==="resume"?"complete":order==="reset"?"reset":cancellation?"customer-cancel":"hold"):order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
       if(response.headers.get("X-HD-Alert")==="saved")device.join();
       if(order&&!cancellation&&order!=="reset"&&response.ok&&(!simulated||offer?.stripe&&"redirect" in await response.clone().json())){
@@ -97,7 +97,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
       if(!response.ok)throw Error();
       const data:Offer=await response.json();
       if(studio&&(!data.version||"studio-"+data.version.replace(":","-")!==expectedRun))throw Error();
-      if(token&&location.href===current.href){
+      if(catalogSource===undefined&&token&&location.href===current.href){
         current.searchParams.delete("hdsrc");
         history.replaceState(history.state,"",current.pathname+current.hash);
       }

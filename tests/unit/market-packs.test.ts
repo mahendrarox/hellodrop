@@ -1,0 +1,31 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {groupMarketPacks,packHref,packLabel} from "../../lib/feed/market-packs";
+import type {RestaurantSlide} from "../../lib/feed/model";
+
+const now=Date.parse("2027-01-17T00:00:00Z");
+function offer(id:string,cents:number,state="open",address="1 Test",date="2027-01-17T02:00:00Z"){
+  return {restaurant:{name:"Test Kitchen",address,id},area:{slug:"frisco",name:"Frisco",time_zone:"America/Chicago"},
+    cuisine:{label:"Indian"},drops:[{drop:{id,slug:"drop-"+id},run:{id,name:"Pack "+id,short_name:id,price_cents:cents,
+      use_starts_at:date,closes_at:state==="closed"?"2027-01-16T23:00:00Z":"2027-01-17T01:00:00Z",initialAvailability:state}}]} as unknown as RestaurantSlide;
+}
+test("[#536 RD-01] D-23 D-48 D-50 D-51 group by exact counter and Central date, price order, closed siblings and explicit links",()=>{
+  for(let n=1;n<=4;n++){
+    const rows=Array.from({length:n},(_,i)=>offer(String(i),3000-i*100));
+    const grouped=groupMarketPacks(rows,now);
+    assert.equal(grouped.length,1);
+    assert.deepEqual(grouped[0].drops.map(d=>d.run.id),rows.map((_,i)=>String(n-1-i)));
+  }
+  const open=offer("open",4000),sold=offer("sold",2000,"sold_out"),closed=offer("closed",3000,"closed");
+  const other=offer("other",1000,"open","2 Test"),tomorrow=offer("tomorrow",1000,"open","1 Test","2027-01-18T02:00:00Z");
+  const grouped=groupMarketPacks([open,sold,closed,other,tomorrow],now);
+  assert.equal(grouped.length,3);
+  assert.deepEqual(grouped[0].drops.map(d=>d.run.id),["sold","closed","open"]);
+  assert.equal(grouped[0].selectedRun,"open");
+  assert.equal(groupMarketPacks([open,sold,closed],now,"drop-closed")[0].selectedRun,"closed");
+  assert.equal(groupMarketPacks([open,sold],now,"drop-missing").length,0);
+  assert.equal(groupMarketPacks([sold],now).length,0);
+  assert.equal(packLabel(open.drops[0]),"open");
+  assert.equal(packHref("frisco","drop-open","a".repeat(64)),"/frisco/studio/drop-open?hdsrc="+"a".repeat(64));
+  assert.equal(packHref("frisco","drop-open","bad"),"/frisco/studio/drop-open");
+});
