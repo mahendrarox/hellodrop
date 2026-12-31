@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {PGlite} from "@electric-sql/pglite";
 import {draftStore} from "../../lib/drops/studio-db";
 import {mp4Problem} from "../../lib/drops/video-metadata";
-import {videoFormatMessage} from "../../lib/drops/upload-limit";
+import {videoFormatMessage,videoProblem} from "../../lib/drops/upload-limit";
 import {serveMedia} from "../../lib/drops/serve-media";
 import {scope,migration} from "../connected-fixture";
 
@@ -31,8 +31,16 @@ test("[#533 RD-01] K-7 K-9 T-62 inspect the container, track and visible dimensi
   assert.equal(change("avc1",0,Buffer.from("hvc1").readUInt32BE()),videoFormatMessage);
   assert.equal(change("tkhd",80,1500*65536),"Turn your phone upright and film again.");
   const scale=clip.readUInt32BE(clip.indexOf("mvhd")+16);
-  assert.equal(change("mvhd",20,20*scale+1),"Video is too long. Use 20 seconds or less.");
+  assert.equal(change("mvhd",20,20*scale+1),undefined);
+  assert.equal(change("mvhd",20,Math.floor(20.5*scale)),undefined);
+  assert.equal(change("mvhd",20,Math.floor(20.5*scale)+1),"Video is too long. Use 20 seconds or less.");
   assert.equal(change("tkhd",24,6*scale-1),"Video is too short. Use at least 6 seconds.");
+});
+
+test("[#528 RD-03] browser metadata tolerance and human-readable format guidance",()=>{
+  assert.equal(videoProblem(1000,20.5,720,1280),undefined);
+  assert.equal(videoProblem(1000,20.51,720,1280),"Video is too long. Use 20 seconds or less.");
+  assert.equal(videoFormatMessage,"This video format won\'t play on every phone. Export it as MP4 (H.264) and try again.");
 });
 
 test("[#533 RD-02] S-3 K-7 T-33 018 single-use upload, expiry, old files, ACLs and rollback",async()=>{
