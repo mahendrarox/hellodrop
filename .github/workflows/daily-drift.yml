@@ -13,16 +13,17 @@ permissions:
 jobs:
   drift:
     name: Staging serves main HEAD
-    if: github.repository == 'mahendrarox/hellodrop' && github.ref == 'refs/heads/main' && vars.STAGING_DEPLOYMENT_ID != ''
+    if: github.repository == 'mahendrarox/hellodrop' && github.ref == 'refs/heads/main' && (vars.STAGING_DEPLOYMENT_ID != '' || vars.STAGING_AUTO_DEPLOY == 'true')
     environment: private-staging
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      DEPLOYMENT_ID: ${{ vars.STAGING_DEPLOYMENT_ID }} # fixed pin for both role aliases only
+      DEPLOYMENT_ID: ${{ vars.STAGING_AUTO_DEPLOY == 'true' && '' || vars.STAGING_DEPLOYMENT_ID }}
+      STAGING_RESOLVE_ALIAS: ${{ vars.STAGING_AUTO_DEPLOY == 'true' && '1' || '0' }}
     steps:
       - name: Require staging deployment pin
         run: |
-          if [[ -z "$DEPLOYMENT_ID" ]]; then
+          if [[ -z "$DEPLOYMENT_ID" && "$STAGING_RESOLVE_ALIAS" != "1" ]]; then
             echo "::error::No staging pin. Verification is blocked until approved cutover."
             exit 1
           fi
@@ -45,7 +46,9 @@ jobs:
           STAGING_AUTOMATION: ${{ secrets.STAGING_AUTOMATION }}
           STAGING_CUSTOMER_SESSION: ${{ secrets.STAGING_CUSTOMER_SESSION }}
           STAGING_STUDIO_SESSION: ${{ secrets.STAGING_STUDIO_SESSION }}
-        run: node --import tsx scripts/smoke.ts --protected
+        run: |
+          if [[ "$STAGING_RESOLVE_ALIAS" == "1" ]]; then unset DEPLOYMENT_ID; fi
+          node --import tsx scripts/smoke.ts --protected
       - name: Alert on drift
         if: ${{ failure() }}
         env:
@@ -59,7 +62,7 @@ jobs:
 
   no-pin:
     name: Staging comparison skipped (no deployment pin)
-    if: github.repository == 'mahendrarox/hellodrop' && github.ref == 'refs/heads/main' && vars.STAGING_DEPLOYMENT_ID == ''
+    if: github.repository == 'mahendrarox/hellodrop' && github.ref == 'refs/heads/main' && vars.STAGING_DEPLOYMENT_ID == '' && vars.STAGING_AUTO_DEPLOY != 'true'
     permissions: {}
     runs-on: ubuntu-latest
     timeout-minutes: 1
