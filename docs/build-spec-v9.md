@@ -38,6 +38,12 @@ This tab is the only source of truth for the build. It replaces every earlier se
 - [#536 RD-01] D-23 D-48 D-50 D-51 R-1 S-3 T-73 T-74. Group exact approved restaurant, address and Central service date; price-ordered packs retain distinct versions. A closed or sold-out sibling remains selectable without reopening it. An exact direct link selects that pack; one pack needs no tabs.
 - [#536 RD-02] D-50 C-13 T-33 L-11. Select the entire offer and reset local checkout quantity by version, never start or move a hold by browsing. Preserve the untrusted link source through pack selection and checkout; test-card source verification and customer cancellation are separate Stripe integration work, not enabled by this change. No real payments, hosted activation or database change.
 
+### Step 4e · Coming soon and per-Drop reminders (private staging)
+
+- [#549 RD-01] D-23 D-45 D-50 D-51 T-34 T-73. Approved current scheduled publications appear on the homepage and direct links; open groups first, then earliest opening. Keep pack choices and selected price and fulfillment details consistent. Exclude drafts, unapproved, stopped, cancelled and archived Drops from discovery.
+- [#549 RD-02] D-13 D-45 C-6 T-34. Use server-authoritative time and opening eligibility, including the exact opening boundary and incorrect device clocks. Display Coming soon, local opening time and a countdown in the final 48 hours without stock remaining. No early hold, checkout or payment by direct API. Studio previews both states; test 320, 390 and 430px. Reaching zero on a client clock alone never enables checkout.
+- [#549 RD-03] M-8 M-23 T-33. Use the existing Alerts form and consent. Save one durable reminder per person and Drop, including a returning member path. Handle changed opening times, cancellation, stopped numbers, already purchased, quiet hours and weekly limits. No sending, no success without confirmed persistence, no public activation; any migration candidate is reversible and remains uninstalled.
+
 HelloDrop sells limited batches of food from local restaurants. Customers pick an area and a dish, see one Drop at a time, tap a thumbnail or swipe sideways to switch offers, and tap View details or swipe up to see the full offer. Each Drop has one claim action. Local creators send customers to permanent Drop links and earn credit under sections 9–11.
 
 Before writing any code

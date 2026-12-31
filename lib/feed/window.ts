@@ -30,3 +30,12 @@ export function localClaimDeadline(end:number,zone:string){
   return new Intl.DateTimeFormat("en-US",{timeZone:zone,weekday:"short",hour:"numeric",minute:"2-digit"})
     .format(end).replace(",","").replace(/:00(?=\s)/,"").replace(/[\u202f\u00a0]/g," ");
 }
+
+// The device may count down from trusted server evidence using monotonic
+// elapsed time. Reaching zero is only a cue to fetch again, never to enable Pay.
+export type OpeningWindow={asOf:number;opensAt:number};
+export function openingRemaining(window:OpeningWindow,elapsed:number){
+  if(!Number.isSafeInteger(window.asOf)||!Number.isSafeInteger(window.opensAt)||
+    window.opensAt<=window.asOf||!Number.isFinite(elapsed)||elapsed<0)return null;
+  return Math.max(0,window.opensAt-window.asOf-elapsed);
+}
