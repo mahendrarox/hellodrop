@@ -7,16 +7,24 @@ const targets = stagingHosts;
 const strict = () => ({redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000)} as const);
 
 export async function protectedSmoke(env:Config, send:Send = fetch) {
-  const sha = env.EXPECTED_COMMIT, deployment = env.DEPLOYMENT_ID;
+  const sha = env.EXPECTED_COMMIT;
+  let deployment = env.DEPLOYMENT_ID;
   const project = env.STAGING_PROJECT_ID, team = env.VERCEL_ORG_ID;
   const token = env.STAGING_READ_TOKEN, protection = env.STAGING_AUTOMATION;
   const buyer = env.STAGING_CUSTOMER_SESSION, operator = env.STAGING_STUDIO_SESSION;
   const valid = (s?:string) => s && /^\d{13}\.[a-f0-9]{64}$/.test(s) && Number(s.slice(0,13)) > Date.now();
-  if (!isFullCommit(sha) || !deployment || !/^dpl_[a-zA-Z0-9]+$/.test(deployment) ||
+  if (!isFullCommit(sha) || (!deployment && env.STAGING_RESOLVE_ALIAS!=="1") || (deployment && !/^dpl_[a-zA-Z0-9]+$/.test(deployment)) ||
       !project || !/^prj_[a-zA-Z0-9]+$/.test(project) || !team || !/^team_[a-zA-Z0-9]+$/.test(team) ||
       !token || !protection || !valid(buyer) || !valid(operator) || buyer === operator)
     throw new Error("Missing or invalid staging verification inputs");
 
+  if (!deployment) {
+    const result = await send("https://api.vercel.com/v13/deployments/"+site+"?teamId="+team,{...strict(),headers:{Authorization:"Bearer "+token}});
+    if (!result.ok || result.redirected) throw new Error("Staging alias lookup failed");
+    const d = await result.json();
+    if (d.projectId!==project || d.name!=="hellodrop-staging" || !/^dpl_[a-zA-Z0-9]+$/.test(d.id)) throw new Error("Wrong staging alias owner");
+    deployment = d.id;
+  }
   // Check the immutable deployment and each alias before sending role credentials.
   // Recheck after probing to reject a concurrent move or a delayed event.
   async function pinned() {
