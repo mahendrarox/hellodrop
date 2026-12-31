@@ -36,6 +36,41 @@ import { protectedSmoke } from "../../lib/release/protected-smoke";
 import { readFileSync } from "node:fs";
 import { parse } from "yaml";
 
+test("[#541 RD-01] S-3 S-4 T-34 the release inventory distinguishes configured and serving projects",()=>{
+  const guide=readFileSync("docs/DEPLOY.md","utf8");
+  assert.ok(guide.includes("| www.hellodrop.ai | hellodrop | hellodrop-studio production"));
+  assert.ok(guide.includes("| hellodrop.ai | hellodrop | HTTP 308 to www.hellodrop.ai"));
+  for(const host of ["staging-site","staging-studio"])
+    assert.ok(guide.includes("| "+host+".hellodrop.ai | hellodrop-staging |"));
+  assert.ok(guide.includes("Never use a preview as a public rollback"));
+});
+
+test("[#541 RD-02] S-3 S-4 T-34 reject both public projects before the first staging probe",async()=>{
+  const env={EXPECTED_COMMIT:A,DEPLOYMENT_ID:"dpl_fixture",STAGING_PROJECT_ID:"prj_test",VERCEL_ORG_ID:"team_test",
+    STAGING_READ_TOKEN:"test-read",STAGING_AUTOMATION:"test-protection",
+    STAGING_CUSTOMER_SESSION:(Date.now()+600000)+"."+"a".repeat(64),
+    STAGING_STUDIO_SESSION:(Date.now()+600000)+"."+"b".repeat(64)};
+  for(const forbidden of ["hellodrop","hellodrop-studio"]){
+    for(const target of [env.DEPLOYMENT_ID,"staging-site.hellodrop.ai","staging-studio.hellodrop.ai"]){
+      for(const field of ["name","id"]){
+        let encountered=false;
+        await assert.rejects(protectedSmoke(env,async(url,init)=>{
+          const u=new URL(url), headers=new Headers(init?.headers);
+          assert.equal(u.hostname,"api.vercel.com");
+          assert.equal(headers.has("cookie"),false);
+          assert.equal(headers.has("x-vercel-protection-bypass"),false);
+          const drift=u.pathname.endsWith("/"+target);
+          if(drift)encountered=true;
+          return Response.json({id:env.DEPLOYMENT_ID,readyState:"READY",target:null,meta:{githubCommitSha:A},
+            projectId:drift&&field==="id"?"prj_"+forbidden.replace("-",""):env.STAGING_PROJECT_ID,
+            name:drift&&field==="name"?forbidden:"hellodrop-staging"});
+        }),/Stale or wrong staging deployment/);
+        assert.ok(encountered);
+      }
+    }
+  }
+});
+
 test("[#425 RD-01] S-3 T-34 protected smoke binds deployment, versions, credentials and sessions",async()=>{
   const env={EXPECTED_COMMIT:A,DEPLOYMENT_ID:"dpl_fixture",STAGING_PROJECT_ID:"prj_test",VERCEL_ORG_ID:"team_test",
     STAGING_READ_TOKEN:"test-read",STAGING_AUTOMATION:"test-protection",

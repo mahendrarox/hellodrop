@@ -1,16 +1,30 @@
 # HelloDrop release and recovery
 
-| Host | Project | Serving environment | Database |
-| --- | --- | --- | --- |
-| www.hellodrop.ai, studio.hellodrop.ai | hellodrop-studio | Production holding pages | None |
-| staging.hellodrop.ai | hellodrop-studio | Older protected preview | Verify staging pin before use |
-| staging-site.hellodrop.ai, staging-studio.hellodrop.ai | hellodrop-staging | Preview | Dedicated staging database only |
+## Domain inventory and production boundary
 
-Inventory snapshot on 24 Dec 2026 (Dallas). The two production aliases resolved to the logo release. Treat every binding and protection setting as unverified until rechecked for each operation. Verify live alias bindings in Vercel before release. Keep deployment addresses and inventory private.
+Observed in Vercel on December 31, 2026 (Dallas). Read the configured domain and the active alias separately. Verify each again before an operation. Keep deployment IDs, internal addresses, customer data and credential values out of the repo.
+
+| Host | Configured project | Active alias or redirect |
+| --- | --- | --- |
+| www.hellodrop.ai | hellodrop | hellodrop-studio production, source 92822cae4cf2 |
+| hellodrop.ai | hellodrop | HTTP 308 to www.hellodrop.ai. Alias metadata references hellodrop-studio preview e166b455ccf2. The redirect terminates at the www production build. |
+| studio.hellodrop.ai | hellodrop-studio | Same production deployment as www |
+| staging.hellodrop.ai | hellodrop-studio | Legacy preview 6461e2320eb0, excluded from planned staging releases |
+| staging-site.hellodrop.ai | hellodrop-staging | Private customer preview 4d07bfd286db |
+| staging-studio.hellodrop.ai | hellodrop-staging | Same private staging deployment as staging-site |
+
+Treat **hellodrop** and **hellodrop-studio** as production. A production release in hellodrop can reclaim www if production domain assignment runs. A blank Git branch does not rule out a release. Manual aliases do not move the configured domains. See [Vercel domain transfers](https://vercel.com/docs/domains/working-with-domains/transfer-your-domain). Never release from hellodrop to correct this split. The staging writer must be scoped exclusively to hellodrop-staging. Refuse any other project, public or legacy hostname, mismatched domain owner or unknown access scope.
+
+## Consolidation proposal and recovery
+
+1. Obtain separate founder approval for a change window and rollback. Freeze releases from both public projects. Verify Git links, hooks, historical refs and automatic production domain assignment. Privately record the verified public production deployment, domain ownership, redirects, protection, DNS and TLS before proceeding. Confirm private routes are inaccessible. Stop if a safe production rollback cannot be verified.
+2. Keep hellodrop-studio as the sole production project. It already serves both public surfaces and matches the production pin. Under that approval, prevent automatic assignment during the move. Align the configured www domain with its already verified production deployment, then move the apex configuration preserving the 308 to www. Verify ownership, alias, TLS, redirect, active commit and public-only route checks after each step. Keep studio on the same verified build. Keep both staging role hosts on hellodrop-staging. Retain the old project for recovery, with no release authority.
+3. Stop on drift or partial failure. Under the approved rollback restore prior domain ownership and redirect settings, then restore the verified production bindings for www and studio. Recheck the apex 308, TLS, both public surfaces and private route denial. Never use a preview as a public rollback. Keep both release paths frozen until verified.
+4. Retire the legacy staging address from verification dependencies before enabling private staging automation. Removal of a Vercel domain or historical credentials is a separate owner action. The production replacement must build the approved source anew in the production project. Never promote a staging deployment.
 
 This revision sets git.deploymentEnabled to false for every branch, including main. Expect checks only. Confirm provider settings independently before merging. An approved release builds the named SHA without alias assignment, verifies the build identity and public route manifest, then moves only the approved aliases. Supply the reviewed SHA as VERCEL_GIT_COMMIT_SHA for an explicit build if Vercel does not supply it. Verify the served SHA before moving either alias. Each merge, deployment, and alias move needs founder approval.
 
-Keep Vercel Authentication with Standard Protection enabled on hellodrop-studio. Verify that both production aliases are public and staging.hellodrop.ai challenges anonymous users. Never attach an access value to a URL. For recovery, keep the last verified safe public release available privately. If only one alias moves, keep it there and retry the other. Fix forward if an older release would reopen Studio or the listing.
+Keep production deployment protection in force. Check the public holding pages, apex redirect and the anonymous challenge on protected previews independently. Never attach an access value to a URL. Use the recovery plan above if only one binding moves.
 
 HELLODROP_LOCAL_REHEARSAL=1 is for keyless local loopback only, forbidden on Vercel. Never set it on a hosted build.
 
@@ -26,7 +40,7 @@ If set, legacy environment aliases must agree with canonical settings:
 ## Before every merge and release
 
 1. Privately record timestamp, current main, PR SHA, CI, independent review, Vercel project Git links, branch settings, triggers, hooks and domain bindings. Check the separate hellodrop marketing project too. Do not assume a project is disconnected because a response omits fields. If main can move an alias, stop.
-2. Resolve all five domains above to project, target, deployment ID and source SHA. Record expected impact and known-safe rollback IDs privately. Check URL and database pins and the no-live-Drop rule. Require the founder's approval for the specific operation.
+2. Resolve all six domains above to project, target, deployment ID and source SHA. Record expected impact and known-safe rollback IDs privately. Check URL and database pins and the no-live-Drop rule. Require the founder's approval for the specific operation.
 3. Resolve again immediately afterwards. Stop on unexpected drift. Keep known-safe assignments intact. Recovery requires separate approval and a verified safe build, never automatic promotion.
 
 ## Environment contract
@@ -39,11 +53,11 @@ Public holding builds need no payment, database or SMS credentials. Never instal
 
 ## Protected smoke
 
-Owner dispatch is the only supported release path. Do not rely on automatic events. Use the actual main commit, never a pre-merge branch SHA. The verifier marks only the supplied deployed SHA. Promotion must still resolve main independently. After an approved explicit deployment, the owner dispatches Staging smoke from main with deployment_id and expected_commit (full SHA). The optional deployment_status listener is reserved for trusted non-production staging events with payload.deployment_id. No such event source is assumed or verified. Daily drift compares the STAGING_DEPLOYMENT_ID variable with main. Refresh that pin after approved cutover. Missing pins fail closed and repeat alerts for open drift issues are suppressed. Before enabling the workflow, record staging-only credential provisioning and rotation dates privately. Verify cross-role, anonymous data denial and the unauthenticated platform challenge.
+Owner dispatch is the only supported release path. Do not rely on automatic events. Use the actual main commit, never a pre-merge branch SHA. The verifier marks only the supplied deployed SHA. Never use a staging URL as production release input. After an approved explicit deployment, the owner dispatches Staging smoke from main with deployment_id and expected_commit (full SHA). The optional deployment_status listener is reserved for trusted non-production staging events with payload.deployment_id. No such event source is assumed or verified. Daily drift compares the STAGING_DEPLOYMENT_ID variable with main. Refresh that pin after approved cutover. Missing pins fail closed and repeat alerts for open drift issues are suppressed. Before enabling the workflow, record staging-only credential provisioning and rotation dates privately. Verify cross-role, anonymous data denial and the unauthenticated platform challenge.
 
 Use variables VERCEL_ORG_ID and STAGING_PROJECT_ID for hellodrop-staging. Only provision approved staging-only GitHub secrets: STAGING_READ_TOKEN (read-only deployment metadata), STAGING_AUTOMATION (project protection credential), STAGING_CUSTOMER_SESSION and STAGING_STUDIO_SESSION (distinct unexpired synthetic role cookie values, no cookie names). Rotate expired sessions. Never print values or put them in URLs.
 
-The verifier checks deployment and aliases before and after read-only probes. All three staging hosts must resolve to the approved deployment on hellodrop-staging and report exactly environment and commit. Guest pages must require login and authenticated pages must open directly. Redirects, missing credentials, stale identity or the older split-host layout block verification. Local tests do not establish hosted success. This check never deploys or moves aliases. Do not promote the staging app onto public holding hosts.
+The current verifier checks deployment and aliases before and after read-only probes. It still requires all three staging hosts on one deployment. That gate is blocked by the observed split. Do not move the legacy domain to satisfy it. The planned two-host verifier must check only staging-site and staging-studio on the approved hellodrop-staging preview and require exact environment and commit. Guest pages must require login and authenticated pages must open directly. Redirects, missing credentials, stale identity or the older split-host layout block verification. Local tests do not establish hosted success. This check never deploys or moves aliases. Do not promote the staging app onto public holding hosts.
 
 Delivery PR notifications run without checkout or write permission. The trusted default-branch reconciler reads all PR states on workflow completion and hourly; scheduled and manual reconciliation cover missing events for conflicts and approvals. Audit and label application have separate permissions. On schedule, the audit job runs scripts/delivery-sync.mjs without --trace, which reads issues and PRs in every state. The apply input controls manual writes only. Verify both paths after merge, including a missed event.
 
