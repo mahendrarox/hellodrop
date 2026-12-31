@@ -20,24 +20,35 @@ const saleWindow=(entry:SlideDrop,now:number)=>Date.parse(entry.run.closes_at)>n
 const started=(entry:SlideDrop,now:number)=>Date.parse(entry.run.opens_at)<=now;
 const discoverable=(entry:SlideDrop,now:number)=>started(entry,now)&&saleWindow(entry,now)&&availability(entry)!=="sold_out";
 const selectable=(entry:SlideDrop,now:number)=>discoverable(entry,now)&&Date.parse(entry.run.opens_at)<=now&&availability(entry)!=="closed"&&availability(entry)!=="held";
-export function groupMarketPacks(cards:RestaurantSlide[],now:number,target?:string):MarketCard[]{
+const upcoming=(entry:SlideDrop,now:number)=>!started(entry,now)&&Number.isFinite(Date.parse(entry.run.opens_at))&&saleWindow(entry,now)&&availability(entry)!=="sold_out";
+// Keep scheduled discovery opt-in until the Coming soon face and server-clock
+// transition are ready together. Existing published catalog callers stay unchanged.
+export function groupMarketPacks(cards:RestaurantSlide[],now:number,target?:string,includeScheduled=false):MarketCard[]{
   const groups=new Map<string,MarketCard>();
   for(const card of cards){
     const key=packGroup(card),old=groups.get(key);
     groups.set(key,{...card,groupKey:key,drops:[...(old?.drops??[]),...card.drops]});
   }
-  return [...groups.values()].flatMap(card=>{
+  const grouped=[...groups.values()].flatMap(card=>{
     const drops=[...card.drops].sort(order);
     const requested=target===undefined?undefined:drops.find(d=>d.drop.slug===target);
     if(target!==undefined&&!requested)return [];
-    const first=requested??drops.find(d=>selectable(d,now))??drops.find(d=>discoverable(d,now))??drops[0];
+    const next=includeScheduled?drops.filter(d=>upcoming(d,now)).sort((a,b)=>Date.parse(a.run.opens_at)-Date.parse(b.run.opens_at)||order(a,b))[0]:undefined;
+    const first=requested??drops.find(d=>selectable(d,now))??drops.find(d=>discoverable(d,now))??next??drops[0];
     // A closed or sold-out sibling remains selectable alongside its group.
     // Single closed cards retain the previous market exclusion; direct links
     // remain available separately for their original receipt.
-    if(!requested&&!drops.some(d=>discoverable(d,now))&&
+    if(!requested&&!next&&!drops.some(d=>discoverable(d,now))&&
       !(drops.length>1&&drops.some(d=>started(d,now)&&saleWindow(d,now))))return [];
     return [{...card,drops,selectedRun:first.run.id}];
   });
+  if(!includeScheduled||target!==undefined)return grouped;
+  const nextTime=(card:MarketCard)=>{
+    if(card.drops.some(d=>discoverable(d,now)))return -Infinity;
+    return Math.min(...card.drops.filter(d=>upcoming(d,now)).map(d=>Date.parse(d.run.opens_at)));
+  };
+  // Stable order for open groups, then earliest eligible opening.
+  return grouped.sort((a,b)=>{const x=nextTime(a),y=nextTime(b);return x===y?0:x<y?-1:1;});
 }
 export function packLabels(entries:readonly SlideDrop[]):string[]{
   const words=entries.map(e=>e.run.name.trim().split(/\s+/));
