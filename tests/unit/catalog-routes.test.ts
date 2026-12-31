@@ -43,11 +43,12 @@ test("[#536 RD-01] [#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T
       NEXT_PUBLIC_SUPABASE_URL:"https://"+ref+".supabase.co",NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"t".repeat(64),
       HD_STUDIO_REF:ref,HD_STUDIO_POOL:"aws-0-us-west-2.pooler.supabase.com",HD_RUN_PASSWORD:randomBytes(32).toString("hex")};
     server.hdConnected=async()=>db;
+    let expectedCheckoutVersion=version;
     globalThis.fetch=async(url,opts)=>{
       const u=new URL(String(url));assert.equal(u.origin,"https://api.stripe.com");
       if(u.pathname==="/v1/checkout/sessions"&&opts?.method==="POST"){
         const data=new URLSearchParams(String(opts.body));
-        assert.equal(data.get("success_url"),origin+"/checkout/return?drop="+encodeURIComponent(version));
+        assert.equal(data.get("success_url"),origin+"/checkout/return?drop="+encodeURIComponent(expectedCheckoutVersion));
         assert.equal(data.get("cancel_url"),data.get("success_url")+"&cancelled=1");
       }
       if(u.pathname.startsWith("/v1/checkout/sessions/")||u.pathname==="/v1/events")
@@ -210,6 +211,26 @@ test("[#536 RD-01] [#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T
     const blocked=await send("restaurant","check",{version:ids[4]+":1",method:"code",code:lookup.pickupCode});
     assert.deepEqual(await blocked.json(),{error:"rate"});
     assert.equal((await marketCards(host,"frisco","drop-"+id+"-3")).length,1);
+    // Same device/phone, a different pack: independent stock and totals.
+    expectedCheckoutVersion=ids[1]+":1";
+    const alternateBefore=await (await send("customer","offer",{version:expectedCheckoutVersion})).json();
+    assert.equal(alternateBefore.free,13);
+    const otherPack=await send("customer","hold",{version:expectedCheckoutVersion,phone:"2145550117",units:1});
+    assert.equal(otherPack.status,200);
+    const otherPending=await (await send("customer","offer",{version:expectedCheckoutVersion})).json();
+    assert.ok(otherPending.own?.id);
+    assert.notEqual(otherPending.own.id,pending.own.id);
+    const [otherBody,otherSignature]=fake.confirm(otherPending.own.id,Date.now(),"2025-09-30.clover")();
+    assert.equal((await notice(new Request(origin+"/api/pilot-stripe",{method:"POST",headers:{host,"stripe-signature":otherSignature},body:otherBody.toString()}))).status,200);
+    const otherPaid=await (await send("customer","offer",{version:expectedCheckoutVersion})).json();
+    assert.equal(otherPaid.receipt.total,2815);
+    assert.equal(otherPaid.free,12);
+    const twoPacks=await passLibrary(host,visitor);
+    assert.ok(twoPacks.some(p=>p.receipt.total===5846));
+    assert.ok(twoPacks.some(p=>p.receipt.total===2815));
+    const independent=await (await send("studio","report")).json();
+    assert.ok(independent.orders.some((o:{dish:string;total:number})=>o.dish==="Garden Taco Box"&&o.total===5846));
+    assert.ok(independent.orders.some((o:{dish:string;total:number})=>o.dish==="Garden 1"&&o.total===2815));
   }finally{
     globalThis.fetch=oldFetch;process.env=oldEnv;server.hdConnected=oldDb;
     await db.close();
