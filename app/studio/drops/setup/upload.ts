@@ -1,4 +1,4 @@
-import {videoMaxBytes,videoSizeMessage,videoProblem,videoPartBytes,videoRetryMessage} from "../../../../lib/drops/upload-limit";
+import {videoMaxBytes,videoSizeMessage,videoProblem,videoPartBytes,videoRetryMessage,videoFormatMessage} from "../../../../lib/drops/upload-limit";
 import {api} from "./use-draft";
 
 // Each request fits the hosted function body budget. A prefix is never media.
@@ -69,7 +69,7 @@ export async function upload(file:File,limitMB:number) {
     await new Promise<void>((resolve,reject)=>{
       const timer=setTimeout(()=>reject(Error("Could not read this clip.")),15000);
       clip.onloadeddata=()=>{clearTimeout(timer);resolve();};
-      clip.onerror=()=>{clearTimeout(timer);reject(Error("Choose a playable MP4."));};
+      clip.onerror=()=>{clearTimeout(timer);reject(Error(videoFormatMessage));};
       clip.src=src;
       clip.load();
     });
@@ -79,7 +79,7 @@ export async function upload(file:File,limitMB:number) {
     await new Promise<void>((resolve,reject)=>{
       const timer=setTimeout(()=>reject(Error("Could not create a video poster.")),10000);
       clip.onseeked=()=>{clearTimeout(timer);resolve();};
-      clip.onerror=()=>{clearTimeout(timer);reject(Error("Choose a playable MP4."));};
+      clip.onerror=()=>{clearTimeout(timer);reject(Error(videoFormatMessage));};
       clip.currentTime=clip.duration/3;
     });
     const canvas=document.createElement("canvas");

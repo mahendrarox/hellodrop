@@ -147,7 +147,7 @@ for(const enabled of [false,true])test("[#451 RD-01] [#451 RD-02] D-54 R-25 T-10
           await page.setViewportSize({width,height});
           await fits(error,width);
           await fits(field,width);
-          const next=page.getByRole("button",{name:"Continue",exact:true});
+          const next=page.getByRole("button",{name:"Next: How it is sold",exact:true});
           await fits(next,width);
           await next.click();
           await expect(field).toBeFocused();

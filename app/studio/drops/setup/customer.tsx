@@ -1,4 +1,4 @@
-import {useEffect,useState,type CSSProperties} from "react";
+import {useEffect,useRef,useState,type CSSProperties} from "react";
 import {LogoLockup} from "../../../logo-lockup";
 import {LOGO_RED} from "../../../logo-icon";
 import {Film} from "../../../p1a-preview/market";
@@ -9,6 +9,8 @@ import {anonymous,pickupSlotText,wholeDollars,type FaceSettings} from "../../../
 import {withDate,previewAvailability} from "../../../../lib/feed/near-date";
 import {fulfillment} from "../../../../lib/alerts/placement";
 import type {Saved} from "../../../../lib/drops/studio-db";
+import {priceFor} from "../../../../lib/drops/setup";
+import s from "./setup.module.css";
 import {previewSlide} from "../../../../lib/drops/preview-slide";
 import "../../../p1a-preview/face.css";
 import "../../../p1a-preview/food.css";
@@ -17,9 +19,11 @@ import "../../../p1a-preview/market.css";
 const settings:FaceSettings={previewAsLive:true,livePayments:"off",claimsPaused:false,dropListEnabled:false};
 export function Customer({saved,back,trial}:{saved:Saved;back:()=>void;trial?:{paid:number;open:()=>void;visible:boolean;sheet:import("react").ReactNode}}){
   const [details,show]=useState(false);
+  const [checkout,showCheckout]=useState(false);
+  const openCheckout=()=>{show(false);if(trial)trial.open();else showCheckout(true);};
   const slide=previewSlide(saved),entry=slide.drops[0],run=entry.run;
   if(trial)run.paid_units=trial.paid;
-  const covered=details||!!trial?.visible;
+  const covered=details||checkout||!!trial?.visible;
   const [clock,tick]=useState(Date.now);
   useEffect(()=>{
     const timer=setInterval(()=>tick(Date.now()),1000);
@@ -33,7 +37,7 @@ export function Customer({saved,back,trial}:{saved:Saved;back:()=>void;trial?:{p
   const price=wholeDollars(run.price_cents),hasPass=!!trial?.paid;
   const unavailable=closed||left===0;
   const props={slide,entry,now,
-    settings:trial?{...settings,studioTest:{paid:trial.paid,open:()=>{show(false);trial.open();}}}:settings,customer:anonymous};
+    settings:{...settings,studioTest:{paid:trial?.paid??0,open:openCheckout}},customer:anonymous};
   return <main className="p1a-shell" style={{"--hd-logo-red":LOGO_RED} as CSSProperties}>
     <div className="p1a-viewport">
       <div style={{height:"100%"}} inert={covered}>
@@ -51,12 +55,40 @@ export function Customer({saved,back,trial}:{saved:Saved;back:()=>void;trial?:{p
             details={<button type="button" className="market-more" data-testid="p1a-quiet" onClick={()=>show(true)}>View details</button>}
             clock={<ClockReading full reading={reading} zone={zone}/>}>
             <button type="button" className={trial?"p1a-button trial-cta":"p1a-button preview-claim"} data-testid="p1a-action"
-              disabled={!trial||unavailable&&!hasPass} onClick={trial&&(()=>{show(false);trial.open();})}>{hasPass?"View my pass":closed?"Back soon":left===0?"Sold out":"Claim for "+price}</button>
+              disabled={unavailable&&!hasPass} onClick={openCheckout}>{hasPass?"View my pass":closed?"Back soon":left===0?"Sold out":"Claim for "+price}</button>
           </OfferFace>
         </div>
       </div>
       {trial?.sheet}
+      {checkout&&!trial&&<PreviewCheckout saved={saved} back={()=>showCheckout(false)} close={back}/>}
       {details&&<FeedSheet {...props} area={slide.area} kind="details" onChange={()=>{}} onClose={()=>show(false)}/>}
     </div>
   </main>;
+}
+
+function PreviewCheckout({saved,back,close}:{saved:Saved;back:()=>void;close:()=>void}){
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [qty,quantity]=useState(1);
+  const d=saved.draft,q=priceFor(d,qty),eatIn=d.format==="dine_in";
+  const money=(n:number)=>"$"+(n/100).toFixed(2);
+  useEffect(()=>{dialog.current?.showModal();},[]);
+  return <dialog ref={dialog} className={s.checkoutPreview} aria-labelledby="preview-heading"
+    onCancel={e=>{e.preventDefault();back();}}>
+    <header><button type="button" onClick={back}>← Back to Drop</button><button type="button" onClick={close}>Close</button></header>
+    <p><strong>Checkout preview · Not for sale</strong></p>
+    <p>{d.restaurant}</p><h2 id="preview-heading">{d.name}</h2>
+    <p>{d.contents}</p><p>Feeds {d.feeds} per {d.unit} · Allergens — {d.contains.join(", ")}</p>
+    <p>{eatIn?"Dine in":"Pickup"} {d.date}, {d.start}–{d.end} CT</p>
+    {+d.limit>1&&<fieldset><legend>Quantity</legend><div className={s.segment}>
+      {Array.from({length:+d.limit},(_,i)=><button type="button" key={i} aria-pressed={qty===i+1} onClick={()=>quantity(i+1)}>{i+1}</button>)}
+    </div></fieldset>}
+    {q&&<dl aria-live="polite">
+      <dt>{qty} {qty===1?d.unit:d.plural} before tax</dt><dd>{money(q.food)}</dd>
+      <dt>Tax {d.mode==="included"?"(included)":""}</dt><dd>{money(q.tax)}</dd>
+      <dt><b>Total</b></dt><dd><b>{money(q.total)}</b></dd>
+    </dl>}
+    <p>{eatIn?"Eat at the restaurant.":"Pick up at the restaurant."} Full refund including tax until claims close. No refunds after cutoff or for no-shows. Limit 2 cancellations per phone per Drop. After 2, this number cannot claim again on this Drop.</p>
+    <p>Read-only estimate. No claim, hold, order or payment.</p>
+    <button type="button" className={s.previewPay} disabled>Pay {q?money(q.total):""}</button>
+  </dialog>;
 }
