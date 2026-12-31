@@ -13,7 +13,7 @@ import {PGlite} from "@electric-sql/pglite";
 import {migration} from "../connected-fixture";
 import {nextDropWordingVersion} from "../../lib/pilot/next-drop";
 import {differentOffer} from "../approved-offer-fixture";
-test("[#520 RD-02] [#518 RD-03] C-2 C-22 X-8 T-33 T-74 [#511 RD-01] P-7 D-1 D-30 D-40 X-11 T-5 T-34 T-104 [#498 RD-01] [#498 RD-02] [#498 RD-03] X-6 PX-1 X-12 T-34 T-109 [#504 RD-01] [#504 RD-02] [#504 RD-03] DL-8 M-5 M-12 X-24 [#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
+test("[#525 RD-03] [#520 RD-02] [#518 RD-03] C-2 C-22 X-8 T-33 T-74 [#511 RD-01] P-7 D-1 D-30 D-40 X-11 T-5 T-34 T-104 [#498 RD-01] [#498 RD-02] [#498 RD-03] X-6 PX-1 X-12 T-34 T-109 [#504 RD-01] [#504 RD-02] [#504 RD-03] DL-8 M-5 M-12 X-24 [#491 RD-02] [#476 RD-01] [#476 RD-02] D-1 D-7 R-1 S-3 T-5 T-73 T-74 Studio-only catalog and private staff screen",async({browser})=>{
   test.setTimeout(180000);
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
@@ -231,6 +231,7 @@ test("[#520 RD-02] [#518 RD-03] C-2 C-22 X-8 T-33 T-74 [#511 RD-01] P-7 D-1 D-30
     await buyer.context().clearCookies({name:"hd-studio-buyer"});
     await buyer.goto(link);
     await click(buyer,"Claim for $27");
+    await expect(buyer.getByText(/Limit 2 cancellations per phone per Drop/)).toBeVisible();
     await buyer.getByRole("textbox",{name:"Mobile number"}).fill("2145550188");
     await click(buyer,"Pay $29.23");await click(buyer,"Confirm test payment · $29.23");
     await expect(buyer.getByRole("button",{name:"Cancel test order"})).toBeVisible();
@@ -269,6 +270,20 @@ test("[#520 RD-02] [#518 RD-03] C-2 C-22 X-8 T-33 T-74 [#511 RD-01] P-7 D-1 D-30
       await expect(cancelledCopy.getByText("Refunded",{exact:true})).toBeVisible();
       await expect(cancelledCopy.locator("strong,img")).toHaveCount(0);
     }finally{await cancelledCopy.close();}
+    await buyer.goto(link);
+    await click(buyer,"Claim for $27");
+    await mobile.fill("2145550188");
+    await click(buyer,"Pay $29.23");
+    await click(buyer,"Confirm test payment · $29.23");
+    await click(buyer,"Cancel test order");
+    await click(buyer,"Confirm cancellation");
+    await expect(buyer.getByTestId("customer-refund")).toHaveCount(2);
+    await buyer.goto(link);
+    await click(buyer,"Claim for $27");
+    await mobile.fill("2145550188");
+    await click(buyer,"Pay $29.23");
+    await expect(buyer.getByText(/has reached the 2-cancellation limit/)).toBeVisible();
+    await expect(buyer.getByRole("button",{name:/Confirm test payment/})).toHaveCount(0);
 
   }finally{
     await buyer.close();await staff.close();

@@ -484,6 +484,8 @@ C-20. closes_at is at least the restaurant's preparation time plus COUNT_CONFIRM
 
 Refunds
 
+**Private cancellation limit (#525).** C-2 C-21 C-22 C-24 C-29 R-14 X-8 T-27 T-31 T-33 T-74. For the pinned synthetic Studio Drop, allow two distinct completed customer cancellations per normalized test phone and Drop revision. Count orders across browsers, regardless of units. Preserve retries, refunds including tax before cutoff, redeemed passes, and all code reservations. After the second cancellation, disable further customer cancellations and new claims for that number on that Drop. Disclose this before payment. A still-paid pass remains valid. Do not count completed customer refunds against the 200 active orders. Other channels and staff refund rules stay unchanged.
+
 **Private simulated customer cancellation (#518, founder approved Dec 30, 2026).** On a signed-in, owning browser's paid and unredeemed synthetic Studio order, full cancellation is allowed strictly before that exact run's original server-authoritative claims close cutoff. The completed simulated refund retains the original total and tax in integer cents and returns units once. The same request is idempotent; redemption and cancellation compete under one store version/transaction. No new customer refund at or after cutoff, no-show, refund, or redemption. This amendment is not permission for provider, production or real-money customer refunds. Unknown historical prices and non-synthetic orders fail closed. Admin and restaurant failure rules are unchanged. Activation of any hosted migration remains separately gated.
 
 C-21. Refunds are for the full claim only. There are no partial refunds or partial redemptions.

@@ -7,7 +7,7 @@ import {run} from "../../lib/pilot/run";
 import {studioRun} from "../../lib/pilot/studio-run";
 import {quote} from "../../lib/money/calculator";
 
-test("[#518 RD-01] [#518 RD-02] [#518 RD-03] C-21 C-24 C-30 R-14 T-27 T-31 T-33 T-74 guarded refund persistence, role isolation, exact original cents and refresh",async()=>{
+test("[#525 RD-01] [#518 RD-01] [#518 RD-02] [#518 RD-03] C-21 C-24 C-30 R-14 T-27 T-31 T-33 T-74 guarded refund persistence, role isolation, exact original cents and refresh",async()=>{
  const db=new PGlite();
  try{
   const {id,open}=await differentOffer(db,"2099-01-16");
@@ -51,6 +51,30 @@ test("[#518 RD-01] [#518 RD-02] [#518 RD-03] C-21 C-24 C-30 R-14 T-27 T-31 T-33 
   assert.equal((await source.store(false).load()).revision,after.revision);
   const wrong=await run(source.store(false),{...actor,buyer:other},{action:"offer",version});
   assert.ok("customerCancellations" in wrong&&wrong.customerCancellations?.length===0);
+  // One cancellation remains. Both devices may already own an eligible pass.
+  async function buy(owner:string){
+    const account={...actor,buyer:owner};
+    const held=await run(source.store(true),account,{action:"hold",phone:"214-555-0188",units:1,version});
+    assert.ok("own" in held&&held.own);
+    const id=held.own.id;
+    const paid=await run(source.store(true),account,{action:"complete",version,id});
+    assert.ok("receipt" in paid&&paid.receipt);
+    return id;
+  }
+  const second=await buy(buyer),third=await buy(other);
+  const secondStore=source.store(false,{buyer,id:second});
+  const ok=await run(secondStore,actor,{action:"customer-cancel",version,id:second});
+  assert.ok("customerCancellation" in ok);
+  assert.deepEqual(await run(secondStore,actor,{action:"customer-cancel",version,id:second}),ok);
+  const capped=await source.store(false).load();
+  const one=quote(2700,1,{mode:"added",rate:825});
+  const rejected=await db.query<{ok:boolean}>(sql,[id,3,capped.revision,third,other,Date.now(),one.total,one.tax]);
+  assert.equal(rejected.rows[0].ok,false);
+  assert.equal((await source.store(false).load()).revision,capped.revision);
+  assert.equal(capped.batch.orders.filter(o=>o.customerRefund).length,2);
+  assert.equal(capped.batch.orders.find(o=>o.id===third)?.refund,undefined);
+  assert.deepEqual(await run(source.store(true),{...actor,buyer:"c".repeat(64)},
+    {action:"hold",phone:"2145550188",units:1,version}),{error:"cancellation-limit"});
   await db.exec("RESET ROLE");
   for(const role of ["anon","authenticated","service_role","hd_studio_app"]){
     await db.exec("RESET ROLE; SET ROLE "+role);
@@ -59,6 +83,6 @@ test("[#518 RD-01] [#518 RD-02] [#518 RD-03] C-21 C-24 C-30 R-14 T-27 T-31 T-33 
   await db.exec("RESET ROLE");
   await install("015_customer_cancel.down");
   assert.equal(await source.customerCancellationReady(),false);
-  assert.deepEqual((await source.store(false).load()).batch.orders,after.batch.orders);
+  assert.deepEqual((await source.store(false).load()).batch.orders,capped.batch.orders);
  }finally{await db.close();}
 });

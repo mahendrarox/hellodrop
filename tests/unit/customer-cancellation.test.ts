@@ -70,13 +70,13 @@ test("[#518 RD-01] C-29 T-31 T-33 concurrent handover and cancellation mutate on
   assert.notEqual(!!f.state().orders[0].refund,!!f.state().orders[0].used);
 });
 
-test("[#518 RD-01] [#518 RD-02] C-21 T-27 T-31 repeated pre-cutoff cancellation restores actual claimability without code reuse",async()=>{
+test("[#525 RD-02] [#518 RD-01] [#518 RD-02] C-21 T-27 T-31 repeated pre-cutoff cancellation restores actual claimability without code reuse",async()=>{
   const f=fixture();
   assert.ok("customerCancellation" in await f.cancel());
   const codes=new Set([f.order.pickupCode]);
   // More than ceil(2*1.2) historical codes, but only one live allocation.
   for(let i=0;i<6;i++){
-    const held=await run(f.store,actor,{action:"hold",version,units:1,phone:"2145550102"},()=>now);
+    const held=await run(f.store,actor,{action:"hold",version,units:1,phone:"21455501"+String(i+10)},()=>now);
     assert.ok("own" in held&&held.own,"restored inventory must actually accept holds");
     const id=held.own.id;
     const paid=await run(f.store,actor,{action:"complete",version,id},()=>now);
@@ -89,4 +89,49 @@ test("[#518 RD-01] [#518 RD-02] C-21 T-27 T-31 repeated pre-cutoff cancellation 
     assert.ok("free" in offer&&offer.free===2);
   }
   assert.equal(f.state().orders.filter(o=>o.customerRefund).length,7);
+});
+test("[#525 RD-01] [#525 RD-03] C-21 C-22 C-29 X-8 T-27 T-31 T-33 second refund wins once across devices and stale passes",async()=>{
+  const f=fixture();
+  const second={...actor,buyer:"other-device",customerCancellation:true};
+  const first=await f.cancel();
+  assert.ok("customerCancellation" in first);
+  const hold=(a:Actor,phone:string)=>run(f.store,a,{action:"hold",version,units:1,phone},()=>now);
+  async function buy(a:Actor){
+    const held=await hold(a,"(214) 555-0102");
+    assert.ok("own" in held&&held.own);
+    const id=held.own.id;
+    const paid=await run(f.store,a,{action:"complete",version,id},()=>now);
+    assert.ok("receipt" in paid&&paid.receipt);
+    return id;
+  }
+  const left=await buy(actor),right=await buy(second);
+  const results=await Promise.all([f.cancel(now,actor,left),f.cancel(now,second,right)]);
+  assert.equal(results.filter(x=>"customerCancellation" in x).length,1);
+  assert.equal(results.filter(x=>"error" in x&&x.error==="cancellation-limit").length,1);
+  const winner="customerCancellation" in results[0]?0:1;
+  assert.deepEqual(await f.cancel(now,[actor,second][winner],[left,right][winner]),results[winner]);
+  assert.deepEqual(await f.cancel(),first);
+  const loser=await run(f.store,{...[actor,second][1-winner],customerCancellation:true},{action:"offer"},()=>now);
+  assert.ok("receipt" in loser&&loser.receipt&&"customerCancellationLimited" in loser.receipt&&loser.receipt.customerCancellationLimited);
+  assert.ok(!("customerCancel" in loser.receipt));
+  assert.equal(f.state().audit.filter(e=>e.action==="customer-cancel").length,2);
+  const fresh={...actor,buyer:"fresh-browser"};
+  assert.deepEqual(await hold(fresh,"+12145550102"),{error:"cancellation-limit"});
+  assert.ok("own" in await hold(fresh,"2145550103"));
+});
+
+test("[#525 RD-02] C-24 R-14 T-27 T-31 200 refunded orders retain history without using active stock or leaking between Drops",async()=>{
+  const {order}=fixture();
+  const cancelled=Array.from({length:200},(_,i)=>({...order,id:"old-"+i,phone:"+121455501"+String(i%100).padStart(2,"0"),
+    buyer:"previous-"+i,code:"OLD"+i,pickupCode:undefined,refund:now,customerRefund:{at:now,total:21434,tax:1634}}));
+  const f=fixture("added",{}, {orders:cancelled});
+  const offer=await run(f.store,actor,{action:"offer"},()=>now);
+  assert.ok("free" in offer&&offer.free===2);
+  const hold={action:"hold",phone:"2025550102",version,units:1};
+  assert.ok("own" in await run(f.store,actor,hold,()=>now));
+  assert.equal(f.state().orders.filter(o=>o.customerRefund).length,200);
+  const next=fixture("added",{}, {orders:[],history:[{...f.state(),orders:cancelled,version:"previous:1"}]});
+  assert.ok("own" in await run(next.store,actor,{...hold,phone:"2145550102"},()=>now));
+  const admin=fixture("added",{}, {orders:[{...order,refund:now},{...order,id:"admin",refund:now}]});
+  assert.ok("own" in await run(admin.store,actor,{...hold,phone:"2145550102"},()=>now));
 });
