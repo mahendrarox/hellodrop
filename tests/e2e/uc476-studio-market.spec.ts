@@ -27,6 +27,8 @@ test("[#527 RD-01] [#527 RD-03] A-2 T-59 T-122 [#525 RD-03] [#520 RD-02] [#518 R
   await open();
   await db.exec("BEGIN;"+migration("014_alerts.up")+"COMMIT;");
   await db.exec("BEGIN;"+migration("015_customer_cancel.up")+"COMMIT;");
+  await db.query("UPDATE hd_studio.test_run SET state=state||$1::jsonb WHERE drop_id=$2 AND revision=3",
+    [JSON.stringify({distribution:{maya:{approved:Date.now()-1,opens:0}}}),id]);
   await db.exec("BEGIN;"+migration("016_test_sources.up")+"COMMIT;");
   await db.close();
   const probe=createServer().listen(0,"127.0.0.1");await once(probe,"listening");
@@ -230,6 +232,8 @@ test("[#527 RD-01] [#527 RD-03] A-2 T-59 T-122 [#525 RD-03] [#520 RD-02] [#518 R
     const links={action:"source-links",version:id+":3"};
     expect((await post(buyer,links)).ok()).toBe(false);
     const tags=(await (await post(staff,links)).json()).links;
+    const influencer=tags.find((t:{source:{creatorId?:string}})=>t.source.creatorId==="maya");
+    expect(influencer.path).toBe("/@maya/drop-"+id+"-3");
     const story=tags.find((t:{source:{placement?:string}})=>t.source.placement==="instagram-story");
     expect(origin+story.path.split("?")[0]).toBe(link);
     const totals=async()=>(await (await post(staff,{action:"source-totals",version:id+":3"})).json()).report;
@@ -237,6 +241,10 @@ test("[#527 RD-01] [#527 RD-03] A-2 T-59 T-122 [#525 RD-03] [#520 RD-02] [#518 R
     // Another private synthetic buyer cancels from My passes. A saved copy
     // is immediately invalidated; the earlier handed-over pass is unchanged.
     await buyer.context().clearCookies({name:"hd-studio-buyer"});
+    const invalid=await buyer.request.get(origin+"/@leo/drop-"+id+"-3");
+    expect(invalid.url()).toBe(link);
+    await buyer.goto(origin+influencer.path);
+    await expect(buyer).toHaveURL(link);
     await buyer.goto(origin+story.path);
     await expect(buyer).toHaveURL(link);
     await buyer.reload();

@@ -14,7 +14,7 @@ import {isCreator,newId,run,type Input} from "./run";
 import {mac,valid} from "./ticket";
 import {connected,runPin} from "./studio-run";
 import {pilotStore} from "./store";
-import {testLinks,validateCampaign} from "./source-links";
+import {creatorPath,testLinks,validateCampaign} from "./source-links";
 import {testStatement} from "./test-statement";
 
 const selection=(id:string,session:string,simulate:boolean,until=Date.now()+120000)=>{
@@ -99,7 +99,11 @@ export async function pilotRequest(req:NextRequest){
         if(!batch.opened||batch.opened>now||batch.paused||batch.cancelled||!batch.pickupSlot||
           now>=batch.pickupSlot.start-(batch.leadMinutes??240)*60000||readLaunchSettings(process.env).claimsPaused)
           return reply({links:[]});
-        return reply({links:testLinks(batch,terms.city,now,mac)});
+        return reply({links:testLinks(batch,terms.city,now,mac).map(link=>{
+          const s=link.source;
+          return s.kind==="influencer"&&isCreator(s.creatorId)?
+            {source:s,path:creatorPath(batch.version,s.creatorId)}:link;
+        })});
       }
       // Only aggregates for this authenticated pinned restaurant. Never
       // disclose buyer IDs, order IDs, creator rates or ledger internals.
