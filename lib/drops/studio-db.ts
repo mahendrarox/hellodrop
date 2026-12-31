@@ -24,6 +24,9 @@ export async function openStudio() {
     await db.exec(`
       CREATE TABLE hd_studio.media(id uuid PRIMARY KEY, mime text NOT NULL, bytes bytea NOT NULL);
       GRANT SELECT, INSERT ON hd_studio.media TO service_role;
+      CREATE TABLE hd_studio.video_prefix(id uuid PRIMARY KEY,bytes bytea NOT NULL CHECK(octet_length(bytes)=4000000),
+        expires timestamptz NOT NULL DEFAULT (clock_timestamp()+interval '15 minutes'));
+      GRANT SELECT, INSERT, DELETE ON hd_studio.video_prefix TO service_role;
       CREATE VIEW hd_studio.index AS
         SELECT d.restaurant_id, d.id, d.revision, v.terms->>'name' AS name, v.terms->>'restaurant' AS restaurant, v.created_at
         FROM hd_studio.drop_draft d JOIN hd_studio.drop_version v ON v.drop_id=d.id AND v.revision=d.revision;
@@ -83,6 +86,22 @@ export function draftStore(db:DraftConnection,scope:string,singleWindow=false) {
       const row=(await db.query<{revision:number}>(statement,
         [scope,id,revision,JSON.stringify(draft)])).rows[0];
       return {id,revision:row.revision,draft};
+    },
+    async startVideo(bytes:Uint8Array){
+      const id=randomUUID();
+      await db.query("DELETE FROM hd_studio.video_prefix WHERE expires<=clock_timestamp()",[]);
+      await db.query("INSERT INTO hd_studio.video_prefix(id,bytes) VALUES ($1,$2)",[id,bytes]);
+      return id;
+    },
+    // Consume once, including across function instances. An interrupted
+    // upload can be retried from the original file and never becomes media.
+    async takeVideo(id:string){
+      const result=await db.query<{bytes:Uint8Array}>(
+        "DELETE FROM hd_studio.video_prefix WHERE id=$1 AND expires>clock_timestamp() RETURNING bytes",[id]);
+      return result.rows[0]?.bytes;
+    },
+    async mediaType(id:string){
+      return (await db.query<{mime:string}>("SELECT mime FROM hd_studio.media WHERE id=$1",[id])).rows[0]?.mime;
     },
     async upload(mime:string,bytes:Uint8Array){
       const id=randomUUID();

@@ -1,10 +1,30 @@
-import {videoMaxBytes,videoSizeMessage,videoProblem} from "../../../../lib/drops/upload-limit";
+import {videoMaxBytes,videoSizeMessage,videoProblem,videoPartBytes,videoRetryMessage} from "../../../../lib/drops/upload-limit";
 import {api} from "./use-draft";
+
+// Each request fits the hosted function body budget. A prefix is never media.
+async function sendVideo(file:File){
+  const part=async(body:Blob,step:"first"|"last"|"single",prefix?:string)=>{
+    const headers=new Headers({"Content-Type":"video/mp4"});
+    if(prefix)headers.set("X-Video-Prefix",prefix);
+    const res=await fetch(step==="single"?api:api+"?videoPart="+step,{method:"PUT",headers,body})
+      .catch(()=>{throw Error(videoRetryMessage);});
+    const data=await res.json().catch(()=>null);
+    if(!res.ok||typeof data?.id!=="string"){
+      if(res.status===413)throw Error(videoSizeMessage);
+      if(res.status===415&&typeof data?.error==="string")throw Error(data.error);
+      throw Error(videoRetryMessage);
+    }
+    return data.id as string;
+  };
+  if(file.size<=videoPartBytes)return part(file,"single");
+  const prefix=await part(file.slice(0,videoPartBytes),"first");
+  return part(file.slice(videoPartBytes),"last",prefix);
+}
 
 async function send(blob:Blob,limitMB:number){
   if(blob.size>limitMB*1024*1024)throw Error("Choose a file up to "+limitMB+" MB.");
   const res=await fetch(api,{method:"PUT",body:blob});
-  if(res.status===413)throw Error(blob.type==="video/mp4"?videoSizeMessage:"File too large. Reduce the photo to "+limitMB+" MB or less.");
+  if(res.status===413)throw Error("File too large. Reduce the photo to "+limitMB+" MB or less.");
   if(!res.ok)throw Error("Upload failed. Choose JPEG, PNG, WebP or MP4.");
   return (await res.json()).id as string;
 }
@@ -39,7 +59,7 @@ export async function upload(file:File,limitMB:number) {
   if(file.type.startsWith("video/") && file.type!=="video/mp4")
     throw Error("Export your video as an MP4 and try again.");
   if(file.type!=="video/mp4")return {poster:await send(await photo(file),limitMB),video:""};
-  if(file.size>=videoMaxBytes)throw Error(videoSizeMessage);
+  if(file.size>videoMaxBytes)throw Error(videoSizeMessage);
   const clip=document.createElement("video");
   clip.preload="auto";
   clip.muted=true;
@@ -69,6 +89,7 @@ export async function upload(file:File,limitMB:number) {
     canvas.getContext("2d")!.drawImage(clip,0,0,canvas.width,canvas.height);
     const cover=await new Promise<Blob|null>(done=>canvas.toBlob(done,"image/jpeg",0.9));
     if(!cover)throw Error("Could not create a video poster.");
-    return {poster:await send(cover,limitMB),video:await send(file,limitMB)};
+    const video=await sendVideo(file);
+    return {poster:await send(cover,limitMB),video};
   } finally {URL.revokeObjectURL(src);}
 }

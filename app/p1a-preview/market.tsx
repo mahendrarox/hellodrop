@@ -186,6 +186,10 @@ export function Film({src,poster,covered}:{src:string|null;poster:string;covered
   const video=useRef<HTMLVideoElement>(null);
   const [sound,audible]=useState(false);
   const [playing,show]=useState(false);
+  const art=useRef<HTMLImageElement>(null);
+  const [loadedPoster,loaded]=useState("");
+  useEffect(()=>{if(art.current?.complete)loaded(poster);},[poster]);
+  const ready=loadedPoster===poster;
   const [failed,fail]=useState(false);
   useEffect(()=>{
     const v=video.current;
@@ -198,11 +202,12 @@ export function Film({src,poster,covered}:{src:string|null;poster:string;covered
     const observer=new IntersectionObserver(([entry])=>{visible=entry.intersectionRatio>=.5;sync();},{threshold:.5});
     observer.observe(v);document.addEventListener("visibilitychange",sync);
     return ()=>{observer.disconnect();document.removeEventListener("visibilitychange",sync);v.pause();};
-  },[covered,failed]);
+  },[covered,failed,ready,src]);
   return <>
-    <img className="market-art" alt="" fetchPriority="high" src={poster}/>
-    {src&&!failed&&<>
-      <video className="market-art" style={{opacity:playing?1:0}} ref={video} src={src} poster={poster} muted={!sound} playsInline loop
+    <img className="market-art" alt="" fetchPriority="high" src={poster}
+      ref={art} onLoad={()=>loaded(poster)} onError={()=>loaded(poster)}/>
+    {src&&ready&&!failed&&<>
+      <video className="market-art" preload="none" style={{opacity:playing?1:0}} ref={video} src={src} poster={poster} muted={!sound} playsInline loop
         onPlaying={()=>show(true)} onPause={()=>show(false)} onError={()=>{show(false);fail(true);}}/>
       <button className="market-audio" aria-label={sound?"Mute video":"Play with sound"} onClick={()=>{
         const v=video.current;if(!v)return;

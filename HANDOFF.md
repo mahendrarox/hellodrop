@@ -17,7 +17,12 @@ Ask Mahendra only before production or www changes, real money, real texts, keys
 
 ## Current task
 
-- #530 · R-1 D-1 C-24 R-14 · Studio setup and staging test orders. $5–$750, 5–300 units, unchanged 1–4 per phone. Candidate 017 follows 016 and stays uninstalled. The separate hd_inventory test fixture has its own 009 and never runs on Studio. Await independent Claude PASS and all required checks. #531 is plan-only pending review. No environment or deployment changes.
+- #533 · K-7 K-9 S-3 T-7 T-33 T-62 · Studio MP4 upload and private playback, 6–20 seconds and 8 MB inclusive. See docs/drop-video.md. Candidate 018 follows 017. No hosted installation, deployment, settings or production work. Require independent Claude PASS on the current commit and all checks.
+- #531 design reviewed with changes. See the revised plan in the issue. Leave the promotion workflow and both projects untouched pending founder approval.
+
+## Prior staging work
+
+- #530 · R-1 D-1 C-24 R-14 · Studio setup and staging test orders. $5–$750, 5–300 units, unchanged 1–4 per phone. Candidate 017 follows 016 and stays uninstalled. The separate hd_inventory test fixture has its own 009 and never runs on Studio. Await independent Claude PASS and all required checks. No environment or deployment changes.
 
 ## Previous delivery
 

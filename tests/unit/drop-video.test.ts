@@ -36,17 +36,18 @@ test("[#458 RD-01] K-7 K-8 N-2 T-7 T-9 one cut, rotation, source timing and exac
   }
 });
 
-test("[#458 RD-02] K-7 K-9 T-62 Studio accepts 6–15 seconds and rejects sideways, too long or too big",async()=>{
-  for(const seconds of [6,10,15])assert.equal(videoProblem(3999999,seconds,720,1280),undefined);
+test("[#533 RD-01] [#458 RD-02] K-7 K-9 T-62 Studio accepts 6–20 seconds and rejects sideways, too long or too big",async()=>{
+  for(const seconds of [6,10,15,15.001,19,20])assert.equal(videoProblem(8000000,seconds,720,1280),undefined);
   assert.equal(videoProblem(5000,5,720,1280),"Video is too short. Use at least 6 seconds.");
-  for(const seconds of [15.001,16])assert.equal(videoProblem(5000,seconds,720,1280),"Video is too long. Use 15 seconds or less.");
+  for(const seconds of [20.001,21])assert.equal(videoProblem(5000,seconds,720,1280),"Video is too long. Use 20 seconds or less.");
   assert.equal(videoProblem(5000,10,1280,720),"Turn your phone upright and film again.");
   assert.ok(videoProblem(5000,NaN,720,1280));
   for(const hosted of [false,true]){
-    assert.equal(rejectUpload(3999999,hosted,"video/mp4"),undefined);
+    for(const bytes of [3999999,4000000,4000001,4194304,7999999,8000000])
+      assert.equal(rejectUpload(bytes,hosted,"video/mp4"),undefined);
     assert.equal(rejectUpload(4000000,hosted,"image/webp"),undefined);
-    for(const bytes of [4000000,4000001,4194304]){
-      const message="Video is too big. Use a file under 4 MB.";
+    for(const bytes of [8000001,8388608]){
+      const message="Video is too big. Use a file up to 8 MB.";
       assert.equal(videoProblem(bytes,10,720,1280),message);
       const response=rejectUpload(bytes,hosted,"video/mp4");
       assert.equal(response?.status,413);
