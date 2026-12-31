@@ -5,9 +5,9 @@ import {fulfillment,type Situation} from "../../lib/alerts/placement";
 import {useEffect,useRef,useState,useLayoutEffect} from "react";
 import type {SlideDrop} from "../../lib/feed/model";
 import {marketCardKey,packHref,packLabels,type MarketCard} from "../../lib/feed/market-packs";
-import {wholeDollars,type FaceSettings} from "../../lib/feed/face";
+import {pickupSlotText,wholeDollars,type FaceSettings} from "../../lib/feed/face";
 import {claimPrice,Checkout,CustomerRefunds,PickupPass,Reservation,Reserve,useReservation} from "./reservation";
-import {DropClock} from "./drop-clock";
+import {DropClock,OpeningClock} from "./drop-clock";
 import {withDate} from "../../lib/feed/near-date";
 import {OfferFace} from "./offer-face";
 
@@ -262,9 +262,13 @@ function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag}:Pub
   useEffect(()=>{
     if(offer?.receipt||offer?.previousPasses?.length)onPass?.(true);
   },[offer,onPass]);
-  useEffect(()=>{if(direct&&location.hash==="#checkout")show();},[direct]);
+  useEffect(()=>{if(direct&&!run.openingWindow&&location.hash==="#checkout")show();},[direct]);
   const [editing,edit]=useState(false);
   const available=!!claimPrice(offer);
+  // Practice-only scheduled display. An API sample can remove the initial
+  // server hint, but only a fresh available offer may expose Claim.
+  const scheduled=!catalog&&!offer?.stripe&&!offer?.receipt&&!offer?.own&&!offer?.problem&&
+    (!offer?run.openingWindow:offer.closed&&!offer.stopped&&!offer.soldOut?offer.openingWindow:undefined);
   const initial=(run as typeof run & {initialAvailability?:Situation}).initialAvailability??"open";
   const state:Situation=!offer?initial:offer.own||offer.receipt||offer.problem?"open":offer.stopped?"stopped":offer.soldOut?"sold_out":offer.closed?"closed":!offer.free?"held":"open";
   const unavailable=state!=="open";
@@ -274,17 +278,17 @@ function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag}:Pub
     <OfferFace run={run} seller={card.restaurant.name} area={card.area.name}
       film={<Film src={run.video_url} poster={run.poster_url} covered={covered}/>}
       price={direct||!claimPrice(offer)?wholeDollars(offer?.cents??run.price_cents):undefined}
-      pickup={fulfillment(run.format).window+" "+(offer?withDate(reservation.pickup,Date.parse(offer.pickupStart),Date.now(),offer.zone):reservation.pickup)} stock={reservation.stock} left={!!offer?.free}
+      pickup={fulfillment(run.format).window+" "+(offer?withDate(reservation.pickup,Date.parse(offer.pickupStart),Date.now(),offer.zone):scheduled?pickupSlotText(Date.parse(run.use_starts_at),Date.parse(run.use_ends_at),card.area.time_zone):reservation.pickup)} stock={scheduled?"Coming soon":reservation.stock} left={!scheduled&&!!offer?.free}
       details={!direct&&<a href={packHref(card.area.slug,entry.drop.slug,sourceTag)}>View details</a>}
-      clock={<DropClock entry={entry} settings={settings} zone={card.area.time_zone}/>}>
+      clock={scheduled?<OpeningClock evidence={scheduled} sampledAt={offer?.sampledAt} zone={card.area.time_zone}/>:<DropClock entry={entry} settings={settings} zone={card.area.time_zone}/>}>
       {direct&&<div><h2>What’s included</h2><p>{run.description}</p><ul>{run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul>
         <p>Allergens · {run.allergens.join(", ")}</p><p>{card.restaurant.address} · {card.area.name}</p>
         {run.format==="dine_in"&&<p>Dine in. {seatingLine}</p>}</div>}
-      {!direct||!unavailable||editing&&available?<>{editing&&available&&<p role="status">A tray just opened</p>}<Reserve/></>:null}
+      {scheduled?<><p>Practice Drop</p><button className="p1a-button trial-cta" type="button" disabled>Remind me</button></>:!direct||!unavailable||editing&&available?<>{editing&&available&&<p role="status">A tray just opened</p>}<Reserve/></>:null}
       {/* Off until founder approval, published refund terms and a monitored pass address. */}
       {!direct&&cancellationPublished&&<p>Free cancellation until orders close. <a href="/terms">Terms</a></p>}
     </OfferFace>
-    {direct&&(!offer?.problem&&!offer?.receipt&&!offer?.own)&&(unavailable||editing)&&
+    {direct&&!scheduled&&(!offer?.problem&&!offer?.receipt&&!offer?.own)&&(unavailable||editing)&&
       <AlertSection kind={stateForForm} hideMessage={editing&&available} onEdit={value=>{edit(value);if(value)remember(stateForForm);}}/>}
     <dialog ref={dialog} aria-label="Checkout" onClose={()=>cover(false)}
       className="market-checkout">

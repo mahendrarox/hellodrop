@@ -90,7 +90,7 @@ export default async function Preview(props:Props) {
       return <>{!direct&&<PublicationRefresh/>}<Market hasPass={hasPass} joined={joined} city={direct?undefined:distantCity(h,cards.map(c=>c.area.slug),answered)} cards={cards} direct={direct} catalog sourceTag={typeof q.hdsrc==="string"&&/^[a-f0-9]{64}$/.test(q.hdsrc)?q.hdsrc:undefined} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/></>;
     }
     let card;
-    try{if(runPin(process.env,host))card=await (await connected(host)).card(direct,Date.now(),true);}
+    try{if(runPin(process.env,host))card=await (await connected(host)).card(direct,Date.now(),true,false,customerRehearsal(process.env,host));}
     catch{return problem("failed");}
     if(direct&&(!card?.studioSeller||q.restaurant!=="studio"||q.area!==card.studioSeller.area.slug||q.drop!==card.drop.slug))return problem("gone");
     const cards=card?.studioSeller?[{...card.studioSeller,drops:[{run:card.run,drop:card.drop}]}]:[];
