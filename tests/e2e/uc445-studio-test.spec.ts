@@ -65,9 +65,15 @@ for(const mode of ["missing","expired","valid"])test("[#445 RD-01] [#445 RD-02] 
     }
     if(mode==="valid")await expect(link).toHaveAttribute("href","?draft="+id+"&test=2");
     await button("Preview as live").click();
-    await expect(page.getByTestId("p1a-action")).toBeDisabled();
+    const previewWrites:string[]=[];
+    page.on("request",r=>{if(r.method()!=="GET"||r.url().includes("/api/simulation"))previewWrites.push(r.method());});
+    await expect(page.getByTestId("p1a-action")).toBeEnabled();
     await page.getByTestId("p1a-quiet").click();
-    await expect(page.getByTestId("p1b-action")).toBeDisabled();
+    await expect(page.getByTestId("p1b-action")).toBeEnabled();
+    await page.getByTestId("p1b-action").click();
+    await expect(page.getByRole("dialog").getByRole("button",{name:/^Pay /})).toBeDisabled();
+    await expect(page.getByRole("dialog")).toContainText("Read-only estimate");
+    expect(previewWrites).toEqual([]);
     if(mode==="missing"){
       await page.goto(trial);
       await expect(page.getByText(/This page could not be found/)).toBeVisible();
