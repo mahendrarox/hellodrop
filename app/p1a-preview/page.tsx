@@ -87,7 +87,7 @@ export default async function Preview(props:Props) {
       try{cards=await marketCards(host,q.area,q.drop);}
       catch{return problem("failed");}
       if(direct&&!cards.length)return problem("gone");
-      return <>{!direct&&<PublicationRefresh/>}<Market hasPass={hasPass} joined={joined} city={direct?undefined:distantCity(h,cards.map(c=>c.area.slug),answered)} cards={cards} direct={direct} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/></>;
+      return <>{!direct&&<PublicationRefresh/>}<Market hasPass={hasPass} joined={joined} city={direct?undefined:distantCity(h,cards.map(c=>c.area.slug),answered)} cards={cards} direct={direct} catalog sourceTag={typeof q.hdsrc==="string"&&/^[a-f0-9]{64}$/.test(q.hdsrc)?q.hdsrc:undefined} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/></>;
     }
     let card;
     try{if(runPin(process.env,host))card=await (await connected(host)).card(direct,Date.now(),true);}

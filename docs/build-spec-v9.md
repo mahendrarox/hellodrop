@@ -33,6 +33,11 @@ This tab is the only source of truth for the build. It replaces every earlier se
 - [#488 RD-02] S-3 C-13 X-8 T-32 T-33. Select the exact published version on the server for customer claims, payment verification, refunds and pickup. Reject missing, stale or mismatched versions. Match signed notifications by stored checkout session. Browser return locates a Drop but never creates a receipt. Recheck test payment evidence server-side. In the private pilot match a four-digit code across unended Drops at the same approved restaurant, street address and city. Show current Central pickup windows before later ones and exclude ended or cancelled pickups. Bind pickup confirmation to the matched version. Retain the original private staging preview when the catalog is off.
 
 
+### Step 4d · Pack choices in the private test-card catalog
+
+- [#536 RD-01] D-23 D-48 D-50 D-51 R-1 S-3 T-73 T-74. Group exact approved restaurant, address and Central service date; price-ordered packs retain distinct versions. A closed or sold-out sibling remains selectable without reopening it. An exact direct link selects that pack; one pack needs no tabs.
+- [#536 RD-02] D-50 C-13 T-33 L-11. Select the entire offer and reset local checkout quantity by version, never start or move a hold by browsing. Preserve the untrusted link source through pack selection and checkout; test-card source verification and customer cancellation are separate Stripe integration work, not enabled by this change. No real payments, hosted activation or database change.
+
 HelloDrop sells limited batches of food from local restaurants. Customers pick an area and a dish, see one Drop at a time, tap a thumbnail or swipe sideways to switch offers, and tap View details or swipe up to see the full offer. Each Drop has one claim action. Local creators send customers to permanent Drop links and earn credit under sections 9–11.
 
 Before writing any code

@@ -129,9 +129,12 @@ export function studioRun(db:DraftConnection,{id,revision,card}:Pin){
       if(!["poster","video"].includes(which))return;
       return (await db.query<{mime:string;bytes:Uint8Array}>("SELECT * FROM hd_studio.test_media($1,$2,$3)",[...args,which])).rows[0];
     },
-    async card(direct:boolean,now=Date.now(),publishedOnly=false){
+    async card(direct:boolean,now=Date.now(),publishedOnly=false,catalogPack=false){
       const r=await read(),draft=r.terms;
-      if(publishedOnly&&(!r.state.flexible||!r.is_current||r.state.cancelled||
+      // Catalog grouping reads approved current siblings, including opening
+      // and closed packs. It changes discovery only, never checkout eligibility.
+      if(catalogPack&&(!card||!r.state.flexible||!r.is_current||r.state.cancelled||r.state.paused))return;
+      if(!catalogPack&&publishedOnly&&(!r.state.flexible||!r.is_current||r.state.cancelled||
         now<localTime(draft.opens)!||now>=instant(draft.date,draft.end)!||
         (!direct&&now>=closeTime(draft)!)))return;
       // Keep the approved card and its original media through pickup, even
@@ -140,7 +143,7 @@ export function studioRun(db:DraftConnection,{id,revision,card}:Pin){
       const orders=(r.state.orders??[]).filter(o=>!o.refund);
       const taken=(paidOnly:boolean)=>orders.reduce((n,o)=>n+(o.paid||!paidOnly&&(o.stripe||o.expires>now)?o.units:0),0);
       const initialAvailability=(!r.is_current||r.state.paused)?"stopped":taken(true)>=+draft.stock?"sold_out":
-        now>=closeTime(draft)!?"closed":taken(false)>=+draft.stock?"held":"open";
+        now<localTime(draft.opens)!||now>=closeTime(draft)!?"closed":taken(false)>=+draft.stock?"held":"open";
       if(!direct&&publishedOnly&&["sold_out","closed","stopped"].includes(initialAvailability))return;
       const slide=previewSlide({id,revision,draft});
       const {drop,run}=slide.drops[0];

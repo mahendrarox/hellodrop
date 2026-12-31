@@ -6,14 +6,14 @@ import {differentOffer} from "../approved-offer-fixture";
 import {migration} from "../connected-fixture";
 import {simulated} from "../catalog-provider";
 import {studioRun} from "../../lib/pilot/studio-run";
-test("[#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73 T-74 five hosted-style routes with independent offers, checkout returns, notices, counter and refunds",async()=>{
+test("[#536 RD-01] [#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73 T-74 five hosted-style routes with independent offers, checkout returns, notices, counter and refunds",async()=>{
   const {NextRequest}=await import("next/server");
   const {POST:submit}=await import("../../app/api/simulation/route");
   const {POST:notice}=await import("../../app/api/pilot-stripe/route");
   const {GET:back}=await import("../../app/checkout/return/route");
   const {access,cookieName,issue}=await import("../../lib/simulation/access");
   const {catalogScope,marketCards}=await import("../../lib/pilot/publications");
-  const db=new PGlite(),fake=simulated(),oldEnv=process.env,oldFetch=globalThis.fetch;
+  const db=new PGlite(),fake=simulated(true),oldEnv=process.env,oldFetch=globalThis.fetch;
   const server=globalThis as typeof globalThis & {hdConnected?:()=>Promise<PGlite>};
   const oldDb=server.hdConnected;
   try{
@@ -43,12 +43,18 @@ test("[#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73
       NEXT_PUBLIC_SUPABASE_URL:"https://"+ref+".supabase.co",NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:"t".repeat(64),
       HD_STUDIO_REF:ref,HD_STUDIO_POOL:"aws-0-us-west-2.pooler.supabase.com",HD_RUN_PASSWORD:randomBytes(32).toString("hex")};
     server.hdConnected=async()=>db;
+    let expectedCheckoutVersion=version,expectedCheckoutUnits=1;
     globalThis.fetch=async(url,opts)=>{
       const u=new URL(String(url));assert.equal(u.origin,"https://api.stripe.com");
       if(u.pathname==="/v1/checkout/sessions"&&opts?.method==="POST"){
         const data=new URLSearchParams(String(opts.body));
-        assert.equal(data.get("success_url"),origin+"/checkout/return?drop="+encodeURIComponent(version));
+        assert.equal(data.get("success_url"),origin+"/checkout/return?drop="+encodeURIComponent(expectedCheckoutVersion));
         assert.equal(data.get("cancel_url"),data.get("success_url")+"&cancelled=1");
+        const units=expectedCheckoutUnits;
+        const subtotal=(expectedCheckoutVersion===version?2700:2600)*units;
+        const tax=Math.round(subtotal*825/10000),money=(cents:number)=>"$"+(cents/100).toFixed(2);
+        assert.equal(Number(data.get("line_items[0][price_data][unit_amount]"))*Number(data.get("line_items[0][quantity]")),subtotal+tax);
+        assert.equal(data.get("custom_text[submit][message]"),units+" × "+money(subtotal/units)+" = "+money(subtotal)+" · Tax "+money(tax)+" · Total "+money(subtotal+tax));
       }
       if(u.pathname.startsWith("/v1/checkout/sessions/")||u.pathname==="/v1/events")
         assert.equal(new Headers(opts?.headers).get("Stripe-Version"),"2025-03-31.basil");
@@ -78,10 +84,14 @@ test("[#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73
     assert.equal((await send("studio","report",{},"?run=studio",host)).status,403);
     assert.equal((await send("restaurant","refund")).status,403);
     const slides=await marketCards(host);
-    assert.equal(slides.length,5);
-    assert.equal(new Set(slides.map(c=>c.drops[0].run.id)).size,5);
+    assert.equal(slides.length,3);
+    assert.equal(new Set(slides.flatMap(c=>c.drops.map(d=>d.run.id))).size,5);
+    assert.deepEqual(slides.find(c=>c.drops.length===3)?.drops.map(d=>d.run.price_cents),[2600,2700,2900]);
+    const selectedPack=(await marketCards(host,"frisco","drop-"+ids[1]+"-1"))[0];
+    assert.equal(selectedPack.selectedRun,"studio-"+ids[1]+"-1");
+    assert.equal(selectedPack.drops.length,3);
     assert.equal((await marketCards(host,"prosper","drop-"+id+"-3")).length,0);
-    assert.equal((await marketCards(host,"frisco","drop-"+id+"-3"))[0].drops[0].run.price_cents,2700);
+    assert.equal((await marketCards(host,"frisco","drop-"+id+"-3"))[0].drops.find(d=>d.run.id==="studio-"+id+"-3")?.run.price_cents,2700);
     assert.equal((await send("customer","offer",{version:id+":2"})).status,404);
     assert.equal((await send("customer","offer",{version:undefined})).status,404);
     const offer=await send("customer","offer");
@@ -157,6 +167,7 @@ test("[#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73
     assert.equal((await send("studio","refund",{id:order})).status,409);
     assert.deepEqual(fake.refunds,[2923]);
     assert.equal((await send("restaurant","check",{code:paid.receipt.pickupCode,method:"code",simulatePickup:true})).status,409);
+    expectedCheckoutUnits=2;
     const second=await send("customer","hold",{phone:"2145550117",units:2});
     assert.equal(second.status,200);
     const pending=await (await send("customer","offer",{checkReturn:true})).json();
@@ -186,13 +197,15 @@ test("[#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73
     assert.deepEqual(pair.map(r=>r.status).sort(),[200,409]);
     const after=await (await send("customer","offer")).json();
     assert.ok(after.receipt.used);
+    expectedCheckoutUnits=1;
     const third=await send("customer","hold",{previous:after.receipt.code,phone:"2145550118",units:1});
     assert.equal(third.status,200);
     assert.equal(fake.lines.length,3);
     await db.exec("RESET ROLE;SET ROLE hd_studio_app");
     await db.query("select hd_studio.stop_sales($1,3)",[id]);
     await db.exec("RESET ROLE;SET ROLE hd_run_app");
-    assert.equal((await marketCards(host)).length,4);
+    assert.equal((await marketCards(host)).length,3);
+    assert.equal((await marketCards(host)).flatMap(c=>c.drops).length,4);
     assert.equal(await hasDevicePass(host,visitor),true);
     const library=await passLibrary(host,visitor);
     assert.equal(library.length,1);
@@ -205,6 +218,30 @@ test("[#493 RD-02] [#488 RD-01] [#488 RD-02] D-7 R-1 S-3 C-13 X-8 T-32 T-33 T-73
     const blocked=await send("restaurant","check",{version:ids[4]+":1",method:"code",code:lookup.pickupCode});
     assert.deepEqual(await blocked.json(),{error:"rate"});
     assert.equal((await marketCards(host,"frisco","drop-"+id+"-3")).length,1);
+    // Same device/phone, a different pack: independent stock and totals.
+    expectedCheckoutVersion=ids[1]+":1";
+    expectedCheckoutUnits=1;
+    const alternateBefore=await (await send("customer","offer",{version:expectedCheckoutVersion})).json();
+    assert.equal(alternateBefore.free,13);
+    const otherPack=await send("customer","hold",{version:expectedCheckoutVersion,phone:"2145550117",units:1});
+    assert.equal(otherPack.status,200);
+    const otherPending=await (await send("customer","offer",{version:expectedCheckoutVersion})).json();
+    assert.ok(otherPending.own?.id);
+    assert.notEqual(otherPending.own.id,pending.own.id);
+    const [otherBody,otherSignature]=fake.confirm(otherPending.own.id,Date.now(),"2025-09-30.clover")();
+    assert.equal((await notice(new Request(origin+"/api/pilot-stripe",{method:"POST",headers:{host,"stripe-signature":otherSignature},body:otherBody.toString()}))).status,200);
+    const otherPaid=await (await send("customer","offer",{version:expectedCheckoutVersion})).json();
+    assert.equal(otherPaid.receipt.total,2815);
+    assert.equal(otherPaid.free,12);
+    const twoPacks=await passLibrary(host,visitor);
+    assert.ok(twoPacks.some(p=>p.receipt.total===5846));
+    assert.ok(twoPacks.some(p=>p.receipt.total===2815));
+    const independent=await (await send("studio","report")).json();
+    assert.ok(independent.orders.some((o:{dish:string;total:number})=>o.dish==="Garden Taco Box"&&o.total===5846));
+    const alternateReport=await (await send("studio","report",{version:expectedCheckoutVersion})).json();
+    assert.ok(alternateReport.orders.some((o:{dish:string;total:number})=>o.dish==="Garden 1"&&o.total===2815));
+    assert.ok(!independent.orders.some((o:{dish:string})=>o.dish==="Garden 1"));
+    assert.ok(!alternateReport.orders.some((o:{dish:string})=>o.dish==="Garden Taco Box"));
   }finally{
     globalThis.fetch=oldFetch;process.env=oldEnv;server.hdConnected=oldDb;
     await db.close();
