@@ -17,7 +17,7 @@ Ask Mahendra only before production or www changes, real money, real texts, keys
 
 ## Current task
 
-- #544 · S-3 S-4 T-34 · CI-only four-shard full Playwright suite, merged report and unchanged delivery gate. Await independent exact-head Claude PASS and all checks. No deployment or provider change.
+- #544 · S-3 S-4 T-34 · CI-only four-shard full Playwright suite, merged report and unchanged delivery gate. Await independent exact-head Claude PASS and all checks. No deployment or provider change. Repair 1: Claude NOT PASSED on b5bed847; all four shards and aggregate passed, but legacy #310 workflow assertions still described the single runner. Move the assertions to the corresponding shard/public/aggregate jobs, keep exact full-suite command and delivery gate checks. Fresh CI and independent review required.
 - #536 is already claimed. The hosted simulated path is pinned to one approved revision; multiple packs require a simulation-only multi-publication path, independently scoped orders, cancellations, source attribution and pickup. Do not switch on the separate Stripe test-card catalog. #528, #517 and #522 remain queued.
 - #531 activation remains blocked. #540 refuses promotion; #542 merged at `62905e312a9a9b3cb3c9d247e521ef013077db19` with documentation and offline crossover tests only. No domain or environment change.
 
