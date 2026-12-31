@@ -1,9 +1,9 @@
-import { isFullCommit, verifyStagingVersions } from "./version";
+import { isFullCommit, verifyStagingVersions, stagingHosts } from "./version";
 
 type Config = Record<string,string | undefined>;
 type Send = (url: string, init?: RequestInit) => Promise<Response>;
 const site = "staging-site.hellodrop.ai", studio = "staging-studio.hellodrop.ai";
-const targets = ["staging.hellodrop.ai", site, studio];
+const targets = stagingHosts;
 const strict = () => ({redirect:"error",cache:"no-store",signal:AbortSignal.timeout(10000)} as const);
 
 export async function protectedSmoke(env:Config, send:Send = fetch) {
@@ -26,7 +26,7 @@ export async function protectedSmoke(env:Config, send:Send = fetch) {
       if (response.status!==200 || response.redirected) throw new Error("Deployment lookup failed");
       const d = await response.json();
       if (d.id!==deployment || d.projectId!==project || d.name!=="hellodrop-staging" ||
-          d.readyState!=="READY" || d.target==="production" ||
+          d.readyState!=="READY" || !(d.target===null || d.target==="preview") ||
           (d.meta?.githubCommitSha ?? d.gitSource?.sha)!==sha ||
           (d.gitSource?.sha && d.gitSource.sha!==sha)) throw new Error("Stale or wrong staging deployment");
     }
@@ -34,11 +34,13 @@ export async function protectedSmoke(env:Config, send:Send = fetch) {
   await pinned();
   const headers = {"x-vercel-protection-bypass":protection};
   // No credentials or redirect following on the provider challenge.
-  const challenge = await send("https://"+targets[0]+"/api/version",{...strict(),redirect:"manual"});
+  for (const host of targets) {
+  const challenge = await send("https://"+host+"/api/version",{...strict(),redirect:"manual"});
   const location = challenge.headers.get("location") ?? "";
   if (challenge.status !== 401 && !([302,303,307,308].includes(challenge.status) &&
       location.startsWith("https://vercel.com/sso-api")))
     throw new Error("Expected platform protection on staging");
+  }
   const anon = await send("https://"+site+"/api/simulation",{...strict(),headers});
   if (anon.status !== 401 || anon.redirected) throw new Error("Anonymous data access was not denied");
   await verifyStagingVersions(sha, (url,opts) => send(String(url),{...opts,headers}));
