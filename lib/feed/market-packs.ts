@@ -16,7 +16,8 @@ export const marketCardKey=(card:MarketCard)=>card.groupKey??card.drops[0].run.i
 const order=(a:SlideDrop,b:SlideDrop)=>a.run.price_cents-b.run.price_cents||a.run.id.localeCompare(b.run.id);
 const saleWindow=(entry:SlideDrop,now:number)=>Date.parse(entry.run.closes_at)>now&&
   availability(entry)!=="stopped"&&!entry.run.cancelled_at;
-const selectable=(entry:SlideDrop,now:number)=>saleWindow(entry,now)&&availability(entry)!=="sold_out";
+const discoverable=(entry:SlideDrop,now:number)=>saleWindow(entry,now)&&availability(entry)!=="sold_out";
+const selectable=(entry:SlideDrop,now:number)=>discoverable(entry,now)&&Date.parse(entry.run.opens_at)<=now&&availability(entry)!=="closed"&&availability(entry)!=="held";
 export function groupMarketPacks(cards:RestaurantSlide[],now:number,target?:string):MarketCard[]{
   const groups=new Map<string,MarketCard>();
   for(const card of cards){
@@ -27,11 +28,11 @@ export function groupMarketPacks(cards:RestaurantSlide[],now:number,target?:stri
     const drops=[...card.drops].sort(order);
     const requested=target===undefined?undefined:drops.find(d=>d.drop.slug===target);
     if(target!==undefined&&!requested)return [];
-    const first=requested??drops.find(d=>selectable(d,now))??drops[0];
+    const first=requested??drops.find(d=>selectable(d,now))??drops.find(d=>discoverable(d,now))??drops[0];
     // A closed or sold-out sibling remains selectable alongside its group.
     // Single closed cards retain the previous market exclusion; direct links
     // remain available separately for their original receipt.
-    if(!requested&&!drops.some(d=>selectable(d,now))&&
+    if(!requested&&!drops.some(d=>discoverable(d,now))&&
       !(drops.length>1&&drops.some(d=>saleWindow(d,now))))return [];
     return [{...card,drops,selectedRun:first.run.id}];
   });
