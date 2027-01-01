@@ -284,7 +284,7 @@ function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag,tabs
   const total=offer?.prices?.[0]?.total;
   return <Reservation.Provider value={reservation}>
     {direct?<article className="market-offer direct-more-info">
-      <MoreInfoPhoto src={run.poster_url} clock={<DropClock entry={entry} settings={settings} zone={card.area.time_zone}/>}/>
+      <MoreInfoPhoto src={run.poster_url} clock={<DropClock compact entry={entry} settings={settings} zone={card.area.time_zone}/>}/>
       {tabs}
       <MoreInfoBody run={run} restaurant={{...card.restaurant,address:offer?.details?.address??card.restaurant.address}} area={card.area.name} pickup={pickup} stock={reservation.stock} feeds={offer?.feeds}/>
       {(!unavailable||editing&&available)&&<div className="more-info-footer">{editing&&available&&<p role="status">A tray just opened</p>}<Reserve details/><MoreInfoTotal total={total!==undefined?"$"+(total/100).toFixed(2)+" total with tax":undefined} limit={offer?.limit??run.max_units_per_phone}/></div>}

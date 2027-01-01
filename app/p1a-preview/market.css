@@ -163,7 +163,7 @@
 
 
 /* RD-A: selected pack stays in view, with a 44px target below the seller. */
-.market-packs{display:flex;gap:8px;overflow-x:auto;max-width:100%;min-width:0;padding:2px 0;box-sizing:border-box;scrollbar-width:thin;touch-action:pan-x}
+.market-offer .market-packs{display:flex;justify-content:flex-start;gap:8px;overflow-x:auto;max-width:100%;min-width:0;padding:2px 0;box-sizing:border-box;scrollbar-width:thin;touch-action:pan-x}
 .market-packs button{flex:0 0 auto;min-width:44px;min-height:44px;max-width:100%;padding:4px 14px;white-space:nowrap;border:1.5px solid #fffc;border-radius:99px;background:#0d0a08bf;color:white;font-family:inherit;font-size:15px;font-weight:750;line-height:1.2;cursor:pointer}
 .market-packs button[aria-pressed=true]{background:white;color:#141414;border-color:white}
 .market-packs button:focus-visible{outline:2px solid white;outline-offset:-3px}

@@ -21,7 +21,7 @@ export function showClaimClock(action:string,managed:boolean,trialAction:boolean
   return managed||trialAction||action!=="Back soon";
 }
 
-export function DropClock({entry,settings,zone}:{entry:SlideDrop;settings:FaceSettings;zone:string}){
+export function DropClock({entry,settings,zone,compact=false}:{entry:SlideDrop;settings:FaceSettings;zone:string;compact?:boolean}){
   const tray=useTray(entry);
   const managed=!!tray,offer=tray?.offer;
   const [reading,setReading]=useState<Reading|null>(null);
@@ -62,10 +62,10 @@ export function DropClock({entry,settings,zone}:{entry:SlideDrop;settings:FaceSe
       window.removeEventListener("storage",sync);document.removeEventListener("visibilitychange",sync);
     };
   },[entry,settings.claimsPaused,settings.trial,settings.customerRehearsal,managed,offer]);
-  return <ClockReading reading={reading} zone={offer?.zone??zone} full={settings.customerRehearsal}/>;
+  return <ClockReading reading={reading} zone={offer?.zone??zone} full={settings.customerRehearsal} compact={compact}/>;
 }
 
-export function ClockReading({reading,zone,full=false}:{reading:Reading|null;zone:string;full?:boolean}){
+export function ClockReading({reading,zone,full=false,compact=false}:{reading:Reading|null;zone:string;full?:boolean;compact?:boolean}){
   if(!reading||!Number.isFinite(reading.ms)||reading.ms<=0)return null;
   const live=<span className="drop-live">LIVE</span>;
   if(reading.ms>=horizon){
@@ -74,6 +74,7 @@ export function ClockReading({reading,zone,full=false}:{reading:Reading|null;zon
   }
   const seconds=Math.min(48*3600-1,Math.ceil(reading.ms/1000));
   const values=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,"0"));
+  if(compact)return <div role="timer" className="drop-clock" data-testid="drop-clock" aria-live="off" aria-label={"Live. Closes in "+values.join(":")}><span className="drop-clock-label">{live}</span><span className="drop-compact-text">Closes in {values.join(":")}</span></div>;
   const label="Live. Closes in";
   const first=full?0:values.findIndex(value=>Number(value)>0);
   const visible=values.slice(first).map((value,index)=>({

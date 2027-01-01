@@ -113,8 +113,8 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
   const address=tray?.offer?.details?.address??slide.restaurant.address;
   const availability=tray?.stock??face.fact.split(" · closes in ")[0];
   // Studio may preview a Drop before it opens. The deadline shown stays the real one.
-  const clock=preview?(live?<ClockReading full={settings.customerRehearsal} zone={slide.area.time_zone} reading={{end,ms:end-Math.min(now,Date.now())}}/>:null):
-    showClaimClock(face.action,!!tray,settings.trial==="marco")?<DropClock key={run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>:null;
+  const clock=preview?(live?<ClockReading compact full={settings.customerRehearsal} zone={slide.area.time_zone} reading={{end,ms:end-Math.min(now,Date.now())}}/>:null):
+    showClaimClock(face.action,!!tray,settings.trial==="marco")?<DropClock compact key={run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>:null;
   const ribbon=<MoreInfoPhoto src={run.poster_url} clock={clock}/>;
   const action=preview?<button type="button" className={"p1b-action"+(live?" preview-claim":"")} disabled={!live||!settings.studioTest} onClick={settings.studioTest?.open} data-testid="p1b-action">{settings.studioTest?.paid?"View my pass":live?"Claim for "+face.price:face.action}</button>:
     tray?<Reserve details/>:settings.trial==="invite"&&face.state==="live"?<TestInvite entry={entry} slide={slide} settings={settings}/>:
