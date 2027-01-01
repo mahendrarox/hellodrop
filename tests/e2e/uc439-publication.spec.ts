@@ -106,7 +106,7 @@ for(const enabled of [false,true])test("[#451 RD-01] [#451 RD-02] D-54 R-25 T-10
     expect(data).not.toMatch(/commission|refundStripe|2145550100|newRate|feeMode|remitter|draft"/);
     expect((await buyer.request.get(image)).ok()).toBe(true);
     await buyer.getByTestId("p1a-quiet").click();
-    await buyer.getByRole("dialog").locator("summary").filter({hasText:"What you get"}).click();
+    await expect(buyer.getByRole("dialog").getByRole("heading",{name:"What you get"})).toBeVisible();
     await expect(buyer.getByTestId("p1b-includes").getByText("Biryani with raita",{exact:true})).toBeVisible();
     await save(2,"34");
     expect((await submit(page,"studio","publish",2,codes[3])).status()).toBe(409);

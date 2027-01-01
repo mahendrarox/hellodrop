@@ -99,8 +99,8 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await expect(page.getByRole("heading",{name:"Garden Taco Box"})).toBeVisible();
     await expect(page.getByText("Swipe for more Drops")).toHaveCount(0);
     await expect(film).toHaveCount(1);await expect(film).toHaveJSProperty("muted",true);
-    await page.getByText("View details").click();await expect(page).toHaveURL(origin+"/prosper/studio/taco");
-    await expect(page.locator("video")).toHaveCSS("object-fit","contain");
+    await page.getByText("More info").click();await expect(page).toHaveURL(origin+"/prosper/studio/taco");
+    await expect(page.locator(".more-info-photo img")).toBeVisible();
     await page.getByText("Back to Drops").click();
     await page.getByRole("button",{name:"Claim for $27"}).click();
     await expect(page.getByRole("dialog")).toBeVisible();await page.getByRole("dialog").getByText("Close",{exact:true}).click();
@@ -147,6 +147,8 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await page.goto(origin+"/prosper#long");
     await page.getByRole("button",{name:"All",exact:true}).click();
     await expect(page.getByRole("button",{name:"Claim for $32"})).toBeVisible();
+    await expect(page.getByRole("button",{name:"Claim for $32"})).toHaveCSS("background-color","rgb(229, 9, 20)");
+    await expect(page.getByRole("button",{name:"Claim for $32"})).toHaveCSS("color","rgb(255, 255, 255)");
     await expect(page.locator(".market-price")).toHaveCount(0);
     await expect(page.getByText("Free cancellation",{exact:false})).toHaveCount(0);
     await expect(page.locator(".market-left")).toHaveText("12 left");
@@ -160,10 +162,10 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
       await expectStrip("#after-drops",width);
       expect(await page.evaluate(()=>{
         const box=(s:string)=>document.querySelector(s)!.getBoundingClientRect();
-        const link=box(".market-facts a"),clock=box(".drop-clock"),cta=box(".trial-cta");
-        return link.height>=44&&link.top>=box(".market-left").bottom-1&&link.right<=clock.left&&
-          clock.bottom>link.top&&Math.abs(clock.right-cta.right)<1&&box("h1").top>=box(".market-toolbar").bottom&&
-          cta.bottom<=innerHeight;
+        const link=box(".market-more-row a"),clock=box(".drop-clock"),cta=box(".trial-cta");
+        return link.height>=44&&link.top>=cta.bottom-1&&Math.abs((link.left+link.right)/2-(cta.left+cta.right)/2)<1&&
+          Math.abs(clock.right-cta.right)<1&&box("h1").top>=box(".market-toolbar").bottom&&
+          link.bottom<=innerHeight&&cta.height===60;
       })).toBe(true);
     }
     soldOut=true;
@@ -174,10 +176,11 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await page.goto(origin+"/prosper/studio/biryani");
     const directPage=page.locator(".market-detail");
     await expect(directPage.getByTestId("logo-lockup").locator("image")).toHaveAttribute("href","/hellodrop.svg");
-    await expect(directPage.locator(".market-picture")).toBeVisible();
-    await expect(directPage.locator(".market-picture").locator('[data-testid="logo-icon"], [data-testid="logo-lockup"], image, .market-video-mark')).toHaveCount(0);
+    await expect(directPage.locator(".more-info-photo img")).toBeVisible();
+    await expect(directPage.getByTestId("p1b-allergens")).toBeVisible();
     const phone=page.getByRole("textbox",{name:"Mobile number"});
     await expect(page.getByRole("heading",{name:"Sold out"})).toBeVisible();
+    await expect(directPage.getByText("$32.00 total with tax",{exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:/Claim/})).toHaveCount(0);
     await phone.fill("2145");soldOut=false;
     await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
@@ -186,8 +189,7 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await expect(page.getByRole("button",{name:"Claim for $32"})).toBeEnabled();
     await page.goto(origin+"/prosper#far");
     await expect(page.getByRole("button",{name:"Claim for $32"})).toBeEnabled();
-    const arrow=page.getByRole("link",{name:"Next section"});
-    expect((await arrow.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await expect(page.getByRole("link",{name:"Next section"})).toHaveCount(0);
     await page.getByRole("link",{name:/In Houston/}).click();
     const sheet=page.getByRole("dialog",{name:"Get HelloDrop Alerts"});
     await expect(sheet.getByLabel("ZIP code")).toBeVisible();
@@ -209,6 +211,6 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
       await checkout.getByText("Close",{exact:true}).click();
     }
-    await arrow.click();await expect(page.locator("#after-drops")).toBeInViewport();
+    await page.locator("#after-drops").scrollIntoViewIfNeeded();await expect(page.locator("#after-drops")).toBeInViewport();
   }finally{await page.close();}
 });

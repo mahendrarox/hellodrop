@@ -161,10 +161,16 @@
 .market-when{font-size:15px;line-height:1.4}
 .market-frame .market-facts{margin-top:-4px}
 
-/* Pack selection stays above the media, independent of the active offer. */
-.market-packs{display:flex;gap:6px;overflow-x:auto;max-width:100%;padding:4px 12px;box-sizing:border-box;background:#111e;scrollbar-width:thin}
-.market-packs button{flex:1 0 0;min-width:60px;min-height:44px;padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid #fff5;border-radius:8px;background:#222;color:white;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer}
-.market-packs button[aria-pressed=true]{border:2px solid white;background:#333}
+
+/* RD-A: selected pack stays in view, with a 44px target below the seller. */
+.market-offer .market-packs{display:flex;justify-content:flex-start;gap:8px;overflow-x:auto;max-width:100%;min-width:0;padding:2px 0;box-sizing:border-box;scrollbar-width:thin;touch-action:pan-x}
+.market-packs button{flex:0 0 auto;min-width:44px;min-height:44px;max-width:100%;padding:4px 14px;white-space:nowrap;border:1.5px solid #fffc;border-radius:99px;background:#0d0a08bf;color:white;font-family:inherit;font-size:15px;font-weight:750;line-height:1.2;cursor:pointer}
+.market-packs button[aria-pressed=true]{background:white;color:#141414;border-color:white}
 .market-packs button:focus-visible{outline:2px solid white;outline-offset:-3px}
-.market-frame .market-packs{position:absolute;z-index:3;top:calc(max(10px,env(safe-area-inset-top)) + 88px);left:0;right:0}
-.market-frame:has(.market-packs) .market-audio{top:calc(max(10px,env(safe-area-inset-top)) + 146px)}
+.market-offer .p1a-button{min-height:60px;height:60px}
+.market-more-row{display:flex;justify-content:center;align-items:center;min-height:44px}
+.market-more-row .market-more{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0;text-decoration:none;font-size:16px;font-weight:700}
+.market-frame .market-offer .p1a-content{padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.market-frame:has(.market-index) .market-offer .p1a-content{padding-bottom:calc(42px + env(safe-area-inset-bottom))}
+.market-frame .market-index{bottom:calc(8px + env(safe-area-inset-bottom))}
+@media(max-height:660px){.market-offer .p1a-content{gap:3px}}

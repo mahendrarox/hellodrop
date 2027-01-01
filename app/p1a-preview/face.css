@@ -127,7 +127,7 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .p1c-empty a { color:white; min-height:44px; display:flex; align-items:center; }
 @media(prefers-reduced-motion:reduce){.p1a-track,.p1a-media video{transition:none}.p1a-track[data-nudge=true],.p1c-enter-media{animation:none}}
 
-.p1a-shell .preview-claim:disabled {background:var(--hd-logo-red,var(--brand));color:white;-webkit-text-fill-color:white;font-size:21px;font-weight:800;opacity:1}
+.p1a-shell .preview-claim:is(:enabled,:disabled) {background:var(--hd-logo-red,var(--brand));color:white;-webkit-text-fill-color:white;font-size:21px;font-weight:800;opacity:1}
 .p1b-details.drop-sections {gap:0;overflow-wrap:anywhere}
 .drop-ribbon {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-14px -18px 0;padding:12px 18px;background:var(--brand);color:white;font-size:13px}
 .drop-ribbon strong {font-size:12px;letter-spacing:.07em}
@@ -197,3 +197,54 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .drop-detail-links>* {flex:1}
 .shared-ribbon .drop-live::before {width:11px;height:11px}
 .shared-ribbon .drop-clock-unit small {font-size:10px}
+
+/* RD-B shared More info photo, cards and sticky action. */
+.more-info-photo{position:relative;flex:none;min-height:0;height:clamp(130px,26dvh,238px);overflow:hidden;background:#18181b}
+.more-info-photo>img{width:100%;height:100%;object-fit:cover;display:block}
+.more-info-clock{position:absolute;bottom:12px;left:8px;right:8px;display:flex;justify-content:center}
+.more-info-clock .drop-clock{display:flex;flex-direction:row;align-items:center;gap:8px;max-width:100%;background:#fff;color:#161616;border:0;border-radius:99px;padding:5px 12px;margin:0;box-shadow:none}
+.more-info-clock .drop-clock-label{color:#161616;font-size:12px}
+.more-info-clock .drop-live{color:var(--brand)}
+.more-info-clock .drop-clock-digits{display:flex;gap:3px;color:#161616;background:none}
+.more-info-clock .drop-clock-unit{min-width:24px}
+.more-info-clock .drop-clock-unit b{font-size:14px}
+.more-info-clock .drop-clock-unit small{font-size:9px}
+.more-info-body{background:#f5f5f7;color:#161616;gap:10px;overflow-wrap:anywhere}
+.more-info-body .more-info-title{text-align:center;padding:4px 4px;display:grid;gap:2px}
+.more-info-title h1{font-size:clamp(26px,8vw,35px);margin:2px 0;line-height:1.1}
+.more-info-title .drop-occasion{color:#815500}
+.more-info-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.more-info-facts section,.more-info-card{background:#fff;padding:14px 16px;border-radius:20px}
+.more-info-facts section{text-align:center;display:grid;gap:4px}
+.more-info-facts strong{font-size:23px;font-weight:800}
+.more-info-facts span,.more-info-title>p,.more-info-card .p1b-muted,.more-info-total{color:#5e5e63}
+.more-info-card h2,.more-info-card h3{font-size:16px;margin:0 0 6px}
+.more-info-card h3{margin-top:10px}
+.more-info-card ul{margin:8px 0}
+.more-info-card p{margin:4px 0}
+.more-info-card a{color:#161616;display:inline-flex;align-items:center;min-height:44px;text-decoration:underline}
+.more-distance button{background:#f5f5f7;color:var(--brand);border:0;border-radius:99px;min-height:44px;padding:0 14px;font-weight:750}
+.more-distance small,.more-info-total span{display:block}
+.more-info-total{text-align:center;font-size:13px;margin:6px 0 0}
+.shared-drop-sheet .p1b-scroll{background:#f5f5f7}
+.shared-drop-sheet .drop-fixed-action{background:#f5f5f7}
+.shared-drop-sheet .drop-fixed-action .p1b-action,.more-info-footer .p1b-action{min-height:58px;font-size:21px;font-weight:800}
+.direct-more-info{background:#f5f5f7;color:#161616}
+.direct-more-info .more-info-body{padding:12px 16px}
+.direct-more-info .more-info-card a{color:#161616}
+.market-offer.direct-more-info .market-packs{padding:8px 16px;background:#f5f5f7;justify-content:flex-start}
+.direct-more-info .market-packs button{background:#fff;color:#161616;border-color:#b8b8bd}
+.direct-more-info .market-packs button[aria-pressed=true]{background:#161616;color:#fff;border-color:#161616}
+.direct-more-info .market-packs button:focus-visible{outline-color:var(--brand)}
+.more-info-title>p{margin:0}
+.more-info-facts section:nth-child(2) strong{color:var(--brand)}
+.more-info-location{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.more-info-location>a{flex:1 1 130px;min-width:0;overflow-wrap:anywhere}
+.more-info-location .more-distance{flex:0 1 auto;max-width:100%}
+.more-info-clock .drop-compact-text{font-size:13px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.more-info-clock .drop-clock-label{display:flex;align-items:center;gap:4px;flex-direction:row}
+.more-info-clock .drop-clock{width:auto;min-height:32px}
+.more-info-clock:empty{display:none}
+.more-info-footer{position:sticky;bottom:0;background:#f5f5f7;padding:12px 16px max(12px,env(safe-area-inset-bottom));z-index:2;border-top:1px solid #ddd}
+.more-info-footer .p1b-action{width:100%;margin:0}
+.more-info-footer .trial-cta:enabled{background:var(--brand);color:white;-webkit-text-fill-color:white}

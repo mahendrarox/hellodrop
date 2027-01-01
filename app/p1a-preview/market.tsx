@@ -1,5 +1,5 @@
 "use client";
-import {seatingLine} from "../../lib/drops/dine-in";
+import {MoreInfoBody,MoreInfoPhoto,MoreInfoTotal} from "./more-info";
 import {AlertCorner,AlertProvider,AlertSection,CustomerHeader,HomeMark} from "../alerts/forms";
 import {fulfillment,type Situation} from "../../lib/alerts/placement";
 import {useEffect,useRef,useState,useLayoutEffect} from "react";
@@ -106,7 +106,7 @@ function Feed({passes,direct,cards,settings,city,record,joined,catalog,sourceTag
     finish.current=window.setTimeout(complete,240);
   }
   if(direct&&card)return <main className="market-detail">
-    <div><HomeMark size={64}/><a href="/prosper">Back to Drops</a>{passes}</div>
+    <div><HomeMark size={64}/><a href="/prosper" aria-label="Back to Drops">Back to Drops</a>{passes}</div>
     <Published key={marketCardKey(card)} card={card} onPass={record} direct settings={settings} catalog={catalog} sourceTag={sourceTag}/>
   </main>;
   if(!cards.length)return <MarketGuide staging={settings.customerRehearsal} passes={passes} signup={<AlertSection kind="empty"/>}/>;
@@ -168,7 +168,6 @@ function Feed({passes,direct,cards,settings,city,record,joined,catalog,sourceTag
         {card?<Published key={marketCardKey(card)} card={card} onPass={record} direct={false} settings={settings} catalog={catalog} sourceTag={sourceTag}/>:
           <h1 className="market-empty">Indian</h1>}
       </div></div>
-      <a className="market-down" href="#after-drops" aria-label="Next section"><svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 9 7 7 7-7"/></svg></a>
       {many&&<>
         <img className="market-edge" data-last={!visible[index+1]} src={neighbor.drops[0].run.poster_url} alt=""/>
         <div className="market-index">
@@ -225,18 +224,29 @@ export function Published(props:PublishedProps){
   const [selected,select]=useState(card.selectedRun??card.drops[0].run.id);
   const entry=card.drops.find(d=>d.run.id===selected)??card.drops.find(d=>d.run.id===card.selectedRun)??card.drops[0];
   const labels=packLabels(card.drops);
-  const tabs=card.drops.length>1?<nav className="market-packs" aria-label="Choose a pack" data-testid="pack-tabs">
+  const packRail=useRef<HTMLElement>(null);
+  const restorePackFocus=useRef(false);
+  useLayoutEffect(()=>{
+    const rail=packRail.current,button=rail?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if(!rail||!button)return;
+    if(restorePackFocus.current){button.focus({preventScroll:true});restorePackFocus.current=false;}
+    const a=rail.getBoundingClientRect(),b=button.getBoundingClientRect();
+    if(b.left<a.left)rail.scrollLeft+=b.left-a.left;
+    else if(b.right>a.right)rail.scrollLeft+=b.right-a.right;
+  },[entry.run.id]);
+  const tabs=card.drops.length>1?<nav ref={packRail} className="market-packs" aria-label="Choose a pack" data-testid="pack-tabs">
     {card.drops.map((pack,i)=><button key={pack.run.id} type="button" aria-pressed={pack.run.id===entry.run.id}
       aria-label={pack.run.name+" · "+card.restaurant.name+" · "+card.area.name+" · "+wholeDollars(pack.run.price_cents)}
-      onClick={()=>{
+      onClick={event=>{
         if(pack.run.id===entry.run.id)return;
+        restorePackFocus.current=document.activeElement===event.currentTarget;
         if(direct)history.replaceState(history.state,"",packHref(card.area.slug,pack.drop.slug,sourceTag));
         select(pack.run.id);
       }}>{labels[i]}</button>)}
   </nav>:null;
-  return <>{tabs}<PublishedPack key={entry.run.id} {...props} entry={entry}/></>;
+  return <PublishedPack key={entry.run.id} {...props} entry={entry} tabs={tabs}/>;
 }
-function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag}:PublishedProps&{entry:SlideDrop}){
+function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag,tabs}:PublishedProps&{entry:SlideDrop;tabs:React.ReactNode}){
   const run=entry.run;
   const [covered,cover]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null);
@@ -265,8 +275,6 @@ function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag}:Pub
   useEffect(()=>{if(direct&&!run.openingWindow&&location.hash==="#checkout")show();},[direct]);
   const [editing,edit]=useState(false);
   const available=!!claimPrice(offer);
-  // Practice-only scheduled display. An API sample can remove the initial
-  // server hint, but only a fresh available offer may expose Claim.
   const scheduled=!catalog&&!offer?.stripe&&!offer?.receipt&&!offer?.own&&!offer?.problem&&
     (!offer?run.openingWindow:offer.closed&&!offer.stopped&&!offer.soldOut?offer.openingWindow:undefined);
   const initial=(run as typeof run & {initialAvailability?:Situation}).initialAvailability??"open";
@@ -275,20 +283,26 @@ function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag}:Pub
   const [started,remember]=useState<Situation>();
   const formKind:Situation=scheduled?"homepage":state;
   const stateForForm=editing&&started?started:formKind;
+  const pickup=offer?withDate(reservation.pickup,Date.parse(offer.pickupStart),Date.now(),offer.zone):scheduled?pickupSlotText(Date.parse(run.use_starts_at),Date.parse(run.use_ends_at),card.area.time_zone):reservation.pickup;
+  const total=offer?.prices?.[0]?.total;
   return <Reservation.Provider value={reservation}>
-    <OfferFace run={run} seller={card.restaurant.name} area={card.area.name}
+    {direct?<article className="market-offer direct-more-info">
+      <MoreInfoPhoto src={run.poster_url} clock={scheduled?<OpeningClock evidence={scheduled} sampledAt={offer?.sampledAt} zone={card.area.time_zone}/>:<DropClock compact entry={entry} settings={settings} zone={card.area.time_zone}/>}/>
+      {tabs}
+      <MoreInfoBody run={run} restaurant={{...card.restaurant,address:offer?.details?.address??card.restaurant.address}} area={card.area.name} pickup={pickup} stock={scheduled?"Coming soon":reservation.stock} feeds={offer?.feeds}/>
+      {(scheduled||unavailable&&!(editing&&available))&&<MoreInfoTotal total={total!==undefined?"$"+(total/100).toFixed(2)+" total with tax":"Price $"+((offer?.cents??run.price_cents)/100).toFixed(2)} limit={offer?.limit??run.max_units_per_phone}/>}
+      {scheduled?<p className="more-info-total">Practice Drop</p>:(!unavailable||editing&&available)&&<div className="more-info-footer">{editing&&available&&<p role="status">A tray just opened</p>}<Reserve details/><MoreInfoTotal total={total!==undefined?"$"+(total/100).toFixed(2)+" total with tax":undefined} limit={offer?.limit??run.max_units_per_phone}/></div>}
+    </article>:<OfferFace run={run} seller={card.restaurant.name} area={card.area.name}
+      tabs={tabs}
       film={<Film src={run.video_url} poster={run.poster_url} covered={covered}/>}
       price={direct||!claimPrice(offer)?wholeDollars(offer?.cents??run.price_cents):undefined}
-      pickup={fulfillment(run.format).window+" "+(offer?withDate(reservation.pickup,Date.parse(offer.pickupStart),Date.now(),offer.zone):scheduled?pickupSlotText(Date.parse(run.use_starts_at),Date.parse(run.use_ends_at),card.area.time_zone):reservation.pickup)} stock={scheduled?"Coming soon":reservation.stock} left={!scheduled&&!!offer?.free}
-      details={!direct&&<a href={packHref(card.area.slug,entry.drop.slug,sourceTag)}>View details</a>}
+      pickup={fulfillment(run.format).window+" "+pickup} stock={scheduled?"Coming soon":reservation.stock} left={!scheduled&&!!offer?.free}
+      details={!direct&&<a href={packHref(card.area.slug,entry.drop.slug,sourceTag)} className="market-more">More info</a>}
       clock={scheduled?<OpeningClock evidence={scheduled} sampledAt={offer?.sampledAt} zone={card.area.time_zone}/>:<DropClock entry={entry} settings={settings} zone={card.area.time_zone}/>}>
-      {direct&&<div><h2>What’s included</h2><p>{run.description}</p><ul>{run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul>
-        <p>Allergens · {run.allergens.join(", ")}</p><p>{card.restaurant.address} · {card.area.name}</p>
-        {run.format==="dine_in"&&<p>Dine in. {seatingLine}</p>}</div>}
       {scheduled?<p>Practice Drop</p>:!direct||!unavailable||editing&&available?<>{editing&&available&&<p role="status">A tray just opened</p>}<Reserve/></>:null}
       {/* Off until founder approval, published refund terms and a monitored pass address. */}
       {!direct&&cancellationPublished&&<p>Free cancellation until orders close. <a href="/terms">Terms</a></p>}
-    </OfferFace>
+    </OfferFace>}
     {direct&&(!offer?.problem&&!offer?.receipt&&!offer?.own)&&(!!scheduled||unavailable||editing)&&
       <AlertSection kind={stateForForm} hideMessage={editing&&available} onEdit={value=>{edit(value);if(value)remember(stateForForm);}}/>}
     <dialog ref={dialog} aria-label="Checkout" onClose={()=>cover(false)}
