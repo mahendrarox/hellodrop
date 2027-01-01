@@ -49,7 +49,7 @@ test("[#374 RD-02] hosted observations are GET-only, no redirect, separate SHA a
     return url.endsWith("/api/version")?new Response(JSON.stringify({commit:head}),{headers:{"content-type":"application/json"}}):new Response("This Drop has ended");
   });
   assert.equal(observed.version.sha,head); assert.equal(observed.page.hint,"ended-text");
-  assert.ok(calls.every(([url,init])=>url.startsWith("https://staging.hellodrop.ai/")&&init.method==="GET"&&init.redirect==="manual"&&!init.headers.authorization));
+  assert.ok(calls.every(([url,init])=>url.startsWith("https://staging-site.hellodrop.ai/")&&init.method==="GET"&&init.redirect==="manual"&&!init.headers.authorization));
   const blocked=await observeDeployment("production",async ()=>new Response("login",{status:401}));
   assert.equal(blocked.version.status,"protected");assert.equal(blocked.version.sha,null);
   const bad=await observeDeployment("production",async ()=>new Response("login",{status:200,headers:{"content-type":"text/html"}}));
@@ -175,10 +175,10 @@ function cli(cmd:string, env:Record<string,string>={}) {
     writeFileSync(output,"");
     writeFileSync(mock,`globalThis.fetch = async (url,opts) => {
       const u=new URL(url);
-      if (u.hostname==="staging.hellodrop.ai" || u.hostname==="www.hellodrop.ai") {
+      if (u.hostname==="staging-site.hellodrop.ai" || u.hostname==="www.hellodrop.ai") {
         if (opts.method!=="GET" || opts.redirect!=="manual") throw Error("Unsafe probe");
         if (u.pathname==="/api/version") return Response.json({
-          commit:u.hostname==="staging.hellodrop.ai" ? process.env.STAGE_SHA : process.env.GITHUB_SHA
+          commit:u.hostname==="staging-site.hellodrop.ai" ? process.env.STAGE_SHA : process.env.GITHUB_SHA
         });
         if (u.pathname==="/d/fuzzys-taco-shop-drop-1") return new Response("This Drop has ended");
         throw Error("Unexpected probe path");

@@ -18,7 +18,7 @@ async function main(): Promise<void> {
   const expectedCommit = process.env.EXPECTED_COMMIT ?? "";
   if (process.argv.includes("--versions")) {
     await verifyStagingVersions(expectedCommit);
-    console.log("All three staging hosts serve " + expectedCommit);
+    console.log("Both private staging hosts serve " + expectedCommit);
     return;
   }
   if (!baseUrl) {

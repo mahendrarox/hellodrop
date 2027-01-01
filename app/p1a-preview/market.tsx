@@ -284,7 +284,7 @@ function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag}:Pub
       {direct&&<div><h2>What’s included</h2><p>{run.description}</p><ul>{run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul>
         <p>Allergens · {run.allergens.join(", ")}</p><p>{card.restaurant.address} · {card.area.name}</p>
         {run.format==="dine_in"&&<p>Dine in. {seatingLine}</p>}</div>}
-      {scheduled?<><p>Practice Drop</p><button className="p1a-button trial-cta" type="button" disabled>Remind me</button></>:!direct||!unavailable||editing&&available?<>{editing&&available&&<p role="status">A tray just opened</p>}<Reserve/></>:null}
+      {scheduled?<><p>Practice Drop</p><AlertSection kind="homepage" onEdit={edit}/></>:!direct||!unavailable||editing&&available?<>{editing&&available&&<p role="status">A tray just opened</p>}<Reserve/></>:null}
       {/* Off until founder approval, published refund terms and a monitored pass address. */}
       {!direct&&cancellationPublished&&<p>Free cancellation until orders close. <a href="/terms">Terms</a></p>}
     </OfferFace>

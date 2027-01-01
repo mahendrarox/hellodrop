@@ -15,8 +15,7 @@ export function buildIdentity(env: EnvLike) {
   return { environment, commit: isFullCommit(sha) ? sha : null };
 }
 
-const stagingHosts = [
-  "staging.hellodrop.ai",
+export const stagingHosts = [
   "staging-site.hellodrop.ai",
   "staging-studio.hellodrop.ai",
 ] as const;

@@ -10,7 +10,7 @@ const SHA = /^[0-9a-f]{40}$/;
 const GATES = ["install", "typecheck", "unit", "rtm", "build", "browser", "e2e", "rtmReport"];
 const OUTCOMES = new Set(["success", "failure", "skipped", "cancelled"]);
 const LANES = ["main", "review"];
-const HOSTS = { staging: "https://staging.hellodrop.ai", production: "https://www.hellodrop.ai" };
+const HOSTS = { staging: "https://staging-site.hellodrop.ai", production: "https://www.hellodrop.ai" };
 const safeCount = n => Number.isSafeInteger(n) && n >= 0 && n <= 100000 ? n : null;
 const sha = x => typeof x === "string" && SHA.test(x) ? x : null;
 // Treat all downloaded files as untrusted data. Never evaluate or import them.
