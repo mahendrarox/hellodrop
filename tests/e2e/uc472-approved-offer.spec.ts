@@ -82,6 +82,18 @@ test("[#499 RD-01] [#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-
     await claim.click();
     await click(buyer,"Add one");
     await expect(buyer.getByRole("button",{name:"Add one"})).toBeDisabled();
+    const addressLink=buyer.getByRole("dialog",{name:"Checkout"}).getByRole("link",{name:"87 Example Street"});
+    await expect(addressLink).toHaveCSS("color","rgb(24, 24, 27)");
+    await expect(buyer.locator(".checkout-top-card")).toHaveCSS("background-color","rgb(255, 255, 255)");
+    await buyer.setViewportSize({width:320,height:640});
+    const smallFooter=buyer.getByTestId("checkout-total-pay");
+    await expect(smallFooter).toBeInViewport({ratio:1});
+    expect((await smallFooter.boundingBox())!.height).toBeLessThan(175);
+    const phoneField=buyer.getByLabel("Mobile number");
+    await phoneField.evaluate(el=>el.scrollIntoView({block:"center"}));
+    await expect(phoneField).toBeInViewport({ratio:1});
+    expect((await phoneField.boundingBox())!.y+(await phoneField.boundingBox())!.height).toBeLessThanOrEqual((await smallFooter.boundingBox())!.y);
+    await buyer.setViewportSize({width:390,height:844});
     const optIn=buyer.getByRole("checkbox",{name:"Yes, text me about new Drops",exact:true});
     await expect(optIn).toBeVisible();
     await expect(optIn).not.toBeChecked();
