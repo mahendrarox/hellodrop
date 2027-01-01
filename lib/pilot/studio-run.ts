@@ -129,22 +129,27 @@ export function studioRun(db:DraftConnection,{id,revision,card}:Pin){
       if(!["poster","video"].includes(which))return;
       return (await db.query<{mime:string;bytes:Uint8Array}>("SELECT * FROM hd_studio.test_media($1,$2,$3)",[...args,which])).rows[0];
     },
-    async card(direct:boolean,now=Date.now(),publishedOnly=false,catalogPack=false){
+    async card(direct:boolean,now=Date.now(),publishedOnly=false,catalogPack=false,practiceScheduled=false){
       const r=await read(),draft=r.terms;
+      const opensAt=localTime(draft.opens)!,closesAt=closeTime(draft)!;
+      const orders=(r.state.orders??[]).filter(o=>!o.refund);
+      const taken=(paidOnly:boolean)=>orders.reduce((n,o)=>n+(o.paid||!paidOnly&&(o.stripe||o.expires>now)?o.units:0),0);
+      // Explicit synthetic practice opt-in only: never bypass catalog Stripe mode.
+      const openingWindow=practiceScheduled&&!card&&publishedOnly&&r.state.flexible&&r.is_current&&
+        !r.state.cancelled&&!r.state.paused&&now<opensAt&&opensAt<closesAt&&taken(false)<+draft.stock
+          ?{asOf:now,opensAt}:undefined;
       // Catalog grouping reads approved current siblings, including opening
       // and closed packs. It changes discovery only, never checkout eligibility.
       if(catalogPack&&(!card||!r.state.flexible||!r.is_current||r.state.cancelled||r.state.paused))return;
       if(!catalogPack&&publishedOnly&&(!r.state.flexible||!r.is_current||r.state.cancelled||
-        now<localTime(draft.opens)!||now>=instant(draft.date,draft.end)!||
+        now<opensAt&&!openingWindow||now>=instant(draft.date,draft.end)!||
         (!direct&&now>=closeTime(draft)!)))return;
       // Keep the approved card and its original media through pickup, even
       // after edits. The sale window and current revision gate purchases only.
-      if(!direct&&(now<localTime(draft.opens)!||now>=instant(draft.date,draft.end)!))return;
-      const orders=(r.state.orders??[]).filter(o=>!o.refund);
-      const taken=(paidOnly:boolean)=>orders.reduce((n,o)=>n+(o.paid||!paidOnly&&(o.stripe||o.expires>now)?o.units:0),0);
+      if(!direct&&(now<opensAt&&!openingWindow||now>=instant(draft.date,draft.end)!))return;
       const initialAvailability=(!r.is_current||r.state.paused)?"stopped":taken(true)>=+draft.stock?"sold_out":
         now<localTime(draft.opens)!||now>=closeTime(draft)!?"closed":taken(false)>=+draft.stock?"held":"open";
-      if(!direct&&publishedOnly&&["sold_out","closed","stopped"].includes(initialAvailability))return;
+      if(!direct&&publishedOnly&&!openingWindow&&["sold_out","closed","stopped"].includes(initialAvailability))return;
       const slide=previewSlide({id,revision,draft});
       const {drop,run}=slide.drops[0];
       const media="/api/simulation?run=studio"+(r.state.flexible?"&version="+id+":"+revision:"")+"&media=";
@@ -156,7 +161,7 @@ export function studioRun(db:DraftConnection,{id,revision,card}:Pin){
             restaurant:{...slide.restaurant,status:"active" as const,id:seller,slug:"studio"},
             area:{...slide.area,slug:area},cuisine:{...slide.cuisine,label:draft.cuisine??""}},
           drop:{...drop,id:slug,slug,restaurant_id:seller,status:"active" as const},
-          run:{...run,initialAvailability,drop_id:slug,id:"studio-"+id+"-"+revision,
+          run:{...run,...(openingWindow?{openingWindow}:{}),initialAvailability,drop_id:slug,id:"studio-"+id+"-"+revision,
             description:run.description+(draft.mode==="added"&&+draft.tax>0?" · Plus tax":" · Tax included"),
             poster_url:media+"poster",video_url:draft.video?media+"video":null,
             approved_at:new Date(r.approved_at).toISOString(),approved_by:"staging"}};
