@@ -23,7 +23,7 @@ export function Customer({saved,back,trial}:{saved:Saved;back:()=>void;trial?:{p
   const [checkout,showCheckout]=useState(false);
   const openCheckout=()=>{show(false);if(trial)trial.open();else showCheckout(true);};
   const slide=previewSlide(saved),entry=slide.drops[0],run=entry.run;
-  if(trial)run.paid_units=trial.paid;
+  if(trial&&!trial.practice)run.paid_units=trial.paid;
   const covered=details||checkout||!!trial?.visible;
   const [clock,tick]=useState(Date.now);
   useEffect(()=>{
@@ -38,7 +38,7 @@ export function Customer({saved,back,trial}:{saved:Saved;back:()=>void;trial?:{p
   const price=wholeDollars(run.price_cents),hasPass=!!trial?.paid;
   const unavailable=closed||left===0;
   const props={slide,entry,now,
-    settings:{...settings,studioTest:{paid:trial?.paid??0,open:openCheckout}},customer:anonymous};
+    settings:{...settings,studioTest:{paid:trial?.paid??0,open:openCheckout,practice:trial?.practice}},customer:anonymous};
   return <main className="p1a-shell" style={{"--hd-logo-red":LOGO_RED} as CSSProperties}>
     <div className="p1a-viewport">
       <div style={{height:"100%"}} inert={covered}>

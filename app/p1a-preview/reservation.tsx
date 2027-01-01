@@ -180,13 +180,13 @@ type PassInfo=Pick<Offer,"name"|"seller"|"address"|"dineIn"|"details"|"zone"|"ce
 export function CustomerRefunds({records}:{records?:CancellationRecord[]}){
   return records?.length?<section className="p1b-details" aria-label="Cancelled test orders">{records.map(r=><div key={r.reference} data-testid="customer-refund"><strong>Cancelled · simulated refund ${(r.total/100).toFixed(2)}</strong><p>Order {r.reference} · Includes ${(r.tax/100).toFixed(2)} tax. No real money moved.</p></div>)}</section>:null;
 }
-export function PickupPass({receipt,offer,onCancel,busy=false,restaurant,dropPath}:{receipt:PickupReceipt;offer:PassInfo;onCancel?:(target:CancelTarget)=>void;busy?:boolean;restaurant?:RestaurantSlide["restaurant"];dropPath?:string}){
+export function PickupPass({receipt,offer,onCancel,busy=false,restaurant,dropPath,practice=false}:{receipt:PickupReceipt;offer:PassInfo;onCancel?:(target:CancelTarget)=>void;busy?:boolean;restaurant?:RestaurantSlide["restaurant"];dropPath?:string;practice?:boolean}){
   const d=receipt.contents&&receipt.address?{...offer.details,address:receipt.address,contents:receipt.contents.split("\n")}:offer.details;
   const [confirmCancel,setConfirmCancel]=useState(false);
   const [shareStatus,setShareStatus]=useState("");
   const address=d?.address??offer.address;
   const shareDrop=async()=>{
-    if(!dropPath||!/^\/[a-z-]+\/studio\/[a-z0-9-]+$/.test(dropPath))return;
+    if(practice||!dropPath||!/^\/[a-z-]+\/studio\/[a-z0-9-]+$/.test(dropPath))return;
     const result=await shareCurrent(location.origin+dropPath,"HelloDrop · "+(receipt.name??offer.name),{share:navigator.share?.bind(navigator),clipboard:navigator.clipboard});
     setShareStatus(result==="copied"?"Drop link copied.":result==="shared"?"Drop shared.":result==="unavailable"?"Sharing unavailable.":"");
   };
@@ -201,29 +201,29 @@ export function PickupPass({receipt,offer,onCancel,busy=false,restaurant,dropPat
     <div className="customer-pass-code">
       <strong>{receipt.used?labels.used:receipt.expired?labels.ended:"Paid"}</strong>
       {active?<><div className="customer-pass-success"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="17" fill="currentColor"/><path d="m9 17 5 5 11-11" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg><h2>It’s yours.</h2></div>{paidSummary}</>:<h2>{receipt.name??offer.name}</h2>}
-      {!receipt.used&&!receipt.expired&&<div className="customer-pass-primary-qr"><PassQr src={receipt.qr} alt="Pickup QR code" size={240}/></div>}
-      {receipt.used?<p>{labels.used} {new Date(receipt.used).toLocaleString("en-US",{timeZone:offer.zone})} CT</p>:receipt.expired?<p>{dineIn?"Dine-in hours ended":"Pickup window ended"} · contact HelloDrop for help</p>:receipt.pickupCode?<><p>{labels.instructions}</p><output aria-label={dineIn?"Pass code":"Pickup code"} data-testid="pickup-code">{[...receipt.pickupCode].map((n,i)=><span key={i}>{n}</span>)}</output></>:<p>Original pass code: <b>{receipt.code}</b></p>}
+      {!receipt.used&&!receipt.expired&&receipt.qr&&<div className="customer-pass-primary-qr"><PassQr src={receipt.qr} alt={practice?"Studio test QR code":"Pickup QR code"} size={240}/></div>}
+      {receipt.used?<p>{labels.used}{!practice&&" "+new Date(receipt.used).toLocaleString("en-US",{timeZone:offer.zone})+" CT"}</p>:receipt.expired?<p>{dineIn?"Dine-in hours ended":"Pickup window ended"} · contact HelloDrop for help</p>:receipt.pickupCode?<><p>{labels.instructions}</p><output aria-label={dineIn?"Pass code":"Pickup code"} data-testid="pickup-code">{[...receipt.pickupCode].map((n,i)=><span key={i}>{n}</span>)}</output></>:<p>Original pass code: <b>{receipt.code}</b></p>}
     </div>
     <div className="customer-pass-body">
       {!active&&paidSummary}
       <dl className="p1b-rows"><div><dt>{labels.window}</dt><dd>{when} CT</dd></div>{dineIn&&<div><dt>Seating</dt><dd>{receipt.feeds?guests(receipt.feeds)+". ":""}{seatingLine}</dd></div>}<div><dt>Restaurant</dt><dd>{receipt.seller??offer.seller}</dd></div><div><dt>Address</dt><dd className="checkout-location"><a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address)} target="_blank" rel="noreferrer">{address}</a>{restaurant&&<Distance restaurant={restaurant}/>}</dd></div></dl>
       {d&&<ul>{d.contents.map(c=><li key={c}>{c}</li>)}</ul>}
-      {d?.restaurantPhone&&d.supportPhone&&<nav className="customer-pass-links" aria-label="Pickup help">
+      {!practice&&d?.restaurantPhone&&d.supportPhone&&<nav className="customer-pass-links" aria-label="Pickup help">
         <a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(d.address)} target="_blank" rel="noreferrer">Directions</a>
         <a href={"tel:"+d.restaurantPhone}>Call restaurant</a><a href={"sms:"+d.supportPhone+(receipt.reference?"?body="+encodeURIComponent("HelloDrop test order "+receipt.reference):"")}>Text HelloDrop</a>
       </nav>}
       {receipt.reference&&<b>Order {receipt.reference}</b>}
-      {receipt.version&&receipt.pickupCode&&receipt.reference&&!receipt.used&&!receipt.expired&&receipt.name&&
+      {!practice&&receipt.version&&receipt.pickupCode&&receipt.reference&&!receipt.used&&!receipt.expired&&receipt.name&&
         <SavePass key={receipt.code} version={receipt.version} code={receipt.code}/>}
-      {dropPath&&!receipt.used&&!receipt.expired&&<div className="customer-pass-share"><button type="button" className="p1b-small" onClick={()=>void shareDrop()}>Share Drop</button><span role="status">{shareStatus}</span></div>}
+      {!practice&&dropPath&&!receipt.used&&!receipt.expired&&<div className="customer-pass-share"><button type="button" className="p1b-small" onClick={()=>void shareDrop()}>Share Drop</button><span role="status">{shareStatus}</span></div>}
       {receipt.customerCancellationLimited&&!receipt.used&&<small>2-cancellation limit reached for this number on this Drop. Your paid pass stays valid.</small>}
       {receipt.customerCancellationClosed&&!receipt.used&&<small>Claims closed. No refund after claims close or for no-shows.</small>}
-      {cancel&&onCancel&&!receipt.used&&!receipt.expired&&<div className="p1b-details">
+      {!practice&&cancel&&onCancel&&!receipt.used&&!receipt.expired&&<div className="p1b-details">
         <small>Cancel before {new Date(cancel.closesAt).toLocaleString("en-US",{timeZone:offer.zone})} CT for a full refund including tax. No refund after claims close or for no-shows.</small>
         {confirmCancel?<div role="group" aria-label="Confirm test cancellation" style={{display:"grid",gap:12}}><p>Cancel this test order and its {dineIn?"pass":"pickup pass"}? Simulated refund: ${(cancel.total/100).toFixed(2)} (includes ${(cancel.tax/100).toFixed(2)} tax).</p><button type="button" className="p1b-small" disabled={busy} onClick={()=>onCancel(cancel)}>Confirm cancellation</button> <button type="button" className="p1b-small" disabled={busy} onClick={()=>setConfirmCancel(false)}>Keep order</button></div>:<button type="button" className="p1b-small" disabled={busy} onClick={()=>setConfirmCancel(true)}>Cancel test order</button>}
       </div>}
-      <small>Staging sample · test address and contacts only</small>
-      {!receipt.used&&!receipt.expired&&<small>Staff can also find your order by phone.</small>}
+      <small>{practice?"Practice. No real charge or food.":"Staging sample · test address and contacts only"}</small>
+      {!practice&&!receipt.used&&!receipt.expired&&<small>Staff can also find your order by phone.</small>}
     </div>
   </section>;
 }

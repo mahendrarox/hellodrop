@@ -9,6 +9,8 @@ import {guests,seatingLine,serving} from "../../../../lib/drops/dine-in";
 import {pickupSlotText} from "../../../../lib/feed/face";
 import {SheetFrame} from "../../../p1a-preview/sheets";
 import {Customer} from "./customer";
+import {CheckoutSummary,CheckoutQuantity} from "../../../p1a-preview/checkout-summary";
+import {PickupPass} from "../../../p1a-preview/reservation";
 import {api} from "./use-draft";
 import s from "./setup.module.css";
 
@@ -137,7 +139,7 @@ function Exercise({saved,back,stop,practice}:{saved:Saved;back:()=>void;stop:()=
       <b>{practice?"Practice. No real charge or food.":"Studio test · v"+revision+" · No real charge or food"}</b>
       {d.format==="dine_in"&&<p>{guests(qty*Number(d.feeds))}. {seatingLine}</p>}
       {pass&&step==="pass"?<>
-        <section className="customer-pass">
+        {practice?<PickupPass practice receipt={{code:pass.serial,units:qty,qr,pickupCode:pass.code,used:pass.used?"practice":null,name:d.name,seller:d.restaurant,address:d.address,contents:d.contents,total:q.total,feeds:qty*Number(d.feeds),dineIn:d.format==="dine_in"}} offer={{name:d.name,seller:d.restaurant,address:d.address,cents:Number(d.price)*100,dineIn:d.format==="dine_in",zone:"America/Chicago",pickupStart:new Date(instant(d.date,d.start)!).toISOString(),pickupEnd:new Date(instant(d.date,d.end)!).toISOString(),details:{address:d.address,contents:d.contents.split("\n")}}}/>:<section className="customer-pass">
           <div className="customer-pass-code">
             <strong>{pass.used?words.used:"Paid · Test pass"}</strong>
             <h2>{d.name}</h2>
@@ -149,15 +151,24 @@ function Exercise({saved,back,stop,practice}:{saved:Saved;back:()=>void;stop:()=
             <span>{d.restaurant} · {when}</span><span>{d.address}, {d.city}</span>
             <span style={{whiteSpace:"pre-line"}}>{d.contents}</span>
           </div>
-        </section>
+        </section>}
         <button className="p1b-action trial-cta" onClick={()=>show("pickup")}>{words.type==="dine_in"?(pass.used?"Try the pass again":"Simulate arrival"):pass.used?"Try pickup again":"Simulate pickup"}</button>
-        {qr&&!pass.used&&<div className="customer-pass-backup"><PassQr src={qr} size={152} alt="Studio test QR code"/>
+        {!practice&&qr&&!pass.used&&<div className="customer-pass-backup"><PassQr src={qr} size={152} alt="Studio test QR code"/>
           <small>Studio only · Use the four digits on this phone.</small></div>}
         <button className="p1b-small" disabled={busy} onClick={()=>void checked(()=>{show("claim");store(null);choose(1);})}>Reset my test order</button>
       </>:<>
-        <h2 className="p1b-title">{d.name}</h2>
-        <b>{d.restaurant} · {when}</b>
-        {step==="claim"&&<>
+        {practice&&step==="claim"?<>
+          <div className="checkout-top-card" style={{background:"white",padding:12,borderRadius:18}}>
+            <CheckoutSummary name={d.name} poster={"/api/studio-drafts?media="+encodeURIComponent(d.poster)} feeds={Number(d.feeds)} stock={d.stock+" left"}>
+              <p className="checkout-seller">{d.restaurant} · {d.city}</p>
+              <CheckoutQuantity count={qty} max={Math.min(Number(d.limit),Number(d.stock))} disabled={busy} onChange={choose}/>
+            </CheckoutSummary>
+            <dl className="p1b-rows"><div><dt>{words.window}</dt><dd>{when}</dd></div><div><dt>Address</dt><dd>{d.address}</dd></div></dl>
+            <p>{d.contents}</p><small>Allergens · {d.contains.join(", ")}</small>
+          </div>
+          <div className="checkout-phone-card" style={{background:"white",padding:12,borderRadius:18}}><label>Mobile number<input type="tel" inputMode="tel" value="202-555-0100" readOnly style={{display:"block",width:"100%",boxSizing:"border-box",fontSize:16}}/></label><small>Practice number only. No texts will be sent.</small></div>
+        </>:<><h2 className="p1b-title">{d.name}</h2><b>{d.restaurant} · {when}</b></>}
+        {!practice&&step==="claim"&&<>
           <span>{d.contents.split("\n").join(" · ")}</span>
           <span>Allergens · {d.contains.join(", ")}</span>
           <b>Quantity</b>
@@ -181,7 +192,9 @@ function Exercise({saved,back,stop,practice}:{saved:Saved;back:()=>void;stop:()=
             <div><dt>Tax {d.mode==="included"?"(included)":""}</dt><dd>{dollars(q.tax)}</dd></div>
             <div><dt>Total</dt><dd>{dollars(q.total)}</dd></div>
           </dl>
-          {step==="claim"&&<button className="p1b-action trial-cta" onClick={()=>show("confirm")}>Pay {dollars(q.total)}</button>}
+          {step==="claim"&&<div style={practice?{position:"sticky",bottom:0,background:"white",padding:"8px 0",display:"grid",gap:6}:undefined}>
+            {practice&&<div className="checkout-total-row"><strong className="checkout-total">Total {dollars(q.total)}</strong><small>{d.mode==="added"?"Includes "+dollars(q.tax)+" tax":"Tax included"}</small></div>}
+            <button className="p1b-action trial-cta" disabled={busy} onClick={()=>void checked(()=>show("confirm"))}>Pay {dollars(q.total)}</button></div>}
           {step==="confirm"&&<button className="p1b-action trial-cta" disabled={busy} onClick={confirm}>
             {busy?"Checking version…":"Confirm test payment · "+dollars(q.total)}</button>}
           {step==="handover"&&pass&&!pass.used&&<>
