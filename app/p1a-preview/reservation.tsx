@@ -14,7 +14,8 @@ import {pickupSlotText,wholeDollars} from "../../lib/feed/face";
 
 import type {SlideDrop,RestaurantSlide} from "../../lib/feed/model";
 import {Distance} from "./more-info";
-import {CheckoutSummary} from "./checkout-summary";
+import {CheckoutSummary,CheckoutQuantity} from "./checkout-summary";
+import {shareCurrent} from "../../lib/feed/sheets";
 
 type CancelTarget={id:string;version:string;closesAt:number;total:number;tax:number};
 type CancellationRecord={reference:string;at:number;total:number;tax:number};
@@ -176,9 +177,16 @@ type PassInfo=Pick<Offer,"name"|"seller"|"address"|"dineIn"|"details"|"zone"|"ce
 export function CustomerRefunds({records}:{records?:CancellationRecord[]}){
   return records?.length?<section className="p1b-details" aria-label="Cancelled test orders">{records.map(r=><div key={r.reference} data-testid="customer-refund"><strong>Cancelled · simulated refund ${(r.total/100).toFixed(2)}</strong><p>Order {r.reference} · Includes ${(r.tax/100).toFixed(2)} tax. No real money moved.</p></div>)}</section>:null;
 }
-export function PickupPass({receipt,offer,onCancel,busy=false}:{receipt:PickupReceipt;offer:PassInfo;onCancel?:(target:CancelTarget)=>void;busy?:boolean}){
+export function PickupPass({receipt,offer,onCancel,busy=false,restaurant,dropPath}:{receipt:PickupReceipt;offer:PassInfo;onCancel?:(target:CancelTarget)=>void;busy?:boolean;restaurant?:RestaurantSlide["restaurant"];dropPath?:string}){
   const d=receipt.contents&&receipt.address?{...offer.details,address:receipt.address,contents:receipt.contents.split("\n")}:offer.details;
   const [confirmCancel,setConfirmCancel]=useState(false);
+  const [shareStatus,setShareStatus]=useState("");
+  const address=d?.address??offer.address;
+  const shareDrop=async()=>{
+    if(!dropPath||!/^\/[a-z-]+\/studio\/[a-z0-9-]+$/.test(dropPath))return;
+    const result=await shareCurrent(location.origin+dropPath,"HelloDrop · "+(receipt.name??offer.name),{share:navigator.share?.bind(navigator),clipboard:navigator.clipboard});
+    setShareStatus(result==="copied"?"Drop link copied.":result==="shared"?"Drop shared.":result==="unavailable"?"Sharing unavailable.":"");
+  };
   const cancel=receipt.customerCancel;
   // A receipt keeps its own Drop's terms. Old receipts have no choice and stay pickup.
   const dineIn=receipt.name?receipt.dineIn:offer.dineIn;
@@ -194,7 +202,7 @@ export function PickupPass({receipt,offer,onCancel,busy=false}:{receipt:PickupRe
     <div className="customer-pass-body">
       <h3>{receipt.units} × {receipt.name??offer.name} · ${((receipt.total??offer.cents*receipt.units)/100).toFixed(2)} paid</h3>
       {d&&<ul>{d.contents.map(c=><li key={c}>{c}</li>)}</ul>}
-      <dl className="p1b-rows"><div><dt>{labels.window}</dt><dd>{when} CT</dd></div>{dineIn&&<div><dt>Seating</dt><dd>{receipt.feeds?guests(receipt.feeds)+". ":""}{seatingLine}</dd></div>}<div><dt>Restaurant</dt><dd>{receipt.seller??offer.seller}</dd></div><div><dt>Address</dt><dd>{d?.address??offer.address}</dd></div></dl>
+      <dl className="p1b-rows"><div><dt>{labels.window}</dt><dd>{when} CT</dd></div>{dineIn&&<div><dt>Seating</dt><dd>{receipt.feeds?guests(receipt.feeds)+". ":""}{seatingLine}</dd></div>}<div><dt>Restaurant</dt><dd>{receipt.seller??offer.seller}</dd></div><div><dt>Address</dt><dd className="checkout-location"><a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address)} target="_blank" rel="noreferrer">{address}</a>{restaurant&&<Distance restaurant={restaurant}/>}</dd></div></dl>
       {d?.restaurantPhone&&d.supportPhone&&<nav className="customer-pass-links" aria-label="Pickup help">
         <a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(d.address)} target="_blank" rel="noreferrer">Directions</a>
         <a href={"tel:"+d.restaurantPhone}>Call restaurant</a><a href={"sms:"+d.supportPhone+(receipt.reference?"?body="+encodeURIComponent("HelloDrop test order "+receipt.reference):"")}>Text HelloDrop</a>
@@ -202,6 +210,7 @@ export function PickupPass({receipt,offer,onCancel,busy=false}:{receipt:PickupRe
       {receipt.reference&&<b>Order {receipt.reference}</b>}
       {receipt.version&&receipt.pickupCode&&receipt.reference&&!receipt.used&&!receipt.expired&&receipt.name&&
         <SavePass key={receipt.code} version={receipt.version} code={receipt.code}/>}
+      {dropPath&&!receipt.used&&!receipt.expired&&<div className="customer-pass-share"><button type="button" className="p1b-small" onClick={()=>void shareDrop()}>Share Drop</button><span role="status">{shareStatus}</span></div>}
       {receipt.customerCancellationLimited&&!receipt.used&&<small>2-cancellation limit reached for this number on this Drop. Your paid pass stays valid.</small>}
       {receipt.customerCancellationClosed&&!receipt.used&&<small>Claims closed. No refund after claims close or for no-shows.</small>}
       {cancel&&onCancel&&!receipt.used&&!receipt.expired&&<div className="p1b-details">
@@ -213,7 +222,7 @@ export function PickupPass({receipt,offer,onCancel,busy=false}:{receipt:PickupRe
     </div>
   </section>;
 }
-export function Checkout({poster,restaurant}:{poster?:string;restaurant?:RestaurantSlide["restaurant"]}={}){
+export function Checkout({poster,restaurant,dropPath}:{poster?:string;restaurant?:RestaurantSlide["restaurant"];dropPath?:string}={}){
   const {studio,simulated:pilot,offer,stock,pickup,busy,saving,notice,update}=useContext(Reservation)!;
   const device=useDevice();
   const simulated=pilot&&!offer?.stripe;
@@ -236,7 +245,7 @@ export function Checkout({poster,restaurant}:{poster?:string;restaurant?:Restaur
       {offer.dineIn&&<div><dt>Seating</dt><dd>{offer.feeds?guests(offer.feeds*(hold?.units??count))+". ":""}{seatingLine}</dd></div>}
     </dl>;
   if(offer?.rehearsal&&receipt)return <div className="p1b-details">
-    <PickupPass key={receipt.code} offer={offer} receipt={receipt} busy={busy} onCancel={target=>void update({cancel:target})}/>
+    <PickupPass key={receipt.code} offer={offer} receipt={receipt} busy={busy} onCancel={target=>void update({cancel:target})} restaurant={receipt.version===offer.version?restaurant:undefined} dropPath={receipt.version===offer.version?dropPath:undefined}/>
     <CustomerRefunds records={offer.customerCancellations}/>
     {studio&&!receipt.used&&!receipt.expired&&!offer.problem&&!device.joined&&receipt.lastFour&&<>
       {receipt.alertTicked&&<p role="status">We couldn’t verify your Alerts signup. Your order is unaffected.</p>}
@@ -277,12 +286,7 @@ export function Checkout({poster,restaurant}:{poster?:string;restaurant?:Restaur
         const form=new FormData(event.currentTarget);
         if(!busy)void update({units:count,previous:repeating?again:undefined,phone:String(form.get("phone"))});
       }}>
-        <div className="checkout-top-card"><CheckoutSummary name={offer.name??"Studio Drop"} poster={poster} feeds={offer.feeds} stock={stock}><div className="checkout-quantity">
-          <strong style={{marginRight:"auto"}}>Quantity</strong>
-          {max>1&&<button type="button" className="p1b-small" aria-label="Remove one" disabled={saving||count<=1} onClick={()=>setUnits(count-1)}>−</button>}
-          <output>{count}</output>
-          {max>1&&<button type="button" className="p1b-small" aria-label="Add one" disabled={saving||count>=max} onClick={()=>setUnits(count+1)}>+</button>}
-        </div></CheckoutSummary>
+        <div className="checkout-top-card"><CheckoutSummary name={offer.name??"Studio Drop"} poster={poster} feeds={offer.feeds} stock={stock}><CheckoutQuantity count={count} max={max} disabled={saving} onChange={setUnits}/></CheckoutSummary>
         {fulfillmentSummary}</div>
         <div className="checkout-phone-card"><label>Mobile number<input name="phone" type="tel" inputMode="tel" autoComplete="tel"
           onFocus={event=>{const field=event.currentTarget;requestAnimationFrame(()=>field.scrollIntoView({block:"center"}));}} required maxLength={24} disabled={saving}

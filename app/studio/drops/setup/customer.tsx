@@ -3,7 +3,7 @@ import {LogoLockup} from "../../../logo-lockup";
 import {LOGO_RED} from "../../../logo-icon";
 import {Film} from "../../../p1a-preview/market";
 import {OfferFace} from "../../../p1a-preview/offer-face";
-import {CheckoutSummary} from "../../../p1a-preview/checkout-summary";
+import {CheckoutSummary,CheckoutQuantity} from "../../../p1a-preview/checkout-summary";
 import {ClockReading} from "../../../p1a-preview/drop-clock";
 import {FeedSheet} from "../../../p1a-preview/sheets";
 import {anonymous,pickupSlotText,wholeDollars,type FaceSettings} from "../../../../lib/feed/face";
@@ -73,24 +73,28 @@ function PreviewCheckout({saved,back,close}:{saved:Saved;back:()=>void;close:()=
   const d=saved.draft,q=priceFor(d,qty),eatIn=d.format==="dine_in";
   const money=(n:number)=>"$"+(n/100).toFixed(2);
   useEffect(()=>{dialog.current?.showModal();},[]);
-  return <dialog ref={dialog} className={s.checkoutPreview} aria-labelledby="preview-heading"
+  return <dialog ref={dialog} className={s.checkoutPreview+" market-checkout"} aria-labelledby="preview-heading"
     onCancel={e=>{e.preventDefault();back();}}>
     <header><button type="button" onClick={back}>← Back to Drop</button><button type="button" onClick={close}>Close</button></header>
     <p><strong>Checkout preview · Not for sale</strong></p>
-    <p id="preview-heading">{d.restaurant}</p><CheckoutSummary name={d.name} poster={"/api/studio-drafts?media="+d.poster} feeds={Number(d.feeds)} stock={d.stock+" left"}/>
-    <p>{d.contents}</p><p>Feeds {d.feeds} per {d.unit} · Allergens — {d.contains.join(", ")}</p>
-    <p>{eatIn?"Dine in":"Pickup"} {d.date}, {d.start}–{d.end} CT</p>
-    {+d.limit>1&&<fieldset><legend>Quantity</legend><div className={s.segment}>
-      {Array.from({length:+d.limit},(_,i)=><button type="button" key={i} aria-pressed={qty===i+1} onClick={()=>quantity(i+1)}>{i+1}</button>)}
-    </div></fieldset>}
+    <div className="checkout-top-card">
+      <p id="preview-heading">{d.restaurant}</p>
+      <CheckoutSummary name={d.name} poster={"/api/studio-drafts?media="+d.poster} feeds={Number(d.feeds)} stock={d.stock+" left"}>
+        <CheckoutQuantity count={qty} max={Math.min(Number(d.limit),Number(d.stock))} onChange={quantity}/>
+      </CheckoutSummary>
+      <dl className="p1b-rows"><div><dt>{eatIn?"Dine in":"Pickup"}</dt><dd>{d.date}, {d.start}–{d.end} CT</dd></div>
+        <div><dt>Address</dt><dd className="checkout-location"><a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(d.address)} target="_blank" rel="noreferrer">{d.address}</a></dd></div>
+      </dl>
+      <p>{d.contents}</p><p>Feeds {d.feeds} per {d.unit} · Allergens — {d.contains.join(", ")}</p>
+    </div>
+    <div className="checkout-phone-card"><label>Mobile number<input type="tel" inputMode="tel" autoComplete="tel" placeholder="202-555-0100" disabled/></label>
+      <small>For your order and pickup. No account needed.</small></div>
     {q&&<dl aria-live="polite">
       <dt>{qty} {qty===1?d.unit:d.plural} before tax</dt><dd>{money(q.food)}</dd>
       <dt>Tax {d.mode==="included"?"(included)":""}</dt><dd>{money(q.tax)}</dd>
-      <dt><b>Total</b></dt><dd><b>{money(q.total)}</b></dd>
+      <dt><b>Total</b></dt><dd><b className="checkout-total">{money(q.total)}</b></dd>
     </dl>}
     <p>{eatIn?"Eat at the restaurant.":"Pick up at the restaurant."}</p>
-    <label>Mobile number<input type="tel" inputMode="tel" autoComplete="tel" placeholder="202-555-0100" disabled/></label>
-    <small>For your order and pickup. No account needed.</small>
     <p>Read-only estimate. No claim, hold, order or payment.</p>
     <button type="button" className={s.previewPay} disabled>Pay {q?money(q.total):""}</button>
   </dialog>;
