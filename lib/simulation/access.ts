@@ -80,7 +80,7 @@ export function destination(path:string):Role|undefined {
   if(/^\/d\/[a-zA-Z0-9_-]{1,128}$/.test(path)||
     /^\/confirm\?drop=[a-zA-Z0-9_-]{1,128}&v=[a-f0-9]{16}$/.test(path))return "studio";
   if(path==="/pickup"||path==="/pickup/approvals")return "restaurant";
-  if(path==="/nearby"||findCity(path.split("/")[1])&&/^\/[a-z][a-z0-9-]*(?:\/[a-z0-9-]+\/[a-z0-9-]+)?$/.test(path))return "customer";
+  if(path==="/nearby"||findCity(path.split("/")[1])&&/^\/[a-z][a-z0-9-]*(?:\/[a-z0-9-]+){0,2}$/.test(path))return "customer";
 }
 export function home(g:Gate){return g.host===studio?"/studio":"/prosper";}
 export const privateHeaders={

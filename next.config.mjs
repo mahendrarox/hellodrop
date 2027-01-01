@@ -53,6 +53,7 @@ export default {
       beforeFiles: isStaging() ? [{source:"/nearby",destination:"/p1a-preview?nearby=1"},
         { source: "/", has: [{ type: "query", key: "p1a", value: "(?<fixture>taco|thali|biryani|scheduled|sold-out|closed|held|paused|single|area-frisco|area-prosper|area-last|motion|motion-fail|motion-paused|motion-sold|motion-closed|empty|menu-long)" }], destination: "/p1a-preview?fixture=:fixture" },
         {source:area+"/:restaurant/:drop",destination:"/p1a-preview?area=:area&restaurant=:restaurant&drop=:drop"},
+        {source:area+"/:restaurant",destination:"/p1a-preview?area=:area&restaurant=:restaurant"},
         {source:area,destination:"/p1a-preview?area=:area"}] : [],
       afterFiles: [{ source: "/d/:id", destination: "/d" }],
       fallback: [],

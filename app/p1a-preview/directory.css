@@ -1,0 +1,26 @@
+.market-frame .market-toolbar.directory{display:block;padding: max(9px,env(safe-area-inset-top)) 14px 14px;background:linear-gradient(#000b,#0006 65%,transparent)}
+.dir-line{display:flex;align-items:center;gap:7px;min-width:0}
+.directory .dir-line button{min-height:44px;min-width:44px;color:white;font-weight:700;white-space:nowrap}
+.directory .dir-city{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden;padding-inline:0}
+.dir-city span{overflow:hidden;text-overflow:ellipsis}
+.dir-city svg,.dir-line .alert-mark{flex:none}
+.directory .dir-line .dir-count{margin-left:auto;flex:none;padding:0 12px;font-size:14px;border-radius:30px;border:1px solid #fffa;background:#0004}
+.market-frame .directory nav{flex:1;min-width:0;overflow:auto;scrollbar-width:none}
+.dir-line :is(.alert-link,.alert-corner){flex:none;margin-left:auto}
+.market-frame:has(.directory nav) .market-audio{top:calc(124px + env(safe-area-inset-top))}
+.market-frame .dir-sheet{position:fixed;inset:auto 0 0;box-sizing:border-box;margin:0 auto;width:min(100%,460px);max-width:100%;max-height:84dvh;border:0;border-radius:30px 30px 0 0;background:#f6f6f8;color:#151515;padding:0 15px max(16px,env(safe-area-inset-bottom));overscroll-behavior:contain;font-family:inherit}
+.dir-sheet::backdrop{background:#0009}
+.dir-sheet .dir-heading{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:#f6f6f8;padding:12px 0;font-size:20px}
+.dir-sheet .dir-heading button{border:0;border-radius:100%;width:44px;height:44px;font-size:24px;background:#eaeaee;color:#161616;flex:none}
+.dir-sheet>button,.market-frame .dir-sheet>a{display:flex;align-items:center;gap:12px;border-radius:18px;background:white;color:#181818;border:2px solid transparent;font:inherit;text-align:left;width:100%;box-sizing:border-box;padding:11px;margin:0 0 9px;min-height:46px;text-decoration:none}
+.dir-sheet>button[aria-current=true]{border-color:#171717}
+.dir-sheet img{width:clamp(60px,19vw,78px);aspect-ratio:1;object-fit:cover;border-radius:13px}
+.dir-sheet button>span{display:grid;gap:4px;overflow-wrap:anywhere;font-size:14px}
+.dir-sheet strong{font-weight:750}
+.dir-sheet button strong{font-size:17px}
+.dir-sheet small{color:#626267;font-size:13px}
+.dir-sheet b{color:#b40914}
+@media(max-width:360px){.market-frame .market-toolbar.directory{padding-inline:8px}.directory .dir-line .dir-count{font-size:12px;padding-inline:7px}.dir-line{gap:4px}.directory .dir-line button{font-size:13px}}
+.restaurant-view{font-family:'DM Sans',system-ui,sans-serif}
+.market-frame.restaurant-view .market-offer .p1a-content{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
+.dir-return{position:absolute;bottom:env(safe-area-inset-bottom);inset-inline:20px;min-height:48px;display:grid;place-items:center;border-top:1px solid #ffffff52;font-weight:700;text-decoration:none}
