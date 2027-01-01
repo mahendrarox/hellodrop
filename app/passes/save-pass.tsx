@@ -24,11 +24,11 @@ export function SavePass({version,code}:{version:string;code:string}){
     catch(e){if(!(e instanceof Error&&e.name==="AbortError"))say("Sharing unavailable. Use Copy link.");}
   }
   return <div style={{padding:"12px 0",borderTop:"1px solid #d8d1cc"}}>
-    <strong>Save your pass</strong>
+    <strong>Save my pass</strong>
     <p>Anyone with this link can use this pass. Share it only with someone you trust.</p>
     {link?<div style={{display:"flex",gap:12,flexWrap:"wrap"}}>
       <button type="button" className="p1b-small" style={{minHeight:44}} onClick={copy}>Copy link</button>
-      <button type="button" className="p1b-small" style={{minHeight:44}} onClick={share}>Share</button>
+      <button type="button" className="p1b-small" style={{minHeight:44}} onClick={share}>Share private pass</button>
     </div>:message?<button type="button" onClick={()=>again(n=>n+1)}>Try again</button>:<small>Preparing private link…</small>}
     <span role="status">{message}</span>
     {message.startsWith("Select")&&<input aria-label="Private pass link" style={{maxWidth:"100%"}} readOnly value={link} onFocus={event=>event.currentTarget.select()}/>}

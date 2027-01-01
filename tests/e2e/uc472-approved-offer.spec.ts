@@ -10,8 +10,8 @@ import {tmpdir} from "node:os";
 import {PGlite} from "@electric-sql/pglite";
 
 import {differentOffer} from "../approved-offer-fixture";
-import {nextDropCopy,nextDropWordingVersion} from "../../lib/pilot/next-drop";
-test("[#499 RD-01] [#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax, pass and staff handover",async({browser})=>{
+import {nextDropCopy} from "../../lib/pilot/next-drop";
+test("[#560 RD-01] [#560 RD-02] [#499 RD-01] [#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-73 approved alternative offer, tax, pass and staff handover",async({browser})=>{
   test.setTimeout(120000);
   const dir=mkdtempSync(join(tmpdir(),"hd-test-"));
   const db=new PGlite(dir);
@@ -82,23 +82,51 @@ test("[#499 RD-01] [#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-
     await claim.click();
     await click(buyer,"Add one");
     await expect(buyer.getByRole("button",{name:"Add one"})).toBeDisabled();
+    const addressLink=buyer.getByRole("dialog",{name:"Checkout"}).getByRole("link",{name:"87 Example Street"});
+    await expect(addressLink).toHaveCSS("color","rgb(24, 24, 27)");
+    await expect(buyer.locator(".checkout-top-card")).toHaveCSS("background-color","rgb(255, 255, 255)");
+    await buyer.setViewportSize({width:320,height:640});
+    const minus=await buyer.getByRole("button",{name:"Remove one"}).boundingBox(),plus=await buyer.getByRole("button",{name:"Add one"}).boundingBox();
+    expect(minus).not.toBeNull();expect(plus).not.toBeNull();expect(Math.abs(minus!.y-plus!.y)).toBeLessThan(2);
+    const smallFooter=buyer.getByTestId("checkout-total-pay");
+    await expect(smallFooter).toBeInViewport({ratio:1});
+    expect((await smallFooter.boundingBox())!.height).toBeLessThan(175);
+    const phoneField=buyer.getByLabel("Mobile number");
+    await phoneField.evaluate(el=>el.scrollIntoView({block:"center"}));
+    await expect(phoneField).toBeInViewport({ratio:1});
+    expect((await phoneField.boundingBox())!.y+(await phoneField.boundingBox())!.height).toBeLessThanOrEqual((await smallFooter.boundingBox())!.y);
+    await buyer.setViewportSize({width:390,height:844});
     const optIn=buyer.getByRole("checkbox",{name:"Yes, text me about new Drops",exact:true});
-    await expect(optIn).toBeVisible();
-    await expect(optIn).not.toBeChecked();
-    const disclosure=buyer.locator("#next-drop-disclosure");
-    await expect(disclosure).toBeVisible();
-    await expect(disclosure).toHaveCSS("font-size","12px");
-    const footer=buyer.getByTestId("checkout-total-pay");
-    for(const [width,height] of [[390,664],[320,640]]){
-      await buyer.setViewportSize({width,height});
-      await expect(footer).toBeInViewport({ratio:1});
-      await disclosure.evaluate(el=>el.scrollIntoView({block:"center"}));
-      await expect(footer).toBeInViewport({ratio:1});
-      await expect(disclosure).toBeInViewport({ratio:1});
-      expect((await disclosure.boundingBox())!.y+(await disclosure.boundingBox())!.height)
-        .toBeLessThanOrEqual((await footer.boundingBox())!.y);
+    await expect(optIn).toHaveCount(0);
+    await click(buyer,"Pay $58.46");
+    await click(buyer,"Confirm test payment · $58.46");
+    await expect(buyer.getByTestId("customer-pass")).toContainText("2 × Garden Taco Box · $58.46 paid");
+    await expect(buyer.getByTestId("customer-pass")).toContainText("87 Example Street");
+    const paidPass=buyer.getByTestId("customer-pass");
+    await expect(paidPass).toHaveCSS("background-color","rgb(255, 255, 255)");
+    await expect(paidPass.locator(".customer-pass-code")).toHaveCSS("background-color","rgb(255, 255, 255)");
+    await expect(paidPass.locator(".customer-pass-success svg")).toHaveCSS("color","rgb(21, 128, 61)");
+    await expect(paidPass.getByRole("heading",{name:"It’s yours."})).toBeVisible();
+    await expect(buyer.getByRole("region",{name:"DropList signup"}).getByRole("heading",{name:"Text me the next Drop"})).toBeVisible();
+    for(const width of [320,390,430]){
+      await buyer.setViewportSize({width,height:844});
+      const summary=await paidPass.getByRole("heading",{name:"2 × Garden Taco Box · $58.46 paid"}).boundingBox();
+      const qr=await paidPass.getByAltText("Pickup QR code").boundingBox();
+      const digits=await paidPass.getByTestId("pickup-code").boundingBox();
+      const address=await paidPass.getByRole("link",{name:"87 Example Street"}).boundingBox();
+      expect(summary).not.toBeNull();expect(qr).not.toBeNull();expect(digits).not.toBeNull();expect(address).not.toBeNull();
+      expect(summary!.y+summary!.height).toBeLessThanOrEqual(qr!.y);
+      expect(qr!.y+qr!.height).toBeLessThanOrEqual(digits!.y);
+      expect(digits!.y+digits!.height).toBeLessThanOrEqual(address!.y);
+      expect(qr!.x).toBeGreaterThanOrEqual(0);expect(qr!.x+qr!.width).toBeLessThanOrEqual(width);
+      expect(await paidPass.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
     }
     await buyer.setViewportSize({width:390,height:844});
+    await expect(optIn).toBeVisible();
+    await expect(optIn).not.toBeChecked();
+    const disclosure=buyer.locator(".hd-consent small").filter({hasText:"By checking this box"});
+    await expect(disclosure).toBeVisible();
+    await expect(disclosure).toHaveCSS("font-size","12px");
     await expect(optIn).toHaveAccessibleDescription(/By checking this box, I agree to receive recurring automated marketing texts from HelloDrop.*STOP.*HELP/);
     expect("Yes, text me about new Drops\n"+await disclosure.textContent()).toBe(nextDropCopy);
     await expect(disclosure.getByRole("link",{name:"Terms"})).toHaveAttribute("href","/terms");
@@ -108,11 +136,7 @@ test("[#499 RD-01] [#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-
       await expect(link).toHaveCSS("color","rgb(24, 24, 27)");
       await expect(link).toHaveCSS("text-decoration-line","underline");
     }
-    expect(await optIn.evaluate(el=>el.closest(".hd-consent")?.previousElementSibling?.textContent)).toContain("Mobile number");
-    await click(buyer,"Pay $58.46");
-    await click(buyer,"Confirm test payment · $58.46");
-    await expect(buyer.getByTestId("customer-pass")).toContainText("2 × Garden Taco Box · $58.46 paid");
-    await expect(buyer.getByTestId("customer-pass")).toContainText("87 Example Street");
+    await expect(buyer.getByRole("region",{name:"DropList signup"}).getByLabel("Mobile number")).toBeVisible();
     const code=await buyer.getByTestId("pickup-code").textContent();
     expect(code).toMatch(/^\d{4}$/);
     await buyer.getByAltText("Pickup QR code").evaluate((el:HTMLImageElement)=>el.decode());
@@ -130,8 +154,8 @@ test("[#499 RD-01] [#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-
     await buyer.route(api,async route=>{
       const data=route.request().postDataJSON();
       if(data.action==="hold"){
-        expect(data.units).toBe(2);expect(data.nextDrop).toBe(true);
-        expect(data.nextDropVersion).toBe(nextDropWordingVersion);
+        expect(data.units).toBe(2);expect(data.nextDrop).toBeUndefined();
+        expect(data.nextDropVersion).toBeUndefined();
         await route.fulfill({json:{redirect:checkout}});return;
       }
       expect(data.action).toBe("offer");
@@ -141,8 +165,7 @@ test("[#499 RD-01] [#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-
     await buyer.goto(origin+"/frisco");
     await buyer.goto(link);
     await claim.click();
-    await expect(optIn).not.toBeChecked();
-    await optIn.check();
+    await expect(optIn).toHaveCount(0);
     await expect(buyer.getByText(/Use Stripe test details only/)).toBeVisible();
     await click(buyer,"Add one");
     await expect(buyer.getByText("2 × $27.00 = $54.00 · Tax $4.46 · Total $58.46",{exact:true})).toBeVisible();
@@ -150,6 +173,8 @@ test("[#499 RD-01] [#495 RD-01] C-4 C-5 [#474 RD-01] [#472 RD-03] D-1 S-3 T-5 T-
     await buyer.getByRole("link",{name:"Return to test Drop"}).click();
     await expect(buyer.getByTestId("customer-pass")).toContainText("2 × Garden Taco Box · $58.46 paid");
     expect(verified).toBe(true);
+    await expect(optIn).toBeVisible();
+    await expect(optIn).not.toBeChecked();
     await expect(buyer.getByTestId("pickup-code")).toHaveText(code!);
     await expect(buyer.getByText("Reset my test order")).toHaveCount(0);
     await buyer.unroute(api);

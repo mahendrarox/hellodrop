@@ -5,7 +5,7 @@ import {createServer} from "node:net";
 import {once} from "node:events";
 import {createHash,randomBytes} from "node:crypto";
 
-for(const enabled of [false,true]) test("[#528 RD-01] [#528 RD-02] [#533 RD-02] [#533 RD-03] [#513 RD-01] D-1 S-3 T-5 [#458 RD-02] K-7 K-9 T-62 [#437 RD-01] [#437 RD-02] [#437 RD-03] S-3 X-7 T-33 R-1 T-5 Studio draft "+(enabled?"on":"off"),async({page},info)=>{
+for(const enabled of [false,true]) test("[#560 RD-01] [#528 RD-01] [#528 RD-02] [#533 RD-02] [#533 RD-03] [#513 RD-01] D-1 S-3 T-5 [#458 RD-02] K-7 K-9 T-62 [#437 RD-01] [#437 RD-02] [#437 RD-03] S-3 X-7 T-33 R-1 T-5 Studio draft "+(enabled?"on":"off"),async({page},info)=>{
   test.setTimeout(120000);
   const probe=createServer().listen(0,"127.0.0.1");
   await once(probe,"listening");
@@ -120,13 +120,17 @@ for(const enabled of [false,true]) test("[#528 RD-01] [#528 RD-02] [#533 RD-02] 
     await page.getByTestId("p1a-action").click();
     const dialog=page.getByRole("dialog");
     await expect(dialog).toContainText("$32.00");
-    await dialog.getByRole("button",{name:"2",exact:true}).click();
+    await dialog.getByRole("button",{name:"Add one",exact:true}).click();
     await expect(dialog).toContainText("$64.00");
     await expect(dialog).toContainText("2 trays");
+    await expect(dialog).toContainText("Full simulated refund including tax until claims close. No refunds after cutoff or for no-shows. Limit 2 cancellations per phone per Drop. After 2, this number cannot claim again on this Drop.");
     const viewport=page.viewportSize()!;
     for(const width of [320,390,430]){
       await page.setViewportSize({width,height:844});
       await fits();
+      const minus=await dialog.getByRole("button",{name:"Remove one"}).boundingBox(),plus=await dialog.getByRole("button",{name:"Add one"}).boundingBox();
+      expect(minus).not.toBeNull();expect(plus).not.toBeNull();
+      expect(Math.abs(minus!.y-plus!.y)).toBeLessThan(2);
       for(const control of await dialog.getByRole("button").all()){
         const bounds=await control.boundingBox();
         expect(bounds?.height).toBeGreaterThanOrEqual(44);
@@ -144,6 +148,9 @@ for(const enabled of [false,true]) test("[#528 RD-01] [#528 RD-02] [#533 RD-02] 
     await page.getByTestId("p1a-action").click();
     await expect(dialog).toContainText("$32.00");
     await expect(dialog.getByText("Quantity")).toHaveCount(0);
+    await expect(dialog.getByRole("button",{name:"Add one",exact:true})).toHaveCount(0);
+    await expect(dialog.getByRole("button",{name:"Remove one",exact:true})).toHaveCount(0);
+    await expect(dialog.getByRole("button",{name:/Pay/})).toBeDisabled();
     await dialog.getByRole("button",{name:"Close"}).click();
     await button("2").click();
     await page.getByRole("button",{name:/^Money/}).click();

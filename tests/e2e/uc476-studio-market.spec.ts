@@ -187,7 +187,13 @@ test("[#527 RD-01] [#527 RD-03] A-2 T-59 T-122 [#525 RD-03] [#520 RD-02] [#518 R
     await click(buyer,"Copy link");
     const url=await buyer.evaluate(()=>(window as any).saved as string);
     expect(url.startsWith(origin+"/saved-pass#")).toBe(true);
-    await click(buyer,"Share");await expect(buyer.getByText("Link copied.")).toBeVisible();
+    await click(buyer,"Share private pass");await expect(buyer.getByText("Link copied.")).toBeVisible();
+    expect(await buyer.evaluate(()=>(window as any).saved as string)).toBe(url);
+    await click(buyer,"Share Drop");await expect(buyer.getByText("Drop link copied.")).toBeVisible();
+    const publicLink=await buyer.evaluate(()=>(window as any).saved as string);
+    expect(publicLink).toBe(link.split("?")[0]);
+    expect(publicLink).not.toContain("saved-pass");
+    expect(publicLink).not.toContain("#");
     const fresh=await browser.newPage({viewport:{width:320,height:640}});
     try{
       const shell=await fresh.goto(url);
@@ -249,7 +255,7 @@ test("[#527 RD-01] [#527 RD-03] A-2 T-59 T-122 [#525 RD-03] [#520 RD-02] [#518 R
     await expect(buyer).toHaveURL(link);
     await buyer.reload();
     await click(buyer,"Claim for $27");
-    await expect(buyer.getByText(/Limit 2 cancellations per phone per Drop/)).toBeVisible();
+    await expect(buyer.getByText("Full simulated refund including tax until claims close. No refunds after cutoff or for no-shows. Limit 2 cancellations per phone per Drop. After 2, this number cannot claim again on this Drop.",{exact:true})).toBeVisible();
     await buyer.getByRole("textbox",{name:"Mobile number"}).fill("2145550188");
     await click(buyer,"Pay $29.23");await click(buyer,"Confirm test payment · $29.23");
     await expect(buyer.getByRole("button",{name:"Cancel test order"})).toBeVisible();

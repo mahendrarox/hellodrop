@@ -12,6 +12,7 @@ export type Creator=typeof creators[number];
 export const isCreator=(v:unknown):v is Creator=>creators.some(x=>x===v);
 export const newId=()=>randomBytes(16).toString("hex");
 export const day=86400000;
+const practiceHoldMs=5*60*1000;
 type Visit={id:string;at:number;creator:Creator;review:boolean};
 export type Order={
   // Immutable reporting source, separate from creator commission eligibility.
@@ -530,7 +531,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
     const pickupCode=a.rehearsal?reservationCode(b,now,a.studioRun):undefined;
     if(a.rehearsal&&!pickupCode)return fail("capacity");
     const visit=!synthetic&&v&&sharing(b,v.creator,now)&&now>=v.at&&now<v.at+day&&!b.orders.some(o=>o.visit?.id===v.id)?v:undefined;
-    mine={id:randomUUID(),stripe:a.stripe?{}:undefined,buyer,phone,units,expires:now+300000,visit,pickupCode,
+    mine={id:randomUUID(),stripe:a.stripe?{}:undefined,buyer,phone,units,expires:now+practiceHoldMs,visit,pickupCode,
       ...(synthetic?{
         reportingSource:reportingSourceAtHold(b.version,b.sourceVisits?.[buyer]?.last,now),
         testCredit:heldCredit(b,buyer,now)
@@ -573,7 +574,7 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   return {...(openingWindow?{openingWindow}:{}),...(passSms?{passSms}:{}),...(customerCancellations?{customerCancellations}:{}),claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:practice?.name??(a.studioRun?"Biryani Test Tray":"Biryani Family Tray"),
     seller:practice?.seller??"Saffron Table",address:practice?.address??"Prosper",zone:"America/Chicago",
     pickupStart:iso(start),pickupEnd:iso(b.opened?end:start+day),version:b.opened?b.version:undefined,
-    ...(practice?{taxMode:practice.tax.mode,quantity:b.quantity,unit:practice.unit,plural:practice.plural,feeds:practice.feeds,
+    ...(practice?{taxMode:practice.tax.mode,quantity:b.quantity,unit:practice.unit,plural:practice.plural,feeds:practice.feeds,holdMinutes:practiceHoldMs/60000,
       contents:practice.contents,contains:[...practice.contains],poster:practice.poster,video:practice.video,occasion:practice.occasion,...(practice.dineIn?{dineIn:true as const}:{}),
       prices:Array.from({length:limit},(_,i)=>quote(practice.price,i+1,practice.tax))}:{}),
     limit,cents:practice?.price??cents,closed,...(a.paused||b.paused?{stopped:true}:{}),free:b.opened&&!b.cancelled&&!storageFull&&(!practice||orderCount()<maxStockUnits)?b.quantity-sum(active):0,

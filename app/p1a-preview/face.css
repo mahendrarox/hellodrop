@@ -248,3 +248,47 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .more-info-footer{position:sticky;bottom:0;background:#f5f5f7;padding:12px 16px max(12px,env(safe-area-inset-bottom));z-index:2;border-top:1px solid #ddd}
 .more-info-footer .p1b-action{width:100%;margin:0}
 .more-info-footer .trial-cta:enabled{background:var(--brand);color:white;-webkit-text-fill-color:white}
+
+.checkout-summary{display:flex;align-items:center;gap:12px;min-width:0;background:#fff;border-radius:18px;padding:12px;color:#161616}
+.checkout-summary img{width:88px;height:88px;object-fit:cover;border-radius:15px;flex:none}
+.checkout-summary>div{min-width:0;overflow-wrap:anywhere}
+.checkout-summary h2{font-size:19px;margin:0}
+.checkout-summary p{font-size:14px;margin:4px 0;color:#5e5e63}
+.checkout-card-method{text-align:center;color:#5e5e63}
+.customer-pass-primary-qr{display:flex;justify-content:center;background:white;border-radius:16px;padding:10px;margin:auto;max-width:100%}
+.customer-pass-primary-qr img{max-width:100%;height:auto}
+
+/* Shared checkout cards: both the market sheet and the rehearsal sheet. */
+.checkout-top-card,.checkout-phone-card{background:#fff;color:#18181b;border-radius:18px;padding:12px;display:grid;gap:8px}
+.checkout-top-card .checkout-summary{padding:0}
+.checkout-location{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.checkout-location>div{display:grid;min-width:0;flex:1}
+.checkout-location a{color:#18181b!important;text-decoration:underline;min-height:44px;display:inline-flex;align-items:center;overflow-wrap:anywhere}
+.checkout-total-row{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.checkout-total-row .checkout-total{font-size:28px;line-height:1.1;color:#18181b}
+.checkout-clock .drop-clock{display:flex;flex-direction:row;align-items:center;gap:4px;background:white;color:#18181b;border:0;border-radius:99px;min-height:32px;padding:4px 8px;width:auto;box-shadow:none}
+.checkout-clock .drop-clock-label{color:#18181b}
+.checkout-header .p1b-brand{width:42px;height:40px;object-fit:contain}
+
+.checkout-clock .drop-live{color:var(--brand)}
+
+/* Shared quantity controls in both rehearsal sheets and market/Studio dialogs. */
+.checkout-quantity{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;width:max-content;max-width:100%}
+.checkout-quantity button{flex:none;width:44px;min-width:44px;min-height:44px;padding:0}
+.checkout-quantity output{min-width:1.5ch;text-align:center;flex:none}
+@media(max-width:350px){.checkout-summary{gap:8px}.checkout-summary img{width:72px;height:72px}.checkout-summary>div{flex:1}}
+/* Confirmed, unused paid pass. Do not change the QR payload or recovery actions. */
+.p1b-scroll:has(.paid-checkout){background:#f5f5f7}
+.paid-checkout{background:#f5f5f7;min-width:0}
+.customer-pass.is-paid{background:#fff;color:#18181b;min-width:0}
+.customer-pass.is-paid .customer-pass-code{background:#fff;color:#18181b;gap:6px;padding:14px 12px 6px;align-content:start}
+.customer-pass-success{display:flex;align-items:center;justify-content:center;gap:9px}
+.customer-pass-success svg{flex:none;color:#15803d}
+.customer-pass.is-paid .customer-pass-success h2{font-size:clamp(24px,7.5vw,34px);line-height:1.1;margin:0}
+.customer-pass.is-paid .customer-pass-code h3{margin:0;color:#52525b;font-size:15px;overflow-wrap:anywhere}
+.customer-pass.is-paid .customer-pass-primary-qr{box-sizing:border-box;padding:4px;width:min(100%,248px)}
+.customer-pass.is-paid .customer-pass-code output span{background:#f5f5f7;color:#18181b}
+.customer-pass.is-paid .customer-pass-body{padding:8px 14px 14px;align-content:start;gap:8px;min-width:0}
+.customer-pass.is-paid .customer-pass-body ul{margin:0;padding-left:19px}
+.customer-pass.is-paid .customer-pass-body dl,.customer-pass.is-paid .customer-pass-body dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.paid-checkout .hd-join{background:#fff;border-radius:15px;padding:12px;color:#18181b}
