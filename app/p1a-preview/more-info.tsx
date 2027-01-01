@@ -13,12 +13,11 @@ export function Distance({restaurant}:{restaurant:Pick<RestaurantSlide["restaura
   const [distance,setDistance]=useState(()=>distances.get(key));
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
+  const {lat,lng}=restaurant;
+  // A restaurant without a verified pin offers only its address link.
+  if(lat==null||lng==null||!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180)return null;
   const check=()=>{
     setError("");
-    const {lat,lng}=restaurant;
-    if(lat==null||lng==null||!Number.isFinite(lat)||!Number.isFinite(lng)){
-      setError("Distance is unavailable. Open the address in Maps.");return;
-    }
     if(!navigator.geolocation){setError("Location is unavailable. Open Maps instead.");return;}
     setBusy(true);
     navigator.geolocation.getCurrentPosition(({coords})=>{
@@ -36,12 +35,13 @@ export function Distance({restaurant}:{restaurant:Pick<RestaurantSlide["restaura
     {error&&<p role="status">{error}</p>}
   </div>;
 }
-export function MoreInfoBody({run,restaurant,area,pickup,stock,feeds,children}:{
-  run:DropRun;restaurant:RestaurantSlide["restaurant"];area:string;pickup:string;stock:string;feeds?:number;children?:ReactNode;
+export function MoreInfoBody({run,restaurant,area,pickup,stock,feeds,children,preview=false}:{
+  run:DropRun;restaurant:RestaurantSlide["restaurant"];area:string;pickup:string;stock:string;feeds?:number;children?:ReactNode;preview?:boolean;
 }){
   const serves=feeds??Number(run.studioPreview?.summary.match(/^Serves (\d+)/)?.[1]);
   return <div className="more-info-body p1b-details">
     <div className="more-info-title">
+      {preview&&<p><strong>PREVIEW · Not for sale</strong></p>}
       {run.occasion&&<p className="drop-occasion">{run.occasion}</p>}
       <h1 className="p1b-title" data-testid="p1b-name">{run.name}</h1>
       <p>{restaurant.name} · {area}</p>
@@ -59,8 +59,8 @@ export function MoreInfoBody({run,restaurant,area,pickup,stock,feeds,children}:{
     <section className="more-info-card">
       <h2>{fulfillment(run.format).window}</h2><p>{pickup}</p>
       {run.format==="dine_in"&&<p>{seatingLine}</p>}
-      <a target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(restaurant.address)}> {restaurant.address}</a>
-      <Distance restaurant={restaurant}/>
+      <div className="more-info-location"><a target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(restaurant.address)}> {restaurant.address}</a>
+      <Distance restaurant={restaurant}/></div>
     </section>
     {children}
   </div>;

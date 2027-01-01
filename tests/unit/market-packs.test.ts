@@ -46,3 +46,21 @@ test("[#536 RD-02] Keep raw source provenance on direct pack navigation",()=>{
   assert.equal(packHref("frisco","drop-open","a".repeat(64)),"/frisco/studio/drop-open?hdsrc="+"a".repeat(64));
   assert.equal(packHref("frisco","drop-open","bad"),"/frisco/studio/drop-open");
 });
+
+test("[#549 RD-01] Scheduled discovery places open groups first, then next opening; legacy remains hidden",()=>{
+  const live=offer("live",4000,"open","1 Test");
+  const soon=offer("soon",3000,"future","2 Test"),later=offer("later",2000,"future","3 Test");
+  later.drops[0].run.opens_at="2027-01-17T00:45:00Z";
+  const sibling=offer("sibling",2000,"future","2 Test");
+  sibling.drops[0].run.opens_at="2027-01-17T00:40:00Z";
+  const stopped=offer("stopped",1000,"future","4 Test");
+  Object.assign(stopped.drops[0].run,{initialAvailability:"stopped"});
+  assert.deepEqual(groupMarketPacks([later,soon,sibling,stopped,live],now).map(c=>c.selectedRun),["live"]);
+  assert.deepEqual(groupMarketPacks([later,soon,sibling,stopped,live],now,undefined,true).map(c=>c.selectedRun),["live","soon","later"]);
+  assert.deepEqual(groupMarketPacks([soon,sibling],now,undefined,true)[0].drops.map(d=>d.run.id),["sibling","soon"]);
+  assert.equal(groupMarketPacks([soon,sibling],now,"drop-sibling",true)[0].selectedRun,"sibling");
+  const at=Date.parse(soon.drops[0].run.opens_at);
+  assert.equal(groupMarketPacks([soon],at-60000,undefined,true)[0].selectedRun,"soon");
+  assert.equal(groupMarketPacks([soon],at,undefined,true)[0].selectedRun,"soon");
+  assert.equal(groupMarketPacks([soon],at+60000,undefined,true)[0].selectedRun,"soon");
+});

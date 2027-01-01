@@ -1,6 +1,7 @@
 "use client";
 import {MoreInfoBody,MoreInfoPhoto,MoreInfoTotal} from "./more-info";
-import {dropTitle} from "../../lib/drops/occasion";
+import {dropTitle,newDropText} from "../../lib/drops/occasion";
+import {seatingLine} from "../../lib/drops/dine-in";
 import { SheetLogo } from "../logo-lockup";
 import {showClaimClock,DropClock,ClockReading} from "./drop-clock";
 import {Checkout,Reserve,useTray} from "./reservation";
@@ -113,8 +114,8 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
   const address=tray?.offer?.details?.address??slide.restaurant.address;
   const availability=tray?.stock??face.fact.split(" · closes in ")[0];
   // Studio may preview a Drop before it opens. The deadline shown stays the real one.
-  const clock=preview?(live?<ClockReading full={settings.customerRehearsal} zone={slide.area.time_zone} reading={{end,ms:end-Math.min(now,Date.now())}}/>:null):
-    showClaimClock(face.action,!!tray,settings.trial==="marco")?<DropClock key={run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>:null;
+  const clock=preview?(live?<ClockReading compact full={settings.customerRehearsal} zone={slide.area.time_zone} reading={{end,ms:end-Math.min(now,Date.now())}}/>:null):
+    showClaimClock(face.action,!!tray,settings.trial==="marco")?<DropClock compact key={run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>:null;
   const ribbon=<MoreInfoPhoto src={run.poster_url} clock={clock}/>;
   const action=preview?<button type="button" className={"p1b-action"+(live?" preview-claim":"")} disabled={!live||!settings.studioTest} onClick={settings.studioTest?.open} data-testid="p1b-action">{settings.studioTest?.paid?"View my pass":live?"Claim for "+face.price:face.action}</button>:
     tray?<Reserve details/>:settings.trial==="invite"&&face.state==="live"?<TestInvite entry={entry} slide={slide} settings={settings}/>:
@@ -125,7 +126,11 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
   const total=price!==undefined?"$"+(price/100).toFixed(2)+" total with tax":run.studioPreview?.price;
   return <SheetFrame kind="details" onClose={onClose} ribbon={ribbon} action={<>{action}<MoreInfoTotal total={total} limit={tray?.offer?.limit??run.max_units_per_phone}/></>}>
     <MoreInfoBody run={run} restaurant={{...slide.restaurant,address}} area={slide.area.name}
-      pickup={pickup} stock={availability} feeds={tray?.offer?.feeds}>
+      pickup={pickup} stock={availability} feeds={tray?.offer?.feeds} preview={preview}>
+      {preview&&<section className="more-info-card" aria-label="Studio preview tools">
+        <details><summary>Preview price and claim limit</summary><dl className="p1b-rows" data-testid="p1b-facts">{facts.slice(3).map(row=><div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl></details>
+        {run.occasion&&<details><summary>Sharing preview</summary><h3>Link preview</h3><p>{dropTitle(run)} at {slide.restaurant.name}</p><h3>New-Drop text · Preview only</h3><p>{newDropText(run.name,run.occasion,"[Drop link]")}{run.format==="dine_in"&&" Dine in. "+run.description+" "+seatingLine}</p></details>}
+      </section>}
       {!preview&&<Share title={dropTitle(run)} path={dropPath(slide,entry)}/>}
     </MoreInfoBody>
   </SheetFrame>;
