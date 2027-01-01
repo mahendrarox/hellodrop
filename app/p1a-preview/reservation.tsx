@@ -10,7 +10,7 @@ import {SavePass} from "../passes/save-pass";
 import {AlertsConsent} from "./alerts-consent";
 import {createContext, useContext, useEffect, useRef, useState} from "react";
 import type {CheckoutOffer} from "../../scripts/direct-checkout/commerce";
-import {remaining} from "../../lib/feed/window";
+import {openingPollDelay,remaining,type OpeningWindow} from "../../lib/feed/window";
 import {paymentLine} from "../../lib/money/payment-line";
 import {pickupSlotText,wholeDollars} from "../../lib/feed/face";
 
@@ -21,7 +21,7 @@ type CancellationRecord={reference:string;at:number;total:number;tax:number};
 type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{dineIn?:boolean;feeds?:number;name?:string;seller?:string;address?:string;contents?:string;total?:number;used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string;lastFour?:string;alertTicked?:boolean;customerCancel?:CancelTarget;customerCancellationLimited?:boolean;customerCancellationClosed?:boolean};
 type Offer=CheckoutOffer & {
   dineIn?:boolean;feeds?:number;
-  stopped?:boolean;customerCancellations?:CancellationRecord[];
+  stopped?:boolean;customerCancellations?:CancellationRecord[];openingWindow?:OpeningWindow;
   prices?:{total:number;tax:number}[];quantity?:number;taxMode?:"added"|"included";sampledAt?:number;passSms?:string;stripe?:boolean;version?:string;
   own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
   receipt?:PickupReceipt; rehearsal?:boolean;renewalBlocked?:"earnings"|"storage"|"codes";previousPasses?:PickupReceipt[];previousPage?:number;previousHasMore?:boolean;details?:{city?:string;address:string;contents:readonly string[];restaurantPhone?:string;supportPhone?:string};
@@ -117,6 +117,11 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
       setOffer({...data,sampledAt:performance.now()});
       if(order||data.own||data.receipt&&!data.receipt.used)setNotice(cancellation?message:data.receipt&&!data.receipt.used&&order!=="reset"?"":message);
       delay=data.own?2500:simulated&&data.receipt&&!data.receipt.used?4000:data.free?15000:5000;
+      // A scheduled Studio offer may wake at the exact server opening boundary.
+      // Keep the closed response until the next authenticated server sample;
+      // never derive an available Claim button from the device's clock.
+      if(studio&&data.closed&&!data.stopped&&!data.soldOut&&!data.own&&!data.receipt)
+        delay=openingPollDelay(data.openingWindow,0,delay);
     }catch{
       if(flight.current===request){setOffer(undefined);setNotice(cancellation?"Couldn’t confirm cancellation. Reload My passes to check before retrying.":"Couldn’t confirm availability. Check again.");}
     }finally{

@@ -563,7 +563,14 @@ function apply(b:Batch,a:Actor,x:Input,now:number){
   const start=b.opened?pickupStart(b):now;
   const passSms=a.studioRun&&a.messagePreview&&a.rehearsal&&mine&&selected?.run===b
     ?buyerPreview(b,mine,buyer,now):undefined;
-  return {...(passSms?{passSms}:{}),...(customerCancellations?{customerCancellations}:{}),claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:practice?.name??(a.studioRun?"Biryani Test Tray":"Biryani Family Tray"),
+  // Only a current approved Studio snapshot may advertise a future opening.
+  // This is display evidence, never permission to hold or pay.
+  const openingWindow=practice&&a.studioRun&&a.rehearsal&&role==="customer"&&action==="offer"&&
+    x.version===b.version&&!!b.confirmed&&!mismatch&&!a.paused&&!b.paused&&!b.cancelled&&!storageFull&&
+    b.opened!==undefined&&Number.isSafeInteger(now)&&Number.isSafeInteger(b.opened)&&
+    now<b.opened&&b.opened<closesAt&&sum(active)<b.quantity
+      ?{asOf:now,opensAt:b.opened}:undefined;
+  return {...(openingWindow?{openingWindow}:{}),...(passSms?{passSms}:{}),...(customerCancellations?{customerCancellations}:{}),claimWindow:closed?undefined:{asOf:now,closesAt},stripe:!!b.mode,name:practice?.name??(a.studioRun?"Biryani Test Tray":"Biryani Family Tray"),
     seller:practice?.seller??"Saffron Table",address:practice?.address??"Prosper",zone:"America/Chicago",
     pickupStart:iso(start),pickupEnd:iso(b.opened?end:start+day),version:b.opened?b.version:undefined,
     ...(practice?{taxMode:practice.tax.mode,quantity:b.quantity,unit:practice.unit,plural:practice.plural,feeds:practice.feeds,
