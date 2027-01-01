@@ -23,7 +23,7 @@ test("[#549 RD-01] [#549 RD-02] D-13 D-45 T-34 T-73 scheduled phone layouts, ope
   for(const width of [320,390,430]){
     const page=await browser.newPage({viewport:{width,height:844},hasTouch:true,isMobile:true});
     try{
-      let state:"scheduled"|"open"|"sold"|"stopped"="scheduled";
+      let state:"scheduled"|"open"|"sold"|"stopped"|"closed"|"held"="scheduled";
       let requests=0,holds=0;
       await page.clock.setFixedTime(new Date("2027-01-16T23:00:00Z")); // seven hours fast
       await page.route("**/*",async route=>{
@@ -35,7 +35,7 @@ test("[#549 RD-01] [#549 RD-02] D-13 D-45 T-34 T-73 scheduled phone layouts, ope
           requests++;
           const now=Date.parse("2027-01-16T16:00:00Z");
           return route.fulfill({json:{version:"fixture:1",name:"Biryani Tray",seller:"Saffron Table",cents:3200,limit:1,quantity:20,
-            free:state==="sold"?0:12,closed:state!=="open",stopped:state==="stopped",soldOut:state==="sold",own:null,
+            free:state==="sold"||state==="held"?0:12,closed:state!=="open"&&state!=="held",stopped:state==="stopped",soldOut:state==="sold",own:null,
             prices:[{tax:0,total:3200}],taxMode:"included",zone:"America/Chicago",pickupStart:"2027-01-17T00:00:00Z",pickupEnd:"2027-01-17T02:00:00Z",
             openingWindow:state==="scheduled"?{asOf:now,opensAt:now+10000}:undefined,
             claimWindow:{asOf:now,closesAt:now+3600000}}});
@@ -54,6 +54,8 @@ test("[#549 RD-01] [#549 RD-02] D-13 D-45 T-34 T-73 scheduled phone layouts, ope
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
       await page.goto(origin+"/prosper/studio/biryani#checkout");
       await expect(card.getByText("Coming soon",{exact:true})).toBeVisible();
+      await expect(card.getByText("$32.00 total with tax",{exact:true})).toBeVisible();
+      await expect(card.getByRole("button",{name:/Claim for/})).toHaveCount(0);
       await expect(page.getByRole("dialog",{name:"Checkout"})).toBeHidden();
       const input=page.locator(".market-detail > .market-offer + .alert-section input[name=phone]");
       await input.fill("21455501");
@@ -75,7 +77,7 @@ test("[#549 RD-01] [#549 RD-02] D-13 D-45 T-34 T-73 scheduled phone layouts, ope
       await expect(input).toBeFocused();
       expect(holds).toBe(0);
       expect(requests).toBeGreaterThan(0);
-      for(const terminal of ["sold","stopped"] as const){
+      for(const terminal of ["sold","stopped","closed","held"] as const){
         state="scheduled";
         await page.goto(origin+"/prosper/studio/biryani");
         await expect(card.getByText("Coming soon",{exact:true})).toBeVisible();
@@ -83,6 +85,7 @@ test("[#549 RD-01] [#549 RD-02] D-13 D-45 T-34 T-73 scheduled phone layouts, ope
         await show();
         await expect(card.getByText("Coming soon",{exact:true})).toHaveCount(0,{timeout:20000});
         await expect(card.getByRole("button",{name:/Claim for/})).toHaveCount(0);
+        await expect(card.getByText("$32.00 total with tax",{exact:true})).toBeVisible();
         expect(holds).toBe(0);
       }
     }finally{await page.close();}

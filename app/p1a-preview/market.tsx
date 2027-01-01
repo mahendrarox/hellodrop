@@ -290,6 +290,7 @@ function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag,tabs
       <MoreInfoPhoto src={run.poster_url} clock={scheduled?<OpeningClock evidence={scheduled} sampledAt={offer?.sampledAt} zone={card.area.time_zone}/>:<DropClock compact entry={entry} settings={settings} zone={card.area.time_zone}/>}/>
       {tabs}
       <MoreInfoBody run={run} restaurant={{...card.restaurant,address:offer?.details?.address??card.restaurant.address}} area={card.area.name} pickup={pickup} stock={scheduled?"Coming soon":reservation.stock} feeds={offer?.feeds}/>
+      {(scheduled||unavailable&&!(editing&&available))&&<MoreInfoTotal total={total!==undefined?"$"+(total/100).toFixed(2)+" total with tax":"Price $"+((offer?.cents??run.price_cents)/100).toFixed(2)} limit={offer?.limit??run.max_units_per_phone}/>}
       {scheduled?<p className="more-info-total">Practice Drop</p>:(!unavailable||editing&&available)&&<div className="more-info-footer">{editing&&available&&<p role="status">A tray just opened</p>}<Reserve details/><MoreInfoTotal total={total!==undefined?"$"+(total/100).toFixed(2)+" total with tax":undefined} limit={offer?.limit??run.max_units_per_phone}/></div>}
     </article>:<OfferFace run={run} seller={card.restaurant.name} area={card.area.name}
       tabs={tabs}

@@ -180,6 +180,7 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await expect(directPage.getByTestId("p1b-allergens")).toBeVisible();
     const phone=page.getByRole("textbox",{name:"Mobile number"});
     await expect(page.getByRole("heading",{name:"Sold out"})).toBeVisible();
+    await expect(directPage.getByText("$32.00 total with tax",{exact:true})).toBeVisible();
     await expect(page.getByRole("button",{name:/Claim/})).toHaveCount(0);
     await phone.fill("2145");soldOut=false;
     await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
