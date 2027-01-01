@@ -144,6 +144,9 @@ for(const enabled of [false,true]) test("[#560 RD-01] [#528 RD-01] [#528 RD-02] 
     await page.getByTestId("p1a-action").click();
     await expect(dialog).toContainText("$32.00");
     await expect(dialog.getByText("Quantity")).toHaveCount(0);
+    await expect(dialog.getByRole("button",{name:"Add one",exact:true})).toHaveCount(0);
+    await expect(dialog.getByRole("button",{name:"Remove one",exact:true})).toHaveCount(0);
+    await expect(dialog.getByRole("button",{name:/Pay/})).toBeDisabled();
     await dialog.getByRole("button",{name:"Close"}).click();
     await button("2").click();
     await page.getByRole("button",{name:/^Money/}).click();

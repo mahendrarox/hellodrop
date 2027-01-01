@@ -8,6 +8,7 @@ export function CheckoutSummary({name,poster,feeds,stock,children}:{name:string;
 }
 
 export function CheckoutQuantity({count,max,disabled=false,onChange}:{count:number;max:number;disabled?:boolean;onChange:(count:number)=>void}){
+  if(max<=1)return null;
   return <div className="checkout-quantity"><strong style={{marginRight:"auto"}}>Quantity</strong>
     {max>1&&<button type="button" className="p1b-small" aria-label="Remove one" disabled={disabled||count<=1} onClick={()=>onChange(count-1)}>−</button>}
     <output>{count}</output>
