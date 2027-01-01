@@ -1,7 +1,8 @@
 import {test,expect} from "@playwright/test";
 import {build} from "esbuild";
 
-test("[#566 RD-01] [#566 RD-02] [#566 RD-04] D-1 D-7 T-5 T-73 restaurant directory and independent Drop links",async({browser},info)=>{
+test("[#566 RD-01] [#566 RD-02] [#566 RD-03] [#566 RD-04] D-1 D-7 T-5 T-73 restaurant directory and independent Drop links",async({browser},info)=>{
+ test.setTimeout(90000);
  const bundle=await build({stdin:{loader:"tsx",resolveDir:process.cwd(),contents:`
  import {createRoot} from "react-dom/client";
  import {Market} from "./app/p1a-preview/market";
@@ -19,17 +20,20 @@ test("[#566 RD-01] [#566 RD-02] [#566 RD-04] D-1 D-7 T-5 T-73 restaurant directo
  use_starts_at:"2027-01-17T00:00:00Z",initialAvailability:sold&&i===1?"sold_out":"open"}}]}));cards.push(cards.shift());cards.push(cards.shift());
  const [,area,restaurant,drop]=location.pathname.split("/");
  const card=restaurant&&resolveRestaurant(cards,area,restaurant,drop);
- createRoot(document.getElementById("app")).render(<Market friendly={!!card} direct={!!card} catalog cards={card?[card]:cards} settings={{customerRehearsal:true}}/>);
+ const mode=location.hash;
+ createRoot(document.getElementById("app")).render(restaurant&&!card?<h1>Not found</h1>:<Market sample={mode==="#sample"} joined={mode==="#joined"} hasPass={mode==="#pass"} friendly={!!card} direct={!!card} catalog cards={card?[card]:cards} settings={{customerRehearsal:true}}/>);
  `},bundle:true,write:false,outdir:"out",jsx:"automatic",define:{"process.env.NODE_ENV":'"production"'}});
  const code=(ext:string)=>bundle.outputFiles.find(f=>f.path.endsWith(ext))!.text;
  const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1,reducedMotion:"reduce"});
  const origin="http://127.0.0.1:41566";
+ let reads=0;
  const shot=async(name:string)=>info.attach(name,{body:await page.screenshot(),contentType:"image/png"});
  try{
   await page.route("**/*",async route=>{
    const u=new URL(route.request().url());
    if(u.origin!==origin)return route.abort();
    if(u.pathname==="/api/simulation"){
+    reads++;
     const data=route.request().postDataJSON();
     if(data.action!=="offer")return route.abort();
     const i=Number(data.version.split("-")[1].split(":")[0]),cents=[35,24,24,22,28,39][i]*100;
@@ -60,6 +64,11 @@ test("[#566 RD-01] [#566 RD-02] [#566 RD-04] D-1 D-7 T-5 T-73 restaurant directo
   await expect(rows.first()).toContainText("Biryani $35 · Thali $24");
   await page.locator(".dir-sheet img").evaluateAll(images=>Promise.all(images.map(i=>(i as HTMLImageElement).decode())));
   await shot("02-list");
+  await page.locator(".dir-sheet .dir-heading button").click();
+  await page.locator(".dir-city").click();
+  await expect(page.getByRole("link",{name:"Prosper",exact:true})).toHaveAttribute("href","/prosper");
+  await page.locator(".dir-sheet .dir-heading button").click();
+  await count.click();
   await rows.nth(1).click();
   await expect(count).toContainText("2/5");
   await page.getByRole("button",{name:"Indian",exact:true}).click();
@@ -80,5 +89,26 @@ test("[#566 RD-01] [#566 RD-02] [#566 RD-04] D-1 D-7 T-5 T-73 restaurant directo
   await open("/oak-pizza","Claim for $24");
   await expect(page.getByTestId("pack-tabs")).toHaveCount(0);
   await shot("07-single");
+  for(const path of ["/saffron-tabl","/saffron-table/thalii"]){
+   await page.goto(origin+"/frisco"+path);
+   await expect(page.locator(".market-offer")).toHaveCount(0);
+   await expect(page.getByText("Not found")).toBeVisible();
+  }
+  for(const path of ["","/saffron-table","/saffron-table/thali"]){
+   for(const mode of ["new","pass","joined"]){
+    await page.goto(origin+"/frisco"+path+"?visitor="+mode+"#"+mode);
+    await expect(page.getByTestId("p1a-name")).toBeVisible();
+    const corner=page.locator(".market-toolbar .alert-link");
+    if(mode==="joined")await expect(corner).toHaveCount(0);
+    else await expect(corner).toContainText(mode==="pass"?"My passes":"Alerts");
+   }
+  }
+  await page.goto(origin+"/frisco#sample");
+  await expect(page.getByText("Sample · Claim unavailable")).toBeDisabled();
+  const before=reads;
+  await page.getByRole("button",{name:/^Thali/}).click();
+  await expect(page.getByTestId("p1a-name")).toHaveText("Thali");
+  await expect(page.locator("form")).toHaveCount(0);
+  expect(reads).toBe(before);
  }finally{await page.close();}
 });

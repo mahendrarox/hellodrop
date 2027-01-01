@@ -1,11 +1,13 @@
+import {exactArea} from "../../lib/drops/private-path";
 import {generalCopy} from "../../lib/alerts/placement";
 import {alertVisitor} from "../../lib/alerts/staging";
 import {distantCity} from "../../lib/alerts/location";
 import {dropTitle} from "../../lib/drops/occasion";
 import {studioMarket} from "../../lib/drops/market";
 
-import {resolveRestaurant} from "../../lib/feed/directory";
+import {rank,resolveRestaurant} from "../../lib/feed/directory";
 import {miles} from "../../lib/feed/locations";
+import {sampleCards} from "./directory-sample";
 import {Market} from "./market";
 import {PublicationRefresh} from "./publication-refresh";
 import {marketCards} from "../../lib/pilot/publications";
@@ -79,10 +81,16 @@ export default async function Preview(props:Props) {
     const host=(await headers()).get("host")??"";
     if(q.fixture!==undefined||q.p1a!==undefined)notFound();
     const area=findCity(q.area);
-    if(q.area!==undefined&&!area)notFound();
+    if(q.area!==undefined&&!area&&!(q.area==="other-city"&&q.restaurant==="studio"&&typeof q.drop==="string"&&/^drop-[a-f0-9-]{36}-[1-9]\d{0,8}$/.test(q.drop)))notFound();
     if(!q.area&&!q.restaurant&&!q.drop){
       const preferred=findCity((await cookies()).get(AREA_COOKIE)?.value);
       if(preferred)redirect("/"+preferred.slug);
+    }
+    if(q.sample!==undefined){
+      if(q.sample!=="restaurants"||q.area!=="frisco"||q.drop!==undefined||q.restaurant!==undefined||
+        host!=="staging-site.hellodrop.ai"||process.env.VERCEL_ENV!=="preview"||
+        process.env.HELLODROP_ENV!=="staging"||process.env.HELLODROP_STAGING!=="1")notFound();
+      return <Market sample cards={sampleCards(Date.now())} direct={false} settings={previewSettings(process.env)}/>;
     }
     const {joined,pass:hasPass}=await alertVisitor();
     const h=await headers(),answered=(await cookies()).get("hd-region")?.value==="local";
@@ -95,8 +103,9 @@ export default async function Preview(props:Props) {
       if(direct&&q.restaurant!=="studio"){
         if(!area||typeof q.restaurant!=="string"||q.drop!==undefined&&typeof q.drop!=="string")return problem("gone");
         try{
-          const card=resolveRestaurant(await marketCards(host),area.slug,q.restaurant,q.drop);
+          const card=resolveRestaurant(await marketCards(host,area.slug,undefined,true),area.slug,q.restaurant,q.drop);
           if(!card)return <main className="alerts-page"><h1>Restaurant or Drop not found</h1><a href={"/"+area.slug}>See more Drops in {area.name}</a></main>;
+          if(q.drop===undefined&&card.drops.every(d=>!Number.isFinite(rank(d))))return <Market joined={joined} hasPass={hasPass} direct settings={settings} cards={[]} inactive={card.restaurant.name}/>;
           return <Market friendly direct catalog cards={[card]} hasPass={hasPass} joined={joined} settings={settings}/>;
         }catch{return problem("failed");}
       }
@@ -119,7 +128,7 @@ export default async function Preview(props:Props) {
       if(!match)return <main className="alerts-page"><h1>Restaurant or Drop not found</h1><a href={"/"+area.slug}>See more Drops in {area.name}</a></main>;
       return <Market friendly direct cards={[match]} hasPass={hasPass} joined={joined} settings={settings}/>;
     }
-    if(direct&&(!card?.studioSeller||q.restaurant!=="studio"||q.area!==card.studioSeller.area.slug||q.drop!==card.drop.slug))return problem("gone");
+    if(direct&&(!card?.studioSeller||q.restaurant!=="studio"||!exactArea(q.area,card.studioSeller.area.slug)||q.drop!==card.drop.slug))return problem("gone");
     const cards=direct||!area?pin:pin.filter(c=>{
       const {lat,lng}=c.restaurant;
       return c.area.slug===area.slug||typeof lat==="number"&&typeof lng==="number"&&miles(area,{lat,lng})<=10;

@@ -37,19 +37,20 @@ export function PassesOnly({run}:{run:string}){
 export function EmptyPasses(){
   return <><p>Bought in Instagram? Open your saved pass link, or give your phone number at the restaurant.</p><AlertSection kind="passes"/></>;
 }
-type Props={browseCity?:string;friendly?:boolean;joined?:boolean;city?:string;problem?:"gone"|"failed";hasPass?:boolean;cards:MarketCard[];direct:boolean;settings:FaceSettings;catalog?:boolean;sourceTag?:string};
+type Props={inactive?:string;sample?:boolean;browseCity?:string;friendly?:boolean;joined?:boolean;city?:string;problem?:"gone"|"failed";hasPass?:boolean;cards:MarketCard[];direct:boolean;settings:FaceSettings;catalog?:boolean;sourceTag?:string};
 const cancellationPublished=false;
 const memory="hd-market-position";
 export function Market(props:Props){
   return <AlertProvider joined={props.joined} pass={props.hasPass}><MarketContent {...props}/></AlertProvider>;
 }
-function MarketContent({browseCity,friendly,cards,direct,settings,hasPass=false,city,problem,joined,catalog,sourceTag}:Props){
+function MarketContent({inactive,sample,browseCity,friendly,cards,direct,settings,hasPass=false,city,problem,joined,catalog,sourceTag}:Props){
   const [received,record]=useState(false);
-  const passes=<AlertCorner hasPass={hasPass||received}/>;
+  const passes=sample?<strong>Sample · View only</strong>:<AlertCorner hasPass={hasPass||received}/>;
+  if(inactive)return <main className="alerts-page"><CustomerHeader/><h1>{inactive}</h1><p>No Drops right now</p><AlertSection kind="closed" hideMessage/></main>;
   if(problem)return <main className="alerts-page"><CustomerHeader/><AlertSection kind={problem}/></main>;
-  return <Feed {...{browseCity,friendly,passes,direct,cards,settings,city,record,joined,catalog,sourceTag}}/>;
+  return <Feed {...{sample,browseCity,friendly,passes,direct,cards,settings,city,record,joined,catalog,sourceTag}}/>;
 }
-function Feed({browseCity,friendly,passes,direct,cards:input,settings,city,record,joined,catalog,sourceTag}:Props&{passes:React.ReactNode;record:(value:boolean)=>void}){
+function Feed({sample,browseCity,friendly,passes,direct,cards:input,settings,city,record,joined,catalog,sourceTag}:Props&{passes:React.ReactNode;record:(value:boolean)=>void}){
 
   const cards=direct?input:directory(input);
   const tags=[...new Set(cards.map(s=>s.cuisine.label||"Other"))];
@@ -66,7 +67,7 @@ function Feed({browseCity,friendly,passes,direct,cards:input,settings,city,recor
   const index=Math.max(0,visible.findIndex(s=>marketCardKey(s)===id));
   const card=visible[index],many=visible.length>1;
   useLayoutEffect(()=>{
-    if(direct)return;
+    if(direct||sample)return;
     try{
       const saved=JSON.parse(sessionStorage.getItem(memory)??"null");
 
@@ -75,13 +76,14 @@ function Feed({browseCity,friendly,passes,direct,cards:input,settings,city,recor
         choose(tags.length>1&&tags.includes(saved.tag)?saved.tag:"All");select(saved.id);
       }else{choose("All");select("");}
     }catch{/* Browsing still works with storage disabled. */}
-  },[input,direct]);
+  },[input,direct,sample]);
   function move(to:number,cuisine=tag){
     const next=cards.filter(s=>cuisine==="All"||(s.cuisine.label||"Other")===cuisine)[to];
     if(!next&&cuisine===tag)return;
     const nextId=next?marketCardKey(next):"";
 
     select(nextId);choose(cuisine);
+    if(sample)return;
     try{sessionStorage.setItem(memory,JSON.stringify({tag:cuisine,id:nextId}));}catch{}
   }
   // Only the selected slide mounts a player or binds a checkout. Its
@@ -122,7 +124,7 @@ function Feed({browseCity,friendly,passes,direct,cards:input,settings,city,recor
   if(!cards.length&&browseCity)return <main className="alerts-page"><CustomerHeader/><h1>No Drops in {browseCity} yet</h1><details><summary>Choose another city</summary>{cities.map(c=><p key={c.slug}><a href={"/"+c.slug}>{c.name}</a></p>)}</details><AlertSection kind="empty"/></main>;
   if(!cards.length)return <MarketGuide staging={settings.customerRehearsal} passes={passes} signup={<AlertSection kind="empty"/>}/>;
   const neighbor=visible[index+1]??visible[index-1];
-  return <MarketGuide staging={settings.customerRehearsal} signup={<div id="after-drops">{card?<AlertSection kind="homepage"/>:<AlertSection kind="empty_tab" all={()=>move(0,"All")}/>}</div>} hero={<div className="market-hero">
+  return <MarketGuide staging={settings.customerRehearsal} signup={sample?null:<div id="after-drops">{card?<AlertSection kind="homepage"/>:<AlertSection kind="empty_tab" all={()=>move(0,"All")}/>}</div>} hero={<div className="market-hero">
     {city&&<AlertCorner city={city}/>}
     <div className="market-frame" data-empty={!card} role="region" aria-label="Published Drops"
       onPointerDown={e=>{
@@ -162,7 +164,7 @@ function Feed({browseCity,friendly,passes,direct,cards:input,settings,city,recor
           suppressClick.current=false;e.preventDefault();e.stopPropagation();
         }
       }}>
-      <DirectoryHeader city={browseCity??cards[0].area.name} visible={visible} index={index} tags={tags} tag={tag} passes={passes}
+      <DirectoryHeader sample={sample} city={browseCity??cards[0].area.name} visible={visible} index={index} tags={tags} tag={tag} passes={passes}
         move={(i,t)=>{if(!settling.current)move(i,t);}}/>
       <div className="market-window"><div className="market-track" ref={track}>
         {many&&[-1,1].map(step=>{
@@ -171,7 +173,7 @@ function Feed({browseCity,friendly,passes,direct,cards:input,settings,city,recor
             <img className="market-art" alt="" src={other.poster_url}/>
           </div>:null;
         })}
-        {card?<Published key={marketCardKey(card)} card={card} onPass={record} direct={false} settings={settings} catalog={catalog} sourceTag={sourceTag}/>:
+        {card?<Published sample={sample} key={marketCardKey(card)} card={card} onPass={record} direct={false} settings={settings} catalog={catalog} sourceTag={sourceTag}/>:
           <h1 className="market-empty">Indian</h1>}
       </div></div>
       {many&&<>
@@ -224,7 +226,7 @@ export function Film({src,poster,covered}:{src:string|null;poster:string;covered
     </>}
   </>;
 }
-type PublishedProps={friendly?:boolean;onPass?:(yes:boolean)=>void;card:MarketCard;direct:boolean;settings:FaceSettings;catalog?:boolean;sourceTag?:string};
+type PublishedProps={sample?:boolean;friendly?:boolean;onPass?:(yes:boolean)=>void;card:MarketCard;direct:boolean;settings:FaceSettings;catalog?:boolean;sourceTag?:string};
 export function Published(props:PublishedProps){
   const {card,direct,sourceTag}=props;
   const [selected,select]=useState(card.selectedRun??card.drops[0].run.id);
@@ -255,6 +257,11 @@ export function Published(props:PublishedProps){
         select(pack.run.id);
       }}>{labels[i]}</button>)}
   </nav>:null;
+  if(props.sample)return <OfferFace run={entry.run} seller={card.restaurant.name} area={card.area.name} tabs={tabs}
+    film={<img className="market-art" src={entry.run.poster_url} alt=""/>} price={wholeDollars(entry.run.price_cents)}
+    pickup="Sample pickup" stock="Sample only" left={false}>
+    <button type="button" className="p1a-button trial-cta" disabled>Sample · Claim unavailable</button>
+  </OfferFace>;
   return <PublishedPack key={entry.run.id} {...props} entry={entry} tabs={tabs}/>;
 }
 function PublishedPack({card,direct,friendly,settings,onPass,entry,catalog,sourceTag,tabs}:PublishedProps&{entry:SlideDrop;tabs:React.ReactNode}){

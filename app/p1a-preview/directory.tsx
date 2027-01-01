@@ -12,7 +12,7 @@ function closing(t:number){
   if(min<=0)return "Closed";
   return "Closes in "+(min<60?min+" min":min<1440?Math.ceil(min/60)+" hr":min===1440?"1 day":Math.ceil(min/1440)+" days");
 }
-export function DirectoryHeader({city,visible,index,tags,tag,move,passes}:{city:string;visible:MarketCard[];index:number;tags:string[];tag:string;move:(i:number,t?:string)=>void;passes:React.ReactNode}){
+export function DirectoryHeader({sample,city,visible,index,tags,tag,move,passes}:{sample?:boolean;city:string;visible:MarketCard[];index:number;tags:string[];tag:string;move:(i:number,t?:string)=>void;passes:React.ReactNode}){
   const ref=useRef<HTMLDialogElement>(null);
   const [places,setPlaces]=useState(false);
   function open(place:boolean){setPlaces(place);ref.current?.showModal();}
@@ -20,7 +20,7 @@ export function DirectoryHeader({city,visible,index,tags,tag,move,passes}:{city:
   return <>
     <div className="market-toolbar directory">
       <div className="dir-line"><HomeMark size={56}/>
-        <button className="dir-city" aria-haspopup="dialog" onClick={()=>open(true)}>
+        <button disabled={sample} className="dir-city" aria-haspopup="dialog" onClick={()=>open(true)}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
           <span>{city}</span>⌄</button>
         {visible.length>1&&<button className="dir-count" aria-haspopup="dialog" onClick={()=>open(false)}>{index+1}/{visible.length} restaurants ⌄</button>}
