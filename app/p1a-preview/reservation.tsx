@@ -15,7 +15,7 @@ import {pickupSlotText,wholeDollars} from "../../lib/feed/face";
 import type {SlideDrop,RestaurantSlide} from "../../lib/feed/model";
 import {successText} from "../../lib/alerts/placement";
 import {Distance} from "./more-info";
-import {CheckoutSummary,CheckoutQuantity,testRefundCopy} from "./checkout-summary";
+import {CheckoutSummary,CheckoutQuantity,CheckoutForm,testRefundCopy} from "./checkout-summary";
 import {shareCurrent} from "../../lib/feed/sheets";
 
 type CancelTarget={id:string;version:string;closesAt:number;total:number;tax:number};
@@ -289,32 +289,20 @@ export function Checkout({poster,restaurant,dropPath}:{poster?:string;restaurant
         <p role="status">{simulated?"Simulated payment · No card needed":"Checking your payment…"}</p>
         {!hold.pending&&<button type="button" className="p1b-action trial-cta" disabled={busy} onClick={()=>void update("resume")}>{simulated?"Confirm test payment · "+money(total(hold.units)):"Continue to Stripe"}</button>}
       </div>:offer?.closed?<p>{simulated?"Claims are paused.":"This test has ended."}</p>:
-      offer&&max>0?<form className="p1b-details" style={studio&&pilot?{gap:5}:undefined} autoComplete="off" onSubmit={event=>{
-        event.preventDefault();
-        const form=new FormData(event.currentTarget);
-        if(!busy)void update({units:count,previous:repeating?again:undefined,phone:String(form.get("phone"))});
-      }}>
-        <div className="checkout-top-card"><CheckoutSummary name={offer.name??"Studio Drop"} poster={poster} feeds={offer.feeds} stock={stock}><p className="checkout-seller">{offer.seller} · {offer.details?.city??"Prosper"}</p><CheckoutQuantity count={count} max={max} disabled={saving} onChange={setUnits}/></CheckoutSummary>
-        {fulfillmentSummary}</div>
-        <div className="checkout-phone-card"><label>Mobile number<input name="phone" type="tel" inputMode="tel" autoComplete="tel"
-          onFocus={event=>{const field=event.currentTarget;requestAnimationFrame(()=>field.scrollIntoView({block:"center"}));}} required maxLength={24} disabled={saving}
-          aria-describedby="fictional" placeholder="202-555-0100" defaultValue="202-555-0100"
-          style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:9,marginTop:3}}/></label>
-        <small>For your order and pickup. No account needed.</small>
-        <small id="fictional">Test numbers only · 202-555-0100 to 0199{studio&&offer.prices?", 214-555-0100 to 0199 or 972-555-0100 to 0199":""}</small></div>
+      offer&&max>0?<CheckoutForm
+        summary={<CheckoutSummary name={offer.name??"Studio Drop"} poster={poster} feeds={offer.feeds} stock={stock}><p className="checkout-seller">{offer.seller} · {offer.details?.city??"Prosper"}</p><CheckoutQuantity count={count} max={max} disabled={saving} onChange={setUnits}/></CheckoutSummary>}
+        fulfillment={fulfillmentSummary} sticky={!!(studio&&pilot)} busy={!!busy} saving={saving}
+        phoneHelp={<><small>For your order and pickup. No account needed.</small>
+        <small id="fictional">Test numbers only · 202-555-0100 to 0199{studio&&offer.prices?", 214-555-0100 to 0199 or 972-555-0100 to 0199":""}</small></>}
+        total={money(total(count))} tax={offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}
+        notice={simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":offer.dineIn?"Pay now. Eat at the restaurant. No refunds for no-shows.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}
+        button={saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(total(count))}
+        onPay={phone=>void update({units:count,previous:repeating?again:undefined,phone})}>
         {offer.customerCancellations&&<small>{testRefundCopy}</small>}
         {simulated&&offer.unit&&Number.isFinite(offer.holdMinutes)&&<small>We hold your {offer.unit} for {offer.holdMinutes} minutes while you pay.</small>}
         {breakdown(count)&&<small>{breakdown(count)}</small>}
         {offer.stripe&&<small className="checkout-card-method">Card</small>}
-        <div data-testid="checkout-total-pay" style={studio&&pilot?{
-          position:"sticky",bottom:0,zIndex:1,background:"#fff",padding:"8px 0 max(6px, env(safe-area-inset-bottom))",
-          borderTop:"1px solid #d8d1cc",display:"grid",gap:6
-        }:{display:"contents"}}>
-          <div className="checkout-total-row"><strong className="checkout-total">Total {money(total(count))}</strong><small>{offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</small></div>
-          <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":offer.dineIn?"Pay now. Eat at the restaurant. No refunds for no-shows.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
-          <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(total(count))}</button>
-        </div>
-      </form>:<button className="p1b-action trial-cta" disabled={busy} onClick={()=>void update()}>Check again</button>}
+      </CheckoutForm>:<button className="p1b-action trial-cta" disabled={busy} onClick={()=>void update()}>Check again</button>}
     {offer?.rehearsal&&!!offer.previousPasses?.length&&<details><summary>Previous test passes</summary>{offer.previousPasses.map(p=><PickupPass key={p.code} offer={offer} receipt={p} busy={busy} onCancel={target=>void update({cancel:target})}/>)}{(offer.previousPage??0)>0&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)-1)}>Newer passes</button>}{offer.previousHasMore&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)+1)}>Older passes</button>}</details>}
     {notice&&<p role="alert">{notice}</p>}
   </div>;

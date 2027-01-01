@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
 import {access,cookieName,issue} from "../../lib/simulation/access";
 import {canPracticeSavedDraft} from "../../lib/simulation/setup-access";
-import {trialTarget,selectedTrial,validTrial,practiceSelection,practiceSafety} from "../../lib/drops/studio-trial";
+import {readPractice,trialTarget,selectedTrial,validTrial,practiceSelection,practiceSafety} from "../../lib/drops/studio-trial";
 import {empty,closeTime} from "../../lib/drops/setup";
 
 test("[#445 RD-01] S-3 R-20 T-33 Studio test refuses unsafe environments and ambiguous selections",()=>{
@@ -82,4 +82,18 @@ test("[#562 RD-01] S-3 R-20 T-73 T-74 hosted practice requires the exact private
     HD_STUDIO_REF:"other",LIVE_PAYMENTS:"on",HELLODROP_ALLOW_SMS:"true",HD_VERIFY_PILOT:"1"})){
     assert.equal(canPracticeSavedDraft({...env,[key]:value},host,cookie),false,key);
   }
+});
+
+test("[#562 RD-02] S-3 R-20 T-73 T-74 practice recovers after a dropped poll and rejects stale versions",async()=>{
+  const results=[undefined,503,200,401,403,404,200];
+  const poll=(revision=2)=>readPractice<{revision:number}>(async()=>{
+    const status=results.shift();
+    if(!status)throw new TypeError("offline");
+    return Response.json({revision},{status});
+  },row=>row.revision===2);
+  assert.equal((await poll()).state,"retry");
+  assert.equal((await poll()).state,"retry");
+  assert.deepEqual(await poll(),{state:"ok",row:{revision:2}});
+  for(let i=0;i<3;i++)assert.equal((await poll()).state,"stop");
+  assert.equal((await poll(3)).state,"stop");
 });

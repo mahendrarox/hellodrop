@@ -4,12 +4,12 @@ import {useEffect,useRef,useState} from "react";
 import QRCode from "qrcode";
 import type {Saved} from "../../../../lib/drops/studio-db";
 import {priceFor,instant} from "../../../../lib/drops/setup";
-import {validTrial} from "../../../../lib/drops/studio-trial";
+import {validTrial,readPractice} from "../../../../lib/drops/studio-trial";
 import {guests,seatingLine,serving} from "../../../../lib/drops/dine-in";
 import {pickupSlotText} from "../../../../lib/feed/face";
 import {SheetFrame} from "../../../p1a-preview/sheets";
 import {Customer} from "./customer";
-import {CheckoutSummary,CheckoutQuantity} from "../../../p1a-preview/checkout-summary";
+import {CheckoutSummary,CheckoutQuantity,CheckoutForm} from "../../../p1a-preview/checkout-summary";
 import {PickupPass} from "../../../p1a-preview/reservation";
 import {api} from "./use-draft";
 import s from "./setup.module.css";
@@ -21,24 +21,29 @@ const dollars=(cents:number)=>"$"+(cents/100).toFixed(2);
 // This is a single-tab simulation. Only read the existing protected draft.
 // No buyer session, inventory hold, publication, provider or scanner endpoint.
 async function current(id:string,revision:number){
-  const response=await fetch(api+"?id="+encodeURIComponent(id),{cache:"no-store",redirect:"error"});
-  if(!response.ok)throw Error();
-  const row:Saved=await response.json();
-  if(row.id!==id||row.revision!==revision||!validTrial(row,Date.now()))throw Error();
-  return row;
+  return readPractice<Saved>(
+    ()=>fetch(api+"?id="+encodeURIComponent(id),{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(8000)}),
+    row=>row?.id===id&&row.revision===revision&&validTrial(row,Date.now())
+  );
 }
 
 export function Trial({id,revision,practice=false}:{id:string;revision:number;practice?:boolean}){
   const [saved,load]=useState<Saved>();
   const [failed,fail]=useState(false);
+  const [retrying,retry]=useState(false);
   const edit="/studio/drops/setup?draft="+encodeURIComponent(id);
   useEffect(()=>{
     let live=true,checking=false;
     async function refresh(){
       if(!live||checking)return;
       checking=true;
-      try{const row=await current(id,revision);if(live)load(row);}
-      catch{if(live)fail(true);}
+      try{
+        const result=await current(id,revision);
+        if(!live)return;
+        if(result.state==="ok"){load(result.row);retry(false);}
+        else if(practice&&result.state==="retry")retry(true);
+        else fail(true);
+      }
       finally{checking=false;}
     }
     void refresh();
@@ -58,12 +63,12 @@ export function Trial({id,revision,practice=false}:{id:string;revision:number;pr
   if(failed||!saved)return <div className={s.screen}><main>
     <h1>Private test · v{revision}</h1>
     {failed?<><p role="alert">This version changed, closed or could not be verified.</p>
-      <a href={edit}>Return to Studio</a></>:<p role="status">Opening your saved Drop…</p>}
+      <a href={edit}>Return to Studio</a></>:<p role="status">{retrying?"Reconnecting to Studio…":"Opening your saved Drop…"}</p>}
   </main></div>;
-  return <Exercise key={id+":"+revision} saved={saved} practice={practice} back={()=>location.assign(edit)} stop={()=>fail(true)}/>;
+  return <Exercise key={id+":"+revision} saved={saved} practice={practice} back={()=>location.assign(edit)} retrying={retrying} stop={temporary=>temporary&&practice?retry(true):fail(true)}/>;
 }
 
-function Exercise({saved,back,stop,practice}:{saved:Saved;back:()=>void;stop:()=>void;practice:boolean}){
+function Exercise({saved,back,stop,practice,retrying}:{saved:Saved;back:()=>void;retrying:boolean;stop:(temporary:boolean)=>void;practice:boolean}){
   const {id,revision,draft:d}=saved;
   const key="studio-test:"+id+":"+revision;
   const [pass,setPass]=useState<Pass|null>(()=>{
@@ -78,7 +83,8 @@ function Exercise({saved,back,stop,practice}:{saved:Saved;back:()=>void;stop:()=
   const [quantity,choose]=useState(1);
   const [entry,type]=useState("");
   const [error,warn]=useState("");
-  const [busy,wait]=useState(false);
+  const [pending,wait]=useState(false);
+  const busy=pending||retrying;
   const [qr,image]=useState("");
   const lock=useRef(false);
   const qty=pass?.quantity??quantity;
@@ -104,27 +110,29 @@ function Exercise({saved,back,stop,practice}:{saved:Saved;back:()=>void;stop:()=
     setPass(p);
   }
   async function confirm(){
-    if(lock.current||pass)return;
+    if(lock.current||pass||retrying)return;
     lock.current=true;wait(true);
     try{
-      await current(id,revision);
+      const result=await current(id,revision);
+      if(result.state!=="ok"){stop(result.state==="retry");return;}
       const code=String(crypto.getRandomValues(new Uint16Array(1))[0]%10000).padStart(4,"0");
       store({quantity,code,serial:crypto.randomUUID(),used:false});
       set("pass");
-    }catch{stop();}
+    }catch{stop(false);}
     finally{lock.current=false;wait(false);}
   }
   // Revalidate on each hosted practice transition that changes the local pass.
   // No mutation endpoint is called, including on redemption and reset.
   async function checked(action:()=>void){
-    if(lock.current)return;
+    if(lock.current||retrying)return;
     if(!practice){action();return;}
     lock.current=true;wait(true);
     try{
-      await current(id,revision);
+      const result=await current(id,revision);
+      if(result.state!=="ok"){stop(result.state==="retry");return;}
       lock.current=false;
       action();
-    }catch{stop();}
+    }catch{stop(false);}
     finally{lock.current=false;wait(false);}
   }
   function check(){
@@ -137,6 +145,7 @@ function Exercise({saved,back,stop,practice}:{saved:Saved;back:()=>void;stop:()=
   const sheet=step&&<SheetFrame kind="checkout" onClose={()=>show()}>
     <div key={step} className="p1b-details">
       <b>{practice?"Practice. No real charge or food.":"Studio test · v"+revision+" · No real charge or food"}</b>
+      {retrying&&<p role="status">Reconnecting to Studio. Your practice pass is unchanged.</p>}
       {d.format==="dine_in"&&<p>{guests(qty*Number(d.feeds))}. {seatingLine}</p>}
       {pass&&step==="pass"?<>
         {practice?<PickupPass practice receipt={{code:pass.serial,units:qty,qr,pickupCode:pass.code,used:pass.used?"practice":null,name:d.name,seller:d.restaurant,address:d.address,contents:d.contents,total:q.total,feeds:qty*Number(d.feeds),dineIn:d.format==="dine_in"}} offer={{name:d.name,seller:d.restaurant,address:d.address,cents:Number(d.price)*100,dineIn:d.format==="dine_in",zone:"America/Chicago",pickupStart:new Date(instant(d.date,d.start)!).toISOString(),pickupEnd:new Date(instant(d.date,d.end)!).toISOString(),details:{address:d.address,contents:d.contents.split("\n")}}}/>:<section className="customer-pass">
@@ -157,17 +166,19 @@ function Exercise({saved,back,stop,practice}:{saved:Saved;back:()=>void;stop:()=
           <small>Studio only · Use the four digits on this phone.</small></div>}
         <button className="p1b-small" disabled={busy} onClick={()=>void checked(()=>{show("claim");store(null);choose(1);})}>Reset my test order</button>
       </>:<>
-        {practice&&step==="claim"?<>
-          <div className="checkout-top-card" style={{background:"white",padding:12,borderRadius:18}}>
-            <CheckoutSummary name={d.name} poster={"/api/studio-drafts?media="+encodeURIComponent(d.poster)} feeds={Number(d.feeds)} stock={d.stock+" left"}>
+        {practice&&step==="claim"?<CheckoutForm practice sticky busy={busy} saving={pending}
+          summary={<CheckoutSummary name={d.name} poster={"/api/studio-drafts?media="+encodeURIComponent(d.poster)} feeds={Number(d.feeds)} stock={d.stock+" left"}>
               <p className="checkout-seller">{d.restaurant} · {d.city}</p>
               <CheckoutQuantity count={qty} max={Math.min(Number(d.limit),Number(d.stock))} disabled={busy} onChange={choose}/>
-            </CheckoutSummary>
-            <dl className="p1b-rows"><div><dt>{words.window}</dt><dd>{when}</dd></div><div><dt>Address</dt><dd>{d.address}</dd></div></dl>
-            <p>{d.contents}</p><small>Allergens · {d.contains.join(", ")}</small>
-          </div>
-          <div className="checkout-phone-card" style={{background:"white",padding:12,borderRadius:18}}><label>Mobile number<input type="tel" inputMode="tel" value="202-555-0100" readOnly style={{display:"block",width:"100%",boxSizing:"border-box",fontSize:16}}/></label><small>Practice number only. No texts will be sent.</small></div>
-        </>:<><h2 className="p1b-title">{d.name}</h2><b>{d.restaurant} · {when}</b></>}
+            </CheckoutSummary>}
+          fulfillment={<div className="checkout-fulfillment"><div className="checkout-location"><div><strong>{when}</strong><p>{d.address}</p></div></div></div>}
+          phoneHelp={<small id="fictional">Practice number only. No texts will be sent.</small>}
+          total={dollars(q.total)} tax={d.mode==="added"?"Includes "+dollars(q.tax)+" tax":"Tax included"}
+          notice="Test order only. No payment will be collected." button={"Pay "+dollars(q.total)}
+          onPay={()=>void checked(()=>show("confirm"))}>
+          <p>{d.contents}</p><small>Allergens · {d.contains.join(", ")}</small>
+          <small>{qty} × {d.name} · Tax {dollars(q.tax)}</small>
+        </CheckoutForm>:<><h2 className="p1b-title">{d.name}</h2><b>{d.restaurant} · {when}</b></>}
         {!practice&&step==="claim"&&<>
           <span>{d.contents.split("\n").join(" · ")}</span>
           <span>Allergens · {d.contains.join(", ")}</span>
@@ -179,7 +190,7 @@ function Exercise({saved,back,stop,practice}:{saved:Saved;back:()=>void;stop:()=
           </div>
           <span>Test mobile number · 202-555-0100</span>
         </>}
-        {step==="pickup"?<>
+        {practice&&step==="claim"?null:step==="pickup"?<>
           <label>Enter your four-digit test code
             <input inputMode="numeric" autoComplete="off" maxLength={4} value={entry}
               style={{display:"block",fontSize:24,padding:12,width:"100%",boxSizing:"border-box"}}
@@ -192,9 +203,7 @@ function Exercise({saved,back,stop,practice}:{saved:Saved;back:()=>void;stop:()=
             <div><dt>Tax {d.mode==="included"?"(included)":""}</dt><dd>{dollars(q.tax)}</dd></div>
             <div><dt>Total</dt><dd>{dollars(q.total)}</dd></div>
           </dl>
-          {step==="claim"&&<div style={practice?{position:"sticky",bottom:0,background:"white",padding:"8px 0",display:"grid",gap:6}:undefined}>
-            {practice&&<div className="checkout-total-row"><strong className="checkout-total">Total {dollars(q.total)}</strong><small>{d.mode==="added"?"Includes "+dollars(q.tax)+" tax":"Tax included"}</small></div>}
-            <button className="p1b-action trial-cta" disabled={busy} onClick={()=>void checked(()=>show("confirm"))}>Pay {dollars(q.total)}</button></div>}
+          {step==="claim"&&<div><button className="p1b-action trial-cta" disabled={busy} onClick={()=>void checked(()=>show("confirm"))}>Pay {dollars(q.total)}</button></div>}
           {step==="confirm"&&<button className="p1b-action trial-cta" disabled={busy} onClick={confirm}>
             {busy?"Checking version…":"Confirm test payment · "+dollars(q.total)}</button>}
           {step==="handover"&&pass&&!pass.used&&<>
@@ -207,6 +216,6 @@ function Exercise({saved,back,stop,practice}:{saved:Saved;back:()=>void;stop:()=
       {error&&<p role="alert">{error}</p>}
     </div>
   </SheetFrame>;
-  return <Customer saved={saved} back={back}
-    trial={{sheet,visible:!!step,paid:pass?.quantity??0,practice,open:()=>void checked(()=>show(pass?"pass":"claim"))}}/>;
+  return <>{retrying&&!step&&<p role="status" style={{position:"fixed",top:12,left:12,zIndex:9999,background:"white",color:"black"}}>Reconnecting to Studio…</p>}<Customer saved={saved} back={back}
+    trial={{sheet,visible:!!step,paid:pass?.quantity??0,practice,open:()=>void checked(()=>show(pass?"pass":"claim"))}}/></>;
 }

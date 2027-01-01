@@ -31,3 +31,14 @@ export function selectedTrial(target:string|undefined,id:unknown,test:unknown){
 export function validTrial(row:Saved,now:number){
   return isDraft(row.draft)&&!issues(row.draft,now).some(Boolean);
 }
+
+export async function readPractice<T>(request:()=>Promise<Response>,accept:(value:T)=>boolean){
+  try{
+    const response=await request();
+    if(response.status>=500||response.status===408||response.status===429)return {state:"retry"} as const;
+    if(!response.ok)return {state:"stop"} as const;
+    const row:T=await response.json();
+    if(accept(row))return {state:"ok",row} as const;
+    return {state:"stop"} as const;
+  }catch{return {state:"retry"} as const;}
+}
