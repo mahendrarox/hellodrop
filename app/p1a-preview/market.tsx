@@ -273,7 +273,8 @@ function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag}:Pub
   const state:Situation=!offer?initial:offer.own||offer.receipt||offer.problem?"open":offer.stopped?"stopped":offer.soldOut?"sold_out":offer.closed?"closed":!offer.free?"held":"open";
   const unavailable=state!=="open";
   const [started,remember]=useState<Situation>();
-  const stateForForm=editing&&started?started:state;
+  const formKind:Situation=scheduled?"homepage":state;
+  const stateForForm=editing&&started?started:formKind;
   return <Reservation.Provider value={reservation}>
     <OfferFace run={run} seller={card.restaurant.name} area={card.area.name}
       film={<Film src={run.video_url} poster={run.poster_url} covered={covered}/>}
@@ -284,11 +285,11 @@ function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag}:Pub
       {direct&&<div><h2>What’s included</h2><p>{run.description}</p><ul>{run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul>
         <p>Allergens · {run.allergens.join(", ")}</p><p>{card.restaurant.address} · {card.area.name}</p>
         {run.format==="dine_in"&&<p>Dine in. {seatingLine}</p>}</div>}
-      {scheduled?<><p>Practice Drop</p><AlertSection kind="homepage" onEdit={edit}/></>:!direct||!unavailable||editing&&available?<>{editing&&available&&<p role="status">A tray just opened</p>}<Reserve/></>:null}
+      {scheduled?<p>Practice Drop</p>:!direct||!unavailable||editing&&available?<>{editing&&available&&<p role="status">A tray just opened</p>}<Reserve/></>:null}
       {/* Off until founder approval, published refund terms and a monitored pass address. */}
       {!direct&&cancellationPublished&&<p>Free cancellation until orders close. <a href="/terms">Terms</a></p>}
     </OfferFace>
-    {direct&&!scheduled&&(!offer?.problem&&!offer?.receipt&&!offer?.own)&&(unavailable||editing)&&
+    {direct&&(!offer?.problem&&!offer?.receipt&&!offer?.own)&&(!!scheduled||unavailable||editing)&&
       <AlertSection kind={stateForForm} hideMessage={editing&&available} onEdit={value=>{edit(value);if(value)remember(stateForForm);}}/>}
     <dialog ref={dialog} aria-label="Checkout" onClose={()=>cover(false)}
       className="market-checkout">
