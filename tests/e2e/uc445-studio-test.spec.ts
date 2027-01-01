@@ -129,7 +129,7 @@ for(const mode of ["missing","expired","valid","practice pickup","practice dine-
       await button(dine?"Try the pass again":"Try pickup again").click();
       await input.fill(digits);
       await button("Check code").click();
-      await expect(page.getByRole("alert")).toContainText(dine?"Already seated":"Already picked up");
+      await expect(page.locator('p[role="alert"]')).toContainText(dine?"Already seated":"Already picked up");
       await expect(action).toHaveCount(0);
       await button("Back to pass").click();
       await button("Reset my test order").click();
