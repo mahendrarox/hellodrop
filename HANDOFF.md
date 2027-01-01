@@ -17,6 +17,8 @@ Ask Mahendra only before production or www changes, real money, real texts, keys
 
 ## Current task
 
+- #562 · S-3 R-20 T-73 T-74 · Codex claimed `delivery/issue-562` from #561. First increment: private Studio practice eligibility and strict revision parsing, not yet connected to the route. Next: shared customer checkout/pass and browser-only pickup, revision/time invalidation and complete acceptance coverage. No deployment or provider change. #559 remains draft and uninstalled.
+
 - #536 · D-23 D-48 D-50 D-51 · first implementation candidate on existing claimed branch. Catalog grouping and selected-version UI; source provenance only, no test-card attribution or cancellation activation. Complete mobile/fixture acceptance and verify CI before requesting independent Claude review. No hosted change.
 
 - #544 / #545 merged at `d5588a37fabe4144fa6745f1e7014af91e82ac64` after exact-head Claude PASS and green CI.
