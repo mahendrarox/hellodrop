@@ -208,6 +208,7 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
       await page.keyboard.press("Escape");
       await page.getByRole("button",{name:"Claim for $32"}).click();
       const checkout=page.getByRole("dialog");await expect(checkout).toBeVisible();
+      await expect(checkout.locator(".checkout-clock .drop-live")).toHaveCSS("color","rgb(229, 9, 20)");
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
       await checkout.getByRole("button",{name:"Close",exact:true}).click();
     }

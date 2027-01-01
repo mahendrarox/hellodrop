@@ -88,7 +88,6 @@ test("[#560 RD-01] [#560 RD-02] [#499 RD-01] [#495 RD-01] C-4 C-5 [#474 RD-01] [
     await buyer.setViewportSize({width:320,height:640});
     const minus=await buyer.getByRole("button",{name:"Remove one"}).boundingBox(),plus=await buyer.getByRole("button",{name:"Add one"}).boundingBox();
     expect(minus).not.toBeNull();expect(plus).not.toBeNull();expect(Math.abs(minus!.y-plus!.y)).toBeLessThan(2);
-    await expect(buyer.locator(".checkout-clock .drop-live")).toHaveCSS("color","rgb(229, 9, 20)");
     await expect(buyer.getByRole("dialog",{name:"Checkout"})).toContainText("Full simulated refund including tax until claims close. No refunds after cutoff or for no-shows. Limit 2 cancellations per phone per Drop. After 2, this number cannot claim again on this Drop.");
     const smallFooter=buyer.getByTestId("checkout-total-pay");
     await expect(smallFooter).toBeInViewport({ratio:1});

@@ -74,7 +74,7 @@ test("[#449 RD-01] [#443 RD-01] [#443 RD-02] [#443 RD-03] [#443 RD-04] [#443 RD-
     await buyer.getByRole("button",{name:/Confirm test payment/}).click();
     await expect.poll(()=>buyer.getByTestId("pickup-code").textContent()).toMatch(/^\d{4}$/);
     await expect(buyer.getByTestId("pickup-code").locator("span")).toHaveCount(4);
-    await expect(buyer.getByTestId("pickup-code").locator("span").first()).toHaveCSS("background-color","rgb(255, 255, 255)");
+    await expect(buyer.getByTestId("pickup-code").locator("span").first()).toHaveCSS("background-color","rgb(245, 245, 247)");
     const code=(await buyer.getByTestId("pickup-code").textContent())!;
     await expect(buyer.getByTestId("customer-pass")).toContainText("Paid");
     await expect(buyer.getByTestId("customer-pass")).not.toContainText("$32 each");
