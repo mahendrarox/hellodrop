@@ -8,6 +8,7 @@ import {marketCardKey,packHref,packLabels,type MarketCard} from "../../lib/feed/
 import {pickupSlotText,wholeDollars,type FaceSettings} from "../../lib/feed/face";
 import {claimPrice,Checkout,CustomerRefunds,PickupPass,Reservation,Reserve,useReservation} from "./reservation";
 import {DropClock,OpeningClock} from "./drop-clock";
+import {SheetLogo} from "../logo-lockup";
 import {withDate} from "../../lib/feed/near-date";
 import {OfferFace} from "./offer-face";
 
@@ -307,7 +308,7 @@ function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag,tabs
       <AlertSection kind={stateForForm} hideMessage={editing&&available} onEdit={value=>{edit(value);if(value)remember(stateForForm);}}/>}
     <dialog ref={dialog} aria-label="Checkout" onClose={()=>cover(false)}
       className="market-checkout">
-      <button className="p1b-small" onClick={()=>dialog.current?.close()}>Close</button><Checkout/>
+      <div className="checkout-header"><SheetLogo/>{!scheduled&&!unavailable&&!offer?.receipt&&!offer?.own&&<div className="checkout-clock"><DropClock compact entry={entry} settings={settings} zone={card.area.time_zone}/></div>}<button className="p1b-small checkout-close" aria-label="Close" onClick={()=>dialog.current?.close()}>×</button></div><Checkout poster={run.poster_url} restaurant={card.restaurant} dropPath={packHref(card.area.slug,entry.drop.slug)}/>
     </dialog>
   </Reservation.Provider>;
 }
