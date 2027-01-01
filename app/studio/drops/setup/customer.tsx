@@ -52,7 +52,7 @@ export function Customer({saved,back,trial}:{saved:Saved;back:()=>void;trial?:{p
             film={<Film src={run.video_url} poster={run.poster_url} covered={covered}/>}
             pickup={fulfillment(run.format).window+" "+withDate(pickupSlotText(start,Date.parse(run.use_ends_at),zone),start,clock,zone)}
             stock={stock} left={!unavailable} price={hasPass||unavailable?price:undefined}
-            details={<button type="button" className="market-more" data-testid="p1a-quiet" onClick={()=>show(true)}>View details</button>}
+            details={<button type="button" className="market-more" data-testid="p1a-quiet" onClick={()=>show(true)}>More info</button>}
             clock={<ClockReading full reading={reading} zone={zone}/>}>
             <button type="button" className={trial?"p1a-button trial-cta":"p1a-button preview-claim"} data-testid="p1a-action"
               disabled={unavailable&&!hasPass} onClick={openCheckout}>{hasPass?"View my pass":closed?"Back soon":left===0?"Sold out":"Claim for "+price}</button>

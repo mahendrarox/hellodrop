@@ -35,7 +35,7 @@ This tab is the only source of truth for the build. It replaces every earlier se
 
 ### Step 4d · Pack choices in the private test-card catalog
 
-- [#536 RD-01] D-23 D-48 D-50 D-51 R-1 S-3 T-73 T-74. Group exact approved restaurant, address and Central service date; price-ordered packs retain distinct versions. A closed or sold-out sibling remains selectable without reopening it. An exact direct link selects that pack; one pack needs no tabs.
+- [#536 RD-01] D-23 D-48 D-50 D-51 R-1 S-3 T-73 T-74. Group exact approved restaurant, address and Central service date; price-ordered packs retain distinct versions. A closed or sold-out sibling remains selectable without reopening it. An exact direct link selects that pack; one pack needs no tabs. Shared face shows scrolling pack pills between restaurant and occasion, selected white and targets at least 44px.
 - [#536 RD-02] D-50 C-13 T-33 L-11. Select the entire offer and reset local checkout quantity by version, never start or move a hold by browsing. Preserve the untrusted link source through pack selection and checkout; test-card source verification and customer cancellation are separate Stripe integration work, not enabled by this change. No real payments, hosted activation or database change.
 
 HelloDrop sells limited batches of food from local restaurants. Customers pick an area and a dish, see one Drop at a time, tap a thumbnail or swipe sideways to switch offers, and tap View details or swipe up to see the full offer. Each Drop has one claim action. Local creators send customers to permanent Drop links and earn credit under sections 9–11.
@@ -290,9 +290,9 @@ D-13. Below a fine divider, place the pickup day and time on the left and the cu
 
 D-54. When an approved Drop has an occasion, show it directly above the dish name as plain bold gold text (#FFDA75, about 16px). The dish remains the headline. On the white Details sheet, use darker gold (#815500) for readable contrast. Show the same words with the dish in Details, the shared-link preview and the new-Drop text. An omitted or blank occasion adds no line, space or separator. The pickup timer and Claim stay in place. Staging previews the new-Drop text only. The local test outbox derives it from the current version after both approvals. No text is sent.
 
-D-14. Keep one wide, rounded primary action. The live action reads “Claim for ${price}” in dark type on white, in whole dollars without a crossed-out or per-person price. Follow the state table for other actions. When the action omits price, show it in the offer facts.
+D-14. Keep one wide, rounded primary action. The live action reads “Claim for ${price}” in white 21px/800 text on brand red (#E50914), 60px high on the shared market face, in whole dollars without a crossed-out or per-person price. Follow the state table for other actions. When the action omits price, show it in the offer facts.
 
-D-15. On the Studio homepage, View details is a link above Claim. Swiping up scrolls without opening it. Only in the legacy test harness, centre the persistent “View details” control with its upward chevron below the main action. The whole row responds to a tap, click or upward swipe. Keep it available when claiming is disabled.
+D-15. On the shared Studio preview and customer homepage, More info is centered below Claim with a 44px tap target. Swiping up scrolls without opening it. Only in the legacy test harness, centre the persistent “View details” control with its upward chevron below the main action. The whole row responds to a tap, click or upward swipe. Keep it available when claiming is disabled.
 
 D-16. Keep the video visible around these controls. No additional navigation, promotional badges or automatic switching. LIVE is an availability status, shown only for an open, claimable Drop with free stock. Use a red recording dot and LIVE text. Only the dot pulses gently, and it stays still under Reduce Motion.
 
@@ -1126,7 +1126,7 @@ T-102. Select Goat, Paneer and Egg quickly, then choose Chicken from comparison.
 
 T-103. Compare two restaurants offering Chicken in display-only fixtures (not pilot activation data). Check distinguishing labels, all three sorts and the selected marker. Tap anywhere on the other row. The sheet closes and D-50 updates once. Dismiss without selecting and confirm the same Drop stays visible.
 
-T-104. On the Studio homepage, tap View details and return to the selected Drop with zero holds or purchases. A vertical swipe scrolls the page. In the legacy test harness, open details by tap and by swipe for the same Drop. Compare all D-38 fields, pass and feature gates, and the action against the face. Scroll to the bottom without moving the feed. Close by each D-53 path. Check focus, selection, pause state and zero holds or purchases.
+T-104. On the Studio homepage, tap More info and return to the selected Drop with zero holds or purchases. A vertical swipe scrolls the page. In the legacy test harness, open details by tap and by swipe for the same Drop. Compare all D-38 fields, pass and feature gates, and the action against the face. Scroll to the bottom without moving the feed. Close by each D-53 path. Check focus, selection, pause state and zero holds or purchases.
 
 T-105. Use fixtures with 1, 2, 4, 5, 10 and 11 choices. Verify D-51, distinct counts, duplicate variants and no hidden selected option. Test keyboard and reduced motion, short phones and safe areas. Check a direct link and its creator credit after switching choices.
 

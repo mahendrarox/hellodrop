@@ -68,6 +68,12 @@ for(const mode of ["missing","expired","valid"])test("[#445 RD-01] [#445 RD-02] 
     const previewWrites:string[]=[];
     page.on("request",r=>{if(r.method()!=="GET"||r.url().includes("/api/simulation"))previewWrites.push(r.method());});
     await expect(page.getByTestId("p1a-action")).toBeEnabled();
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:844});
+      await expect(page.getByTestId("p1a-action")).toHaveCSS("background-color","rgb(229, 9, 20)");
+      await expect(page.getByTestId("p1a-action")).toHaveCSS("color","rgb(255, 255, 255)");
+      await expect(page.getByTestId("p1a-action")).toHaveCSS("height","60px");
+    }
     await page.getByTestId("p1a-quiet").click();
     await expect(page.getByTestId("p1b-action")).toBeEnabled();
     await page.getByTestId("p1b-action").click();

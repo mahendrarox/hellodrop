@@ -168,7 +168,6 @@ function Feed({passes,direct,cards,settings,city,record,joined,catalog,sourceTag
         {card?<Published key={marketCardKey(card)} card={card} onPass={record} direct={false} settings={settings} catalog={catalog} sourceTag={sourceTag}/>:
           <h1 className="market-empty">Indian</h1>}
       </div></div>
-      <a className="market-down" href="#after-drops" aria-label="Next section"><svg aria-hidden width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 9 7 7 7-7"/></svg></a>
       {many&&<>
         <img className="market-edge" data-last={!visible[index+1]} src={neighbor.drops[0].run.poster_url} alt=""/>
         <div className="market-index">
@@ -225,18 +224,29 @@ export function Published(props:PublishedProps){
   const [selected,select]=useState(card.selectedRun??card.drops[0].run.id);
   const entry=card.drops.find(d=>d.run.id===selected)??card.drops.find(d=>d.run.id===card.selectedRun)??card.drops[0];
   const labels=packLabels(card.drops);
-  const tabs=card.drops.length>1?<nav className="market-packs" aria-label="Choose a pack" data-testid="pack-tabs">
+  const packRail=useRef<HTMLElement>(null);
+  const restorePackFocus=useRef(false);
+  useLayoutEffect(()=>{
+    const rail=packRail.current,button=rail?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if(!rail||!button)return;
+    if(restorePackFocus.current){button.focus({preventScroll:true});restorePackFocus.current=false;}
+    const a=rail.getBoundingClientRect(),b=button.getBoundingClientRect();
+    if(b.left<a.left)rail.scrollLeft+=b.left-a.left;
+    else if(b.right>a.right)rail.scrollLeft+=b.right-a.right;
+  },[entry.run.id]);
+  const tabs=card.drops.length>1?<nav ref={packRail} className="market-packs" aria-label="Choose a pack" data-testid="pack-tabs">
     {card.drops.map((pack,i)=><button key={pack.run.id} type="button" aria-pressed={pack.run.id===entry.run.id}
       aria-label={pack.run.name+" · "+card.restaurant.name+" · "+card.area.name+" · "+wholeDollars(pack.run.price_cents)}
-      onClick={()=>{
+      onClick={event=>{
         if(pack.run.id===entry.run.id)return;
+        restorePackFocus.current=document.activeElement===event.currentTarget;
         if(direct)history.replaceState(history.state,"",packHref(card.area.slug,pack.drop.slug,sourceTag));
         select(pack.run.id);
       }}>{labels[i]}</button>)}
   </nav>:null;
-  return <>{tabs}<PublishedPack key={entry.run.id} {...props} entry={entry}/></>;
+  return <PublishedPack key={entry.run.id} {...props} entry={entry} tabs={tabs}/>;
 }
-function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag}:PublishedProps&{entry:SlideDrop}){
+function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag,tabs}:PublishedProps&{entry:SlideDrop;tabs:React.ReactNode}){
   const run=entry.run;
   const [covered,cover]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null);
@@ -272,10 +282,11 @@ function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag}:Pub
   const stateForForm=editing&&started?started:state;
   return <Reservation.Provider value={reservation}>
     <OfferFace run={run} seller={card.restaurant.name} area={card.area.name}
+      tabs={tabs}
       film={<Film src={run.video_url} poster={run.poster_url} covered={covered}/>}
       price={direct||!claimPrice(offer)?wholeDollars(offer?.cents??run.price_cents):undefined}
       pickup={fulfillment(run.format).window+" "+(offer?withDate(reservation.pickup,Date.parse(offer.pickupStart),Date.now(),offer.zone):reservation.pickup)} stock={reservation.stock} left={!!offer?.free}
-      details={!direct&&<a href={packHref(card.area.slug,entry.drop.slug,sourceTag)}>View details</a>}
+      details={!direct&&<a href={packHref(card.area.slug,entry.drop.slug,sourceTag)} className="market-more">More info</a>}
       clock={<DropClock entry={entry} settings={settings} zone={card.area.time_zone}/>}>
       {direct&&<div><h2>What’s included</h2><p>{run.description}</p><ul>{run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul>
         <p>Allergens · {run.allergens.join(", ")}</p><p>{card.restaurant.address} · {card.area.name}</p>

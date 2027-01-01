@@ -55,13 +55,15 @@ test("[#536 RD-01] [#536 RD-02] D-23 D-50 C-13 T-33 mobile catalog pack switchin
         expect(await page.evaluate(()=>{
           const box=(s:string)=>document.querySelector(s)!.getBoundingClientRect();
           const t=box(".market-packs");
-          return document.documentElement.scrollWidth===innerWidth&&t.top>=box(".market-toolbar").bottom-1&&
-            t.bottom<=box(".market-audio").top&&t.bottom<=box(".p1a-content > p").top&&
+          return document.documentElement.scrollWidth===innerWidth&&t.top>=box(".p1a-content > p").bottom-1&&
+            t.bottom<=box(".market-title").top&&
             [...document.querySelectorAll(".market-packs button")].every(b=>b.getBoundingClientRect().height>=44&&b.getBoundingClientRect().width>=44);
         })).toBe(true);
         for(let i=0;i<n;i++){
           await tabs.nth(i).focus();await page.keyboard.press("Enter");
           await expect(tabs.nth(i)).toHaveAttribute("aria-pressed","true");
+          await expect(tabs.nth(i)).toBeFocused();
+          await expect(tabs.nth(i)).toHaveCSS("background-color","rgb(255, 255, 255)");
           if(i===3)await expect(page.getByRole("button",{name:"Sold out"})).toBeDisabled();
           else await expect(page.getByRole("button",{name:"Claim for $"+(20+i*10)})).toBeEnabled();
         }
