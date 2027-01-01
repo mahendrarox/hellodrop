@@ -76,6 +76,9 @@ test("[#517 RD-01] [#517 RD-02] [#536 RD-01] [#536 RD-02] D-23 D-50 C-13 T-33 mo
     await page.goto(origin+"/prosper/studio/drop-pack-1-1?hdsrc="+source);
     const tabs=page.getByTestId("pack-tabs").getByRole("button");
     await expect(tabs.nth(1)).toHaveAttribute("aria-pressed","true");
+    await expect(page.getByTestId("pack-tabs")).toHaveCSS("padding-left","16px");
+    await expect(page.getByTestId("pack-tabs")).toHaveCSS("padding-right","16px");
+    await expect(page.locator(".more-info-title")).toHaveCSS("padding-top","4px");
     await page.evaluate(()=>{
       let calls=0;
       Object.defineProperty(navigator.geolocation,"getCurrentPosition",{configurable:true,value:(ok:PositionCallback)=>{

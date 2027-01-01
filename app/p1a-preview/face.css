@@ -210,8 +210,8 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .more-info-clock .drop-clock-unit b{font-size:14px}
 .more-info-clock .drop-clock-unit small{font-size:9px}
 .more-info-body{background:#f5f5f7;color:#161616;gap:10px;overflow-wrap:anywhere}
-.more-info-title{text-align:center;padding:9px 4px}
-.more-info-title h1{font-size:clamp(26px,8vw,35px);margin:4px 0;line-height:1.1}
+.more-info-body .more-info-title{text-align:center;padding:4px 4px;display:grid;gap:2px}
+.more-info-title h1{font-size:clamp(26px,8vw,35px);margin:2px 0;line-height:1.1}
 .more-info-title .drop-occasion{color:#815500}
 .more-info-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .more-info-facts section,.more-info-card{background:#fff;padding:14px 16px;border-radius:20px}
@@ -232,7 +232,7 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .direct-more-info{background:#f5f5f7;color:#161616}
 .direct-more-info .more-info-body{padding:12px 16px}
 .direct-more-info .more-info-card a{color:#161616}
-.direct-more-info .market-packs{padding:8px 16px;background:#f5f5f7;justify-content:flex-start}
+.market-offer.direct-more-info .market-packs{padding:8px 16px;background:#f5f5f7;justify-content:flex-start}
 .direct-more-info .market-packs button{background:#fff;color:#161616;border-color:#b8b8bd}
 .direct-more-info .market-packs button[aria-pressed=true]{background:#161616;color:#fff;border-color:#161616}
 .direct-more-info .market-packs button:focus-visible{outline-color:var(--brand)}
