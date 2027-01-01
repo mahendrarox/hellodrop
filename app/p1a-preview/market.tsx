@@ -13,6 +13,7 @@ import {withDate} from "../../lib/feed/near-date";
 import {OfferFace} from "./offer-face";
 
 import "./face.css";
+import {cities} from "../../lib/feed/locations";
 import {DirectoryHeader} from "./directory";
 import {directory,dish,segment} from "../../lib/feed/directory";
 import {MarketGuide} from "./market-guide";
@@ -118,7 +119,7 @@ function Feed({browseCity,friendly,passes,direct,cards:input,settings,city,recor
     <div><HomeMark size={64}/><a href="/prosper" aria-label="Back to Drops">Back to Drops</a>{passes}</div>
     <Published key={marketCardKey(card)} card={card} onPass={record} direct settings={settings} catalog={catalog} sourceTag={sourceTag}/>
   </main>;
-  if(!cards.length&&browseCity)return <main className="alerts-page"><CustomerHeader/><h1>No Drops in {browseCity} yet</h1><a href="/nearby">Choose another city</a><AlertSection kind="empty"/></main>;
+  if(!cards.length&&browseCity)return <main className="alerts-page"><CustomerHeader/><h1>No Drops in {browseCity} yet</h1><details><summary>Choose another city</summary>{cities.map(c=><p key={c.slug}><a href={"/"+c.slug}>{c.name}</a></p>)}</details><AlertSection kind="empty"/></main>;
   if(!cards.length)return <MarketGuide staging={settings.customerRehearsal} passes={passes} signup={<AlertSection kind="empty"/>}/>;
   const neighbor=visible[index+1]??visible[index-1];
   return <MarketGuide staging={settings.customerRehearsal} signup={<div id="after-drops">{card?<AlertSection kind="homepage"/>:<AlertSection kind="empty_tab" all={()=>move(0,"All")}/>}</div>} hero={<div className="market-hero">
@@ -256,7 +257,7 @@ export function Published(props:PublishedProps){
   </nav>:null;
   return <PublishedPack key={entry.run.id} {...props} entry={entry} tabs={tabs}/>;
 }
-function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag,tabs}:PublishedProps&{entry:SlideDrop;tabs:React.ReactNode}){
+function PublishedPack({card,direct,friendly,settings,onPass,entry,catalog,sourceTag,tabs}:PublishedProps&{entry:SlideDrop;tabs:React.ReactNode}){
   const run=entry.run;
   const [covered,cover]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null);
@@ -313,7 +314,7 @@ function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag,tabs
       {/* Off until founder approval, published refund terms and a monitored pass address. */}
       {!direct&&cancellationPublished&&<p>Free cancellation until orders close. <a href="/terms">Terms</a></p>}
     </OfferFace>}
-    {direct&&(!offer?.problem&&!offer?.receipt&&!offer?.own)&&(!!scheduled||unavailable||editing)&&
+    {(direct||friendly)&&(!offer?.problem&&!offer?.receipt&&!offer?.own)&&(!!scheduled||unavailable||editing)&&
       <AlertSection kind={stateForForm} hideMessage={editing&&available} onEdit={value=>{edit(value);if(value)remember(stateForForm);}}/>}
     <dialog ref={dialog} aria-label="Checkout" onClose={()=>cover(false)}
       className="market-checkout">

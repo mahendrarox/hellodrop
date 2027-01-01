@@ -19,8 +19,11 @@
 .dir-sheet strong{font-weight:750}
 .dir-sheet button strong{font-size:17px}
 .dir-sheet small{color:#626267;font-size:13px}
-.dir-sheet b{color:#b40914}
+.dir-sheet b{color:var(--brand)}
 @media(max-width:360px){.market-frame .market-toolbar.directory{padding-inline:8px}.directory .dir-line .dir-count{font-size:12px;padding-inline:7px}.dir-line{gap:4px}.directory .dir-line button{font-size:13px}}
 .restaurant-view{font-family:'DM Sans',system-ui,sans-serif}
 .market-frame.restaurant-view .market-offer .p1a-content{padding-bottom:calc(60px + env(safe-area-inset-bottom))}
 .dir-return{position:absolute;bottom:env(safe-area-inset-bottom);inset-inline:20px;min-height:48px;display:grid;place-items:center;border-top:1px solid #ffffff52;font-weight:700;text-decoration:none}
+.restaurant-view .market-window:has(.alert-section){overflow-y:auto}
+.restaurant-view .market-window>.market-offer{min-height:100%}
+.restaurant-view .alert-section{position:relative;background:white;color:#161616;padding:18px 18px 72px}

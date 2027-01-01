@@ -160,7 +160,7 @@ Every route renders the same feed. The route decides which restaurants are in it
 
 **Release and sequence.** Build this as one PR after Studio “Set up a Drop”. Until the first real Drop and production checkout are both ready, www serves the holding page. Sample Drops, restaurants and footage must never appear on www.
 
-**Customer entry.** The homepage is the swipeable feed. Each area has a shareable address, such as /prosper or /frisco. An explicit area or Drop wins over a saved preference. A Drop link, including a creator’s Drop link, opens that exact Drop first; subsequent swipes stay in its area. Keep existing creator-program and attribution rules.
+**Customer entry.** The homepage is the swipeable feed. Each area has a shareable address, such as /prosper or /frisco. An explicit area or Drop wins over a saved preference. A Drop link, including a creator’s Drop link, opens that exact Drop. Restaurant and Drop pages stay at that restaurant location, with a link back to its city. Keep existing creator-program and attribution rules.
 
 **Area choice.** With no explicit destination, use the last area on this device. Otherwise open the only live area automatically, or, when several are live, the area containing the live Drop whose claims close soonest. Tapping the area name opens “Where do you want to pick up?” Read device location only after “Use my location” is tapped. Offer “All areas” only while at least three areas have live Drops. In an empty selected area show “No Drops near {area} right now” and one link to the nearest area with a live Drop, measured from the selected area. If none is live, omit the link. Keep the phone field off until texting is approved.
 

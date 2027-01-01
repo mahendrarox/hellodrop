@@ -78,6 +78,12 @@ export default async function Preview(props:Props) {
     const q=await props.searchParams;
     const host=(await headers()).get("host")??"";
     if(q.fixture!==undefined||q.p1a!==undefined)notFound();
+    const area=findCity(q.area);
+    if(q.area!==undefined&&!area)notFound();
+    if(!q.area&&!q.restaurant&&!q.drop){
+      const preferred=findCity((await cookies()).get(AREA_COOKIE)?.value);
+      if(preferred)redirect("/"+preferred.slug);
+    }
     const {joined,pass:hasPass}=await alertVisitor();
     const h=await headers(),answered=(await cookies()).get("hd-region")?.value==="local";
     const direct=q.restaurant!==undefined||q.drop!==undefined;
@@ -85,7 +91,7 @@ export default async function Preview(props:Props) {
     const problem=(value:"failed"|"gone")=><Market hasPass={hasPass} joined={joined} cards={[]} settings={settings} direct={direct} problem={value}/>;
     if(process.env.HD_CATALOG_TEST==="1"){
       let cards;
-      const area=findCity(q.area);
+
       if(direct&&q.restaurant!=="studio"){
         if(!area||typeof q.restaurant!=="string"||q.drop!==undefined&&typeof q.drop!=="string")return problem("gone");
         try{
@@ -107,9 +113,18 @@ export default async function Preview(props:Props) {
     let card;
     try{if(runPin(process.env,host))card=await (await connected(host)).card(direct,Date.now(),true,false,customerRehearsal(process.env,host));}
     catch{return problem("failed");}
+    const pin=card?.studioSeller?[{...card.studioSeller,drops:[{run:card.run,drop:card.drop}]}]:[];
+    if(direct&&area&&typeof q.restaurant==="string"&&q.restaurant!=="studio"){
+      const match=q.drop===undefined||typeof q.drop==="string"?resolveRestaurant(pin,area.slug,q.restaurant,q.drop):undefined;
+      if(!match)return <main className="alerts-page"><h1>Restaurant or Drop not found</h1><a href={"/"+area.slug}>See more Drops in {area.name}</a></main>;
+      return <Market friendly direct cards={[match]} hasPass={hasPass} joined={joined} settings={settings}/>;
+    }
     if(direct&&(!card?.studioSeller||q.restaurant!=="studio"||q.area!==card.studioSeller.area.slug||q.drop!==card.drop.slug))return problem("gone");
-    const cards=card?.studioSeller?[{...card.studioSeller,drops:[{run:card.run,drop:card.drop}]}]:[];
-    return <Market hasPass={hasPass} joined={joined} city={direct?undefined:distantCity(h,cards.map(c=>c.area.slug),answered)} cards={cards} direct={direct} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/>;
+    const cards=direct||!area?pin:pin.filter(c=>{
+      const {lat,lng}=c.restaurant;
+      return c.area.slug===area.slug||typeof lat==="number"&&typeof lng==="number"&&miles(area,{lat,lng})<=10;
+    });
+    return <Market browseCity={area?.name} hasPass={hasPass} joined={joined} city={direct?undefined:distantCity(h,cards.map(c=>c.area.slug),answered)} cards={cards} direct={direct} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/>;
   }
   const {request,view}=await getView(props);
   // The browsing market can come from a saved choice or a shared link.

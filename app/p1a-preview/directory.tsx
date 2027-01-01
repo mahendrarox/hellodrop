@@ -1,4 +1,5 @@
 import {useRef,useState} from "react";
+import {AREA_COOKIE} from "../../lib/feed/sheets";
 import {cities} from "../../lib/feed/locations";
 import {rank} from "../../lib/feed/directory";
 import {marketCardKey,type MarketCard} from "../../lib/feed/market-packs";
@@ -30,7 +31,7 @@ export function DirectoryHeader({city,visible,index,tags,tag,move,passes}:{city:
     <dialog ref={ref} className="dir-sheet" aria-label={places?"Choose city":"Restaurants"} onPointerDown={e=>e.stopPropagation()}>
       <div className="dir-heading"><strong>{places?"Choose city":visible.length+" restaurants "+(near?"near ":"in ")+city}</strong>
         <button aria-label="Close" onClick={()=>ref.current?.close()}>×</button></div>
-      {places?cities.map(c=><a key={c.slug} href={"/"+c.slug}>{c.name}</a>):visible.map((card,i)=>{
+      {places?cities.map(c=><a key={c.slug} href={"/"+c.slug} onClick={()=>{document.cookie=AREA_COOKIE+"="+c.slug+"; Path=/; Max-Age=2592000; SameSite=Lax";}}>{c.name}</a>):visible.map((card,i)=>{
         const entry=card.drops.find(d=>d.run.id===card.selectedRun)??card.drops[0];
         const date=Date.parse(entry.run.use_starts_at);
         const day=Number.isFinite(date)?new Intl.DateTimeFormat("en-US",{weekday:"short",timeZone:card.area.time_zone}).format(date):"";

@@ -48,7 +48,8 @@ export async function saveRequest(req:NextRequest,checkout?:{phone:unknown;versi
   let path="";
   try{const ref=new URL(req.headers.get("referer")??"");if(ref.origin===origin)path=ref.pathname;}catch{}
   const area=findCity(path.split("/")[1]);
-  const direct=area&&/^\/[a-z-]+\/studio\/[a-z0-9-]+$/.test(path);
+  const friendly=area&&path.length<=120&&/^\/[a-z-]+\/(?!studio(?:\/|$))[a-z0-9-]+(?:\/[a-z0-9-]+)?$/.test(path);
+  const direct=friendly||area&&/^\/[a-z-]+\/studio\/[a-z0-9-]+$/.test(path);
   const allowed=path==="/alerts"?["alerts"]:path==="/passes"?["passes","purchased","sheet"]:
     area||["/","/nearby"].includes(path)?["sheet","zip","checkout","purchased","gone","failed",
       ...(direct?["sold_out","closed","held","stopped"]:["homepage","empty","empty_tab"])]:
@@ -63,7 +64,7 @@ export async function saveRequest(req:NextRequest,checkout?:{phone:unknown;versi
     const quota=await db.query<{ok:boolean}>("select hd_studio.alert_limit($1,$2) as ok",
       [rate(previous??req.cookies.get(cookieName(g,"customer"))!.value),rate(address)]);
     if(!quota.rows[0]?.ok)return reply(429);
-    const page=direct?"/"+area.slug+"/studio/drop":area?"/"+area.slug:path;
+    const page=friendly?path:direct&&area?"/"+area.slug+"/studio/drop":area?"/"+area.slug:path;
     const creator=referredBy(req.cookies.get(referralCookie(g.local))?.value,req.cookies.get(buyerCookie(g,true))?.value);
     const saved=await db.query<{ok:boolean}>("select hd_studio.alert_join($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true) as ok",
       [data.id,input.phone,data.zip,area?.slug??"north-texas",source,page,creator,nextDropWordingVersion,nextDropCopy,hash(device)]);
