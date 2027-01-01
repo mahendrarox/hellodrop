@@ -132,7 +132,7 @@
 .market-detail>.alert-section{display:block}
 .market-detail>.alert-section a{color:inherit}
 .market-checkout{box-sizing:border-box;width:min(448px,100vw);max-width:100%;max-height:min(100dvh,var(--available-height,100dvh));border:0;border-radius:20px;padding:10px 16px 0;background:#f5f5f7;color:#18181b;overflow:auto;scroll-padding-bottom:142px}
-.market-checkout .p1b-small{min-height:36px}
+.market-checkout .p1b-small{min-height:44px;min-width:44px}
 :is(.market-detail,.market-frame) .market-checkout .p1b-details{gap:4px}
 :is(.market-detail,.market-frame) .market-checkout .p1b-title{font-size:19px;margin:0}
 .market-checkout .p1b-rows{font-size:14px}

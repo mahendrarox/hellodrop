@@ -103,7 +103,7 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await expect(page.locator(".more-info-photo img")).toBeVisible();
     await page.getByText("Back to Drops").click();
     await page.getByRole("button",{name:"Claim for $27"}).click();
-    await expect(page.getByRole("dialog")).toBeVisible();await page.getByRole("dialog").getByText("Close",{exact:true}).click();
+    await expect(page.getByRole("dialog")).toBeVisible();await page.getByRole("dialog").getByRole("button",{name:"Close",exact:true}).click();
     await swipe(0,-380);
     await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(60);
     await expect(page).toHaveURL(origin+"/prosper");
