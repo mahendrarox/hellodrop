@@ -127,6 +127,7 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
   return <SheetFrame kind="details" onClose={onClose} ribbon={ribbon} action={<>{action}<MoreInfoTotal total={total} limit={tray?.offer?.limit??run.max_units_per_phone}/></>}>
     <MoreInfoBody run={run} restaurant={{...slide.restaurant,address}} area={slide.area.name}
       pickup={pickup} stock={availability} feeds={tray?.offer?.feeds} preview={preview}>
+      {preview&&settings.studioTest?.practice&&<p role="note">Practice. No real charge or food.</p>}
       {preview&&<section className="more-info-card" aria-label="Studio preview tools">
         <details><summary>Preview price and claim limit</summary><dl className="p1b-rows" data-testid="p1b-facts">{facts.slice(3).map(row=><div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}</dl></details>
         {run.occasion&&<details><summary>Sharing preview</summary><h3>Link preview</h3><p>{dropTitle(run)} at {slide.restaurant.name}</p><h3>New-Drop text · Preview only</h3><p>{newDropText(run.name,run.occasion,"[Drop link]")}{run.format==="dine_in"&&" Dine in. "+run.description+" "+seatingLine}</p></details>}

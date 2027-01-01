@@ -34,7 +34,7 @@ function TestLink({saved}:{saved:Saved}){
   return validTrial(saved,now)?<a style={{display:"block",background:brandRed,color:"white",textAlign:"center",padding:15,borderRadius:14,fontWeight:750,textDecoration:"none"}} href={"?draft="+saved.id+"&test="+saved.revision}>Test Claim and pickup · v{saved.revision}</a>:null;
 }
 
-export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:boolean;publishing:boolean}) {
+export function Setup({hosted=false,publishing,target,practice=false}:{target?:string;hosted?:boolean;publishing:boolean;practice?:boolean}) {
   const {draft:d,state,saved,update,flush,reload,ready}=useDraft(hosted);
   const [customer,showCustomer]=useState(false);
   const [uploading,busy]=useState(false);
@@ -131,7 +131,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
     <main>
       <div className={s.intro}><h1>Set up a Drop</h1><span>Draft</span></div>
       <p role="status">{state==="saved"?(hosted?"Saved in staging · v":"Saved locally · v")+saved?.revision:state==="saving"?"Saving…":state==="new"?(hosted?"Autosaves to staging":"Autosaves locally as you type"):state==="loading"?"Opening draft…":"Not saved"}</p>
-      {saved && state==="saved" && !uploading && target===saved.id+":"+saved.revision &&
+      {saved && state==="saved" && !uploading && !practice && target===saved.id+":"+saved.revision &&
         <TestLink saved={saved}/>}
       {active!==0&&occasionProblem&&<p role="alert">Occasion · {occasionProblem} Changes have not been saved.</p>}
       {state==="conflict"&&<p role="alert">This Drop changed. Your edits have not replaced the newer version. <button onClick={reload}>Discard my edits and reload</button></p>}
@@ -221,6 +221,7 @@ export function Setup({hosted=false,publishing,target}:{target?:string;hosted?:b
         </aside>}
       <footer>
         <button disabled={uploading||state!=="saved"} className={s.preview} onClick={()=>advance(3)}>Preview as live</button>
+        {practice&&saved&&state==="saved"&&!uploading&&<TestLink saved={saved}/>}
         {catalog?state==="saved"&&saved&&!uploading&&!errors.some(Boolean)?
           <a href={"/studio/drops#review-"+saved.id}>Review and send version {saved.revision}</a>:
           <p>Save a complete draft first.</p>:publishing&&state==="saved"&&saved&&!uploading?

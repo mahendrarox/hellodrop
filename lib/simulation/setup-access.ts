@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import type { EnvLike } from "../env/guards";
 import { access, cookieName, signedIn } from "./access";
 import { stagingEnabled } from "../env/staging-switch";
+import {practiceSafety} from "../drops/studio-trial";
 
 export function canSetUp(env:EnvLike,host:string,readCookie:(name:string)=>string|undefined) {
   if (!stagingEnabled(env) || env.HD_STUDIO_SETUP!=="1") return false;
@@ -55,4 +56,10 @@ export function localDraftRequest(env:EnvLike,host:string,method:string,origin:s
   return /^127\.0\.0\.1:\d+$/.test(host) && env.HD_STUDIO_SETUP==="1" &&
     env.LIVE_PAYMENTS==="off" && env.HD_LOOPBACK_TEST==="1" && !env.VERCEL_PROJECT_ID &&
     (method==="GET" || (["POST","PUT"].includes(method)&&origin==="http://"+host));
+}
+
+// #562: no per-draft environment pin. Both existing Studio gates must
+// succeed, in addition to the narrower no-payment/no-message conditions.
+export function canPracticeSavedDraft(env:EnvLike,host:string,readCookie:(name:string)=>string|undefined){
+  return practiceSafety(env)&&hostedStudio(env,host)&&canSetUp(env,host,readCookie);
 }

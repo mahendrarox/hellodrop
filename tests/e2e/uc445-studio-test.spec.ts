@@ -6,7 +6,7 @@ import {createHash,randomBytes,randomUUID} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {empty} from "../../lib/drops/setup";
 
-for(const mode of ["missing","expired","valid"])test("[#445 RD-01] [#445 RD-02] [#445 RD-03] R-20 S-3 D-1 C-6 C-11 X-1 X-8 T-5 T-33 private Studio test of one saved revision · "+mode,async({page})=>{
+for(const mode of ["missing","expired","valid","practice pickup","practice dine-in"])test((mode.startsWith("practice")?"[#562 RD-02] T-73 T-74 ":"")+"[#445 RD-01] [#445 RD-02] [#445 RD-03] R-20 S-3 D-1 C-6 C-11 X-1 X-8 T-5 T-33 private Studio test of one saved revision · "+mode,async({page})=>{
   const id=randomUUID();
   await page.setViewportSize({width:390,height:844});
   test.setTimeout(120000);
@@ -38,8 +38,9 @@ for(const mode of ["missing","expired","valid"])test("[#445 RD-01] [#445 RD-02] 
     await button("Sign in").click();
     await expect(page.getByRole("heading",{name:"Set up a Drop"})).toBeVisible();
     const poster=(await (await page.request.put(drafts,{headers:{origin,"Content-Type":"image/webp"},data:readFileSync("public/feed-preview/biryani.webp")})).json()).id;
+    const dine=mode==="practice dine-in";
     const draft={...empty,restaurant,poster,name:"Private Test Tray",contents:"Biryani with raita",contains:["Milk"],feeds:"4",
-      price:"32",stock:"20",unit:"tray",plural:"trays",limit:"2",tax:"8.25",mode:"included",commission:"15",
+      price:"32",stock:"20",unit:"tray",plural:"trays",limit:"2",tax:"8.25",mode:dine?"added":"included",...(dine?{format:"dine_in"}:{}),commission:"15",
       address:"123 Sample Way",city:"Prosper",phone:"2145550100",date:mode==="expired"?"2022-07-04":"2099-07-04",start:"18:00",end:"20:00",
       prep:"60",opens:"2020-01-01T09:00"};
     const save=async(revision:number,price:string)=>expect((await page.request.post(drafts,{headers:{origin},data:{id,revision,draft:{...draft,price}}})).ok()).toBe(true);
@@ -56,7 +57,7 @@ for(const mode of ["missing","expired","valid"])test("[#445 RD-01] [#445 RD-02] 
     await save(1,"31");
     await page.goto(edit);
     await expect(page.getByText("Saved locally · v2")).toBeVisible();
-    if(mode!=="valid")await expect(link).toHaveCount(0);
+    if(mode==="missing"||mode==="expired")await expect(link).toHaveCount(0);
     if(mode==="expired"){
       await page.goto(trial);
       await expect(page.locator('p[role="alert"]')).toContainText("changed");
@@ -93,6 +94,51 @@ for(const mode of ["missing","expired","valid"])test("[#445 RD-01] [#445 RD-02] 
     await expect(page.getByText(/This page could not be found/)).toBeVisible();
     const writes:string[]=[];
     page.on("request",r=>{if(r.method()!=="GET"||r.url().includes("/api/simulation"))writes.push(r.method());});
+    if(mode.startsWith("practice")){
+      const total=dine?"$67.12":"$62.00";
+      const url=trial+"&layout=practice";
+      await page.goto(url);
+      await expect(page.getByTestId("p1a-name")).toHaveText("Private Test Tray");
+      await page.getByTestId("p1a-quiet").click();
+      await expect(page.getByRole("dialog")).toContainText("Practice. No real charge or food.");
+      await page.getByTestId("p1b-action").click();
+      await button("Add one").click();
+      for(const width of [320,390,430]){
+        await page.setViewportSize({width,height:844});
+        await expect(button("Pay "+total)).toBeEnabled();
+        await expect(page.getByTestId("checkout-total-pay")).toContainText(total);
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+      }
+      await button("Pay "+total).click();
+      await button("Confirm test payment · "+total).click();
+      const code=page.getByTestId("pickup-code");
+      await expect(code).toBeVisible();
+      const digits=(await code.innerText()).replace(/\s/g,"");
+      expect(digits).toMatch(/^\d{4}$/);
+      await page.route("**/api/studio-drafts?id=*",route=>route.abort(),{times:1});
+      await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
+      await expect(page.getByText(/Reconnecting to Studio/)).toBeVisible();
+      await expect(button("Reset my test order")).toBeEnabled({timeout:8000});
+      await expect(code).toHaveText(digits);
+      await button(dine?"Simulate arrival":"Simulate pickup").click();
+      const input=page.getByLabel("Enter your four-digit test code");
+      await input.fill(digits);
+      await button("Check code").click();
+      const action=button(dine?"Seat guests":"Hand over");
+      await action.click();
+      await button(dine?"Try the pass again":"Try pickup again").click();
+      await input.fill(digits);
+      await button("Check code").click();
+      await expect(page.locator('p[role="alert"]')).toContainText(dine?"Already seated":"Already picked up");
+      await expect(action).toHaveCount(0);
+      await button("Back to pass").click();
+      await button("Reset my test order").click();
+      await expect(button("Add one")).toBeVisible();
+      await save(2,"33");
+      await expect(page.locator('p[role="alert"]')).toContainText("changed",{timeout:8000});
+      expect(writes).toEqual([]);
+      return;
+    }
     await page.goto(trial);
     await expect(page.getByTestId("p1a-name")).toHaveText("Private Test Tray");
     await page.getByTestId("p1a-quiet").click();

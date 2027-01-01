@@ -17,6 +17,8 @@ Ask Mahendra only before production or www changes, real money, real texts, keys
 
 ## Current task
 
+- #562 · S-3 R-20 T-73 T-74 · Draft #564 shares checkout and pass presentation. Practice stays disabled if Stripe test settings or a Stripe secret are present, intentionally keeping this browser-only exercise isolated. Transient failures pause practice actions pending a fresh read. Confirmed invalidation ends the session. Browser acceptance and review pending. #559 remains draft and uninstalled.
+
 - #536 · D-23 D-48 D-50 D-51 · first implementation candidate on existing claimed branch. Catalog grouping and selected-version UI; source provenance only, no test-card attribution or cancellation activation. Complete mobile/fixture acceptance and verify CI before requesting independent Claude review. No hosted change.
 
 - #544 / #545 merged at `d5588a37fabe4144fa6745f1e7014af91e82ac64` after exact-head Claude PASS and green CI.

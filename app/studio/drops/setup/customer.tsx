@@ -18,12 +18,12 @@ import "../../../p1a-preview/food.css";
 import "../../../p1a-preview/market.css";
 
 const settings:FaceSettings={previewAsLive:true,livePayments:"off",claimsPaused:false,dropListEnabled:false};
-export function Customer({saved,back,trial}:{saved:Saved;back:()=>void;trial?:{paid:number;open:()=>void;visible:boolean;sheet:import("react").ReactNode}}){
+export function Customer({saved,back,trial}:{saved:Saved;back:()=>void;trial?:{paid:number;open:()=>void;visible:boolean;sheet:import("react").ReactNode;practice?:boolean}}){
   const [details,show]=useState(false);
   const [checkout,showCheckout]=useState(false);
   const openCheckout=()=>{show(false);if(trial)trial.open();else showCheckout(true);};
   const slide=previewSlide(saved),entry=slide.drops[0],run=entry.run;
-  if(trial)run.paid_units=trial.paid;
+  if(trial&&!trial.practice)run.paid_units=trial.paid;
   const covered=details||checkout||!!trial?.visible;
   const [clock,tick]=useState(Date.now);
   useEffect(()=>{
@@ -38,7 +38,7 @@ export function Customer({saved,back,trial}:{saved:Saved;back:()=>void;trial?:{p
   const price=wholeDollars(run.price_cents),hasPass=!!trial?.paid;
   const unavailable=closed||left===0;
   const props={slide,entry,now,
-    settings:{...settings,studioTest:{paid:trial?.paid??0,open:openCheckout}},customer:anonymous};
+    settings:{...settings,studioTest:{paid:trial?.paid??0,open:openCheckout,practice:trial?.practice}},customer:anonymous};
   return <main className="p1a-shell" style={{"--hd-logo-red":LOGO_RED} as CSSProperties}>
     <div className="p1a-viewport">
       <div style={{height:"100%"}} inert={covered}>
@@ -48,7 +48,7 @@ export function Customer({saved,back,trial}:{saved:Saved;back:()=>void;trial?:{p
             <span>{trial?"Private test":"Live preview"} · v{saved.revision}</span>
             <button onClick={back}>← Studio</button>
           </header>
-          <p className="market-tagline">Say hello before it&apos;s gone.</p>
+          <p className="market-tagline">{trial?.practice?"Practice. No real charge or food.":"Say hello before it\'s gone."}</p>
           <OfferFace run={run} seller={slide.restaurant.name} area={slide.area.name}
             film={<Film src={run.video_url} poster={run.poster_url} covered={covered}/>}
             pickup={fulfillment(run.format).window+" "+withDate(pickupSlotText(start,Date.parse(run.use_ends_at),zone),start,clock,zone)}
