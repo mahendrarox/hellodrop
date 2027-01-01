@@ -43,7 +43,7 @@ test("[#558 RD-01] [#558 RD-02] Paid-order membership only, private role and rev
     await db.exec("RESET ROLE; BEGIN;"+file("019_paid_alert_membership","down")+"COMMIT; SET ROLE hd_run_app;");
     await assert.rejects(query());
     await db.exec("RESET ROLE");
-    assert.equal((await db.query("SELECT count(*)::int AS n FROM hd_studio.alert_member")).rows[0].n,1);
-    assert.equal((await db.query("SELECT count(*)::int AS n FROM hd_studio.test_run")).rows[0].n,1);
+    assert.equal((await db.query<{n:number}>("SELECT count(*)::int AS n FROM hd_studio.alert_member")).rows[0].n,1);
+    assert.equal((await db.query<{n:number}>("SELECT count(*)::int AS n FROM hd_studio.test_run")).rows[0].n,1);
   }finally{await db.close();}
 });
