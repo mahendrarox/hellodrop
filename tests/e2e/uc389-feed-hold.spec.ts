@@ -35,7 +35,8 @@ test("[#391 RD-01] [#391 RD-02] [#391 RD-03] [#389 RD-01] [#389 RD-02] [#389 RD-
     await expect(fact).toHaveText("9 left");
     await slide.getByTestId("p1a-action").click();
     await expect(dialog).toHaveAccessibleName("Checkout");
-    await expect(dialog.getByText("Total $32.00 · No fees")).toBeVisible();
+    await expect(dialog.getByText("Total $32.00",{exact:true})).toBeVisible();
+    await expect(dialog.getByText("No fees",{exact:true})).toBeVisible();
     await dialog.getByRole("button",{name:"Back to videos"}).click();
     await expect(page.getByRole("button",{name:"Indian",exact:true})).toHaveAttribute("aria-pressed","true");
     await slide.getByTestId("p1a-quiet").click();

@@ -3,7 +3,7 @@ import {validPriceCents} from "../../lib/drops/limits";
 
 import {LogoIcon} from "../logo-icon";
 import {PassQr} from "../pass-qr";
-import {AlertSection,useDevice} from "../alerts/forms";
+import {AlertForm,useDevice} from "../alerts/forms";
 import {guests,seatingLine,serving} from "../../lib/drops/dine-in";
 import {SavePass} from "../passes/save-pass";
 import {createContext, useContext, useEffect, useRef, useState} from "react";
@@ -13,6 +13,7 @@ import {paymentLine} from "../../lib/money/payment-line";
 import {pickupSlotText,wholeDollars} from "../../lib/feed/face";
 
 import type {SlideDrop,RestaurantSlide} from "../../lib/feed/model";
+import {successText} from "../../lib/alerts/placement";
 import {Distance} from "./more-info";
 import {CheckoutSummary,CheckoutQuantity} from "./checkout-summary";
 import {shareCurrent} from "../../lib/feed/sheets";
@@ -224,9 +225,13 @@ export function PickupPass({receipt,offer,onCancel,busy=false,restaurant,dropPat
     </div>
   </section>;
 }
+function PaidAlerts({lastFour}:{lastFour:string}){
+  const {joined}=useDevice();
+  const [saved,setSaved]=useState(false);
+  return saved?<p role="status">{successText}</p>:joined?null:<AlertForm surface="purchased" afterPass={lastFour} onSave={()=>setSaved(true)}/>;
+}
 export function Checkout({poster,restaurant,dropPath}:{poster?:string;restaurant?:RestaurantSlide["restaurant"];dropPath?:string}={}){
   const {studio,simulated:pilot,offer,stock,pickup,busy,saving,notice,update}=useContext(Reservation)!;
-  const device=useDevice();
   const simulated=pilot&&!offer?.stripe;
   const [units,setUnits]=useState(1);
   const max=offer?Math.min(offer.limit,offer.free):0;
@@ -240,18 +245,17 @@ export function Checkout({poster,restaurant,dropPath}:{poster?:string;restaurant
   const money=(n:number)=>"$"+(n/100).toFixed(2);
   const breakdown=(n:number)=>offer?.stripe&&offer.taxMode&&offer.prices?.[n-1]
     ?paymentLine(n,offer.cents,offer.taxMode,offer.prices[n-1]):null;
-  const fulfillmentSummary=offer&&<dl className="p1b-rows">
-      <div><dt>Where</dt><dd>{offer.seller} · {offer.details?.city??"Prosper"}</dd></div>
-      <div><dt>{serving(offer.dineIn).window}</dt><dd>{pickup} CT</dd></div>
-      {offer.details?.address&&<div><dt>Address</dt><dd className="checkout-location"><a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(offer.details.address)} target="_blank" rel="noreferrer">{offer.details.address}</a>{restaurant&&<Distance restaurant={restaurant}/>}</dd></div>}
-      {offer.dineIn&&<div><dt>Seating</dt><dd>{offer.feeds?guests(offer.feeds*(hold?.units??count))+". ":""}{seatingLine}</dd></div>}
-    </dl>;
+  const fulfillmentSummary=offer&&<div className="checkout-fulfillment">
+      <div className="checkout-location"><div><strong>{serving(offer.dineIn).window} {pickup} CT</strong>
+      {offer.details?.address&&<a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(offer.details.address)} target="_blank" rel="noreferrer">{offer.details.address}</a>}</div>{restaurant&&<Distance restaurant={restaurant}/>}</div>
+      {offer.dineIn&&<p>{offer.feeds?guests(offer.feeds*(hold?.units??count))+". ":""}{seatingLine}</p>}
+    </div>;
   if(offer?.rehearsal&&receipt)return <div className="p1b-details">
     <PickupPass key={receipt.code} offer={offer} receipt={receipt} busy={busy} onCancel={target=>void update({cancel:target})} restaurant={receipt.version===offer.version?restaurant:undefined} dropPath={receipt.version===offer.version?dropPath:undefined}/>
     <CustomerRefunds records={offer.customerCancellations}/>
-    {studio&&!receipt.used&&!receipt.expired&&!offer.problem&&!device.joined&&receipt.lastFour&&<>
+    {studio&&!receipt.used&&!receipt.expired&&!offer.problem&&receipt.lastFour&&<>
       {receipt.alertTicked&&<p role="status">We couldn’t verify your Alerts signup. Your order is unaffected.</p>}
-      <AlertSection kind="purchased" afterPass={receipt.lastFour}/>
+      <PaidAlerts key={receipt.code} lastFour={receipt.lastFour}/>
     </>}
     {offer.stripe&&<p>Stripe test payment · No real charge</p>}
     {offer.stripe&&receipt.used&&!offer.closed&&offer.free>0&&<button type="button" className="p1b-action trial-cta"
@@ -288,7 +292,7 @@ export function Checkout({poster,restaurant,dropPath}:{poster?:string;restaurant
         const form=new FormData(event.currentTarget);
         if(!busy)void update({units:count,previous:repeating?again:undefined,phone:String(form.get("phone"))});
       }}>
-        <div className="checkout-top-card"><CheckoutSummary name={offer.name??"Studio Drop"} poster={poster} feeds={offer.feeds} stock={stock}><CheckoutQuantity count={count} max={max} disabled={saving} onChange={setUnits}/></CheckoutSummary>
+        <div className="checkout-top-card"><CheckoutSummary name={offer.name??"Studio Drop"} poster={poster} feeds={offer.feeds} stock={stock}><p className="checkout-seller">{offer.seller} · {offer.details?.city??"Prosper"}</p><CheckoutQuantity count={count} max={max} disabled={saving} onChange={setUnits}/></CheckoutSummary>
         {fulfillmentSummary}</div>
         <div className="checkout-phone-card"><label>Mobile number<input name="phone" type="tel" inputMode="tel" autoComplete="tel"
           onFocus={event=>{const field=event.currentTarget;requestAnimationFrame(()=>field.scrollIntoView({block:"center"}));}} required maxLength={24} disabled={saving}
@@ -298,13 +302,13 @@ export function Checkout({poster,restaurant,dropPath}:{poster?:string;restaurant
         <small id="fictional">Test numbers only · 202-555-0100 to 0199{studio&&offer.prices?", 214-555-0100 to 0199 or 972-555-0100 to 0199":""}</small></div>
         {offer.customerCancellations&&<small>Full simulated refund including tax until claims close. No refunds after cutoff or for no-shows. Limit 2 cancellations per phone per Drop. After 2, this number cannot claim again on this Drop.</small>}
         {simulated&&offer.unit&&Number.isFinite(offer.holdMinutes)&&<small>We hold your {offer.unit} for {offer.holdMinutes} minutes while you pay.</small>}
-        {breakdown(count)?<small>{breakdown(count)}</small>:<small>{offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</small>}
+        {breakdown(count)&&<small>{breakdown(count)}</small>}
         {offer.stripe&&<small className="checkout-card-method">Card</small>}
         <div data-testid="checkout-total-pay" style={studio&&pilot?{
           position:"sticky",bottom:0,zIndex:1,background:"#fff",padding:"8px 0 max(6px, env(safe-area-inset-bottom))",
           borderTop:"1px solid #d8d1cc",display:"grid",gap:6
         }:{display:"contents"}}>
-          <strong className="checkout-total">Total {money(total(count))}</strong>
+          <div className="checkout-total-row"><strong className="checkout-total">Total {money(total(count))}</strong><small>{offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}</small></div>
           <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":offer.dineIn?"Pay now. Eat at the restaurant. No refunds for no-shows.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
           <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(total(count))}</button>
         </div>

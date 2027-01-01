@@ -257,3 +257,15 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .checkout-card-method{text-align:center;color:#5e5e63}
 .customer-pass-primary-qr{display:flex;justify-content:center;background:white;border-radius:16px;padding:10px;margin:auto;max-width:100%}
 .customer-pass-primary-qr img{max-width:100%;height:auto}
+
+/* Shared checkout cards: both the market sheet and the rehearsal sheet. */
+.checkout-top-card,.checkout-phone-card{background:#fff;color:#18181b;border-radius:18px;padding:12px;display:grid;gap:8px}
+.checkout-top-card .checkout-summary{padding:0}
+.checkout-location{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.checkout-location>div{display:grid;min-width:0;flex:1}
+.checkout-location a{color:#18181b!important;text-decoration:underline;min-height:44px;display:inline-flex;align-items:center;overflow-wrap:anywhere}
+.checkout-total-row{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.checkout-total-row .checkout-total{font-size:28px;line-height:1.1;color:#18181b}
+.checkout-clock .drop-clock{display:flex;flex-direction:row;align-items:center;gap:4px;background:white;color:#18181b;border:0;border-radius:99px;min-height:32px;padding:4px 8px;width:auto;box-shadow:none}
+.checkout-clock .drop-clock-label{color:#18181b}
+.checkout-header .p1b-brand{width:42px;height:40px;object-fit:contain}

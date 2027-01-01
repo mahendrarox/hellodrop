@@ -176,12 +176,12 @@
 @media(max-height:660px){.market-offer .p1a-content{gap:3px}}
 
 .market-checkout .checkout-header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;color:#18181b}
-.market-checkout .checkout-header .drop-clock{color:#18181b;font-size:12px}
+.market-checkout .checkout-header .drop-clock{color:#18181b;font-size:12px;background:#fff;border-radius:99px;padding:4px 8px;min-height:32px}
 .market-checkout .checkout-close{border-radius:50%;width:44px;min-height:44px;font-size:24px;flex:none}
 .market-checkout .checkout-top-card,.market-checkout .checkout-phone-card{background:#fff;color:#18181b;border-radius:18px;padding:12px;display:grid;gap:8px}
 .market-checkout .checkout-top-card .checkout-summary{padding:0}
 .market-checkout .checkout-quantity{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.market-checkout .checkout-location{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:space-between}
+.market-checkout .checkout-location{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .market-checkout .checkout-location a{color:#18181b!important;text-decoration:underline;min-height:44px;display:inline-flex;align-items:center;overflow-wrap:anywhere}
 .market-checkout .checkout-total{font-size:28px;line-height:1.1;text-align:center;color:#18181b}
 .market-checkout [data-testid=checkout-total-pay] small{font-size:12px;text-align:center}

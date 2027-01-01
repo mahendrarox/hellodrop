@@ -208,7 +208,7 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
       await page.getByRole("button",{name:"Claim for $32"}).click();
       const checkout=page.getByRole("dialog");await expect(checkout).toBeVisible();
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
-      await checkout.getByText("Close",{exact:true}).click();
+      await checkout.getByRole("button",{name:"Close",exact:true}).click();
     }
     await page.locator("#after-drops").scrollIntoViewIfNeeded();await expect(page.locator("#after-drops")).toBeInViewport();
   }finally{await page.close();}

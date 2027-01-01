@@ -5,7 +5,7 @@ import {createServer} from "node:net";
 import {once} from "node:events";
 import {createHash,randomBytes} from "node:crypto";
 
-for(const enabled of [false,true]) test("[#528 RD-01] [#528 RD-02] [#533 RD-02] [#533 RD-03] [#513 RD-01] D-1 S-3 T-5 [#458 RD-02] K-7 K-9 T-62 [#437 RD-01] [#437 RD-02] [#437 RD-03] S-3 X-7 T-33 R-1 T-5 Studio draft "+(enabled?"on":"off"),async({page},info)=>{
+for(const enabled of [false,true]) test("[#560 RD-01] [#528 RD-01] [#528 RD-02] [#533 RD-02] [#533 RD-03] [#513 RD-01] D-1 S-3 T-5 [#458 RD-02] K-7 K-9 T-62 [#437 RD-01] [#437 RD-02] [#437 RD-03] S-3 X-7 T-33 R-1 T-5 Studio draft "+(enabled?"on":"off"),async({page},info)=>{
   test.setTimeout(120000);
   const probe=createServer().listen(0,"127.0.0.1");
   await once(probe,"listening");
@@ -120,7 +120,7 @@ for(const enabled of [false,true]) test("[#528 RD-01] [#528 RD-02] [#533 RD-02] 
     await page.getByTestId("p1a-action").click();
     const dialog=page.getByRole("dialog");
     await expect(dialog).toContainText("$32.00");
-    await dialog.getByRole("button",{name:"2",exact:true}).click();
+    await dialog.getByRole("button",{name:"Add one",exact:true}).click();
     await expect(dialog).toContainText("$64.00");
     await expect(dialog).toContainText("2 trays");
     const viewport=page.viewportSize()!;
