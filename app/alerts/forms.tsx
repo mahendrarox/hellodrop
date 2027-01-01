@@ -53,7 +53,7 @@ export function AlertForm({surface,zip=false,afterPass,onEdit,onSave}:{surface:s
   return <section className="hd-join" aria-label="DropList signup">
     {success?<p role="status">{successText}</p>:<form noValidate method="post" action="/api/alerts" onSubmit={send}
       onChange={event=>{event.currentTarget.parentElement!.dataset.editing="true";attempt.current="";show("");onEdit?.(true);}} aria-describedby={uid}>
-      <h2>{afterPass?"Want the next one too?":"Get HelloDrop Alerts"}</h2>
+      <h2>{afterPass?"Text me the next Drop":"Get HelloDrop Alerts"}</h2>
       {afterPass&&<p>Mobile number ending in ••• {afterPass}. Enter your mobile number to join.</p>}
       <label>Mobile number<input type="tel" inputMode="tel" name="phone" autoComplete="tel" maxLength={24} required readOnly={busy} placeholder="214-555-0123"/></label>
       {zip&&<label>ZIP code<input type="text" inputMode="numeric" name="zip" autoComplete="postal-code" maxLength={5} required readOnly={busy}/></label>}

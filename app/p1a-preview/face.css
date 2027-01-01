@@ -271,3 +271,24 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .checkout-header .p1b-brand{width:42px;height:40px;object-fit:contain}
 
 .checkout-clock .drop-live{color:var(--brand)}
+
+/* Shared quantity controls in both rehearsal sheets and market/Studio dialogs. */
+.checkout-quantity{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;width:max-content;max-width:100%}
+.checkout-quantity button{flex:none;width:44px;min-width:44px;min-height:44px;padding:0}
+.checkout-quantity output{min-width:1.5ch;text-align:center;flex:none}
+@media(max-width:350px){.checkout-summary{gap:8px}.checkout-summary img{width:72px;height:72px}.checkout-summary>div{flex:1}}
+/* Confirmed, unused paid pass. Do not change the QR payload or recovery actions. */
+.p1b-scroll:has(.paid-checkout){background:#f5f5f7}
+.paid-checkout{background:#f5f5f7;min-width:0}
+.customer-pass.is-paid{background:#fff;color:#18181b;min-width:0}
+.customer-pass.is-paid .customer-pass-code{background:#fff;color:#18181b;gap:6px;padding:14px 12px 6px;align-content:start}
+.customer-pass-success{display:flex;align-items:center;justify-content:center;gap:9px}
+.customer-pass-success svg{flex:none;color:#15803d}
+.customer-pass.is-paid .customer-pass-success h2{font-size:clamp(24px,7.5vw,34px);line-height:1.1;margin:0}
+.customer-pass.is-paid .customer-pass-code h3{margin:0;color:#52525b;font-size:15px;overflow-wrap:anywhere}
+.customer-pass.is-paid .customer-pass-primary-qr{box-sizing:border-box;padding:4px;width:min(100%,248px)}
+.customer-pass.is-paid .customer-pass-code output span{background:#f5f5f7;color:#18181b}
+.customer-pass.is-paid .customer-pass-body{padding:8px 14px 14px;align-content:start;gap:8px;min-width:0}
+.customer-pass.is-paid .customer-pass-body ul{margin:0;padding-left:19px}
+.customer-pass.is-paid .customer-pass-body dl,.customer-pass.is-paid .customer-pass-body dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.paid-checkout .hd-join{background:#fff;border-radius:15px;padding:12px;color:#18181b}

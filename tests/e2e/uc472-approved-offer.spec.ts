@@ -104,6 +104,26 @@ test("[#560 RD-01] [#560 RD-02] [#499 RD-01] [#495 RD-01] C-4 C-5 [#474 RD-01] [
     await click(buyer,"Confirm test payment · $58.46");
     await expect(buyer.getByTestId("customer-pass")).toContainText("2 × Garden Taco Box · $58.46 paid");
     await expect(buyer.getByTestId("customer-pass")).toContainText("87 Example Street");
+    const paidPass=buyer.getByTestId("customer-pass");
+    await expect(paidPass).toHaveCSS("background-color","rgb(255, 255, 255)");
+    await expect(paidPass.locator(".customer-pass-code")).toHaveCSS("background-color","rgb(255, 255, 255)");
+    await expect(paidPass.locator(".customer-pass-success svg")).toHaveCSS("color","rgb(21, 128, 61)");
+    await expect(paidPass.getByRole("heading",{name:"It’s yours."})).toBeVisible();
+    await expect(buyer.getByRole("region",{name:"DropList signup"}).getByRole("heading",{name:"Text me the next Drop"})).toBeVisible();
+    for(const width of [320,390,430]){
+      await buyer.setViewportSize({width,height:844});
+      const summary=await paidPass.getByRole("heading",{name:"2 × Garden Taco Box · $58.46 paid"}).boundingBox();
+      const qr=await paidPass.getByAltText("Pickup QR code").boundingBox();
+      const digits=await paidPass.getByTestId("pickup-code").boundingBox();
+      const address=await paidPass.getByRole("link",{name:"87 Example Street"}).boundingBox();
+      expect(summary).not.toBeNull();expect(qr).not.toBeNull();expect(digits).not.toBeNull();expect(address).not.toBeNull();
+      expect(summary!.y+summary!.height).toBeLessThanOrEqual(qr!.y);
+      expect(qr!.y+qr!.height).toBeLessThanOrEqual(digits!.y);
+      expect(digits!.y+digits!.height).toBeLessThanOrEqual(address!.y);
+      expect(qr!.x).toBeGreaterThanOrEqual(0);expect(qr!.x+qr!.width).toBeLessThanOrEqual(width);
+      expect(await paidPass.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    }
+    await buyer.setViewportSize({width:390,height:844});
     await expect(optIn).toBeVisible();
     await expect(optIn).not.toBeChecked();
     const disclosure=buyer.locator(".hd-consent small").filter({hasText:"By checking this box"});

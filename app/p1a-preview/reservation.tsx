@@ -195,17 +195,19 @@ export function PickupPass({receipt,offer,onCancel,busy=false,restaurant,dropPat
   const dineIn=receipt.name?receipt.dineIn:offer.dineIn;
   const labels=serving(dineIn);
   const when=receipt.pickupStart&&receipt.pickupEnd?pickupSlotText(Date.parse(receipt.pickupStart),Date.parse(receipt.pickupEnd),offer.zone):pickupSlotText(Date.parse(offer.pickupStart),Date.parse(offer.pickupEnd),offer.zone);
-  return <section className="customer-pass" data-testid="customer-pass">
+  const active=!receipt.used&&!receipt.expired;
+  const paidSummary=<h3>{receipt.units} × {receipt.name??offer.name} · ${((receipt.total??offer.cents*receipt.units)/100).toFixed(2)} paid</h3>;
+  return <section className={"customer-pass"+(active?" is-paid":"")} data-testid="customer-pass">
     <div className="customer-pass-code">
       <strong>{receipt.used?labels.used:receipt.expired?labels.ended:"Paid"}</strong>
-      <h2>{receipt.used||receipt.expired?receipt.name??offer.name:"It’s yours."}</h2>
+      {active?<><div className="customer-pass-success"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="17" fill="currentColor"/><path d="m9 17 5 5 11-11" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg><h2>It’s yours.</h2></div>{paidSummary}</>:<h2>{receipt.name??offer.name}</h2>}
       {!receipt.used&&!receipt.expired&&<div className="customer-pass-primary-qr"><PassQr src={receipt.qr} alt="Pickup QR code" size={240}/></div>}
       {receipt.used?<p>{labels.used} {new Date(receipt.used).toLocaleString("en-US",{timeZone:offer.zone})} CT</p>:receipt.expired?<p>{dineIn?"Dine-in hours ended":"Pickup window ended"} · contact HelloDrop for help</p>:receipt.pickupCode?<><p>{labels.instructions}</p><output aria-label={dineIn?"Pass code":"Pickup code"} data-testid="pickup-code">{[...receipt.pickupCode].map((n,i)=><span key={i}>{n}</span>)}</output></>:<p>Original pass code: <b>{receipt.code}</b></p>}
     </div>
     <div className="customer-pass-body">
-      <h3>{receipt.units} × {receipt.name??offer.name} · ${((receipt.total??offer.cents*receipt.units)/100).toFixed(2)} paid</h3>
-      {d&&<ul>{d.contents.map(c=><li key={c}>{c}</li>)}</ul>}
+      {!active&&paidSummary}
       <dl className="p1b-rows"><div><dt>{labels.window}</dt><dd>{when} CT</dd></div>{dineIn&&<div><dt>Seating</dt><dd>{receipt.feeds?guests(receipt.feeds)+". ":""}{seatingLine}</dd></div>}<div><dt>Restaurant</dt><dd>{receipt.seller??offer.seller}</dd></div><div><dt>Address</dt><dd className="checkout-location"><a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address)} target="_blank" rel="noreferrer">{address}</a>{restaurant&&<Distance restaurant={restaurant}/>}</dd></div></dl>
+      {d&&<ul>{d.contents.map(c=><li key={c}>{c}</li>)}</ul>}
       {d?.restaurantPhone&&d.supportPhone&&<nav className="customer-pass-links" aria-label="Pickup help">
         <a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(d.address)} target="_blank" rel="noreferrer">Directions</a>
         <a href={"tel:"+d.restaurantPhone}>Call restaurant</a><a href={"sms:"+d.supportPhone+(receipt.reference?"?body="+encodeURIComponent("HelloDrop test order "+receipt.reference):"")}>Text HelloDrop</a>
@@ -250,7 +252,7 @@ export function Checkout({poster,restaurant,dropPath}:{poster?:string;restaurant
       {offer.details?.address&&<a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(offer.details.address)} target="_blank" rel="noreferrer">{offer.details.address}</a>}</div>{restaurant&&<Distance restaurant={restaurant}/>}</div>
       {offer.dineIn&&<p>{offer.feeds?guests(offer.feeds*(hold?.units??count))+". ":""}{seatingLine}</p>}
     </div>;
-  if(offer?.rehearsal&&receipt)return <div className="p1b-details">
+  if(offer?.rehearsal&&receipt)return <div className="p1b-details paid-checkout">
     <PickupPass key={receipt.code} offer={offer} receipt={receipt} busy={busy} onCancel={target=>void update({cancel:target})} restaurant={receipt.version===offer.version?restaurant:undefined} dropPath={receipt.version===offer.version?dropPath:undefined}/>
     <CustomerRefunds records={offer.customerCancellations}/>
     {studio&&!receipt.used&&!receipt.expired&&!offer.problem&&receipt.lastFour&&<>
