@@ -82,7 +82,7 @@ test("[#449 RD-01] [#443 RD-01] [#443 RD-02] [#443 RD-03] [#443 RD-04] [#443 RD-
     await expect(buyer.getByRole("link",{name:"Directions"})).toBeVisible();
     await expect(buyer.getByRole("link",{name:"Call restaurant"})).toHaveAttribute("href",/^tel:/);
     await expect(buyer.getByRole("link",{name:"Text HelloDrop"})).toHaveAttribute("href",/^sms:/);
-    await expect(buyer.getByAltText("Pickup QR code")).toHaveAttribute("width","128");
+    await expect(buyer.getByAltText("Pickup QR code")).toHaveAttribute("width","240");
     await shot("04-local-pass");
     await buyer.getByLabel("Close checkout").click();
     await expect(slide.getByRole("button",{name:"View my pass"})).toBeVisible();

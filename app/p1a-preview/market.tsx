@@ -303,7 +303,7 @@ function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag,tabs
       <AlertSection kind={stateForForm} hideMessage={editing&&available} onEdit={value=>{edit(value);if(value)remember(stateForForm);}}/>}
     <dialog ref={dialog} aria-label="Checkout" onClose={()=>cover(false)}
       className="market-checkout">
-      <button className="p1b-small" onClick={()=>dialog.current?.close()}>Close</button><Checkout/>
+      <button className="p1b-small" onClick={()=>dialog.current?.close()}>Close</button><Checkout poster={run.poster_url} restaurant={card.restaurant}/>
     </dialog>
   </Reservation.Provider>;
 }

@@ -3,6 +3,7 @@ import {LogoLockup} from "../../../logo-lockup";
 import {LOGO_RED} from "../../../logo-icon";
 import {Film} from "../../../p1a-preview/market";
 import {OfferFace} from "../../../p1a-preview/offer-face";
+import {CheckoutSummary} from "../../../p1a-preview/checkout-summary";
 import {ClockReading} from "../../../p1a-preview/drop-clock";
 import {FeedSheet} from "../../../p1a-preview/sheets";
 import {anonymous,pickupSlotText,wholeDollars,type FaceSettings} from "../../../../lib/feed/face";
@@ -76,7 +77,7 @@ function PreviewCheckout({saved,back,close}:{saved:Saved;back:()=>void;close:()=
     onCancel={e=>{e.preventDefault();back();}}>
     <header><button type="button" onClick={back}>← Back to Drop</button><button type="button" onClick={close}>Close</button></header>
     <p><strong>Checkout preview · Not for sale</strong></p>
-    <p>{d.restaurant}</p><h2 id="preview-heading">{d.name}</h2>
+    <p id="preview-heading">{d.restaurant}</p><CheckoutSummary name={d.name} poster={"/api/studio-drafts?media="+d.poster} feeds={Number(d.feeds)} stock={d.stock+" left"}/>
     <p>{d.contents}</p><p>Feeds {d.feeds} per {d.unit} · Allergens — {d.contains.join(", ")}</p>
     <p>{eatIn?"Dine in":"Pickup"} {d.date}, {d.start}–{d.end} CT</p>
     {+d.limit>1&&<fieldset><legend>Quantity</legend><div className={s.segment}>
@@ -87,7 +88,9 @@ function PreviewCheckout({saved,back,close}:{saved:Saved;back:()=>void;close:()=
       <dt>Tax {d.mode==="included"?"(included)":""}</dt><dd>{money(q.tax)}</dd>
       <dt><b>Total</b></dt><dd><b>{money(q.total)}</b></dd>
     </dl>}
-    <p>{eatIn?"Eat at the restaurant.":"Pick up at the restaurant."} Full refund including tax until claims close. No refunds after cutoff or for no-shows. Limit 2 cancellations per phone per Drop. After 2, this number cannot claim again on this Drop.</p>
+    <p>{eatIn?"Eat at the restaurant.":"Pick up at the restaurant."}</p>
+    <label>Mobile number<input type="tel" inputMode="tel" autoComplete="tel" placeholder="202-555-0100" disabled/></label>
+    <small>For your order and pickup. No account needed.</small>
     <p>Read-only estimate. No claim, hold, order or payment.</p>
     <button type="button" className={s.previewPay} disabled>Pay {q?money(q.total):""}</button>
   </dialog>;

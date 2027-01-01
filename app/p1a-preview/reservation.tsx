@@ -4,23 +4,23 @@ import {validPriceCents} from "../../lib/drops/limits";
 import {LogoIcon} from "../logo-icon";
 import {PassQr} from "../pass-qr";
 import {AlertSection,useDevice} from "../alerts/forms";
-import {placement} from "../../lib/alerts/placement";
 import {guests,seatingLine,serving} from "../../lib/drops/dine-in";
 import {SavePass} from "../passes/save-pass";
-import {AlertsConsent} from "./alerts-consent";
 import {createContext, useContext, useEffect, useRef, useState} from "react";
 import type {CheckoutOffer} from "../../scripts/direct-checkout/commerce";
 import {remaining} from "../../lib/feed/window";
 import {paymentLine} from "../../lib/money/payment-line";
 import {pickupSlotText,wholeDollars} from "../../lib/feed/face";
 
-import type {SlideDrop} from "../../lib/feed/model";
+import type {SlideDrop,RestaurantSlide} from "../../lib/feed/model";
+import {Distance} from "./more-info";
+import {CheckoutSummary} from "./checkout-summary";
 
 type CancelTarget={id:string;version:string;closesAt:number;total:number;tax:number};
 type CancellationRecord={reference:string;at:number;total:number;tax:number};
 type PickupReceipt=NonNullable<CheckoutOffer["receipt"]>&{dineIn?:boolean;feeds?:number;name?:string;seller?:string;address?:string;contents?:string;total?:number;used?:string|null;pickupCode?:string;pickupStart?:string;pickupEnd?:string;version?:string;expired?:boolean;reference?:string;lastFour?:string;alertTicked?:boolean;customerCancel?:CancelTarget;customerCancellationLimited?:boolean;customerCancellationClosed?:boolean};
 type Offer=CheckoutOffer & {
-  dineIn?:boolean;feeds?:number;
+  dineIn?:boolean;feeds?:number;unit?:string;holdMinutes?:number;
   stopped?:boolean;customerCancellations?:CancellationRecord[];
   prices?:{total:number;tax:number}[];quantity?:number;taxMode?:"added"|"included";sampledAt?:number;passSms?:string;stripe?:boolean;version?:string;
   own: (NonNullable<CheckoutOffer["own"]>&{id?:string})|null;
@@ -178,7 +178,6 @@ export function CustomerRefunds({records}:{records?:CancellationRecord[]}){
 }
 export function PickupPass({receipt,offer,onCancel,busy=false}:{receipt:PickupReceipt;offer:PassInfo;onCancel?:(target:CancelTarget)=>void;busy?:boolean}){
   const d=receipt.contents&&receipt.address?{...offer.details,address:receipt.address,contents:receipt.contents.split("\n")}:offer.details;
-  const [largeQr,setLargeQr]=useState(false);
   const [confirmCancel,setConfirmCancel]=useState(false);
   const cancel=receipt.customerCancel;
   // A receipt keeps its own Drop's terms. Old receipts have no choice and stay pickup.
@@ -188,7 +187,8 @@ export function PickupPass({receipt,offer,onCancel,busy=false}:{receipt:PickupRe
   return <section className="customer-pass" data-testid="customer-pass">
     <div className="customer-pass-code">
       <strong>{receipt.used?labels.used:receipt.expired?labels.ended:"Paid"}</strong>
-      <h2>{receipt.name??offer.name}</h2>
+      <h2>{receipt.used||receipt.expired?receipt.name??offer.name:"It’s yours."}</h2>
+      {!receipt.used&&!receipt.expired&&<div className="customer-pass-primary-qr"><PassQr src={receipt.qr} alt="Pickup QR code" size={240}/></div>}
       {receipt.used?<p>{labels.used} {new Date(receipt.used).toLocaleString("en-US",{timeZone:offer.zone})} CT</p>:receipt.expired?<p>{dineIn?"Dine-in hours ended":"Pickup window ended"} · contact HelloDrop for help</p>:receipt.pickupCode?<><p>{labels.instructions}</p><output aria-label={dineIn?"Pass code":"Pickup code"} data-testid="pickup-code">{[...receipt.pickupCode].map((n,i)=><span key={i}>{n}</span>)}</output></>:<p>Original pass code: <b>{receipt.code}</b></p>}
     </div>
     <div className="customer-pass-body">
@@ -209,14 +209,13 @@ export function PickupPass({receipt,offer,onCancel,busy=false}:{receipt:PickupRe
         {confirmCancel?<div role="group" aria-label="Confirm test cancellation" style={{display:"grid",gap:12}}><p>Cancel this test order and its {dineIn?"pass":"pickup pass"}? Simulated refund: ${(cancel.total/100).toFixed(2)} (includes ${(cancel.tax/100).toFixed(2)} tax).</p><button type="button" className="p1b-small" disabled={busy} onClick={()=>onCancel(cancel)}>Confirm cancellation</button> <button type="button" className="p1b-small" disabled={busy} onClick={()=>setConfirmCancel(false)}>Keep order</button></div>:<button type="button" className="p1b-small" disabled={busy} onClick={()=>setConfirmCancel(true)}>Cancel test order</button>}
       </div>}
       <small>Staging sample · test address and contacts only</small>
-      {!receipt.used&&!receipt.expired&&<div className="customer-pass-backup"><strong>Backup</strong><button type="button" className="customer-pass-qr" aria-label={largeQr?"Make QR smaller":"Enlarge backup QR"} aria-expanded={largeQr} onClick={()=>setLargeQr(!largeQr)}><PassQr src={receipt.qr} alt="Pickup QR code" size={largeQr?240:128}/></button><small>Staff can also find your order by phone.</small></div>}
+      {!receipt.used&&!receipt.expired&&<small>Staff can also find your order by phone.</small>}
     </div>
   </section>;
 }
-export function Checkout(){
+export function Checkout({poster,restaurant}:{poster?:string;restaurant?:RestaurantSlide["restaurant"]}={}){
   const {studio,simulated:pilot,offer,stock,pickup,busy,saving,notice,update}=useContext(Reservation)!;
   const device=useDevice();
-  const submission=useRef("");
   const simulated=pilot&&!offer?.stripe;
   const [units,setUnits]=useState(1);
   const max=offer?Math.min(offer.limit,offer.free):0;
@@ -230,6 +229,12 @@ export function Checkout(){
   const money=(n:number)=>"$"+(n/100).toFixed(2);
   const breakdown=(n:number)=>offer?.stripe&&offer.taxMode&&offer.prices?.[n-1]
     ?paymentLine(n,offer.cents,offer.taxMode,offer.prices[n-1]):null;
+  const fulfillmentSummary=offer&&<dl className="p1b-rows">
+      <div><dt>Where</dt><dd>{offer.seller} · {offer.details?.city??"Prosper"}</dd></div>
+      <div><dt>{serving(offer.dineIn).window}</dt><dd>{pickup} CT</dd></div>
+      {offer.details?.address&&<div><dt>Address</dt><dd><a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(offer.details.address)} target="_blank" rel="noreferrer">{offer.details.address}</a></dd></div>}
+      {offer.dineIn&&<div><dt>Seating</dt><dd>{offer.feeds?guests(offer.feeds*(hold?.units??count))+". ":""}{seatingLine}</dd></div>}
+    </dl>;
   if(offer?.rehearsal&&receipt)return <div className="p1b-details">
     <PickupPass key={receipt.code} offer={offer} receipt={receipt} busy={busy} onCancel={target=>void update({cancel:target})}/>
     <CustomerRefunds records={offer.customerCancellations}/>
@@ -250,14 +255,9 @@ export function Checkout(){
   </div>;
   return <div className="p1b-details">
     <CustomerRefunds records={offer?.customerCancellations}/>
-    <h2 className="p1b-title">{offer?.name??(studio?"Studio Drop":"Biryani Family Tray")}</h2>
+    <CheckoutSummary name={offer?.name??(studio?"Studio Drop":"Biryani Family Tray")} poster={poster} feeds={offer?.feeds} stock={offer?stock:undefined}/>
     <p className="p1b-muted">{simulated?"Simulated payment":"Stripe test mode"} · {offer?.dineIn?"No real charge or seating":"No real charge or pickup"}</p>
-    {offer&&<dl className="p1b-rows">
-      <div><dt>Where</dt><dd>{offer.seller} · {offer.details?.city??"Prosper"}</dd></div>
-      <div><dt>{serving(offer.dineIn).window}</dt><dd>{pickup} CT</dd></div>
-      {offer.dineIn&&<div><dt>Seating</dt><dd>{offer.feeds?guests(offer.feeds*(hold?.units??count))+". ":""}{seatingLine}</dd></div>}
-      <div><dt>{wholeDollars(offer.cents)} each</dt><dd>{stock}</dd></div>
-    </dl>}
+    {(receipt||hold)&&fulfillmentSummary}
     {offer&&receipt?<div className="p1b-details" role="status">
       <strong>Already paid · {receipt.units} × {wholeDollars(offer.cents)} · {money(offer.cents*receipt.units)}</strong>
       {receipt.used?<><strong>{serving(offer.dineIn).used} · {new Date(receipt.used).toLocaleString("en-US",{timeZone:"America/Chicago"})} CT</strong>
@@ -275,11 +275,7 @@ export function Checkout(){
       offer&&max>0?<form className="p1b-details" style={studio&&pilot?{gap:5}:undefined} autoComplete="off" onSubmit={event=>{
         event.preventDefault();
         const form=new FormData(event.currentTarget);
-        const tick=studio&&pilot&&form.has("nextDrop")&&!device.joined;
-        if(tick)submission.current ||= crypto.randomUUID();
-        if(!busy)void update({units:count,previous:repeating?again:undefined,phone:String(form.get("phone")),
-          ...(tick?{nextDrop:true,nextDropVersion:String(form.get("nextDropVersion")??""),
-            alertRequest:submission.current,website:String(form.get("website")??"")}:{})});
+        if(!busy)void update({units:count,previous:repeating?again:undefined,phone:String(form.get("phone"))});
       }}>
         <div style={{display:"flex",alignItems:"center",gap:14}}>
           <strong style={{marginRight:"auto"}}>Quantity</strong>
@@ -287,13 +283,13 @@ export function Checkout(){
           <output>{count}</output>
           {max>1&&<button type="button" className="p1b-small" aria-label="Add one" disabled={saving||count>=max} onClick={()=>setUnits(count+1)}>+</button>}
         </div>
+        {fulfillmentSummary}
+        {restaurant&&<Distance restaurant={restaurant}/>}
         <label>Mobile number<input name="phone" type="tel" inputMode="tel" autoComplete="tel"
-          onChange={()=>{submission.current="";}}
           onFocus={event=>{const field=event.currentTarget;requestAnimationFrame(()=>field.scrollIntoView({block:"center"}));}} required maxLength={24} disabled={saving}
           aria-describedby="fictional" placeholder="202-555-0100" defaultValue="202-555-0100"
           style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:9,marginTop:3}}/></label>
-        {studio&&pilot&&placement("checkout",device.joined).form==="optional"&&<AlertsConsent source="checkout" disabled={saving}/>}
-        <input hidden type="text" name="website" tabIndex={-1} autoComplete="off"/>
+        <small>For your order and pickup. No account needed.</small>
         <small id="fictional">Test numbers only · 202-555-0100 to 0199{studio&&offer.prices?", 214-555-0100 to 0199 or 972-555-0100 to 0199":""}</small>
         <div data-testid="checkout-total-pay" style={studio&&pilot?{
           position:"sticky",bottom:0,zIndex:1,background:"#fff",padding:"8px 0 max(6px, env(safe-area-inset-bottom))",
@@ -303,6 +299,8 @@ export function Checkout(){
           {offer.customerCancellations&&<small>Full simulated refund including tax until claims close. No refunds after cutoff or for no-shows. Limit 2 cancellations per phone per Drop. After 2, this number cannot claim again on this Drop.</small>}
           <small>{simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":offer.dineIn?"Pay now. Eat at the restaurant. No refunds for no-shows.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}</small>
           <button className="p1b-action trial-cta" disabled={busy}>{saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(total(count))}</button>
+          {offer.stripe&&<small className="checkout-card-method">Card</small>}
+          {simulated&&offer.unit&&Number.isFinite(offer.holdMinutes)&&<small>We hold your {offer.unit} for {offer.holdMinutes} minutes while you pay.</small>}
         </div>
       </form>:<button className="p1b-action trial-cta" disabled={busy} onClick={()=>void update()}>Check again</button>}
     {offer?.rehearsal&&!!offer.previousPasses?.length&&<details><summary>Previous test passes</summary>{offer.previousPasses.map(p=><PickupPass key={p.code} offer={offer} receipt={p} busy={busy} onCancel={target=>void update({cancel:target})}/>)}{(offer.previousPage??0)>0&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)-1)}>Newer passes</button>}{offer.previousHasMore&&<button type="button" disabled={busy} onClick={()=>void update(undefined,(offer.previousPage??0)+1)}>Older passes</button>}</details>}
