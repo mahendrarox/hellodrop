@@ -18,7 +18,7 @@ import "../../../p1a-preview/food.css";
 import "../../../p1a-preview/market.css";
 
 const settings:FaceSettings={previewAsLive:true,livePayments:"off",claimsPaused:false,dropListEnabled:false};
-export function Customer({saved,back,trial}:{saved:Saved;back:()=>void;trial?:{paid:number;open:()=>void;visible:boolean;sheet:import("react").ReactNode}}){
+export function Customer({saved,back,trial}:{saved:Saved;back:()=>void;trial?:{paid:number;open:()=>void;visible:boolean;sheet:import("react").ReactNode;practice?:boolean}}){
   const [details,show]=useState(false);
   const [checkout,showCheckout]=useState(false);
   const openCheckout=()=>{show(false);if(trial)trial.open();else showCheckout(true);};
@@ -48,7 +48,7 @@ export function Customer({saved,back,trial}:{saved:Saved;back:()=>void;trial?:{p
             <span>{trial?"Private test":"Live preview"} · v{saved.revision}</span>
             <button onClick={back}>← Studio</button>
           </header>
-          <p className="market-tagline">Say hello before it&apos;s gone.</p>
+          <p className="market-tagline">{trial?.practice?"Practice. No real charge or food.":"Say hello before it\'s gone."}</p>
           <OfferFace run={run} seller={slide.restaurant.name} area={slide.area.name}
             film={<Film src={run.video_url} poster={run.poster_url} covered={covered}/>}
             pickup={fulfillment(run.format).window+" "+withDate(pickupSlotText(start,Date.parse(run.use_ends_at),zone),start,clock,zone)}

@@ -26,24 +26,42 @@ async function current(id:string,revision:number){
   return row;
 }
 
-export function Trial({id,revision}:{id:string;revision:number}){
+export function Trial({id,revision,practice=false}:{id:string;revision:number;practice?:boolean}){
   const [saved,load]=useState<Saved>();
   const [failed,fail]=useState(false);
   const edit="/studio/drops/setup?draft="+encodeURIComponent(id);
   useEffect(()=>{
-    let live=true;
-    current(id,revision).then(row=>{if(live)load(row);}).catch(()=>{if(live)fail(true);});
-    return ()=>{live=false;};
-  },[id,revision]);
+    let live=true,checking=false;
+    async function refresh(){
+      if(!live||checking)return;
+      checking=true;
+      try{const row=await current(id,revision);if(live)load(row);}
+      catch{if(live)fail(true);}
+      finally{checking=false;}
+    }
+    void refresh();
+    const timer=practice?setInterval(refresh,2000):undefined;
+    function visible(){if(!document.hidden)void refresh();}
+    if(practice){
+      window.addEventListener("focus",refresh);
+      document.addEventListener("visibilitychange",visible);
+    }
+    return ()=>{
+      live=false;
+      if(timer!==undefined)clearInterval(timer);
+      window.removeEventListener("focus",refresh);
+      document.removeEventListener("visibilitychange",visible);
+    };
+  },[id,revision,practice]);
   if(failed||!saved)return <div className={s.screen}><main>
     <h1>Private test · v{revision}</h1>
     {failed?<><p role="alert">This version changed, closed or could not be verified.</p>
       <a href={edit}>Return to Studio</a></>:<p role="status">Opening your saved Drop…</p>}
   </main></div>;
-  return <Exercise key={id+":"+revision} saved={saved} back={()=>location.assign(edit)} stop={()=>fail(true)}/>;
+  return <Exercise key={id+":"+revision} saved={saved} practice={practice} back={()=>location.assign(edit)} stop={()=>fail(true)}/>;
 }
 
-function Exercise({saved,back,stop}:{saved:Saved;back:()=>void;stop:()=>void}){
+function Exercise({saved,back,stop,practice}:{saved:Saved;back:()=>void;stop:()=>void;practice:boolean}){
   const {id,revision,draft:d}=saved;
   const key="studio-test:"+id+":"+revision;
   const [pass,setPass]=useState<Pass|null>(()=>{
@@ -94,14 +112,29 @@ function Exercise({saved,back,stop}:{saved:Saved;back:()=>void;stop:()=>void}){
     }catch{stop();}
     finally{lock.current=false;wait(false);}
   }
+  // Revalidate on each hosted practice transition that changes the local pass.
+  // No mutation endpoint is called, including on redemption and reset.
+  async function checked(action:()=>void){
+    if(lock.current)return;
+    if(!practice){action();return;}
+    lock.current=true;wait(true);
+    try{
+      await current(id,revision);
+      lock.current=false;
+      action();
+    }catch{stop();}
+    finally{lock.current=false;wait(false);}
+  }
   function check(){
-    if(!pass||entry!==pass.code)warn("Code doesn’t match this test pass.");
-    else if(pass.used)warn(words.done+". "+words.refuse);
-    else show("handover");
+    void checked(()=>{
+      if(!pass||entry!==pass.code)warn("Code doesn’t match this test pass.");
+      else if(pass.used)warn(words.done+". "+words.refuse);
+      else show("handover");
+    });
   }
   const sheet=step&&<SheetFrame kind="checkout" onClose={()=>show()}>
     <div key={step} className="p1b-details">
-      <b>Studio test · v{revision} · No real charge or food</b>
+      <b>{practice?"Practice. No real charge or food.":"Studio test · v"+revision+" · No real charge or food"}</b>
       {d.format==="dine_in"&&<p>{guests(qty*Number(d.feeds))}. {seatingLine}</p>}
       {pass&&step==="pass"?<>
         <section className="customer-pass">
@@ -120,7 +153,7 @@ function Exercise({saved,back,stop}:{saved:Saved;back:()=>void;stop:()=>void}){
         <button className="p1b-action trial-cta" onClick={()=>show("pickup")}>{words.type==="dine_in"?(pass.used?"Try the pass again":"Simulate arrival"):pass.used?"Try pickup again":"Simulate pickup"}</button>
         {qr&&!pass.used&&<div className="customer-pass-backup"><PassQr src={qr} size={152} alt="Studio test QR code"/>
           <small>Studio only · Use the four digits on this phone.</small></div>}
-        <button className="p1b-small" onClick={()=>{show("claim");store(null);choose(1);}}>Reset my test order</button>
+        <button className="p1b-small" disabled={busy} onClick={()=>void checked(()=>{show("claim");store(null);choose(1);})}>Reset my test order</button>
       </>:<>
         <h2 className="p1b-title">{d.name}</h2>
         <b>{d.restaurant} · {when}</b>
@@ -140,7 +173,7 @@ function Exercise({saved,back,stop}:{saved:Saved;back:()=>void;stop:()=>void}){
             <input inputMode="numeric" autoComplete="off" maxLength={4} value={entry}
               style={{display:"block",fontSize:24,padding:12,width:"100%",boxSizing:"border-box"}}
               onChange={e=>{type(e.target.value.replace(/\D/g,""));warn("");}}/></label>
-          <button className="p1b-action trial-cta" disabled={entry.length!==4} onClick={check}>Check code</button>
+          <button className="p1b-action trial-cta" disabled={busy||entry.length!==4} onClick={check}>Check code</button>
           <button className="p1b-small" onClick={()=>show("pass")}>Back to pass</button>
         </>:<>
           <dl className="p1b-rows">
@@ -153,7 +186,7 @@ function Exercise({saved,back,stop}:{saved:Saved;back:()=>void;stop:()=>void}){
             {busy?"Checking version…":"Confirm test payment · "+dollars(q.total)}</button>}
           {step==="handover"&&pass&&!pass.used&&<>
             <b>Code matched · Paid</b>
-            <button className="p1b-action trial-cta" onClick={()=>{show("pass");store({...pass,used:true});}}>{words.action}</button>
+            <button className="p1b-action trial-cta" disabled={busy} onClick={()=>void checked(()=>{show("pass");store({...pass,used:true});})}>{words.action}</button>
             <button className="p1b-small" onClick={()=>show("pass")}>Cancel</button>
           </>}
         </>}
@@ -162,5 +195,5 @@ function Exercise({saved,back,stop}:{saved:Saved;back:()=>void;stop:()=>void}){
     </div>
   </SheetFrame>;
   return <Customer saved={saved} back={back}
-    trial={{sheet,visible:!!step,paid:pass?.quantity??0,open:()=>show(pass?"pass":"claim")}}/>;
+    trial={{sheet,visible:!!step,paid:pass?.quantity??0,practice,open:()=>void checked(()=>show(pass?"pass":"claim"))}}/>;
 }
