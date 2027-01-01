@@ -12,7 +12,7 @@ test("[#536 RD-01] [#536 RD-02] D-23 D-50 C-13 T-33 mobile catalog pack switchin
     const names=["Thali","Silver","Gold","Family"];
     const now=Date.now(),params=new URLSearchParams(location.search);
     const cards=names.slice(0,Number(params.get("n")||4)).map((name,i)=>({
-      restaurant:{name:"Test Kitchen",address:"1 Test Way"},area:{slug:"prosper",name:"Prosper",time_zone:"America/Chicago"},cuisine:{label:"Indian"},
+      restaurant:{name:"Test Kitchen",address:"1 Test Way",lat:33.24,lng:-96.8},area:{slug:"prosper",name:"Prosper",time_zone:"America/Chicago"},cuisine:{label:"Indian"},
       drops:[{drop:{restaurant_id:"studio-"+i,slug:"drop-pack-"+i+"-1"},run:{id:"studio-pack-"+i+"-1",name:"Sankranti Party Pack "+name,short_name:null,
         price_cents:2000+i*1000,allergens:[],includes:["Contents "+name],description:name,poster_url:"/biryani.webp",video_url:"/biryani-motion.webm",
         opens_at:new Date(now-1000).toISOString(),closes_at:new Date(now+3600000).toISOString(),use_starts_at:new Date(now+7200000).toISOString(),
@@ -74,6 +74,17 @@ test("[#536 RD-01] [#536 RD-02] D-23 D-50 C-13 T-33 mobile catalog pack switchin
     await page.goto(origin+"/prosper/studio/drop-pack-1-1?hdsrc="+source);
     const tabs=page.getByTestId("pack-tabs").getByRole("button");
     await expect(tabs.nth(1)).toHaveAttribute("aria-pressed","true");
+    await page.evaluate(()=>{
+      let calls=0;
+      Object.defineProperty(navigator.geolocation,"getCurrentPosition",{configurable:true,value:(ok:PositionCallback)=>{
+        calls++;document.body.dataset.distanceCalls=String(calls);
+        ok({coords:{latitude:33.25,longitude:-96.81}} as GeolocationPosition);
+      }});
+    });
+    await expect(page.locator("body")).not.toHaveAttribute("data-distance-calls","1");
+    await page.getByRole("button",{name:"Check distance"}).click();
+    await expect(page.getByText(/~\d+\.\d mi away/)).toBeVisible();
+    await expect(page.locator("body")).toHaveAttribute("data-distance-calls","1");
     await expect(page.getByRole("button",{name:"Claim for $30"})).toBeEnabled();
     await tabs.nth(2).click();await expect(page.getByRole("button",{name:"Claim for $40"})).toBeEnabled();
     await expect(page).toHaveURL(origin+"/prosper/studio/drop-pack-2-1?hdsrc="+source);

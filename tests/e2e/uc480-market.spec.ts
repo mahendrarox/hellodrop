@@ -100,7 +100,7 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await expect(page.getByText("Swipe for more Drops")).toHaveCount(0);
     await expect(film).toHaveCount(1);await expect(film).toHaveJSProperty("muted",true);
     await page.getByText("More info").click();await expect(page).toHaveURL(origin+"/prosper/studio/taco");
-    await expect(page.locator("video")).toHaveCSS("object-fit","contain");
+    await expect(page.locator(".more-info-photo img")).toBeVisible();
     await page.getByText("Back to Drops").click();
     await page.getByRole("button",{name:"Claim for $27"}).click();
     await expect(page.getByRole("dialog")).toBeVisible();await page.getByRole("dialog").getByText("Close",{exact:true}).click();
@@ -176,8 +176,8 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await page.goto(origin+"/prosper/studio/biryani");
     const directPage=page.locator(".market-detail");
     await expect(directPage.getByTestId("logo-lockup").locator("image")).toHaveAttribute("href","/hellodrop.svg");
-    await expect(directPage.locator(".market-picture")).toBeVisible();
-    await expect(directPage.locator(".market-picture").locator('[data-testid="logo-icon"], [data-testid="logo-lockup"], image, .market-video-mark')).toHaveCount(0);
+    await expect(directPage.locator(".more-info-photo img")).toBeVisible();
+    await expect(directPage.getByTestId("p1b-allergens")).toBeVisible();
     const phone=page.getByRole("textbox",{name:"Mobile number"});
     await expect(page.getByRole("heading",{name:"Sold out"})).toBeVisible();
     await expect(page.getByRole("button",{name:/Claim/})).toHaveCount(0);

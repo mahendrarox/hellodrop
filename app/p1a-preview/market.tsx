@@ -1,5 +1,5 @@
 "use client";
-import {seatingLine} from "../../lib/drops/dine-in";
+import {MoreInfoBody,MoreInfoPhoto,MoreInfoTotal} from "./more-info";
 import {AlertCorner,AlertProvider,AlertSection,CustomerHeader,HomeMark} from "../alerts/forms";
 import {fulfillment,type Situation} from "../../lib/alerts/placement";
 import {useEffect,useRef,useState,useLayoutEffect} from "react";
@@ -106,7 +106,7 @@ function Feed({passes,direct,cards,settings,city,record,joined,catalog,sourceTag
     finish.current=window.setTimeout(complete,240);
   }
   if(direct&&card)return <main className="market-detail">
-    <div><HomeMark size={64}/><a href="/prosper">Back to Drops</a>{passes}</div>
+    <div><HomeMark size={64}/><a href="/prosper" aria-label="Back to Drops">Back to Drops</a>{passes}</div>
     <Published key={marketCardKey(card)} card={card} onPass={record} direct settings={settings} catalog={catalog} sourceTag={sourceTag}/>
   </main>;
   if(!cards.length)return <MarketGuide staging={settings.customerRehearsal} passes={passes} signup={<AlertSection kind="empty"/>}/>;
@@ -280,21 +280,25 @@ function PublishedPack({card,direct,settings,onPass,entry,catalog,sourceTag,tabs
   const unavailable=state!=="open";
   const [started,remember]=useState<Situation>();
   const stateForForm=editing&&started?started:state;
+  const pickup=offer?withDate(reservation.pickup,Date.parse(offer.pickupStart),Date.now(),offer.zone):reservation.pickup;
+  const total=offer?.prices?.[0]?.total;
   return <Reservation.Provider value={reservation}>
-    <OfferFace run={run} seller={card.restaurant.name} area={card.area.name}
+    {direct?<article className="market-offer direct-more-info">
+      <MoreInfoPhoto src={run.poster_url} clock={<DropClock entry={entry} settings={settings} zone={card.area.time_zone}/>}/>
+      {tabs}
+      <MoreInfoBody run={run} restaurant={{...card.restaurant,address:offer?.details?.address??card.restaurant.address}} area={card.area.name} pickup={pickup} stock={reservation.stock} feeds={offer?.feeds}/>
+      {(!unavailable||editing&&available)&&<div className="more-info-footer">{editing&&available&&<p role="status">A tray just opened</p>}<Reserve details/><MoreInfoTotal total={total!==undefined?"$"+(total/100).toFixed(2)+" total with tax":undefined} limit={offer?.limit??run.max_units_per_phone}/></div>}
+    </article>:<OfferFace run={run} seller={card.restaurant.name} area={card.area.name}
       tabs={tabs}
       film={<Film src={run.video_url} poster={run.poster_url} covered={covered}/>}
       price={direct||!claimPrice(offer)?wholeDollars(offer?.cents??run.price_cents):undefined}
       pickup={fulfillment(run.format).window+" "+(offer?withDate(reservation.pickup,Date.parse(offer.pickupStart),Date.now(),offer.zone):reservation.pickup)} stock={reservation.stock} left={!!offer?.free}
       details={!direct&&<a href={packHref(card.area.slug,entry.drop.slug,sourceTag)} className="market-more">More info</a>}
       clock={<DropClock entry={entry} settings={settings} zone={card.area.time_zone}/>}>
-      {direct&&<div><h2>What’s included</h2><p>{run.description}</p><ul>{run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul>
-        <p>Allergens · {run.allergens.join(", ")}</p><p>{card.restaurant.address} · {card.area.name}</p>
-        {run.format==="dine_in"&&<p>Dine in. {seatingLine}</p>}</div>}
       {!direct||!unavailable||editing&&available?<>{editing&&available&&<p role="status">A tray just opened</p>}<Reserve/></>:null}
       {/* Off until founder approval, published refund terms and a monitored pass address. */}
       {!direct&&cancellationPublished&&<p>Free cancellation until orders close. <a href="/terms">Terms</a></p>}
-    </OfferFace>
+    </OfferFace>}
     {direct&&(!offer?.problem&&!offer?.receipt&&!offer?.own)&&(unavailable||editing)&&
       <AlertSection kind={stateForForm} hideMessage={editing&&available} onEdit={value=>{edit(value);if(value)remember(stateForForm);}}/>}
     <dialog ref={dialog} aria-label="Checkout" onClose={()=>cover(false)}

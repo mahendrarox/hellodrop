@@ -35,12 +35,11 @@ test("[#449 RD-01] [#443 RD-01] [#443 RD-02] [#443 RD-03] [#443 RD-04] [#443 RD-
     await shot("01-local-before");
     await slide.getByTestId("p1a-quiet").click();
     const details=buyer.getByTestId("p1b-details-content");
-    await expect(details.locator(".drop-ribbon")).toHaveCSS("background-color","rgb(229, 9, 20)");
-    await expect(details.locator(".drop-ribbon")).toHaveCSS("min-height","70px");
-    await expect(details.locator(".drop-live")).toHaveCSS("font-size","22px");
-    await expect(details.locator(".drop-clock-unit b").first()).toHaveCSS("font-size","25px");
+    await expect(details.locator(".more-info-photo img")).toBeVisible();
+    await expect(details.locator(".more-info-clock .drop-clock")).toHaveCSS("background-color","rgb(255, 255, 255)");
+    await expect(details.locator(".drop-live")).toHaveCSS("color","rgb(229, 9, 20)");
     await expect(details.getByTestId("p1b-allergens")).toBeVisible();
-    await expect(details.locator(".drop-visible-facts")).toContainText("Pickup");
+    await expect(details.locator(".more-info-card")).toContainText(["What you get","Pickup"]);
     await expect(details.locator(".drop-visible-facts")).toContainText("Available");
     await expect(details.locator("details[open]")).toHaveCount(0);
     await expect(details.getByRole("button",{name:"Claim for $32"})).toBeVisible();
@@ -49,10 +48,10 @@ test("[#449 RD-01] [#443 RD-01] [#443 RD-02] [#443 RD-03] [#443 RD-04] [#443 RD-
       await buyer.setViewportSize(viewport);
       const action=details.getByRole("button",{name:"Claim for $32"});
       await expect(action).toBeInViewport();
-      await expect(buyer.getByRole("button",{name:"Back to videos"})).toBeInViewport();
+      await expect(buyer.getByLabel("Close details")).toBeInViewport();
     }
     await buyer.setViewportSize({width:390,height:844});
-    await details.locator("summary").filter({hasText:"What you get"}).click();
+    await details.getByTestId("p1b-includes").scrollIntoViewIfNeeded();
     await expect(details.getByTestId("p1b-includes")).toBeVisible();
     await buyer.getByLabel("Close details").click();
     await click(buyer,"Claim for $32");

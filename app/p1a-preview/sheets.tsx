@@ -1,7 +1,6 @@
 "use client";
-import {LogoIcon} from "../logo-icon";
-import {seatingLine,serving} from "../../lib/drops/dine-in";
-import {dropTitle,newDropText} from "../../lib/drops/occasion";
+import {MoreInfoBody,MoreInfoPhoto,MoreInfoTotal} from "./more-info";
+import {dropTitle} from "../../lib/drops/occasion";
 import { SheetLogo } from "../logo-lockup";
 import {showClaimClock,DropClock,ClockReading} from "./drop-clock";
 import {Checkout,Reserve,useTray} from "./reservation";
@@ -60,7 +59,7 @@ export function SheetFrame({kind,children,onClose,ribbon,action}:{kind:SheetKind
         <div ref={scroll} className="p1b-scroll" data-testid="p1b-scroll">{children}</div>
         <div className="drop-fixed-action">{action}</div>
       </div>:<div ref={scroll} className="p1b-scroll" data-testid="p1b-scroll">{children}</div>}
-      {(kind==="details"||kind==="checkout")&&<button type="button" className="p1b-return" onClick={onClose}>
+      {(kind==="checkout"||kind==="details"&&!ribbon)&&<button type="button" className="p1b-return" onClick={onClose}>
         <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m3 6 6 6 6-6"/></svg>
         Back to videos
       </button>}
@@ -116,57 +115,19 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
   // Studio may preview a Drop before it opens. The deadline shown stays the real one.
   const clock=preview?(live?<ClockReading full={settings.customerRehearsal} zone={slide.area.time_zone} reading={{end,ms:end-Math.min(now,Date.now())}}/>:null):
     showClaimClock(face.action,!!tray,settings.trial==="marco")?<DropClock key={run.id} entry={entry} settings={settings} zone={slide.area.time_zone}/>:null;
-  const ribbon=<div className="drop-ribbon shared-ribbon" data-rehearsal={settings.customerRehearsal||undefined}>
-    {clock}
-    <span className="drop-ribbon-inactive">{preview?(run.format==="dine_in"?"DINE IN":"PICKUP"):tray?.offer?.closed?"Back soon":tray?.offer?.soldOut?"Sold out":tray?.offer?.free===0?"All being claimed":face.fact}</span>
-  </div>;
+  const ribbon=<MoreInfoPhoto src={run.poster_url} clock={clock}/>;
   const action=preview?<button type="button" className={"p1b-action"+(live?" preview-claim":"")} disabled={!live||!settings.studioTest} onClick={settings.studioTest?.open} data-testid="p1b-action">{settings.studioTest?.paid?"View my pass":live?"Claim for "+face.price:face.action}</button>:
     tray?<Reserve details/>:settings.trial==="invite"&&face.state==="live"?<TestInvite entry={entry} slide={slide} settings={settings}/>:
     settings.trial==="marco"?<TestAction key={entry.drop.id} entry={entry} slide={slide} settings={settings} sheet/>:
     face.plainStatus?<p className="p1b-status" data-testid="p1b-action">{face.action}</p>:
     <button type="button" className="p1b-action" disabled data-testid="p1b-action">{face.action}</button>;
-  return <SheetFrame kind="details" onClose={onClose} ribbon={ribbon} action={action}>
-    <div className="p1b-details drop-sections">
-      <div className="drop-headline">
-        {preview&&<p className="p1b-muted"><strong>PREVIEW · Not for sale</strong></p>}
-        <p className="p1b-muted">{slide.restaurant.name} · {slide.area.name}</p>
-        {run.occasion&&<span className="drop-occasion">{run.occasion}</span>}
-        <h2 className="p1b-title" data-testid="p1b-name">{run.name}</h2>
-        <p data-testid="p1b-description">{run.description}</p>
-        <strong className="drop-detail-price">{face.price}</strong>
-      </div>
-      <dl className="p1b-rows drop-visible-facts">
-        <div><dt>Where</dt><dd>{slide.restaurant.name} · {slide.area.name}</dd></div>
-        <div><dt>{serving(run.format==="dine_in").window}</dt><dd>{pickup}</dd></div>
-        {run.format==="dine_in"&&<div><dt>Seating</dt><dd>{seatingLine}</dd></div>}
-        <div><dt>Available</dt><dd>{availability}</dd></div>
-      </dl>
-      <details><summary><span>What you get<small>{run.includes[0]}</small></span></summary>
-        <ul data-testid="p1b-includes">{run.includes.map((line,i)=><li key={i}>{line}</li>)}</ul>
-      </details>
-      <section className="drop-allergens"><h3>Allergens</h3>
-        <p data-testid="p1b-allergens">{run.allergens.join(", ")}</p>
-        <p className="p1b-muted">Ask the restaurant about other allergies.</p>
-      </section>
-      <details><summary><span>{run.format==="dine_in"?"Dine-in":"Pickup"} details<small>{pickup}</small></span></summary>
-        <p>{address}</p>
-        <p>{pickup}</p>
-      </details>
-      <details><summary><span>Price and claim limit<small>{face.price}</small></span></summary>
-        <dl className="p1b-rows" data-testid="p1b-facts">{facts.slice(3).map(row=>
-          <div key={row.label}><dt>{row.label}</dt><dd>{row.value}</dd></div>)}
-          {tray&&<div><dt>Available</dt><dd>{tray.stock}</dd></div>}
-        </dl>
-      </details>
-      {preview&&run.occasion&&<details><summary>Sharing preview</summary>
-        <h3>Link preview</h3><p>{dropTitle(run)} at {slide.restaurant.name}</p>
-        <h3><span style={{display:"inline-flex",alignItems:"center",gap:6}}><LogoIcon size={24}/>New-Drop text · Preview only</span></h3><p>{newDropText(run.name,run.occasion,"[Drop link]")}{run.format==="dine_in"&&" Dine in. "+run.description+" "+seatingLine}</p>
-      </details>}
-      {!preview&&<div className="drop-detail-links">
-        {tray?.offer?.details&&<a className="p1b-outline" target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address)}>Directions (test)</a>}
-        <Share title={dropTitle(run)} path={dropPath(slide,entry)}/>
-      </div>}
-    </div>
+  const price=tray?.offer?.prices?.[0]?.total;
+  const total=price!==undefined?"$"+(price/100).toFixed(2)+" total with tax":run.studioPreview?.price;
+  return <SheetFrame kind="details" onClose={onClose} ribbon={ribbon} action={<>{action}<MoreInfoTotal total={total} limit={tray?.offer?.limit??run.max_units_per_phone}/></>}>
+    <MoreInfoBody run={run} restaurant={{...slide.restaurant,address}} area={slide.area.name}
+      pickup={pickup} stock={availability} feeds={tray?.offer?.feeds}>
+      {!preview&&<Share title={dropTitle(run)} path={dropPath(slide,entry)}/>}
+    </MoreInfoBody>
   </SheetFrame>;
 }
 function About({area,onChange}:{area:string;onChange:()=>void}){
