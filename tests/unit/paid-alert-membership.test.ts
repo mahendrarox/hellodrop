@@ -30,10 +30,30 @@ test("[#558 RD-01] [#558 RD-02] Paid-order membership only, private role and rev
       await state([o]);assert.equal(await query(),false);
     }
     await state([paid,paid]);assert.equal(await query(),false);
+    await state([paid,{...paid,buyer:"b".repeat(64)}]);assert.equal(await query(),false);
+    await state([]);assert.equal(await query(),false);
     await state([paid],{cancelled:1});assert.equal(await query(),false);
     await state([paid]);
+    // False for a stopped member means show the existing optional unticked form,
+    // not automatic enrollment. Only a fresh, explicitly consented request may rejoin.
+    const request="44444444-4444-4444-8444-444444444444",fresh="55555555-5555-4555-8555-555555555555",token="c".repeat(64);
+    const join=async(id:string,consent:boolean)=>(await db.query<{joined:boolean}>(
+      "SELECT hd_studio.alert_join($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) AS joined",
+      [id,paid.phone,"","Frisco","purchased","/test","","2026-12-29-v4","Synthetic isolated consent fixture. ".repeat(5),token,consent])).rows[0].joined;
+    assert.equal(await join(request,true),true);
     await db.exec("RESET ROLE; UPDATE hd_studio.alert_member SET stopped_at=now(); SET ROLE hd_run_app");
     assert.equal(await query(),false);
+    assert.equal(await join(fresh,false),false);
+    assert.equal(await query(),false);
+    assert.equal(await join(request,true),true);
+    assert.equal(await query(),false); // An old idempotent replay cannot clear STOP.
+    assert.equal((await db.query<{member:boolean}>("SELECT hd_studio.alert_check($1) AS member",[token])).rows[0].member,false);
+    assert.equal(await join(fresh,true),true); // New explicit tick follows the existing rejoin rule.
+    assert.equal(await query(),true);
+    assert.equal((await db.query<{member:boolean}>("SELECT hd_studio.alert_check($1) AS member",[token])).rows[0].member,true);
+    await db.exec("RESET ROLE");
+    assert.equal((await db.query<{n:number}>("SELECT count(*)::int AS n FROM hd_studio.alert_receipt")).rows[0].n,2);
+    await db.exec("SET ROLE hd_run_app");
     await assert.rejects(db.query("SELECT phone FROM hd_studio.alert_member"));
     await assert.rejects(db.query("SELECT state FROM hd_studio.test_run"));
     for(const role of ["anon","authenticated","service_role","hd_studio_app"]){
