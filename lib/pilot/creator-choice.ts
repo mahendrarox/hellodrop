@@ -19,6 +19,14 @@ export function creatorChoice(raw:string,offers:{batch:Batch;city:string}[],now:
     const closes=batch.pickupSlot.start-(batch.leadMinutes??240)*60000;
     if(!Number.isFinite(closes)||!Number.isFinite(batch.opened)||closes<=batch.opened)continue;
     if(now>=closes){ended=true;continue;}
+    // Match the non-card run's live allocation rule: a paid order or an
+    // unexpired hold occupies stock until refunded. Never send a short link
+    // to a sold-out or fully held run when an eligible sibling is available.
+    const occupied=batch.orders.reduce((units,order)=>units+(!order.refund&&(order.paid||order.stripe||order.expires>now)?order.units:0),0);
+    if(!Number.isSafeInteger(batch.quantity)||batch.quantity<1||occupied>=batch.quantity){
+      ended=true;
+      continue;
+    }
     const list=now<batch.opened?future:current;
     if(!list.some(c=>c.path===link.path))list.push({path:link.path,name:batch.practice.name,opens:batch.opened,closes});
   }

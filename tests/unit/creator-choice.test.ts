@@ -9,7 +9,7 @@ import type {Batch} from "../../lib/pilot/run";
 const sign=(s:string)=>createHash("sha256").update(s).digest("hex");
 const offer=(rev:number,opened=10,start=100)=>({city:"Frisco",batch:{
   version:"12345678-1234-1234-1234-123456789abc:"+rev,opened,pickupSlot:{start,end:start+10},
-  leadMinutes:0,practice:{name:"Tray"},distribution:{maya:{approved:1,opens:0}}
+  leadMinutes:0,quantity:2,orders:[],practice:{name:"Tray"},distribution:{maya:{approved:1,opens:0}}
 } as unknown as Batch});
 test("[#552 RD-01] [#552 RD-05] [#552 RD-06] D-1 T-73 creator names and staging disclosure",()=>{
   for(const name of ["x","ab","a".repeat(21),"a b"," maya","maya/","STUDIO","Api","pickup","alerts","terms","privacy","restaurants","admin","creators"])assert.equal(shortName(name),undefined);
@@ -38,4 +38,26 @@ test("[#552 RD-03] D-1 T-73 scheduled, open, multiple and ended choices",()=>{
   const two=pick(50);
   assert.ok(two.kind==="list"&&two.items.length===2);
   assert.deepEqual(pick(120),{kind:"redirect",path:"/alerts"});
+});
+
+test("[#552 RD-03] D-1 T-73 short links avoid unavailable stock without creating holds",()=>{
+  const full=offer(1),next=offer(2,50,120);
+  const paid={id:"paid",buyer:"test-buyer",phone:"",units:2,expires:30,paid:11};
+  full.batch.orders=[paid];
+  const choose=(now:number)=>creatorChoice("maya",[full,next],now,sign);
+  const before=JSON.stringify(full.batch);
+  for(const now of [20,50]){
+    const result=choose(now);
+    assert.ok(result.kind==="redirect"&&result.path.includes("-2?hdsrc="));
+  }
+  assert.deepEqual(creatorChoice("maya",[full],20,sign),{kind:"redirect",path:"/alerts"});
+  assert.equal(JSON.stringify(full.batch),before);
+  full.batch.orders=[{...paid,paid:undefined,expires:30}];
+  assert.ok(creatorChoice("maya",[full],20,sign).kind==="redirect");
+  assert.deepEqual(creatorChoice("maya",[full],20,sign),{kind:"redirect",path:"/alerts"});
+  const afterExpiry=creatorChoice("maya",[full],30,sign);
+  assert.ok(afterExpiry.kind==="redirect"&&afterExpiry.path.includes("-1?hdsrc="));
+  full.batch.orders=[{...paid,refund:21}];
+  const refunded=creatorChoice("maya",[full],22,sign);
+  assert.ok(refunded.kind==="redirect"&&refunded.path.includes("-1?hdsrc="));
 });
