@@ -12,7 +12,7 @@ test("[#573 RD-01] [#573 RD-02] [#576 RD-02] [#576 RD-03] [#576 RD-04] [#576 RD-
  import {AlertForm} from "./app/alerts/forms";
  function Buyer(){
    const state=useReservation(true,()=>{},true,true,"studio-test-1","",true);
-   return <Reservation.Provider value={state}><dialog open className="market-checkout"><Checkout/></dialog></Reservation.Provider>
+   return <Reservation.Provider value={state}><main className="market-frame"><dialog open className="market-checkout"><Checkout/></dialog></main></Reservation.Provider>
  }
  const root=createRoot(document.getElementById("root"));
  window.buy=()=>root.render(<Buyer/>);
@@ -27,6 +27,34 @@ test("[#573 RD-01] [#573 RD-02] [#576 RD-02] [#576 RD-03] [#576 RD-04] [#576 RD-
  await page.addScriptTag({content:bundle.outputFiles.find(f=>f.path.endsWith(".js"))!.text});
  await page.emulateMedia({reducedMotion:"no-preference"});
  await page.setViewportSize({width:390,height:844});
+ // Compare the badge to its previous presentation on the same shared face,
+ // with identical date, stock, fonts and viewport. Only the badge may move.
+ const legacy=await page.addStyleTag({content:`
+ .drop-live-slot .drop-live{position:static;transform:none;padding:0;background:none;font-size:inherit;line-height:inherit;gap:4px}
+ .drop-live-slot .drop-live::before{width:6px;height:6px}
+ .drop-live-space{display:none}
+ `});
+ await legacy.evaluate(e=>(e as HTMLStyleElement).disabled=true);
+ const face=page.locator(".market-preview .p1a-content");
+ const unchanged=async(selectors:string[])=>{
+   const measure=()=>Promise.all(selectors.map(async selector=>{
+     const box=await page.locator(selector).first().boundingBox();
+     expect(box,selector).not.toBeNull();return box!;
+   }));
+   const current=await measure();
+   await legacy.evaluate(e=>(e as HTMLStyleElement).disabled=false);
+   const old=await measure();
+   await legacy.evaluate(e=>(e as HTMLStyleElement).disabled=true);
+   for(let i=0;i<old.length;i++)for(const field of ["x","y","width","height"] as const)
+     expect(Math.abs(current[i][field]-old[i][field]),selectors[i]+" "+field).toBeLessThanOrEqual(1);
+ };
+ for(const width of [320,390,430]){
+   await page.setViewportSize({width,height:844});
+   await expect(face.locator(".drop-live")).toBeVisible();
+   await unchanged([".market-preview [data-testid=p1a-name]",".market-preview .market-when",".market-preview [data-testid=p1a-fact]",".market-preview .drop-close-label",".market-preview .drop-clock-digits",".market-preview [data-testid=p1a-action]"]);
+   const badge=(await face.locator(".drop-live").boundingBox())!,digits=(await face.locator(".drop-clock-digits").boundingBox())!;
+   expect(badge.y+badge.height).toBeLessThan(digits.y);
+ }
  await page.getByTestId("p1a-action").click();
  const sheet=page.locator("dialog"),badge=sheet.locator(".drop-live");
  await expect(badge).toHaveCSS("background-color","rgb(229, 9, 20)");
@@ -37,6 +65,7 @@ test("[#573 RD-01] [#573 RD-02] [#576 RD-02] [#576 RD-03] [#576 RD-04] [#576 RD-
  expect(await pulse()).toBe("0s");
  for(const width of [320,390,430]){
    await page.setViewportSize({width,height:844});
+   await unchanged(["dialog .drop-compact-text","dialog [data-testid=checkout-total-pay]"]);
    const slot=sheet.locator(".checkout-window");
    await expect(slot).toContainText("Mon, Jan 4, 10:03 AM–3:03 PM CT");
    const box=(await slot.boundingBox())!,address=(await sheet.getByText(/2800 E Sample/).boundingBox())!;

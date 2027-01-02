@@ -46,6 +46,14 @@
   font-size:13px;font-weight:800;line-height:1.15;text-shadow:none;white-space:nowrap;
 }
 .drop-live::before { content:"";width:7px;height:7px;flex:none;border-radius:50%;background:#fff; }
+/* The larger badge is paint, not layout: keep the original label's slot.
+   Right-align it so the following close label and digits do not move. */
+.drop-live-slot { display:inline-flex;position:relative;align-items:center;flex:none; }
+.drop-live-space { display:inline-flex;align-items:center;gap:4px;font-weight:800;visibility:hidden; }
+.drop-live-space::before { content:"";width:6px;height:6px;flex:none; }
+.drop-live-slot .drop-live { position:absolute;right:0;top:50%;transform:translateY(-50%); }
+.p1a-content .drop-live-slot .drop-live { top:auto;bottom:0;transform:none; }
+.checkout-clock .drop-clock,.more-info-clock .drop-clock { overflow:visible; }
 @media (prefers-reduced-motion:no-preference) {
   .drop-live::before { animation:drop-live-light 1.4s ease-in-out infinite; }
 }
