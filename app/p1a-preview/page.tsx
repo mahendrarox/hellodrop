@@ -5,8 +5,7 @@ import {distantCity} from "../../lib/alerts/location";
 import {dropTitle} from "../../lib/drops/occasion";
 import {studioMarket} from "../../lib/drops/market";
 
-import {rank,resolveRestaurant} from "../../lib/feed/directory";
-import {miles} from "../../lib/feed/locations";
+import {nearCity,rank,resolveRestaurant} from "../../lib/feed/directory";
 import {sampleCards} from "./directory-sample";
 import {Market} from "./market";
 import {PublicationRefresh} from "./publication-refresh";
@@ -95,6 +94,8 @@ export default async function Preview(props:Props) {
     const {joined,pass:hasPass}=await alertVisitor();
     const h=await headers(),answered=(await cookies()).get("hd-region")?.value==="local";
     const direct=q.restaurant!==undefined||q.drop!==undefined;
+    // Shared exact links open the full food page; More info asks for itself.
+    const friendly=direct&&q.info!=="1";
     const settings={...previewSettings(process.env),customerRehearsal:true,trial:"simulate" as const};
     const problem=(value:"failed"|"gone")=><Market hasPass={hasPass} joined={joined} cards={[]} settings={settings} direct={direct} problem={value}/>;
     if(process.env.HD_CATALOG_TEST==="1"){
@@ -104,7 +105,7 @@ export default async function Preview(props:Props) {
         if(!area||typeof q.restaurant!=="string"||q.drop!==undefined&&typeof q.drop!=="string")return problem("gone");
         try{
           const card=resolveRestaurant(await marketCards(host,area.slug,undefined,true),area.slug,q.restaurant,q.drop);
-          if(!card)return <main className="alerts-page"><h1>Restaurant or Drop not found</h1><a href={"/"+area.slug}>See more Drops in {area.name}</a></main>;
+          if(!card)return <Market problem="gone" browseCity={area.name} hasPass={hasPass} joined={joined} cards={[]} settings={settings} direct/>;
           if(q.drop===undefined&&card.drops.every(d=>!Number.isFinite(rank(d))))return <Market joined={joined} hasPass={hasPass} direct settings={settings} cards={[]} inactive={card.restaurant.name}/>;
           return <Market friendly direct catalog cards={[card]} hasPass={hasPass} joined={joined} settings={settings}/>;
         }catch{return problem("failed");}
@@ -113,11 +114,8 @@ export default async function Preview(props:Props) {
       try{cards=await marketCards(host,q.area,q.drop);}
       catch{return problem("failed");}
       if(direct&&!cards.length)return problem("gone");
-      if(!direct&&area)cards=cards.filter(c=>{
-        const {lat,lng}=c.restaurant;
-        return c.area.slug===area.slug||typeof lat==="number"&&typeof lng==="number"&&miles(area,{lat,lng})<=10;
-      });
-      return <>{!direct&&<PublicationRefresh/>}<Market browseCity={area?.name} hasPass={hasPass} joined={joined} city={direct?undefined:distantCity(h,cards.map(c=>c.area.slug),answered)} cards={cards} direct={direct} catalog sourceTag={typeof q.hdsrc==="string"&&/^[a-f0-9]{64}$/.test(q.hdsrc)?q.hdsrc:undefined} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/></>;
+      if(!direct&&area)cards=cards.filter(c=>nearCity(c,area));
+      return <>{!direct&&<PublicationRefresh/>}<Market friendly={friendly} browseCity={area?.name} hasPass={hasPass} joined={joined} city={direct?undefined:distantCity(h,cards.map(c=>c.area.slug),answered)} cards={cards} direct={direct} catalog sourceTag={typeof q.hdsrc==="string"&&/^[a-f0-9]{64}$/.test(q.hdsrc)?q.hdsrc:undefined} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/></>;
     }
     let card;
     try{if(runPin(process.env,host))card=await (await connected(host)).card(direct,Date.now(),true,false,customerRehearsal(process.env,host));}
@@ -125,15 +123,12 @@ export default async function Preview(props:Props) {
     const pin=card?.studioSeller?[{...card.studioSeller,drops:[{run:card.run,drop:card.drop}]}]:[];
     if(direct&&area&&typeof q.restaurant==="string"&&q.restaurant!=="studio"){
       const match=q.drop===undefined||typeof q.drop==="string"?resolveRestaurant(pin,area.slug,q.restaurant,q.drop):undefined;
-      if(!match)return <main className="alerts-page"><h1>Restaurant or Drop not found</h1><a href={"/"+area.slug}>See more Drops in {area.name}</a></main>;
+      if(!match)return <Market problem="gone" browseCity={area.name} hasPass={hasPass} joined={joined} cards={[]} settings={settings} direct/>;
       return <Market friendly direct cards={[match]} hasPass={hasPass} joined={joined} settings={settings}/>;
     }
     if(direct&&(!card?.studioSeller||q.restaurant!=="studio"||!exactArea(q.area,card.studioSeller.area.slug)||q.drop!==card.drop.slug))return problem("gone");
-    const cards=direct||!area?pin:pin.filter(c=>{
-      const {lat,lng}=c.restaurant;
-      return c.area.slug===area.slug||typeof lat==="number"&&typeof lng==="number"&&miles(area,{lat,lng})<=10;
-    });
-    return <Market browseCity={area?.name} hasPass={hasPass} joined={joined} city={direct?undefined:distantCity(h,cards.map(c=>c.area.slug),answered)} cards={cards} direct={direct} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/>;
+    const cards=direct||!area?pin:pin.filter(c=>nearCity(c,area));
+    return <Market friendly={friendly} browseCity={area?.name} hasPass={hasPass} joined={joined} city={direct?undefined:distantCity(h,cards.map(c=>c.area.slug),answered)} cards={cards} direct={direct} settings={{...previewSettings(process.env),customerRehearsal:true,trial:"simulate"}}/>;
   }
   const {request,view}=await getView(props);
   // The browsing market can come from a saved choice or a shared link.

@@ -6,11 +6,12 @@ import {marketCardKey,type MarketCard} from "../../lib/feed/market-packs";
 import {HomeMark} from "../alerts/forms";
 import "./directory.css";
 
-function closing(t:number){
+export function closing(t:number,now=Date.now()){
   if(!Number.isFinite(t))return "Unavailable";
-  const min=Math.ceil((t-Date.now())/60000);
-  if(min<=0)return "Closed";
-  return "Closes in "+(min<60?min+" min":min<1440?Math.ceil(min/60)+" hr":min===1440?"1 day":Math.ceil(min/1440)+" days");
+  if(t<=now)return "Closed";
+  // Round down: never promise more time than is left.
+  const min=Math.floor((t-now)/60000),days=Math.floor(min/1440);
+  return "Closes in "+(min<1?"under 1 min":min<60?min+" min":days<1?Math.floor(min/60)+" hr":days===1?"1 day":days+" days");
 }
 export function DirectoryHeader({sample,city,visible,index,tags,tag,move,passes}:{sample?:boolean;city:string;visible:MarketCard[];index:number;tags:string[];tag:string;move:(i:number,t?:string)=>void;passes:React.ReactNode}){
   const ref=useRef<HTMLDialogElement>(null);

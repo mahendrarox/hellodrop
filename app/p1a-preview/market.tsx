@@ -40,14 +40,20 @@ export function EmptyPasses(){
 type Props={inactive?:string;sample?:boolean;browseCity?:string;friendly?:boolean;joined?:boolean;city?:string;problem?:"gone"|"failed";hasPass?:boolean;cards:MarketCard[];direct:boolean;settings:FaceSettings;catalog?:boolean;sourceTag?:string};
 const cancellationPublished=false;
 const memory="hd-market-position";
+// The same exact link opens the food page. This opens its More info view.
+const infoHref=(path:string)=>path+(path.includes("?")?"&":"?")+"info=1";
+const cityHref=(card:MarketCard)=>cities.some(c=>c.slug===card.area.slug)?"/"+card.area.slug:"/prosper";
+// The Drop a card opens on, so a neighbor never flashes another dish.
+const opening=(card:MarketCard)=>card.drops.find(d=>d.run.id===card.selectedRun)??card.drops[0];
 export function Market(props:Props){
   return <AlertProvider joined={props.joined} pass={props.hasPass}><MarketContent {...props}/></AlertProvider>;
 }
 function MarketContent({inactive,sample,browseCity,friendly,cards,direct,settings,hasPass=false,city,problem,joined,catalog,sourceTag}:Props){
   const [received,record]=useState(false);
   const passes=sample?<strong>Sample · View only</strong>:<AlertCorner hasPass={hasPass||received}/>;
+  const place=problem==="gone"?cities.find(c=>c.name===browseCity):undefined;
   if(inactive)return <main className="alerts-page"><CustomerHeader/><h1>{inactive}</h1><p>No Drops right now</p><AlertSection kind="closed" hideMessage/></main>;
-  if(problem)return <main className="alerts-page"><CustomerHeader/><AlertSection kind={problem}/></main>;
+  if(problem)return <main className="alerts-page"><CustomerHeader/><AlertSection kind={problem}/>{place&&<a href={"/"+place.slug}>See more Drops in {place.name}</a>}</main>;
   return <Feed {...{sample,browseCity,friendly,passes,direct,cards,settings,city,record,joined,catalog,sourceTag}}/>;
 }
 function Feed({sample,browseCity,friendly,passes,direct,cards:input,settings,city,record,joined,catalog,sourceTag}:Props&{passes:React.ReactNode;record:(value:boolean)=>void}){
@@ -114,11 +120,11 @@ function Feed({sample,browseCity,friendly,passes,direct,cards:input,settings,cit
     <div className="market-frame restaurant-view">
       <div className="market-toolbar"><HomeMark/>{passes}</div>
       <div className="market-window"><Published key={marketCardKey(card)} card={card} direct={false} friendly onPass={record} settings={settings} catalog={catalog} sourceTag={sourceTag}/></div>
-      <a className="dir-return" href={"/"+card.area.slug}>See more Drops in {card.area.name} ›</a>
+      <a className="dir-return" href={cityHref(card)}>See more Drops in {card.area.name} ›</a>
     </div>
   </main>;
   if(direct&&card)return <main className="market-detail">
-    <div><HomeMark size={64}/><a href="/prosper" aria-label="Back to Drops">Back to Drops</a>{passes}</div>
+    <div><HomeMark size={64}/><a href={cityHref(card)} aria-label="Back to Drops">Back to Drops</a>{passes}</div>
     <Published key={marketCardKey(card)} card={card} onPass={record} direct settings={settings} catalog={catalog} sourceTag={sourceTag}/>
   </main>;
   if(!cards.length&&browseCity)return <main className="alerts-page"><CustomerHeader/><h1>No Drops in {browseCity} yet</h1><details><summary>Choose another city</summary>{cities.map(c=><p key={c.slug}><a href={"/"+c.slug}>{c.name}</a></p>)}</details><AlertSection kind="empty"/></main>;
@@ -168,16 +174,16 @@ function Feed({sample,browseCity,friendly,passes,direct,cards:input,settings,cit
         move={(i,t)=>{if(!settling.current)move(i,t);}}/>
       <div className="market-window"><div className="market-track" ref={track}>
         {many&&[-1,1].map(step=>{
-          const other=visible[index+step]?.drops[0].run;
+          const other=visible[index+step]&&opening(visible[index+step]).run;
           return other?<div key={step} className="market-neighbor" aria-hidden style={{left:step*100+"%"}}>
             <img className="market-art" alt="" src={other.poster_url}/>
           </div>:null;
         })}
         {card?<Published sample={sample} key={marketCardKey(card)} card={card} onPass={record} direct={false} settings={settings} catalog={catalog} sourceTag={sourceTag}/>:
-          <h1 className="market-empty">Indian</h1>}
+          <h1 className="market-empty">{tag}</h1>}
       </div></div>
       {many&&<>
-        <img className="market-edge" data-last={!visible[index+1]} src={neighbor.drops[0].run.poster_url} alt=""/>
+        <img className="market-edge" data-last={!visible[index+1]} src={opening(neighbor).run.poster_url} alt=""/>
         <div className="market-index">
           {visible.map((s,i)=><button key={marketCardKey(s)} aria-label={"Drop "+(i+1)+" of "+visible.length}
             aria-current={i===index} onClick={()=>move(i)}/>)}
@@ -231,7 +237,7 @@ export function Published(props:PublishedProps){
   const {card,direct,sourceTag}=props;
   const [selected,select]=useState(card.selectedRun??card.drops[0].run.id);
   const entry=card.drops.find(d=>d.run.id===selected)??card.drops.find(d=>d.run.id===card.selectedRun)??card.drops[0];
-  const labels=packLabels(card.drops);
+  const labels=packLabels(card.drops,card.area.time_zone);
   const packRail=useRef<HTMLElement>(null);
   const restorePackFocus=useRef(false);
   useLayoutEffect(()=>{
@@ -250,10 +256,14 @@ export function Published(props:PublishedProps){
         restorePackFocus.current=document.activeElement===event.currentTarget;
         if(props.friendly){
           const slug=dish(pack);
-          const path=slug&&card.drops.filter(d=>dish(d)===slug).length===1?
-            "/"+card.area.slug+"/"+segment(card.restaurant.name)+"/"+slug:packHref(card.area.slug,pack.drop.slug);
+          // A creator link keeps its exact address, and so its credit.
+          const path=slug&&!sourceTag&&card.drops.filter(d=>dish(d)===slug).length===1?
+            "/"+card.area.slug+"/"+segment(card.restaurant.name)+"/"+slug:packHref(card.area.slug,pack.drop.slug,sourceTag);
           history.replaceState(history.state,"",path);
-        }else if(direct)history.replaceState(history.state,"",packHref(card.area.slug,pack.drop.slug,sourceTag));
+        }else if(direct){
+          const path=packHref(card.area.slug,pack.drop.slug,sourceTag);
+          history.replaceState(history.state,"",new URLSearchParams(location.search).get("info")==="1"?infoHref(path):path);
+        }
         select(pack.run.id);
       }}>{labels[i]}</button>)}
   </nav>:null;
@@ -290,7 +300,7 @@ function PublishedPack({card,direct,friendly,settings,onPass,entry,catalog,sourc
   useEffect(()=>{
     if(offer?.receipt||offer?.previousPasses?.length)onPass?.(true);
   },[offer,onPass]);
-  useEffect(()=>{if(direct&&!run.openingWindow&&location.hash==="#checkout")show();},[direct]);
+  useEffect(()=>{if((direct||friendly)&&!run.openingWindow&&location.hash==="#checkout")show();},[direct,friendly]);
   const [editing,edit]=useState(false);
   const available=!!claimPrice(offer);
   const scheduled=!catalog&&!offer?.stripe&&!offer?.receipt&&!offer?.own&&!offer?.problem&&
@@ -315,7 +325,7 @@ function PublishedPack({card,direct,friendly,settings,onPass,entry,catalog,sourc
       film={<Film src={run.video_url} poster={run.poster_url} covered={covered}/>}
       price={direct||!claimPrice(offer)?wholeDollars(offer?.cents??run.price_cents):undefined}
       pickup={fulfillment(run.format).window+" "+pickup} stock={scheduled?"Coming soon":reservation.stock} left={!scheduled&&!!offer?.free}
-      details={!direct&&<a href={packHref(card.area.slug,entry.drop.slug,sourceTag)} className="market-more">More info</a>}
+      details={!direct&&<a href={infoHref(packHref(card.area.slug,entry.drop.slug,sourceTag))} className="market-more">More info</a>}
       clock={scheduled?<OpeningClock evidence={scheduled} sampledAt={offer?.sampledAt} zone={card.area.time_zone}/>:<DropClock entry={entry} settings={settings} zone={card.area.time_zone}/>}>
       {scheduled?<p>Practice Drop</p>:!direct||!unavailable||editing&&available?<>{editing&&available&&<p role="status">A tray just opened</p>}<Reserve/></>:null}
       {/* Off until founder approval, published refund terms and a monitored pass address. */}
