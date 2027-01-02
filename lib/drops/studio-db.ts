@@ -3,6 +3,7 @@
 import { readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import {practiceRun} from "./practice-run";
+import type {StudioListRow} from "./studio-list";
 import {closeTime,issues,readyOffer,type Draft} from "./setup";
 
 export const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -73,6 +74,30 @@ export function draftStore(db:DraftConnection,scope:string,singleWindow=false) {
     },
     async list(){
       return (await db.query<Record<string,unknown>>("SELECT id,name,restaurant,revision FROM hd_studio.index WHERE restaurant_id=$1 ORDER BY created_at DESC,id",[scope])).rows;
+    },
+    // #535 RD-05: one statement, one current-revision snapshot. The existing
+    // workspace-scoped index and read function exclude archived rows. Never
+    // serialize the draft terms, phone, media IDs or money/approval history.
+    async listSummary():Promise<StudioListRow[]>{
+      const {rows}=await db.query<Omit<StudioListRow,"status"|"remaining">>(`
+        SELECT i.id,i.revision,
+          coalesce(r.terms->>'name','') AS name,
+          coalesce(r.terms->>'restaurant','') AS restaurant,
+          coalesce(r.terms->>'address','') AS address,
+          coalesce(r.terms->>'city','') AS city,
+          coalesce(r.terms->>'date','') AS date,
+          coalesce(r.terms->>'start','') AS "start",
+          coalesce(r.terms->>'end','') AS "end",
+          coalesce(r.terms->>'price','') AS price,
+          coalesce(r.terms->>'stock','') AS stock
+        FROM hd_studio.index i
+        CROSS JOIN LATERAL hd_studio.read_draft($1,i.id) r
+        WHERE i.restaurant_id=$1 AND r.revision=i.revision
+        ORDER BY i.created_at DESC,i.id
+      `,[scope]);
+      // Publication/stock is a different authority. Do not call an
+      // incomplete or unavailable publication snapshot "Draft" or "0 left".
+      return rows.map(row=>({...row,status:"unknown",remaining:null}));
     },
     async read(id:string){
       const row=(await db.query<{revision:number; terms:Draft}>("SELECT * FROM hd_studio.read_draft($1,$2)",[scope,id])).rows[0];

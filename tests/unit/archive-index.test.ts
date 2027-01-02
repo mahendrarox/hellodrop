@@ -4,6 +4,7 @@ import {randomUUID} from "node:crypto";
 import {PGlite} from "@electric-sql/pglite";
 import {differentOffer} from "../approved-offer-fixture";
 import {scope,migration} from "../connected-fixture";
+import {studioList} from "../../lib/drops/studio-list";
 
 test("[#535 RD-04] R-1 S-3 X-8 T-33 T-73 archived index is scoped, read-only and reversible",async()=>{
   const db=new PGlite();
@@ -16,7 +17,18 @@ test("[#535 RD-04] R-1 S-3 X-8 T-33 T-73 archived index is scoped, read-only and
     await db.exec("SET ROLE hd_studio_app");
     await store.save({id:target,revision:0,draft});
     await store.save({id:other,revision:0,draft:{...draft,address:"99 Other Sample Road"}});
+    // [#535 RD-05] R-1 S-3 T-73: active list uses the exact current
+    // saved terms without exposing the draft payload or inventing stock.
+    const summary=await store.listSummary();
+    const active=summary.find(row=>row.id===target)!;
+    assert.deepEqual(active,{id:target,revision:1,name:draft.name,restaurant:draft.restaurant,
+      address:draft.address,city:draft.city,date:draft.date,start:draft.start,end:draft.end,
+      price:draft.price,stock:draft.stock,status:"unknown",remaining:null});
+    assert.ok(!("phone" in active)&&!("terms" in active)&&!("orders" in active));
+    assert.equal(studioList(summary).filter(group=>group.restaurant===draft.restaurant).length,2);
     assert.equal(await store.archive(target,1),true);
+    assert.ok(!(await store.listSummary()).some(row=>row.id===target));
+    assert.ok((await store.listSummary()).some(row=>row.id===other));
     await db.exec("RESET ROLE");
     const snapshot=async()=>(await db.query("SELECT drop_id,revision,terms FROM hd_studio.drop_version ORDER BY drop_id,revision")).rows;
     const before=await snapshot();
