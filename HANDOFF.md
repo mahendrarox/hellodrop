@@ -1,6 +1,6 @@
 # HANDOFF — HelloDrop (mahendrarox/hellodrop)
 
-Every agent reads this board first. Work on one task at a time.
+Read this board first. Follow WORKING-RULES.md and the active sections of docs/build-spec-v9.md.
 
 ## Standing approval for staging
 
@@ -16,6 +16,30 @@ Delivery claim: delivery/issue-N
 Ask Mahendra only before production or www changes, real money, real texts, keys, database installs in any environment, or a change to the plan. Merging proposed SQL leaves it uninstalled. A merge does not publish a Drop. Restaurant confirmation and founder authorization still apply to each offer.
 
 ## Current task
+
+Prepare the first Drop on private staging. Keep the three tracks in [#560](https://github.com/mahendrarox/hellodrop/issues/560#issuecomment-8294290447) in separate files, one slice per track. Check live PRs and the latest founder decisions before acting. This table is a snapshot. The linked PRs own the current commit, CI and review history.
+
+| Track | Work in progress | Who acts next |
+| --- | --- | --- |
+| Customer | [#572](https://github.com/mahendrarox/hellodrop/pull/572) for #571, Story and per-person price | A Claude reviewer who did not write the patch must review the entire current diff. The [author disclosure](https://github.com/mahendrarox/hellodrop/pull/572#issuecomment-8296532621) and [hold](https://github.com/mahendrarox/hellodrop/pull/572#issuecomment-8297355557) remain relevant even with green CI. Then #563, #557 and #567 RD-02/03. |
+| Studio | [#575](https://github.com/mahendrarox/hellodrop/pull/575) for #535, draft archive index | Codex maps the issue's acceptance criteria and adds executed evidence for the list and archive work. The prior trace check found no RD criteria in #535. Keep 020 uninstalled and deletion disabled. Then #534 and #529. |
+| Creators | [#570](https://github.com/mahendrarox/hellodrop/pull/570) for #552, draft short links | Codex completes creator controls, QR, multiple-Drop selection and mobile tests. Then #553 part 1, #554 and #522. |
+| Parked | [#559](https://github.com/mahendrarox/hellodrop/pull/559) for #558 | Leave the database candidate uninstalled pending Mahendra's decision. |
+
+### Locked decisions and handoff
+
+- Mahendra approves the brief and release. Standing approval covers eligible private staging updates. Preserve separate approvals below for production, domains, keys, database installs, real payments, texts and publishing a Drop.
+- Codex builds and attaches evidence. Claude independently reviews. M2 coordinates across tracks and records decisions in GitHub. Every agent reads this file first and updates the current objective, owner and next action at a handoff. Reconcile concurrent edits before writing. Keep secrets, customer records and private messages out of the board.
+- Record verdicts on the PR. Include the complete current commit SHA, reviewer role, independence, findings and test evidence. An author of any applied patch cannot supply its independent PASS. A new head invalidates the prior verdict. Request a fresh independent review in GitHub without asking the founder to relay it.
+- Map each acceptance criterion to executed tests, record `npm run validate:prepr` results or gaps, attach phone evidence for UI work and verify all required checks on the exact head before merging. Never mark pending evidence as passed.
+- Record a merge on the PR and a verified private staging release separately in [#531](https://github.com/mahendrarox/hellodrop/issues/531). A merged change is live only after hosted verification. Record physical iPhone acceptance separately.
+- Notify Mahendra once per merge, failing base branch, review decision only he can make or real deadline. Keep intermediate commits, routine fixes and retries on GitHub. Combine related notices.
+
+### Last verified private staging
+
+[#568](https://github.com/mahendrarox/hellodrop/pull/568) and [#569](https://github.com/mahendrarox/hellodrop/pull/569) shipped in order. The [last verified staging receipt](https://github.com/mahendrarox/hellodrop/issues/531#issuecomment-8295568847) covers `f06eac83655675508ce5e75d9e1c1940f7698e46` on both private aliases. Check #531 and both live versions before releasing again. Signed-in phone acceptance remains separate.
+
+## Historical task notes (superseded)
 
 - #562 · S-3 R-20 T-73 T-74 · Draft #564 shares checkout and pass presentation. Practice stays disabled if Stripe test settings or a Stripe secret are present, intentionally keeping this browser-only exercise isolated. Transient failures pause practice actions pending a fresh read. Confirmed invalidation ends the session. Browser acceptance and review pending. #559 remains draft and uninstalled.
 
@@ -101,7 +125,7 @@ Ask Mahendra only before production or www changes, real money, real texts, keys
 ## Rules for agents working here
 
 - Read the spec from `docs/build-spec-v9.md` — never recreate requirements from memory.
-- One slice at a time. One change at a time. Never batch 10.
+- Keep one focused slice per track and serialize staging updates.
 - Follow the standing staging approval above. Never auto-publish or move real money.
 - Old code is forgotten; reference it only case by case when a need arises (QR code is the named example).
 - Update this file when the current task changes: move the finished task to "What's done", set the new current task, add open questions the same day they arise.
