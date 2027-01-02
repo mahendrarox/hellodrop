@@ -33,11 +33,14 @@ export async function lookup(address:string,city:string,request:typeof fetch):Pr
 
 // Never trust a browser-supplied pin. JSONB saves merge into prior terms,
 // so explicitly overwrite a prior pin with null when the new lookup fails.
-export async function locateDraft(input:Draft,prior:Draft|undefined,request:typeof fetch){
+export async function locateDraft(input:Draft,prior:Draft|undefined,request:typeof fetch,retry=false){
   const draft={...input};
   delete draft.restaurantPin;
-  if(prior&&prior.address===draft.address&&prior.city===draft.city){
-    if(prior.restaurantPin!==undefined)draft.restaurantPin=prior.restaurantPin;
+  const same=prior&&prior.address===draft.address&&prior.city===draft.city;
+  // An old revision without a pin gets one attempt on its next save.
+  // A checked-but-unmatched address is only retried by an explicit request.
+  if(same&&prior.restaurantPin!==undefined&&(prior.restaurantPin!==null||!retry)){
+    draft.restaurantPin=prior.restaurantPin;
   }else if(draft.address.trim()&&draft.city.trim()||prior?.restaurantPin!==undefined){
     draft.restaurantPin=await lookup(draft.address,draft.city,request);
   }

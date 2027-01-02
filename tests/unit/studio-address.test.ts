@@ -20,7 +20,11 @@ test("[#517 RD-01] [#517 RD-02] D-38 D-41 S-3 T-104 only a verified restaurant p
   assert.ok(isDraft(saved));
   assert.equal(previewSlide({draft:saved,id:"test",revision:1}).restaurant.lat,33.15);
   assert.equal((await locateDraft({...saved,restaurantPin:null},saved,fake())).restaurantPin?.lng,-96.8);
-  assert.deepEqual(await locateDraft(draft,draft,fake(match)),draft);
+  const old={...draft};
+  const checked=await locateDraft(old,old,fake(match));
+  assert.equal(checked.restaurantPin?.lat,33.15);
+  assert.equal(Object.hasOwn(old,"restaurantPin"),false);
+  assert.deepEqual(old,draft);
 });
 test("[#517 RD-02] D-41 S-3 T-104 no pin for ambiguous, invalid, oversized, timed out or non-Texas results",async()=>{
   const requests:typeof fetch[]=[fake(),fake(match,match),fake({...match,addressComponents:{state:"OK",city:"FRISCO"}}),
@@ -38,4 +42,21 @@ test("[#517 RD-02] D-41 S-3 T-104 edits invalidate old pins, late results cannot
   const edited=await locateDraft({...newer,restaurantPin:previous.restaurantPin},previous,fake(match));
   assert.equal(edited.restaurantPin,null);
   assert.equal(previewSlide({id:"test",revision:2,draft:edited}).restaurant.lat,null);
+});
+
+test("[#517 RD-02] D-41 S-3 T-104 legacy draft checks once, failed pin waits for explicit retry",async()=>{
+  let calls=0;
+  const temporary:typeof fetch=async()=>{calls++;throw new DOMException("timeout","TimeoutError");};
+  const failed=await locateDraft(draft,draft,temporary);
+  assert.equal(failed.restaurantPin,null);
+  assert.equal(calls,1);
+  const autosaved=await locateDraft({...failed,name:"New title"},failed,temporary);
+  assert.equal(autosaved.restaurantPin,null);
+  assert.equal(calls,1);
+  const recovered=await locateDraft(autosaved,autosaved,async()=>{calls++;return fake(match)("https://example.invalid");},true);
+  assert.equal(recovered.restaurantPin?.lat,33.15);
+  assert.equal(calls,2);
+  assert.equal((await locateDraft(recovered,recovered,temporary,true)).restaurantPin?.lat,33.15);
+  assert.equal(calls,2);
+  assert.equal(failed.restaurantPin,null);
 });

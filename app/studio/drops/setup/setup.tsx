@@ -35,7 +35,7 @@ function TestLink({saved}:{saved:Saved}){
 }
 
 export function Setup({hosted=false,publishing,target,practice=false}:{target?:string;hosted?:boolean;publishing:boolean;practice?:boolean}) {
-  const {draft:d,state,saved,update,flush,reload,ready}=useDraft(hosted);
+  const {draft:d,state,saved,update,flush,reload,ready,retryLocation}=useDraft(hosted);
   const [customer,showCustomer]=useState(false);
   const [uploading,busy]=useState(false);
   const catalog=usePublicationMode();
@@ -184,9 +184,10 @@ export function Setup({hosted=false,publishing,target,practice=false}:{target?:s
         {field("address",eatIn?"Restaurant address":"Pickup address","Street and suite","text",160)}
         {field("city","City","Prosper, TX")}
         {hosted&&state==="saved"&&saved&&saved.draft.address===d.address&&saved.draft.city===d.city&&d.address.trim()&&d.city.trim()&&
-          <p role="status">{saved.draft.restaurantPin?
+          <div><p role="status">{saved.draft.restaurantPin?
             <a target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(saved.draft.restaurantPin.lat+","+saved.draft.restaurantPin.lng)}>
-              Check map · {saved.draft.restaurantPin.matched}</a>:"Address not verified. Distance won’t show."}</p>}
+              Check map · {saved.draft.restaurantPin.matched}</a>:"Address not verified. Distance won’t show."}</p>
+            {!saved.draft.restaurantPin&&<button type="button" style={{minHeight:44}} onClick={retryLocation}>Check again</button>}</div>}
         {field("date",eatIn?"Dine-in date":"Pickup date","","date")}
         <div className={s.pair}>{field("start","From","","time")}{field("end","Until","","time")}</div>
         {field("prep","Prep time (minutes)","30","numeric",4)}

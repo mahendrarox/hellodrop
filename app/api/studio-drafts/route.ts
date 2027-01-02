@@ -68,10 +68,13 @@ export const POST=service(async(req,db,hosted)=>{
     const mime=await db.mediaType(id);
     if(!mime?.startsWith(key==="poster"?"image/":"video/"))return json(null,400);
   }
-  if(hosted&&req.headers.get("host")==="staging-studio.hellodrop.ai"&&process.env.VERCEL_ENV==="preview"){
+  const canLocate=hosted&&req.headers.get("host")==="staging-studio.hellodrop.ai"&&process.env.VERCEL_ENV==="preview";
+  const retry=req.nextUrl.search==="?locate=1";
+  if(req.nextUrl.searchParams.has("locate")&&(!canLocate||!retry||!data.revision))return json(null,400);
+  if(canLocate){
     const previous=data.revision?await db.read(data.id):null;
     if(data.revision&&previous?.revision!==data.revision)return json(null,409);
-    data.draft=await locateDraft(data.draft,previous?.draft,fetch);
+    data.draft=await locateDraft(data.draft,previous?.draft,fetch,retry);
   }else delete data.draft.restaurantPin;
   return json(await db.save(data));
 });

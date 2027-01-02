@@ -17,7 +17,7 @@ export function useDraft(hosted=false){
   const [state,status]=useState<State>("loading");
   const [saved,commit]=useState<Saved|null>(null);
   const session=useRef<Saved|null>(null);
-  const pending=useRef<Draft|null>(null);
+  const pending=useRef<{draft:Draft;locate:boolean}|null>(null);
   const sending=useRef(false);
   const timer=useRef<ReturnType<typeof setTimeout>|null>(null);
   const conflict=useRef(false);
@@ -79,11 +79,12 @@ export function useDraft(hosted=false){
     status("saving");
     try{
       while(pending.current){
-        const draft=pending.current;
+        const job=pending.current;
+        const {draft,locate}=job;
         if(occasionError(draft)){status("invalid");return;}
         pending.current=null;
         try{
-          const res=await fetch(api,{method:"POST",headers:{"Content-Type":"application/json"},
+          const res=await fetch(api+(locate?"?locate=1":""),{method:"POST",headers:{"Content-Type":"application/json"},
             body:JSON.stringify({...session.current,draft}),keepalive:true});
           if(res.status===409){
             conflict.current=true;
@@ -99,7 +100,7 @@ export function useDraft(hosted=false){
           commit(row);
           if(row.revision===1)history.replaceState(null,"","?draft="+row.id);
         }catch{
-          pending.current??=draft;
+          pending.current??=job;
           status(conflict.current?"conflict":"error");
           return;
         }
@@ -110,16 +111,23 @@ export function useDraft(hosted=false){
   function update(next:Draft){
     if(!session.current||conflict.current)return;
     set(next);
-    pending.current=next;
+    pending.current={draft:next,locate:false};
     status(occasionError(next)?"invalid":"saving");
     if(timer.current)clearTimeout(timer.current);
     timer.current=setTimeout(flush,350);
+  }
+  function retryLocation(){
+    const row=session.current;
+    if(!hosted||state!=="saved"||sending.current||pending.current||conflict.current||!row||row.revision<1||
+      row.draft.restaurantPin||!row.draft.address.trim()||!row.draft.city.trim())return;
+    pending.current={draft:row.draft,locate:true};
+    void flush();
   }
   function reload(){
     pending.current=null;
     location.reload();
   }
-  return {draft,state,saved,update,flush,reload,ready:!!session.current};
+  return {draft,state,saved,update,flush,reload,retryLocation,ready:!!session.current};
 }
 
 export function CopyLink({id}:{id:string}){
