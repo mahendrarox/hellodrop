@@ -17,19 +17,12 @@ Ask Mahendra only before production or www changes, real money, real texts, keys
 
 ## Current task
 
-Prepare the first Drop on private staging. Keep the three tracks in [#560](https://github.com/mahendrarox/hellodrop/issues/560#issuecomment-8294290447) in separate files, one slice per track. Check live PRs and the latest founder decisions before acting. This table is a snapshot. The linked PRs own the current commit, CI and review history.
-
-| Track | Work in progress | Who acts next |
-| --- | --- | --- |
-| Customer | [#572](https://github.com/mahendrarox/hellodrop/pull/572) for #571, Story and per-person price | A Claude reviewer who did not write the patch must review the entire current diff. The [author disclosure](https://github.com/mahendrarox/hellodrop/pull/572#issuecomment-8296532621) and [hold](https://github.com/mahendrarox/hellodrop/pull/572#issuecomment-8297355557) remain relevant even with green CI. Then #563, #557 and #567 RD-02/03. |
-| Studio | [#575](https://github.com/mahendrarox/hellodrop/pull/575) for #535, draft archive index | Codex maps the issue's acceptance criteria and adds executed evidence for the list and archive work. The prior trace check found no RD criteria in #535. Keep 020 uninstalled and deletion disabled. Then #534 and #529. |
-| Creators | [#570](https://github.com/mahendrarox/hellodrop/pull/570) for #552, draft short links | Codex completes creator controls, QR, multiple-Drop selection and mobile tests. Then #553 part 1, #554 and #522. |
-| Parked | [#559](https://github.com/mahendrarox/hellodrop/pull/559) for #558 | Leave the database candidate uninstalled pending Mahendra's decision. |
+Prepare the first Drop on private staging. The [live coordination board #577](https://github.com/mahendrarox/hellodrop/issues/577) records active items, next steps, owners and links. Read it and reconcile with actual PRs, CI and the latest founder decisions before acting. Keep the three tracks in [#560](https://github.com/mahendrarox/hellodrop/issues/560#issuecomment-8294290447) in separate files, one slice per track. #577 is coordination only; it cannot authorize a merge or change a gate.
 
 ### Locked decisions and handoff
 
 - Mahendra approves the brief and release. Standing approval covers eligible private staging updates. Preserve separate approvals below for production, domains, keys, database installs, real payments, texts and publishing a Drop.
-- Codex builds and attaches evidence. Claude independently reviews. M2 coordinates across tracks and records decisions in GitHub. Every agent reads this file first and updates the current objective, owner and next action at a handoff. Reconcile concurrent edits before writing. Keep secrets, customer records and private messages out of the board.
+- Codex builds and attaches evidence. Claude independently reviews. M2 coordinates across tracks and records decisions in GitHub. Every agent reads this file first and updates the current objective, owner and next action in #577 at a handoff. Changes to locked rules in this file go through review. Reconcile concurrent edits before writing. Keep secrets, customer records and private messages out of the board.
 - Record verdicts on the PR. Include the complete current commit SHA, reviewer role, independence, findings and test evidence. An author of any applied patch cannot supply its independent PASS. A new head invalidates the prior verdict. Request a fresh independent review in GitHub without asking the founder to relay it.
 - Map each acceptance criterion to executed tests, record `npm run validate:prepr` results or gaps, attach phone evidence for UI work and verify all required checks on the exact head before merging. Never mark pending evidence as passed.
 - Record a merge on the PR and a verified private staging release separately in [#531](https://github.com/mahendrarox/hellodrop/issues/531). A merged change is live only after hosted verification. Record physical iPhone acceptance separately.
@@ -128,4 +121,4 @@ Prepare the first Drop on private staging. Keep the three tracks in [#560](https
 - Keep one focused slice per track and serialize staging updates.
 - Follow the standing staging approval above. Never auto-publish or move real money.
 - Old code is forgotten; reference it only case by case when a need arises (QR code is the named example).
-- Update this file when the current task changes: move the finished task to "What's done", set the new current task, add open questions the same day they arise.
+- Update #577 at handoffs and preserve historical notes here; keep current status in one place. Record open questions on GitHub.
