@@ -1,4 +1,5 @@
 "use client";
+import {pickupSlotText} from "../../lib/feed/face";
 import {LogoIcon} from "../logo-icon";
 import {guests,seatingLine,serving} from "../../lib/drops/dine-in";
 import {brandRed} from "../../lib/brand";
@@ -241,12 +242,12 @@ export function RehearsalScanner({studio=false,dish,version,dineIn=false}:{dineI
     <label className={css.simulatePickup}><input type="checkbox" checked={simulate} disabled={busy} onChange={e=>{clear();setSimulate(e.target.checked);}}/>{dineIn?"Simulate arrival":"Simulate pickup"} now (staging only)</label>
     {message&&<p role={success?"status":"alert"}>{message}</p>}
     {choice?<section className={css.staffOrder}><h2>{choice.units} × {choice.name??title}</h2>
-      <p>Paid · Phone ending {choice.lastFour}</p><p>{time(choice.pickupStart)} – {time(choice.pickupEnd)}</p>
+      <p>Paid · Phone ending {choice.lastFour}</p><p>{pickupSlotText(Date.parse(choice.pickupStart),Date.parse(choice.pickupEnd),"America/Chicago")}</p>
       {choice.dineIn&&<><p><b>Dine in{choice.feeds?" · "+guests(choice.feeds):""}</b></p><p>{seatingLine}</p></>}
       {choice.pickupCode&&<p>{choice.dineIn?"Pass":"Pickup"} code: {choice.pickupCode}</p>}
       <button className={css.primary+" "+css.handOver} disabled={busy} onClick={()=>void handover()}>{serving(choice.dineIn).action}</button>
       <button disabled={busy} onClick={clear}>Cancel</button>
-    </section>:rows.length>1?<><h3>Select the order</h3>{rows.map(row=><button key={row.id} onClick={()=>setChoice(row)}>{row.units} × {row.name??title} · {time(row.pickupStart)} · {row.pickupCode??"Original pass"}</button>)}<button onClick={clear}>Cancel</button></>:<>
+    </section>:rows.length>1?<><h3>Select the order</h3>{rows.map(row=><button key={row.id} onClick={()=>setChoice(row)}>{row.units} × {row.name??title} · {pickupSlotText(Date.parse(row.pickupStart),Date.parse(row.pickupEnd),"America/Chicago")} · {row.pickupCode??"Original pass"}</button>)}<button onClick={clear}>Cancel</button></>:<>
       <nav className={css.staffMethods} aria-label={dineIn?"Pass lookup":"Pickup lookup"}>
         {(["code","scan","phone"] as const).map(m=><button key={m} disabled={busy} aria-pressed={method===m} onClick={()=>{clear();setMethod(m);}}>{m==="code"?"Code":m==="scan"?"Scan":"Phone"}</button>)}
       </nav>

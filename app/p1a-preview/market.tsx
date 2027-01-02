@@ -9,7 +9,7 @@ import {pickupSlotText,wholeDollars,type FaceSettings} from "../../lib/feed/face
 import {claimPrice,Checkout,CustomerRefunds,PickupPass,Reservation,Reserve,useReservation} from "./reservation";
 import {DropClock,OpeningClock} from "./drop-clock";
 import {SheetLogo} from "../logo-lockup";
-import {withDate} from "../../lib/feed/near-date";
+
 import {OfferFace} from "./offer-face";
 
 import "./face.css";
@@ -130,7 +130,6 @@ function Feed({sample,browseCity,friendly,passes,direct,cards:input,settings,cit
   </main>;
   if(!cards.length&&browseCity)return <main className="alerts-page"><CustomerHeader/><h1>No Drops in {browseCity} yet</h1><details><summary>Choose another city</summary>{cities.map(c=><p key={c.slug}><a href={"/"+c.slug} onClick={()=>{document.cookie=AREA_COOKIE+"="+c.slug+"; Path=/; Max-Age=2592000; SameSite=Lax";}}>{c.name}</a></p>)}</details><AlertSection kind="empty"/></main>;
   if(!cards.length)return <MarketGuide staging={settings.customerRehearsal} passes={passes} signup={<AlertSection kind="empty"/>}/>;
-  const neighbor=visible[index+1]??visible[index-1];
   return <MarketGuide staging={settings.customerRehearsal} signup={sample?null:<div id="after-drops">{card?<AlertSection kind="homepage"/>:<AlertSection kind="empty_tab" all={()=>move(0,"All")}/>}</div>} hero={<div className="market-hero">
     {city&&<AlertCorner city={city}/>}
     <div className="market-frame" data-empty={!card} role="region" aria-label="Published Drops"
@@ -184,7 +183,6 @@ function Feed({sample,browseCity,friendly,passes,direct,cards:input,settings,cit
           <h1 className="market-empty">{tag}</h1>}
       </div></div>
       {many&&<>
-        <img className="market-edge" data-last={!visible[index+1]} src={opening(neighbor).run.poster_url} alt=""/>
         <div className="market-index">
           {visible.map((s,i)=><button key={marketCardKey(s)} aria-label={"Drop "+(i+1)+" of "+visible.length}
             aria-current={i===index} onClick={()=>move(i)}/>)}
@@ -297,7 +295,7 @@ function PublishedPack({switchTo,card,direct,friendly,settings,onPass,entry,cata
     fit();viewport.addEventListener("resize",fit);
     return ()=>viewport.removeEventListener("resize",fit);
   },[covered]);
-  const reservation=useReservation(true,show,true,true,run.id,catalog?sourceTag??"":undefined)!;
+  const reservation=useReservation(true,show,true,true,run.id,catalog?sourceTag??"":undefined,covered)!;
   const {offer}=reservation;
   useEffect(()=>{
     if(offer?.receipt||offer?.previousPasses?.length)onPass?.(true);
@@ -314,7 +312,7 @@ function PublishedPack({switchTo,card,direct,friendly,settings,onPass,entry,cata
   const formKind:Situation=scheduled?"homepage":state;
   const alternative=openAlternative(state,entry.run.id,card.drops.map(d=>d.run),Date.now());
   const stateForForm=editing&&started?started:formKind;
-  const pickup=offer?withDate(reservation.pickup,Date.parse(offer.pickupStart),Date.now(),offer.zone):scheduled?pickupSlotText(Date.parse(run.use_starts_at),Date.parse(run.use_ends_at),card.area.time_zone):reservation.pickup;
+  const pickup=scheduled&&!offer?pickupSlotText(Date.parse(run.use_starts_at),Date.parse(run.use_ends_at),card.area.time_zone):reservation.pickup;
   const total=offer?.prices?.[0]?.total;
   return <Reservation.Provider value={reservation}>
     {direct?<article className="market-offer direct-more-info">

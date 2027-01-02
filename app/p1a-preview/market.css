@@ -63,8 +63,6 @@
 .market-facts{display:flex;justify-content:space-between;align-items:center;gap:5px;line-height:1.5;font-size:14px}
 .market-offer .p1a-content a{font-size:15px;font-weight:650;width:fit-content;padding:11px 0}
 .market-offer .p1a-button{height:52px;min-height:52px;margin:0}
-.market-edge{position:absolute;top:10%;right:0;height:73%;width:8px;object-fit:cover;border-radius:9px 0 0 9px;opacity:.72}
-.market-edge[data-last=true]{right:auto;left:0;transform:rotate(180deg)}
 .market-index{position:absolute;inset:auto 0 env(safe-area-inset-bottom);display:flex;align-items:center;justify-content:center;height:44px;z-index:2}
 .market-index button{background:none;border:0;padding:10px 6px}
 .market-index button:before{content:"";display:block;width:5px;height:5px;background:#fff5;border-radius:50%}
@@ -87,8 +85,6 @@
 .market-window{position:absolute;inset:0;overflow:clip}
 .market-track,.market-neighbor{position:absolute;inset:0;will-change:transform}
 .market-neighbor{width:100%;pointer-events:none;background:#201d1b}
-.market-edge{pointer-events:none}
-.market-frame:has(.market-track[data-moving]) .market-edge{visibility:hidden}
 .market-detail .market-picture{position:relative;aspect-ratio:9/16;max-height:68dvh;margin:auto;background:#171717}
 .market-detail .market-art{object-fit:contain}
 .market-detail .market-audio{top:16px}
@@ -184,3 +180,23 @@
 .market-checkout .checkout-location a{color:#18181b!important;text-decoration:underline;min-height:44px;display:inline-flex;align-items:center;overflow-wrap:anywhere}
 .market-checkout .checkout-total{font-size:28px;line-height:1.1;text-align:center;color:#18181b}
 .market-checkout [data-testid=checkout-total-pay] small{font-size:12px;text-align:center}
+
+.market-checkout .checkout-fulfillment {display:grid;grid-template-columns:minmax(0,1fr);gap:6px;min-width:0;overflow-wrap:anywhere}
+.market-checkout .checkout-fulfillment>a {color:inherit;text-decoration:underline}
+.market-checkout .checkout-window {display:block;font-size:16px;line-height:1.35;text-wrap:balance}
+.market-checkout .checkout-top-card {grid-template-columns:minmax(0,1fr)}
+.studio-estimate {font:15px/1.4 system-ui,sans-serif;overflow-wrap:anywhere}
+.studio-estimate .estimate-nav {display:flex;align-items:center;gap:8px;font-size:13px;justify-content:space-between}
+.studio-estimate .estimate-nav button {border:0;padding:0;background:transparent;min-height:44px;color:inherit;font:inherit;flex:none}
+.studio-estimate .p1b-details {margin:0;display:grid;grid-template-columns:minmax(0,1fr)}
+.studio-estimate .checkout-header button,.studio-estimate .checkout-quantity button {border:1px solid #ddd;border-radius:12px;color:#171717;background:white;font-size:20px}
+.studio-estimate .trial-cta:disabled {background:var(--brand);color:white;-webkit-text-fill-color:white;opacity:1;border:0;border-radius:99px;min-height:54px;width:100%;font:800 21px system-ui}
+@media(max-width:600px){
+  dialog.market-checkout {position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:100%;border-radius:20px 20px 0 0}
+  dialog.market-checkout::backdrop {background:rgba(0,0,0,.75)}
+  dialog.market-checkout:not(:has([data-testid=checkout-total-pay])),[data-testid=p1b-checkout-sheet]:not(:has([data-testid=checkout-total-pay])) {padding-bottom:max(34px,calc(env(safe-area-inset-bottom,0px) + 12px))}
+}
+.market-checkout .checkout-top-card p {margin-block:4px}
+.market-checkout .checkout-phone-card small:empty {display:none}
+.market-checkout .checkout-location:has(.checkout-window){display:grid;grid-template-columns:minmax(0,1fr)}
+.market-checkout .checkout-location:has(.checkout-window)>div{gap:4px}

@@ -156,7 +156,7 @@ test("[#527 RD-01] [#527 RD-03] A-2 T-59 T-122 [#525 RD-03] [#520 RD-02] [#518 R
       return route.fulfill({response});
     });
     await send.click();await expect(buyer.getByText(/Couldn't save/)).toBeVisible();
-    await expect(mobile).toHaveValue("+1 (214) 555-0123");
+    await expect(mobile).toHaveValue("214-555-0123");
     await send.click();await expect(buyer.getByText(/You're on the DropList!/)).toBeVisible();
     expect(ids.length).toBe(2);expect(ids[0]).toBe(ids[1]);
     expect(await buyer.evaluate(()=>JSON.stringify([localStorage,sessionStorage,location.href,document.cookie]))).not.toMatch(/555[- ]?0123/);

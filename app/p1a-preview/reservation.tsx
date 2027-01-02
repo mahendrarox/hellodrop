@@ -45,7 +45,7 @@ const refusals:Record<string,string>={
   "fixture-reset-storage":"Test reset is unavailable until the batch storage is reviewed. Your existing pass is safe."
 };
 
-export function useReservation(enabled:boolean, open:()=>void, simulated=false, studio=false, expectedRun?:string,catalogSource?:string) {
+export function useReservation(enabled:boolean, open:()=>void, simulated=false, studio=false, expectedRun?:string,catalogSource?:string,checkoutOpen=false) {
   const [offer,setOffer]=useState<Offer>();
   const device=useDevice();
   const [notice,setNotice]=useState("");
@@ -53,12 +53,21 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
   const [saving,setSaving]=useState(false);
   const flight=useRef<AbortController|null>(null);
   const timer=useRef<number|undefined>(undefined);
+  const writing=useRef(false);
+  const inCheckout=useRef(checkoutOpen);
+  useEffect(()=>{inCheckout.current=checkoutOpen;},[checkoutOpen]);
   const historyPage=useRef(0);
   const returned=useRef(false);
   async function update(order?:{units:number;phone:string;alertRequest?:string;website?:string;nextDrop?:boolean;nextDropVersion?:string;previous?:string}|{cancel:CancelTarget}|"resume"|"reset",page?:number){
-    if(!enabled||flight.current)return;
+    if(!enabled)return;
     const cancellation=typeof order==="object"&&"cancel" in order?order.cancel:undefined;
     if(cancellation&&(!studio||!simulated||offer?.stripe||!offer?.customerCancellations))return;
+    // An explicit action may supersede a background read, never another write.
+    if(flight.current){
+      if(!order||writing.current)return;
+      flight.current.abort();
+    }
+    writing.current=!!order;
     if(order)historyPage.current=0;
     if(page!==undefined)historyPage.current=page;
     clearTimeout(timer.current);
@@ -78,6 +87,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
         headers:{"Content-Type":"application/json"},
         body:JSON.stringify({action,...((action==="offer"||catalogSource!==undefined&&action==="hold")&&token?{sourceToken:token}:{}),...(checkReturn?{checkReturn:true}:{}),version:offer?.version??(studio?expectedRun?.replace(/^studio-(.+)-(\d+)$/,"$1:$2"):undefined),historyPage:historyPage.current,...(action==="customer-cancel"&&cancellation?{id:cancellation.id,version:cancellation.version}:order==="resume"?{id:offer?.own?.id}:typeof order==="object"&&!cancellation?order:{})})});
       let response=simulated?await simulate(!order?"offer":order==="resume"?"complete":order==="reset"?"reset":cancellation?"customer-cancel":"hold"):order?await fetch(order==="resume"?"/resume":"/pay",{...opts,method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(order)}):await fetch("/offer",opts);
+      if(flight.current!==request)return;
       if(response.headers.get("X-HD-Alert")==="saved")device.join();
       if(order&&!cancellation&&order!=="reset"&&response.ok&&(!simulated||offer?.stripe&&"redirect" in await response.clone().json())){
         const target=new URL((await response.json()).redirect);
@@ -98,6 +108,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
       }
       if(!response.ok)throw Error();
       const data:Offer=await response.json();
+      if(flight.current!==request)return;
       if(studio&&(!data.version||"studio-"+data.version.replace(":","-")!==expectedRun))throw Error();
       if(catalogSource===undefined&&token&&location.href===current.href){
         current.searchParams.delete("hdsrc");
@@ -118,7 +129,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
       if(data.previousPage!==undefined)historyPage.current=data.previousPage;
       setOffer({...data,sampledAt:performance.now()});
       if(order||data.own||data.receipt&&!data.receipt.used)setNotice(cancellation?message:data.receipt&&!data.receipt.used&&order!=="reset"?"":message);
-      delay=data.own?2500:simulated&&data.receipt&&!data.receipt.used?4000:data.free?15000:5000;
+      delay=data.own?2500:simulated&&data.receipt&&!data.receipt.used?4000:data.free&&!inCheckout.current?10000:5000;
       if(studio&&data.closed&&!data.stopped&&!data.soldOut&&!data.own&&!data.receipt)
         delay=openingPollDelay(data.openingWindow,0,delay);
     }catch{
@@ -126,7 +137,7 @@ export function useReservation(enabled:boolean, open:()=>void, simulated=false, 
     }finally{
       clearTimeout(timeout);
       if(flight.current===request){
-        flight.current=null;setBusy(false);setSaving(false);
+        flight.current=null;writing.current=false;setBusy(false);setSaving(false);
         timer.current=window.setTimeout(()=>void update(),delay);
       }
     }
@@ -206,7 +217,7 @@ export function PickupPass({receipt,offer,onCancel,busy=false,restaurant,dropPat
     </div>
     <div className="customer-pass-body">
       {!active&&paidSummary}
-      <dl className="p1b-rows"><div><dt>{labels.window}</dt><dd>{when} CT</dd></div>{dineIn&&<div><dt>Seating</dt><dd>{receipt.feeds?guests(receipt.feeds)+". ":""}{seatingLine}</dd></div>}<div><dt>Restaurant</dt><dd>{receipt.seller??offer.seller}</dd></div><div><dt>Address</dt><dd className="checkout-location"><a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address)} target="_blank" rel="noreferrer">{address}</a>{restaurant&&<Distance restaurant={restaurant}/>}</dd></div></dl>
+      <dl className="p1b-rows"><div><dt>{labels.window}</dt><dd>{when}</dd></div>{dineIn&&<div><dt>Seating</dt><dd>{receipt.feeds?guests(receipt.feeds)+". ":""}{seatingLine}</dd></div>}<div><dt>Restaurant</dt><dd>{receipt.seller??offer.seller}</dd></div><div><dt>Address</dt><dd className="checkout-location"><a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address)} target="_blank" rel="noreferrer">{address}</a>{restaurant&&<Distance restaurant={restaurant}/>}</dd></div></dl>
       {d&&<ul>{d.contents.map(c=><li key={c}>{c}</li>)}</ul>}
       {!practice&&d?.restaurantPhone&&d.supportPhone&&<nav className="customer-pass-links" aria-label="Pickup help">
         <a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(d.address)} target="_blank" rel="noreferrer">Directions</a>
@@ -236,19 +247,22 @@ export function Checkout({poster,restaurant,dropPath}:{poster?:string;restaurant
   const {studio,simulated:pilot,offer,stock,pickup,busy,saving,notice,update}=useContext(Reservation)!;
   const simulated=pilot&&!offer?.stripe;
   const [units,setUnits]=useState(1);
+  // Keep the buyer’s input in this checkout, even if a failed read unmounts the form.
+  const enteredPhone=useRef("202-555-0100");
   const max=offer?Math.min(offer.limit,offer.free):0;
   const count=Math.max(1,Math.min(max,units));
-  useEffect(()=>{setUnits(count);},[count]);
+  useEffect(()=>{if(offer)setUnits(count);},[offer,count]);
   const hold=offer?.own;
   const [again,setAgain]=useState<string>();
   const repeating=!!again&&offer?.receipt?.used&&offer.receipt.code===again;
   const receipt=repeating?undefined:offer?.receipt;
+  useEffect(()=>{if(hold||receipt)enteredPhone.current="202-555-0100";},[hold,receipt]);
   const total=(n:number)=>offer?.prices?.[n-1]?.total??n*(offer?.cents??0);
   const money=(n:number)=>"$"+(n/100).toFixed(2);
   const breakdown=(n:number)=>offer?.stripe&&offer.taxMode&&offer.prices?.[n-1]
     ?paymentLine(n,offer.cents,offer.taxMode,offer.prices[n-1]):null;
   const fulfillmentSummary=offer&&<div className="checkout-fulfillment">
-      <div className="checkout-location"><div><strong>{serving(offer.dineIn).window} {pickup} CT</strong>
+      <div className="checkout-location"><div><strong className="checkout-window">{serving(offer.dineIn).window} {pickup}</strong>
       {offer.details?.address&&<a href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(offer.details.address)} target="_blank" rel="noreferrer">{offer.details.address}</a>}</div>{restaurant&&<Distance restaurant={restaurant}/>}</div>
       {offer.dineIn&&<p>{offer.feeds?guests(offer.feeds*(hold?.units??count))+". ":""}{seatingLine}</p>}
     </div>;
@@ -287,16 +301,17 @@ export function Checkout({poster,restaurant,dropPath}:{poster?:string;restaurant
       offer&&hold?<div className="p1b-details">
         <strong>{breakdown(hold.units)??<>{hold.units} × {wholeDollars(offer.cents)} · {money(total(hold.units))}</>}</strong>
         <p role="status">{simulated?"Simulated payment · No card needed":"Checking your payment…"}</p>
-        {!hold.pending&&<button type="button" className="p1b-action trial-cta" disabled={busy} onClick={()=>void update("resume")}>{simulated?"Confirm test payment · "+money(total(hold.units)):"Continue to Stripe"}</button>}
+        {!hold.pending&&<button type="button" className="p1b-action trial-cta" disabled={saving} onClick={()=>void update("resume")}>{simulated?"Confirm test payment · "+money(total(hold.units)):"Continue to Stripe"}</button>}
       </div>:offer?.closed?<p>{simulated?"Claims are paused.":"This test has ended."}</p>:
-      offer&&max>0?<CheckoutForm
-        summary={<CheckoutSummary name={offer.name??"Studio Drop"} poster={poster} feeds={offer.feeds} stock={stock}><p className="checkout-seller">{offer.seller} · {offer.details?.city??"Prosper"}</p><CheckoutQuantity count={count} max={max} disabled={saving} onChange={setUnits}/></CheckoutSummary>}
-        fulfillment={fulfillmentSummary} sticky={!!(studio&&pilot)} busy={!!busy} saving={saving}
+      offer&&max>0?<CheckoutForm extended={!!(studio&&offer.prices)}
+        summary={<CheckoutSummary name={offer.name??"Studio Drop"} poster={poster} feeds={offer.feeds} stock={stock+" · "+(offer.free-count)+" after your order"}><p className="checkout-seller">{offer.seller} · {offer.details?.city??"Prosper"}</p><CheckoutQuantity count={count} max={max} disabled={saving} onChange={setUnits}/></CheckoutSummary>}
+        fulfillment={fulfillmentSummary} sticky={!!(studio&&pilot)} busy={saving} saving={saving}
         phoneHelp={<><small>For your order and pickup. No account needed.</small>
         <small id="fictional">Test numbers only · 202-555-0100 to 0199{studio&&offer.prices?", 214-555-0100 to 0199 or 972-555-0100 to 0199":""}</small></>}
         total={money(total(count))} tax={offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}
         notice={simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":offer.dineIn?"Pay now. Eat at the restaurant. No refunds for no-shows.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}
         button={saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(total(count))}
+        initialPhone={enteredPhone.current} onPhoneChange={phone=>{enteredPhone.current=phone;}}
         onPay={phone=>void update({units:count,previous:repeating?again:undefined,phone})}>
         {offer.customerCancellations&&<small>{testRefundCopy}</small>}
         {simulated&&offer.unit&&Number.isFinite(offer.holdMinutes)&&<small>We hold your {offer.unit} for {offer.holdMinutes} minutes while you pay.</small>}

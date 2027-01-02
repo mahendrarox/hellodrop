@@ -132,7 +132,7 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .drop-ribbon {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-14px -18px 0;padding:12px 18px;background:var(--brand);color:white;font-size:13px}
 .drop-ribbon strong {font-size:12px;letter-spacing:.07em}
 .drop-ribbon .drop-clock {margin:0;background:transparent;border:none;box-shadow:none}
-.drop-ribbon .drop-live {color:white;gap:5px;margin-right:6px}
+.drop-ribbon .drop-live {margin-right:6px}
 .drop-ribbon .drop-clock-label {padding:0 8px 0 0}
 .drop-ribbon .drop-clock-digits {padding:0}
 .drop-headline {display:grid;gap:6px;padding:18px 0;font-size:15px}
@@ -153,8 +153,7 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .shared-ribbon:has(.drop-clock) {background:var(--brand)}
 .shared-ribbon .drop-clock {width:100%;min-height:70px;align-items:center;justify-content:space-between;background:transparent;color:white;border:0;border-radius:0;box-shadow:none;gap:6px;margin:0}
 .shared-ribbon .drop-clock-label {flex:1;justify-content:space-between;gap:6px;padding:0;font-size:19px;font-weight:800}
-.shared-ribbon .drop-live {font-size:22px;font-weight:900;gap:6px;margin-right:0}
-.shared-ribbon .drop-live::before {width:8px;height:8px}
+.shared-ribbon .drop-live {margin-right:0}
 .shared-ribbon .drop-clock-digits {border-radius:7px;background:#fff;color:#201e1b;padding:6px 4px;min-width:0}
 .shared-ribbon .drop-clock-unit {min-width:35px}
 .shared-ribbon .drop-clock-unit b {font-size:25px;letter-spacing:-.05em}
@@ -177,7 +176,7 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .customer-pass-links {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
 .customer-pass-links a {display:block;text-align:center;border:1px solid #ddd4cc;padding:7px 3px;min-height:44px;display:flex;align-items:center;justify-content:center;border-radius:9px;color:#221b18;font-size:12px;line-height:1.2;font-weight:700}
 .customer-pass-backup {display:grid;justify-items:center;gap:5px}
-@media(max-width:350px){.shared-ribbon{padding-inline:7px}.shared-ribbon .drop-clock-label{font-size:17px}.shared-ribbon .drop-live{font-size:20px}.shared-ribbon .drop-clock-unit{min-width:31px}}
+@media(max-width:350px){.shared-ribbon{padding-inline:7px}.shared-ribbon .drop-clock-label{font-size:17px}.shared-ribbon .drop-clock-unit{min-width:31px}}
 .drop-detail-price {color:#FFDA75;background:#171717;width:fit-content;border-radius:6px;padding:2px 9px}
 
 .p1a-shell .drop-fixed-action .trial-cta:enabled {background:var(--brand);color:white;-webkit-text-fill-color:white}
@@ -195,7 +194,6 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .drop-sections details[open] summary small {display:none}
 .drop-detail-links {display:flex;align-items:center;gap:8px;margin-top:12px}
 .drop-detail-links>* {flex:1}
-.shared-ribbon .drop-live::before {width:11px;height:11px}
 .shared-ribbon .drop-clock-unit small {font-size:10px}
 
 /* RD-B shared More info photo, cards and sticky action. */
@@ -204,7 +202,6 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .more-info-clock{position:absolute;bottom:12px;left:8px;right:8px;display:flex;justify-content:center}
 .more-info-clock .drop-clock{display:flex;flex-direction:row;align-items:center;gap:8px;max-width:100%;background:#fff;color:#161616;border:0;border-radius:99px;padding:5px 12px;margin:0;box-shadow:none}
 .more-info-clock .drop-clock-label{color:#161616;font-size:12px}
-.more-info-clock .drop-live{color:var(--brand)}
 .more-info-clock .drop-clock-digits{display:flex;gap:3px;color:#161616;background:none}
 .more-info-clock .drop-clock-unit{min-width:24px}
 .more-info-clock .drop-clock-unit b{font-size:14px}
@@ -281,7 +278,6 @@ body:has(.p1a-shell) { margin:0; background:#000; overflow:hidden; }
 .checkout-clock .drop-clock-label{color:#18181b}
 .checkout-header .p1b-brand{width:42px;height:40px;object-fit:contain}
 
-.checkout-clock .drop-live{color:var(--brand)}
 
 /* Shared quantity controls in both rehearsal sheets and market/Studio dialogs. */
 .checkout-quantity{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;width:max-content;max-width:100%}

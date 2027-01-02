@@ -67,7 +67,7 @@ export function DropClock({entry,settings,zone,compact=false}:{entry:SlideDrop;s
 
 export function ClockReading({reading,zone,full=false,compact=false}:{reading:Reading|null;zone:string;full?:boolean;compact?:boolean}){
   if(!reading||!Number.isFinite(reading.ms)||reading.ms<=0)return null;
-  const live=<span className="drop-live">LIVE</span>;
+  const live=<span className="drop-live-slot"><span className="drop-live-space" aria-hidden="true">LIVE</span><span className="drop-live">LIVE</span></span>;
   if(reading.ms>=horizon){
     const close=withDate(localClaimDeadline(reading.end,zone),reading.end,reading.end-reading.ms,zone);
     return <div className="drop-clock" role="status" aria-label={"Live. Closes "+close}><span className="drop-clock-label">{live}</span><strong>Closes {close}</strong></div>;

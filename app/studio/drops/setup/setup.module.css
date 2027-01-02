@@ -66,12 +66,3 @@
 .screen input.replace {color:transparent}
 .screen input.replace::file-selector-button {color:white}
 
-.checkoutPreview {box-sizing:border-box;width:min(420px,calc(100vw - 24px));max-height:85dvh;padding:16px;border:0;border-radius:20px;color:#171716;background:#fff;overflow:auto;overflow-wrap:anywhere;font:15px/1.45 system-ui,sans-serif}
-.checkoutPreview::backdrop {background:#0e0b09b5}
-.checkoutPreview header {display:flex;justify-content:space-between;gap:8px}
-.checkoutPreview button {min-height:44px;min-width:44px;border:1px solid #deddd7;border-radius:10px;background:#f5f4ef;color:#171716;font:inherit;padding:8px;touch-action:manipulation}
-.checkoutPreview button[aria-pressed=true] {background:#171716;color:white}
-.checkoutPreview fieldset {border:0;padding:0;min-width:0}
-.checkoutPreview dl {display:grid;grid-template-columns:1fr auto;gap:8px}
-.checkoutPreview dd {margin:0;text-align:right}
-.checkoutPreview .previewPay {width:100%;background:#e8e6e1;color:#64615d}

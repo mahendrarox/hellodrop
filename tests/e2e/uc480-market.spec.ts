@@ -3,7 +3,7 @@ import {build} from "esbuild";
 
 // Mount the shipping component with two independent offers. No fixture endpoint,
 // deployment flag or extra published Drop is required by the application.
-test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T-73 Studio homepage swipe, scroll and fallback",async({browser})=>{
+test("[#579 RD-01] [#579 RD-02] [#579 RD-03] [#579 RD-04] D-16 D-45 [#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD-02] [#480 RD-01] [#480 RD-02] D-1 D-7 D-30 T-5 T-8 T-73 Studio homepage swipe, scroll and fallback",async({browser})=>{
   test.setTimeout(90000);
   const bundle=await build({stdin:{loader:"tsx",resolveDir:process.cwd(),contents:`
     import {createRoot} from "react-dom/client";
@@ -60,6 +60,24 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await expect(page.getByRole("button",{name:"Next Drop",exact:true})).toBeHidden();
     const timer=page.getByRole("timer");await expect(timer).toBeVisible({timeout:15000});
     const reading=await timer.textContent();await expect(timer).not.toHaveText(reading!);
+    // [#579 RD-01] [#579 RD-02] [#579 RD-03] D-16 D-45 T-5.
+    const badge=timer.locator(".drop-live");
+    await expect(badge).toHaveCSS("background-color","rgb(229, 9, 20)");
+    await expect(badge).toHaveCSS("color","rgb(255, 255, 255)");
+    await expect(badge).toHaveCSS("font-size","13px");
+    for(const width of [320,390,430]){
+      await page.setViewportSize({width,height:844});
+      expect(await badge.evaluate(el=>{
+        const box=el.getBoundingClientRect(),clock=el.closest(".drop-clock")!.getBoundingClientRect();
+        const digits=el.closest(".drop-clock")!.querySelector(".drop-clock-digits")!.getBoundingClientRect();
+        const dot=getComputedStyle(el,"::before");
+        return box.left>=clock.left-1&&box.right<=clock.right+1&&box.bottom<=digits.top+1&&
+          dot.width==="7px"&&dot.backgroundColor==="rgb(255, 255, 255)"&&dot.animationDuration==="1.4s";
+      })).toBe(true);
+    }
+    await page.emulateMedia({reducedMotion:"reduce"});
+    expect(await badge.evaluate(el=>getComputedStyle(el,"::before").animationName)).toBe("none");
+    await page.emulateMedia({reducedMotion:"no-preference"});
     const film=page.locator("video");
     await expect(film).toHaveCount(1);await expect(film).toHaveJSProperty("paused",false);
     await page.getByRole("button",{name:"Play with sound"}).click();
@@ -101,9 +119,12 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await expect(film).toHaveCount(1);await expect(film).toHaveJSProperty("muted",true);
     await page.getByText("More info").click();await expect(page).toHaveURL(origin+"/prosper/studio/taco?info=1");
     await expect(page.locator(".more-info-photo img")).toBeVisible();
+    await expect(page.locator(".more-info-clock .drop-live")).toHaveCSS("color","rgb(255, 255, 255)");
     await page.getByText("Back to Drops").click();
     await page.getByRole("button",{name:"Claim for $27"}).click();
-    await expect(page.getByRole("dialog")).toBeVisible();await page.getByRole("dialog").getByRole("button",{name:"Close",exact:true}).click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByRole("dialog").locator(".drop-live")).toHaveCSS("background-color","rgb(229, 9, 20)");
+    await page.getByRole("dialog").getByRole("button",{name:"Close",exact:true}).click();
     await swipe(0,-380);
     await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(60);
     await expect(page).toHaveURL(origin+"/prosper");
@@ -154,7 +175,7 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await expect(page.locator(".market-left")).toHaveText("12 left");
     await expect(page.locator(".market-left")).toHaveCSS("color","rgb(255, 218, 117)");
     await expect(page.locator(".market-left")).toHaveCSS("font-weight","800");
-    await expect(page.locator(".market-edge")).toBeVisible();
+    await expect(page.locator(".market-edge")).toHaveCount(0);
     await expect(page.locator(".market-index button")).toHaveCount(2);
     await expect(page.locator(".drop-clock-unit small")).toHaveText(["HR","MIN","SEC"]);
     for(const width of [320,390,430]){
@@ -171,6 +192,8 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     soldOut=true;
     await page.reload();
     await expect(page.getByRole("button",{name:"Sold out"})).toBeDisabled();
+    // [#579 RD-04] D-16 D-45 T-5: sold out never renders LIVE.
+    await expect(page.locator(".drop-live")).toHaveCount(0);
     await expect(page.locator(".market-title .market-price")).toHaveText("$32");
     await expect(page.locator(".market-left")).toHaveCount(0);
     await page.goto(origin+"/prosper/studio/biryani");
@@ -185,7 +208,7 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await phone.fill("2145");soldOut=false;
     await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
     await expect(page.getByText("A tray just opened")).toBeVisible();
-    await expect(phone).toHaveValue("2145");
+    await expect(phone).toHaveValue("214-5");
     await expect(page.getByRole("button",{name:"Claim for $32"})).toBeEnabled();
     await page.goto(origin+"/prosper#far");
     await expect(page.getByRole("button",{name:"Claim for $32"})).toBeEnabled();
@@ -198,7 +221,7 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await expect(bell).toHaveAttribute("href","/alerts");
     await bell.click();await sheet.getByLabel("Mobile number").fill("2145");
     await page.goBack();await expect(bell).toBeFocused();
-    await bell.click();await expect(sheet.getByLabel("Mobile number")).toHaveValue("2145");
+    await bell.click();await expect(sheet.getByLabel("Mobile number")).toHaveValue("214-5");
     await page.keyboard.press("Escape");await expect(bell).toBeFocused();
     // The full-width Alerts and checkout sheets must stay inside every supported phone viewport.
     for(const width of [320,390,430]){
@@ -208,7 +231,8 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
       await page.keyboard.press("Escape");
       await page.getByRole("button",{name:"Claim for $32"}).click();
       const checkout=page.getByRole("dialog");await expect(checkout).toBeVisible();
-      await expect(checkout.locator(".checkout-clock .drop-live")).toHaveCSS("color","rgb(229, 9, 20)");
+      await expect(checkout.locator(".checkout-clock .drop-live")).toHaveCSS("color","rgb(255, 255, 255)");
+      await expect(checkout.locator(".checkout-clock .drop-live")).toHaveCSS("background-color","rgb(229, 9, 20)");
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
       await checkout.getByRole("button",{name:"Close",exact:true}).click();
     }

@@ -73,7 +73,7 @@ test("[#549 RD-01] [#549 RD-02] D-13 D-45 T-34 T-73 scheduled phone layouts, ope
       }
       // At 390px no visibility event: the real reservation timer refreshes.
       await expect(card.getByRole("button",{name:"Claim for $32"})).toBeEnabled({timeout:20000});
-      await expect(input).toHaveValue("21455501");
+      await expect(input).toHaveValue("214-555-01");
       await expect(input).toBeFocused();
       expect(holds).toBe(0);
       expect(requests).toBeGreaterThan(0);

@@ -83,7 +83,7 @@ test("[#419 RD-01] [#419 RD-02] [#419 RD-03] D-17 D-45 D-38 T-3 T-5 T-8 [#409 RD
     const pickupRow=page.locator('[data-active="true"]').getByTestId("p1a-facts");
     for(const width of [390,820]){
       await page.setViewportSize({width,height:900});
-      await expect(pickupRow.locator(".pickup-time")).toHaveText("Thu, 6–8 PM");
+      await expect(pickupRow.locator(".pickup-time")).toHaveText("Thu, Dec 24, 6–8 PM CT");
       const left=await pickupRow.locator(".pickup-time").boundingBox();
       const right=await pickupRow.getByRole("timer").boundingBox();
       expect(left!.x+left!.width).toBeLessThanOrEqual(right!.x+1);

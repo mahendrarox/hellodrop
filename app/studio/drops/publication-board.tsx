@@ -1,6 +1,6 @@
 "use client";
 import {useCallback,useEffect,useRef,useState} from "react";
-import {closeTime} from "../../../lib/drops/setup";
+import {closeTime,draftWindow} from "../../../lib/drops/setup";
 import type {ReviewRole,ReviewRow} from "../../../lib/drops/publication";
 import styles from "./publication.module.css";
 
@@ -93,7 +93,7 @@ export function PublicationBoard({role,onPublished}:{role:ReviewRole;onPublished
           <p>${d.price} per {d.unit} · {d.tax}% tax {d.mode} · Remitted by {d.remitter}</p>
           <p>{d.stock} {d.plural} · Limit {d.limit} per phone</p>
           <p>Central time · Opens {d.opens.replace("T"," ")} · Closes {deadline===null?"time unavailable":central.format(deadline)}</p>
-          <p>{d.format==="dine_in"?"Dine in":"Pickup"} {d.date} · {d.start}–{d.end} · {d.address}, {d.city} · {d.phone}</p>
+          <p>{d.format==="dine_in"?"Dine in":"Pickup"} {draftWindow(d)} · {d.address}, {d.city} · {d.phone}</p>
           <p>Prep {d.prep} minutes · Commission {d.commission}% · Fee {d.feeMode} {d.fee} · Refund fees paid by {d.refundStripe}</p>
           {!owner&&<p>New customer pay · {d.newPay} {d.newRate}<br/>Returning customer pay · {d.returningPay} {d.returningRate}</p>}
           {action&&<><p>Confirm the details and permission to use this exact media. Changes need a new approval.</p>

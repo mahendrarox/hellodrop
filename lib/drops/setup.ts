@@ -1,3 +1,4 @@
+import {pickupSlotText} from "../feed/face";
 import {validStory} from "./story";
 import {validPin,type Pin} from "./restaurant-pin";
 import {maxPriceDollars,maxStockUnits} from "./limits";
@@ -55,6 +56,10 @@ function whole(s:string,min:number,max:number) {
 export function latestCutoff(d:Draft) {
   const start=instant(d.date,d.start);
   return start!==null && whole(d.prep,0,1440) ? start-(Number(d.prep)+15)*60000 : null;
+}
+export function draftWindow(d:{date:string;start:string;end:string}){
+  const a=instant(d.date,d.start),b=instant(d.date,d.end);
+  return a!=null&&b!=null&&b>a?pickupSlotText(a,b,"America/Chicago"):"";
 }
 export function priceFor(d:Draft,qty:number) {
   if (!whole(d.price,5,maxPriceDollars) || !whole(d.limit,1,4) || !Number.isInteger(qty) ||
