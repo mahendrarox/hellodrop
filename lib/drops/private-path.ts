@@ -13,3 +13,7 @@ export function privatePath(city:string,id:string,revision:number){
 export function exactArea(requested:unknown,actual:string){
   return requested===actual||(requested==="prosper"&&actual==="other-city");
 }
+
+export function neutralExact(path:string){
+  return /^\/other-city\/studio\/drop-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}-[1-9]\d{0,8}$/.test(path);
+}

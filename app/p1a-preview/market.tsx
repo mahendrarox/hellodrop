@@ -1,7 +1,7 @@
 "use client";
 import {MoreInfoBody,MoreInfoPhoto,MoreInfoTotal} from "./more-info";
 import {AlertCorner,AlertProvider,AlertSection,CustomerHeader,HomeMark} from "../alerts/forms";
-import {fulfillment,type Situation} from "../../lib/alerts/placement";
+import {openAlternative,fulfillment,type Situation} from "../../lib/alerts/placement";
 import {useEffect,useRef,useState,useLayoutEffect} from "react";
 import type {SlideDrop} from "../../lib/feed/model";
 import {marketCardKey,packHref,packLabels,type MarketCard} from "../../lib/feed/market-packs";
@@ -13,6 +13,7 @@ import {withDate} from "../../lib/feed/near-date";
 import {OfferFace} from "./offer-face";
 
 import "./face.css";
+import {AREA_COOKIE} from "../../lib/feed/sheets";
 import {cities} from "../../lib/feed/locations";
 import {DirectoryHeader} from "./directory";
 import {directory,dish,segment} from "../../lib/feed/directory";
@@ -42,7 +43,7 @@ const cancellationPublished=false;
 const memory="hd-market-position";
 // The same exact link opens the food page. This opens its More info view.
 const infoHref=(path:string)=>path+(path.includes("?")?"&":"?")+"info=1";
-const cityHref=(card:MarketCard)=>cities.some(c=>c.slug===card.area.slug)?"/"+card.area.slug:"/prosper";
+const cityHref=(card:MarketCard)=>cities.some(c=>c.slug===card.area.slug)?"/"+card.area.slug:"/";
 // The Drop a card opens on, so a neighbor never flashes another dish.
 const opening=(card:MarketCard)=>card.drops.find(d=>d.run.id===card.selectedRun)??card.drops[0];
 export function Market(props:Props){
@@ -51,8 +52,8 @@ export function Market(props:Props){
 function MarketContent({inactive,sample,browseCity,friendly,cards,direct,settings,hasPass=false,city,problem,joined,catalog,sourceTag}:Props){
   const [received,record]=useState(false);
   const passes=sample?<strong>Sample · View only</strong>:<AlertCorner hasPass={hasPass||received}/>;
-  const place=problem==="gone"?cities.find(c=>c.name===browseCity):undefined;
-  if(inactive)return <main className="alerts-page"><CustomerHeader/><h1>{inactive}</h1><p>No Drops right now</p><AlertSection kind="closed" hideMessage/></main>;
+  const place=inactive||problem==="gone"?cities.find(c=>c.name===browseCity):undefined;
+  if(inactive)return <main className="alerts-page"><CustomerHeader/><h1>{inactive}</h1><p>No Drops right now</p><AlertSection kind="closed" hideMessage/>{place&&<a href={"/"+place.slug}>See Drops in {place.name}</a>}</main>;
   if(problem)return <main className="alerts-page"><CustomerHeader/><AlertSection kind={problem}/>{place&&<a href={"/"+place.slug}>See more Drops in {place.name}</a>}</main>;
   return <Feed {...{sample,browseCity,friendly,passes,direct,cards,settings,city,record,joined,catalog,sourceTag}}/>;
 }
@@ -120,14 +121,14 @@ function Feed({sample,browseCity,friendly,passes,direct,cards:input,settings,cit
     <div className="market-frame restaurant-view">
       <div className="market-toolbar"><HomeMark/>{passes}</div>
       <div className="market-window"><Published key={marketCardKey(card)} card={card} direct={false} friendly onPass={record} settings={settings} catalog={catalog} sourceTag={sourceTag}/></div>
-      <a className="dir-return" href={cityHref(card)}>See more Drops in {card.area.name} ›</a>
+      <a className="dir-return" href={cityHref(card)}>{cityHref(card)==="/"? "See more Drops":"See more Drops in "+card.area.name} ›</a>
     </div>
   </main>;
   if(direct&&card)return <main className="market-detail">
     <div><HomeMark size={64}/><a href={cityHref(card)} aria-label="Back to Drops">Back to Drops</a>{passes}</div>
     <Published key={marketCardKey(card)} card={card} onPass={record} direct settings={settings} catalog={catalog} sourceTag={sourceTag}/>
   </main>;
-  if(!cards.length&&browseCity)return <main className="alerts-page"><CustomerHeader/><h1>No Drops in {browseCity} yet</h1><details><summary>Choose another city</summary>{cities.map(c=><p key={c.slug}><a href={"/"+c.slug}>{c.name}</a></p>)}</details><AlertSection kind="empty"/></main>;
+  if(!cards.length&&browseCity)return <main className="alerts-page"><CustomerHeader/><h1>No Drops in {browseCity} yet</h1><details><summary>Choose another city</summary>{cities.map(c=><p key={c.slug}><a href={"/"+c.slug} onClick={()=>{document.cookie=AREA_COOKIE+"="+c.slug+"; Path=/; Max-Age=2592000; SameSite=Lax";}}>{c.name}</a></p>)}</details><AlertSection kind="empty"/></main>;
   if(!cards.length)return <MarketGuide staging={settings.customerRehearsal} passes={passes} signup={<AlertSection kind="empty"/>}/>;
   const neighbor=visible[index+1]??visible[index-1];
   return <MarketGuide staging={settings.customerRehearsal} signup={sample?null:<div id="after-drops">{card?<AlertSection kind="homepage"/>:<AlertSection kind="empty_tab" all={()=>move(0,"All")}/>}</div>} hero={<div className="market-hero">
@@ -248,33 +249,34 @@ export function Published(props:PublishedProps){
     if(b.left<a.left)rail.scrollLeft+=b.left-a.left;
     else if(b.right>a.right)rail.scrollLeft+=b.right-a.right;
   },[entry.run.id]);
+  function switchPack(pack:SlideDrop,focus:boolean){
+    if(pack.run.id===entry.run.id)return;
+    restorePackFocus.current=focus;
+    if(props.friendly){
+      const slug=dish(pack);
+      // A creator link keeps its exact address, and so its credit.
+      const path=slug&&segment(card.restaurant.name)&&cities.some(c=>c.slug===card.area.slug)&&!sourceTag&&card.drops.filter(d=>dish(d)===slug).length===1?
+        "/"+card.area.slug+"/"+segment(card.restaurant.name)+"/"+slug:packHref(card.area.slug,pack.drop.slug,sourceTag);
+      history.replaceState(history.state,"",path);
+    }else if(direct){
+      const path=packHref(card.area.slug,pack.drop.slug,sourceTag);
+      history.replaceState(history.state,"",new URLSearchParams(location.search).get("info")==="1"?infoHref(path):path);
+    }
+    select(pack.run.id);
+  }
   const tabs=card.drops.length>1?<nav ref={packRail} className="market-packs" aria-label="Choose a pack" data-testid="pack-tabs">
     {card.drops.map((pack,i)=><button key={pack.run.id} type="button" aria-pressed={pack.run.id===entry.run.id}
       aria-label={pack.run.name+" · "+card.restaurant.name+" · "+card.area.name+" · "+wholeDollars(pack.run.price_cents)}
-      onClick={event=>{
-        if(pack.run.id===entry.run.id)return;
-        restorePackFocus.current=document.activeElement===event.currentTarget;
-        if(props.friendly){
-          const slug=dish(pack);
-          // A creator link keeps its exact address, and so its credit.
-          const path=slug&&!sourceTag&&card.drops.filter(d=>dish(d)===slug).length===1?
-            "/"+card.area.slug+"/"+segment(card.restaurant.name)+"/"+slug:packHref(card.area.slug,pack.drop.slug,sourceTag);
-          history.replaceState(history.state,"",path);
-        }else if(direct){
-          const path=packHref(card.area.slug,pack.drop.slug,sourceTag);
-          history.replaceState(history.state,"",new URLSearchParams(location.search).get("info")==="1"?infoHref(path):path);
-        }
-        select(pack.run.id);
-      }}>{labels[i]}</button>)}
+      onClick={event=>switchPack(pack,document.activeElement===event.currentTarget)}>{labels[i]}</button>)}
   </nav>:null;
   if(props.sample)return <OfferFace run={entry.run} seller={card.restaurant.name} area={card.area.name} tabs={tabs}
     film={<img className="market-art" src={entry.run.poster_url} alt=""/>} price={wholeDollars(entry.run.price_cents)}
     pickup="Sample pickup" stock="Sample only" left={false}>
     <button type="button" className="p1a-button trial-cta" disabled>Sample · Claim unavailable</button>
   </OfferFace>;
-  return <PublishedPack key={entry.run.id} {...props} entry={entry} tabs={tabs}/>;
+  return <PublishedPack switchTo={id=>{const pack=card.drops.find(d=>d.run.id===id);if(pack)switchPack(pack,true);}} key={entry.run.id} {...props} entry={entry} tabs={tabs}/>;
 }
-function PublishedPack({card,direct,friendly,settings,onPass,entry,catalog,sourceTag,tabs}:PublishedProps&{entry:SlideDrop;tabs:React.ReactNode}){
+function PublishedPack({switchTo,card,direct,friendly,settings,onPass,entry,catalog,sourceTag,tabs}:PublishedProps&{switchTo:(id:string)=>void;entry:SlideDrop;tabs:React.ReactNode}){
   const run=entry.run;
   const [covered,cover]=useState(false);
   const dialog=useRef<HTMLDialogElement>(null);
@@ -310,6 +312,7 @@ function PublishedPack({card,direct,friendly,settings,onPass,entry,catalog,sourc
   const unavailable=state!=="open";
   const [started,remember]=useState<Situation>();
   const formKind:Situation=scheduled?"homepage":state;
+  const alternative=openAlternative(state,entry.run.id,card.drops.map(d=>d.run),Date.now());
   const stateForForm=editing&&started?started:formKind;
   const pickup=offer?withDate(reservation.pickup,Date.parse(offer.pickupStart),Date.now(),offer.zone):scheduled?pickupSlotText(Date.parse(run.use_starts_at),Date.parse(run.use_ends_at),card.area.time_zone):reservation.pickup;
   const total=offer?.prices?.[0]?.total;
@@ -331,6 +334,7 @@ function PublishedPack({card,direct,friendly,settings,onPass,entry,catalog,sourc
       {/* Off until founder approval, published refund terms and a monitored pass address. */}
       {!direct&&cancellationPublished&&<p>Free cancellation until orders close. <a href="/terms">Terms</a></p>}
     </OfferFace>}
+    {(direct||friendly)&&alternative&&<button type="button" className="p1a-button" onClick={()=>switchTo(alternative.id)}>See {alternative.name} · Open now</button>}
     {(direct||friendly)&&(!offer?.problem&&!offer?.receipt&&!offer?.own)&&(!!scheduled||unavailable||editing)&&
       <AlertSection kind={stateForForm} hideMessage={editing&&available} onEdit={value=>{edit(value);if(value)remember(stateForForm);}}/>}
     <dialog ref={dialog} aria-label="Checkout" onClose={()=>cover(false)}

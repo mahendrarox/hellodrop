@@ -5,6 +5,7 @@ import {access,buyerCookie,cookieName,signedIn} from "../simulation/access";
 import {hasDevicePass} from "../pilot/pass-library";
 import {runDatabase} from "../pilot/studio-run";
 import {nextDropCopy,nextDropWordingVersion} from "../pilot/next-drop";
+import {neutralExact} from "../drops/private-path";
 import {findCity} from "../feed/locations";
 import {referralCookie,referredBy} from "./attribution";
 import {validateEntry} from "./placement";
@@ -49,9 +50,10 @@ export async function saveRequest(req:NextRequest,checkout?:{phone:unknown;versi
   try{const ref=new URL(req.headers.get("referer")??"");if(ref.origin===origin)path=ref.pathname;}catch{}
   const area=findCity(path.split("/")[1]);
   const friendly=area&&path.length<=120&&/^\/[a-z-]+\/(?!studio(?:\/|$))[a-z0-9-]+(?:\/[a-z0-9-]+)?$/.test(path);
-  const direct=friendly||area&&/^\/[a-z-]+\/studio\/[a-z0-9-]+$/.test(path);
+  const neutral=neutralExact(path);
+  const direct=neutral||friendly||area&&/^\/[a-z-]+\/studio\/[a-z0-9-]+$/.test(path);
   const allowed=path==="/alerts"?["alerts"]:path==="/passes"?["passes","purchased","sheet"]:
-    area||["/","/nearby"].includes(path)?["sheet","zip","checkout","purchased","gone","failed",
+    neutral||area||["/","/nearby"].includes(path)?["sheet","zip","checkout","purchased","gone","failed",
       ...(direct?["sold_out","closed","held","stopped"]:["homepage","empty","empty_tab"])]:
     ["/privacy","/terms","/for-restaurants"].includes(path)?["sheet"]:[];
   if(!allowed.includes(source))return reply(400);
@@ -64,7 +66,7 @@ export async function saveRequest(req:NextRequest,checkout?:{phone:unknown;versi
     const quota=await db.query<{ok:boolean}>("select hd_studio.alert_limit($1,$2) as ok",
       [rate(previous??req.cookies.get(cookieName(g,"customer"))!.value),rate(address)]);
     if(!quota.rows[0]?.ok)return reply(429);
-    const page=friendly?path:direct&&area?"/"+area.slug+"/studio/drop":area?"/"+area.slug:path;
+    const page=neutral?"/other-city/studio/drop":friendly?path:direct&&area?"/"+area.slug+"/studio/drop":area?"/"+area.slug:path;
     const creator=referredBy(req.cookies.get(referralCookie(g.local))?.value,req.cookies.get(buyerCookie(g,true))?.value);
     const saved=await db.query<{ok:boolean}>("select hd_studio.alert_join($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,true) as ok",
       [data.id,input.phone,data.zip,area?.slug??"north-texas",source,page,creator,nextDropWordingVersion,nextDropCopy,hash(device)]);

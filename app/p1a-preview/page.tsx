@@ -106,7 +106,7 @@ export default async function Preview(props:Props) {
         try{
           const card=resolveRestaurant(await marketCards(host,area.slug,undefined,true),area.slug,q.restaurant,q.drop);
           if(!card)return <Market problem="gone" browseCity={area.name} hasPass={hasPass} joined={joined} cards={[]} settings={settings} direct/>;
-          if(q.drop===undefined&&card.drops.every(d=>!Number.isFinite(rank(d))))return <Market joined={joined} hasPass={hasPass} direct settings={settings} cards={[]} inactive={card.restaurant.name}/>;
+          if(q.drop===undefined&&card.drops.every(d=>!Number.isFinite(rank(d))))return <Market joined={joined} hasPass={hasPass} direct settings={settings} cards={[]} browseCity={area.name} inactive={card.restaurant.name}/>;
           return <Market friendly direct catalog cards={[card]} hasPass={hasPass} joined={joined} settings={settings}/>;
         }catch{return problem("failed");}
       }
@@ -124,6 +124,7 @@ export default async function Preview(props:Props) {
     if(direct&&area&&typeof q.restaurant==="string"&&q.restaurant!=="studio"){
       const match=q.drop===undefined||typeof q.drop==="string"?resolveRestaurant(pin,area.slug,q.restaurant,q.drop):undefined;
       if(!match)return <Market problem="gone" browseCity={area.name} hasPass={hasPass} joined={joined} cards={[]} settings={settings} direct/>;
+      if(q.drop===undefined&&match.drops.every(d=>!Number.isFinite(rank(d))))return <Market joined={joined} hasPass={hasPass} direct settings={settings} cards={[]} browseCity={area.name} inactive={match.restaurant.name}/>;
       return <Market friendly direct cards={[match]} hasPass={hasPass} joined={joined} settings={settings}/>;
     }
     if(direct&&(!card?.studioSeller||q.restaurant!=="studio"||!exactArea(q.area,card.studioSeller.area.slug)||q.drop!==card.drop.slug))return problem("gone");

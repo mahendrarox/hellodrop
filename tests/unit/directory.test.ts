@@ -50,3 +50,18 @@ test("[#566 RD-03] D-1 T-73 a city lists nearby Drops with or without a saved ma
   assert.ok(!nearCity(at("other-city"),prosper));
   assert.ok(!nearCity(at("frisco",austin.lat,austin.lng),prosper));
 });
+
+import {neutralExact} from "../../lib/drops/private-path";
+import {openAlternative} from "../../lib/alerts/placement";
+test("[#566 RD-03] D-1 T-73 Alerts recognize only neutral exact links",()=>{
+  const path=privatePath("Outside","12345678-1234-1234-1234-123456789abc",3).path;
+  assert.ok(neutralExact(path));
+  for(const bad of ["/other-city",path+"/more",path.slice(0,-1)+"0",path.replace("studio","store")])assert.ok(!neutralExact(bad));
+});
+test("[#567 RD-01] D-1 T-73 sold-out tab points only to an open sibling",()=>{
+  const run={id:"other",name:"Thali",initialAvailability:"open",opens_at:new Date(10).toISOString(),closes_at:new Date(20).toISOString()};
+  assert.equal(openAlternative("sold_out","one",[run],10),run);
+  assert.equal(openAlternative("open","one",[run],10),undefined);
+  assert.equal(openAlternative("sold_out","one",[run],20),undefined);
+  assert.equal(openAlternative("sold_out","one",[{...run,initialAvailability:"held"}],11),undefined);
+});
