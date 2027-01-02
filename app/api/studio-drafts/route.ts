@@ -39,6 +39,12 @@ function service(handler:(req:NextRequest,db:DB,hosted:boolean)=>Promise<Respons
 }
 export const GET=service(async(req,db)=>{
   const params=req.nextUrl.searchParams;
+  // Keep the legacy list response unchanged. The grouped-list client uses
+  // an explicit, read-only projection under the same Studio session gate.
+  if(params.has("summary")){
+    if(req.nextUrl.search!=="?summary=1")return json(null,400);
+    return json(await db.listSummary());
+  }
   const media=params.get("media"), id=params.get("id");
   if(media!==null){
     const item=uuid.test(media)&&await db.media(media);
