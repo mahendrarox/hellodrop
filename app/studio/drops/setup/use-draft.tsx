@@ -6,6 +6,7 @@ import {empty,type Draft} from "../../../../lib/drops/setup";
 import {PublicationBoard} from "../publication-board";
 import {usePublicationMode} from "../publication-mode";
 import type {Saved} from "../../../../lib/drops/studio-db";
+import {studioList,type StudioListRow,type DisplayRow} from "../../../../lib/drops/studio-list";
 
 export const api="/api/studio-drafts";
 export const mediaUrl=(id:string)=>api+"?media="+id;
@@ -138,6 +139,9 @@ type DraftRow={id:string;name:string;restaurant:string;revision:number};
 export function DraftList({archive=false}:{archive?:boolean}){
   const catalog=usePublicationMode();
   const [rows,set]=useState<DraftRow[]>();
+  const [summary,setSummary]=useState<StudioListRow[]>();
+  const [search,setSearch]=useState("");
+  const [summaryFailed,setSummaryFailed]=useState(false);
   const [published,showPublished]=useState<Set<string>>();
   const [failed,fail]=useState(false);
   const [busy,working]=useState(false);
@@ -150,6 +154,19 @@ export function DraftList({archive=false}:{archive?:boolean}){
       return res.json();
     }).then(set).catch(()=>fail(true));
   },[]);
+  useEffect(()=>{
+    if(!archive)return;
+    let active=true;
+    fetch(api+"?summary=1",{cache:"no-store"}).then(async res=>{
+      if(!res.ok)throw Error();
+      const data:unknown=await res.json();
+      if(!Array.isArray(data)||data.some(row=>!row||typeof row.id!=="string"||
+        !Number.isSafeInteger(row.revision)||["name","restaurant","address","city","date","start","end","price","stock","status"].some(key=>typeof row[key]!=="string")||
+        !(row.remaining===null||Number.isSafeInteger(row.remaining))))throw Error();
+      if(active)setSummary(data as StudioListRow[]);
+    }).catch(()=>{if(active)setSummaryFailed(true);});
+    return ()=>{active=false;};
+  },[archive]);
   async function confirm(){
     if(!target||busy)return;
     const {id,revision}=target;
@@ -169,10 +186,15 @@ export function DraftList({archive=false}:{archive?:boolean}){
   if(failed)return <p role="alert">Could not open saved drafts. Reload to retry.</p>;
   if(!rows)return archive?<p>Loading Drops…</p>:null;
   if(!archive&&!rows.length)return null;
-  return <>{archive&&catalog&&<PublicationBoard role="studio" key={rows.length} onPublished={showPublished}/>}<section aria-label="Local drafts"><h2>Saved drafts</h2>
-    {message&&<p role="status">{message}</p>}
-    {!rows.length&&<p>No Drops yet.</p>}
-    {rows.map(row=><div key={row.id} style={{display:"flex",alignItems:"center",padding:8,background:"white",borderRadius:10,marginBottom:10}}>
+  // A summary is usable only when every visible legacy row has its exact
+  // saved revision. Never present stale terms after a concurrent edit.
+  const byId=new Map(summary?.map(row=>[row.id,row]));
+  const matching=rows.map(row=>byId.get(row.id)).filter((row):row is StudioListRow=>!!row);
+  const grouped=archive&&!!summary&&matching.length===rows.length&&
+    rows.every(row=>byId.get(row.id)?.revision===row.revision);
+  const groups=grouped?studioList(matching,search):[];
+  const renderRow=(row:DraftRow,detail?:DisplayRow)=><div key={row.id} style={{display:"flex",alignItems:"center",padding:8,background:"white",borderRadius:10,marginBottom:10,gap:4}}>
+
       <div style={{padding:12,color:"#171716",flex:1,overflowWrap:"anywhere"}}>
         {archive&&catalog&&(!published||published.has(row.id))?
           <><b>{row.name||"Untitled Drop"}</b> · {row.restaurant} · v{row.revision}
@@ -180,10 +202,34 @@ export function DraftList({archive=false}:{archive?:boolean}){
           <a href={"/studio/drops/setup?draft="+row.id} style={{display:"block",color:"inherit"}}>
             <b>{row.name||"Untitled Drop"}</b> · {row.restaurant||"No restaurant yet"} · v{row.revision}
           </a>}
+        {detail&&<div style={{display:"grid",gap:4,fontSize:14,marginTop:8}}>
+          <span>{detail.date&&detail.start&&detail.end?detail.date+" · "+detail.start+"–"+detail.end+" CT":"Pickup time not set"}</span>
+          <span>{detail.price?"$"+detail.price:"Price not set"} · {detail.remaining===null?"Remaining unavailable":detail.remaining+" left"}{detail.stock?" of "+detail.stock:""}</span>
+          <span>{detail.groupStatus}</span>
+        </div>}
       </div>
-      {archive&&<button disabled={busy} style={{padding:14,border:0,background:"transparent",fontWeight:600,color:brandRed}}
+      {archive&&<button disabled={busy} style={{padding:14,border:0,background:"transparent",fontWeight:600,color:brandRed,minHeight:44,minWidth:44,flexShrink:0}}
         onClick={()=>{choose(row);note("");dialog.current?.showModal();}}>Archive</button>}
-    </div>)}
+    </div>;
+  return <>{archive&&catalog&&<PublicationBoard role="studio" key={rows.length} onPublished={showPublished}/>}<section aria-label="Local drafts"><h2>Saved drafts</h2>
+    {message&&<p role="status">{message}</p>}
+    {!rows.length&&<p>No Drops yet.</p>}
+    {grouped?<><label style={{display:"grid",gap:6,marginBlock:12}}>Search restaurant or Drop
+      <input type="search" value={search} onChange={event=>setSearch(event.target.value)}
+        style={{boxSizing:"border-box",width:"100%",minHeight:44,fontSize:16,padding:10}}/>
+      </label>
+      {groups.map(group=><details key={group.key} open style={{marginBlock:12,border:"1px solid #ddd",borderRadius:10,padding:8,overflowWrap:"anywhere"}}>
+        <summary style={{minHeight:44,cursor:"pointer",padding:8,fontWeight:700,boxSizing:"border-box"}}>
+          {group.restaurant||"No restaurant yet"} · {group.rows.length} {group.rows.length===1?"Drop":"Drops"}
+          <small style={{display:"block",fontWeight:400}}>{[group.address,group.city].filter(Boolean).join(", ")||"Location not confirmed"}</small>
+        </summary>
+        {group.rows.map(row=>renderRow(row,row))}
+      </details>)}
+      {rows.length>0&&!groups.length&&<p>No matching Drops.</p>}
+    </>:<>
+      {archive&&(summaryFailed||summary)&&<p>Grouped details unavailable. Saved drafts are still available below. Reload to retry.</p>}
+      {rows.map(row=>renderRow(row))}
+    </>}
     {archive&&<dialog ref={dialog} aria-labelledby="archive-title" onCancel={e=>{if(busy)e.preventDefault();}}
       style={{maxWidth:"min(340px,80vw)",border:0,borderRadius:18,padding:22}}>
       <h2 id="archive-title">Archive {target?.name||"Untitled Drop"}?</h2>
