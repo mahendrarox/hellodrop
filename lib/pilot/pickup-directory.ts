@@ -1,9 +1,14 @@
 import {instant,type Draft} from "../drops/setup";
+import {pickupSlotText} from "../feed/face";
 import type {publications} from "./publications";
 import {testPhone,type Input} from "./run";
 
 type Entry=Awaited<ReturnType<typeof publications>>[number];
 type Window={terms:Pick<Draft,"date"|"start"|"end">;cancelled?:number};
+export function pickupDirectorySlot(terms:Window["terms"]){
+  const start=instant(terms.date,terms.start),end=instant(terms.date,terms.end);
+  return start!=null&&end!=null&&end>start?pickupSlotText(start,end,"America/Chicago"):"Pickup time unavailable";
+}
 export function upcomingPickups<T extends Window>(rows:T[],now:number){
   // Studio pickup dates and times are Central. Claim cutoff and sales
   // pauses must not hide paid orders before their pickup ends.

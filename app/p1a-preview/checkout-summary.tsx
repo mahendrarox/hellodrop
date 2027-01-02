@@ -1,4 +1,4 @@
-import {mobileInput} from "../../lib/drops/mobile-input";
+import {mobileInput,editMobileInput} from "../../lib/drops/mobile-input";
 import {useState,useId,type ReactNode} from "react";
 export function CheckoutSummary({name,poster,feeds,stock,children}:{name:string;poster?:string;feeds?:number;stock?:string;children?:ReactNode}){
   return <div className="checkout-summary">
@@ -39,7 +39,7 @@ export function CheckoutForm({extended=true,summary,fulfillment,children,phoneHe
         {fulfillment}</div>
         <div className="checkout-phone-card"><label>Mobile number<input name="phone" type="tel" inputMode="tel" readOnly={practice} autoComplete={practice?"off":"tel"}
           onFocus={event=>{const field=event.currentTarget;requestAnimationFrame(()=>field.scrollIntoView({block:"center"}));}} required maxLength={24} disabled={saving}
-          onChange={e=>{const next=mobileInput(e.currentTarget.value,extended);e.currentTarget.value=next.value;guide(next.hint);}}
+          onChange={e=>{const next=editMobileInput(e.currentTarget,extended,(e.nativeEvent as InputEvent).inputType);guide(next.hint);}}
           aria-describedby={"fictional "+guidance} placeholder="202-555-0100" defaultValue="202-555-0100"
           style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:9,marginTop:3}}/></label>
         <small id={guidance} aria-live="polite">{hint}</small>{phoneHelp}</div>

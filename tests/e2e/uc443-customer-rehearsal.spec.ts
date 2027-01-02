@@ -30,14 +30,16 @@ test("[#449 RD-01] [#443 RD-01] [#443 RD-02] [#443 RD-03] [#443 RD-04] [#443 RD-
     await expect(slide.getByRole("button",{name:"Claim for $32"})).toBeEnabled();
     const timer=slide.getByRole("timer");
     await expect(timer).toHaveAccessibleName(/Live\. Closes in/);
-    await expect(timer.locator(".drop-live")).toHaveCSS("color","rgb(238, 95, 102)");
+    await expect(timer.locator(".drop-live")).toHaveCSS("color","rgb(255, 255, 255)");
+     await expect(timer.locator(".drop-live")).toHaveCSS("background-color","rgb(229, 9, 20)");
     await checkPhoneLayouts(buyer);
     await shot("01-local-before");
     await slide.getByTestId("p1a-quiet").click();
     const details=buyer.getByTestId("p1b-details-content");
     await expect(details.locator(".more-info-photo img")).toBeVisible();
     await expect(details.locator(".more-info-clock .drop-clock")).toHaveCSS("background-color","rgb(255, 255, 255)");
-    await expect(details.locator(".drop-live")).toHaveCSS("color","rgb(229, 9, 20)");
+    await expect(details.locator(".drop-live")).toHaveCSS("color","rgb(255, 255, 255)");
+     await expect(details.locator(".drop-live")).toHaveCSS("background-color","rgb(229, 9, 20)");
     await expect(details.getByTestId("p1b-allergens")).toBeVisible();
     await expect(details.locator(".more-info-card")).toContainText(["What you get","Pickup"]);
     await expect(details.locator(".drop-visible-facts")).toContainText("Available");

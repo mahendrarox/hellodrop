@@ -9,14 +9,19 @@ test("[#573 RD-01] [#573 RD-02] [#576 RD-02] [#576 RD-03] [#576 RD-04] [#576 RD-
  import {empty} from "./lib/drops/setup";
  const draft={...empty,name:"Family Thali",restaurant:"Sample Kitchen",address:"2800 E Sample Boulevard, Unit 180",city:"Frisco",date:"2027-01-04",start:"10:03",end:"15:03",opens:"2026-12-10T10:00",price:"35",stock:"30",limit:"2",prep:"60",tax:"0",feeds:"4",unit:"tray",plural:"trays",contains:["Milk"],contents:"Biryani, raita"};
  import {Reservation,useReservation,Checkout} from "./app/p1a-preview/reservation";
+ import {AlertForm} from "./app/alerts/forms";
  function Buyer(){
    const state=useReservation(true,()=>{},true,true,"studio-test-1","",true);
    return <Reservation.Provider value={state}><dialog open className="market-checkout"><Checkout/></dialog></Reservation.Provider>
  }
- const root=createRoot(document.getElementById("root"));window.buy=()=>root.render(<Buyer/>);root.render(<Customer saved={{id:"test",revision:91,draft}} back={()=>{}}/>)
+ const root=createRoot(document.getElementById("root"));
+ window.buy=()=>root.render(<Buyer/>);
+ window.alerts=()=>root.render(<AlertForm surface="sheet"/>);
+ window.dine=()=>root.render(<Customer key="dine" saved={{id:"test",revision:91,draft:{...draft,format:"dine_in"}}} back={()=>{}}/>);
+ root.render(<Customer saved={{id:"test",revision:91,draft}} back={()=>{}}/>)
  `},write:false,outdir:"out",bundle:true,jsx:"automatic",define:{"process.env.NODE_ENV":'"production"'}});
  await page.clock.install({time:new Date("2027-01-03T14:00:00Z")});
- await page.route("**/*",r=>r.fulfill({contentType:"text/html",body:'<!doctype html><style>body{margin:0;--brand:#e50914}</style><div id="root"></div>'}));
+ await page.route("**/*",r=>r.fulfill({contentType:"text/html",body:'<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0;--brand:#e50914}</style><div id="root"></div>'}));
  await page.goto("https://checkout.test/");
  await page.addStyleTag({content:bundle.outputFiles.find(f=>f.path.endsWith(".css"))!.text});
  await page.addScriptTag({content:bundle.outputFiles.find(f=>f.path.endsWith(".js"))!.text});
@@ -43,13 +48,18 @@ test("[#573 RD-01] [#573 RD-02] [#576 RD-02] [#576 RD-03] [#576 RD-04] [#576 RD-
  await sheet.getByLabel("Add one").click();
  await expect(sheet.getByText("Pay $70.00")).toBeDisabled();
  await expect(sheet.getByText("Pay $70.00")).toHaveCSS("background-color","rgb(229, 9, 20)");
+ await page.evaluate("window.dine()");
+ await page.getByTestId("p1a-action").click();
+ await expect(sheet).toContainText("Covers 4 people. Walk in. Seating is first come, first served.");
+ await sheet.getByLabel("Add one").click();
+ await expect(sheet).toContainText("Covers 8 people. Walk in. Seating is first come, first served.");
  const actions:string[]=[];
  let stalled=false;
  await page.route("**/api/simulation*",async r=>{
    const {action}=r.request().postDataJSON();
    actions.push(action);
    if(action==="offer"&&actions.length>1){stalled=true;return;}
-   await r.fulfill({json:{version:"test:1",quantity:30,free:18,limit:2,prices:[{total:3500,tax:0},{total:7000,tax:0}],taxMode:"included",name:"Tray",seller:"Kitchen",cents:3500,zone:"America/Chicago",pickupStart:"2027-01-04T16:03:00Z",pickupEnd:"2027-01-04T21:03:00Z",own:action==="hold"?{id:"hold",units:2,pending:false}:undefined}});
+   await r.fulfill({json:{version:"test:1",quantity:30,free:18,limit:2,prices:[{total:3500,tax:0},{total:7000,tax:0}],taxMode:"included",name:"Tray",seller:"Kitchen",cents:3500,zone:"America/Chicago",pickupStart:"2027-01-04T16:03:00Z",pickupEnd:"2027-01-04T21:03:00Z",own:action==="hold"?{id:"hold",units:2,pending:false}:undefined,rehearsal:action==="complete",receipt:action==="complete"?{code:"test-pass",pickupCode:"1234",units:2,name:"Tray",total:7000,seller:"Kitchen",address:"2800 E Sample Boulevard",contents:"Biryani",version:"test:1"}:undefined}});
  });
  await page.evaluate("window.buy()");
  await expect(sheet).toContainText("18 left · 17 after your order");
@@ -60,8 +70,14 @@ test("[#573 RD-01] [#573 RD-02] [#576 RD-02] [#576 RD-03] [#576 RD-04] [#576 RD-
  await expect(sheet).toContainText("4 more digits needed");
  await pay.click();
  expect(actions).toEqual(["offer"]);
- await phone.fill("2145550123");
- await expect(phone).toHaveValue("214-555-0123");
+ const repairPhone=async(field:typeof phone)=>{
+   await field.fill("2145590123");
+   await field.evaluate(e=>(e as HTMLInputElement).setSelectionRange(7,7));
+   await field.press("Backspace");
+   await field.press("5");
+   await expect(field).toHaveValue("214-555-0123");
+ };
+ await repairPhone(phone);
  await expect(sheet).toContainText("Number looks good");
  await page.clock.fastForward(5000);
  await expect.poll(()=>stalled).toBe(true);
@@ -70,4 +86,21 @@ test("[#573 RD-01] [#573 RD-02] [#576 RD-02] [#576 RD-03] [#576 RD-04] [#576 RD-
  await expect(sheet).toContainText("Confirm test payment");
  expect(actions).toEqual(["offer","offer","hold"]);
  expect(await sheet.evaluate(e=>parseFloat(getComputedStyle(e).paddingBottom))).toBeGreaterThanOrEqual(34);
+ for(const width of [320,390,430]){
+   await page.setViewportSize({width,height:844});
+   const confirm=sheet.getByRole("button",{name:/Confirm test payment/});
+   await confirm.scrollIntoViewIfNeeded();
+   const gap=await sheet.evaluate(e=>{e.scrollTop=e.scrollHeight;return e.getBoundingClientRect().bottom-e.querySelector("button.trial-cta")!.getBoundingClientRect().bottom;});
+   expect(gap).toBeGreaterThanOrEqual(33);
+ }
+ await sheet.getByRole("button",{name:/Confirm test payment/}).click();
+ await expect(sheet.getByTestId("customer-pass")).toBeVisible();
+ for(const width of [320,390,430]){
+   await page.setViewportSize({width,height:844});
+   const gap=await sheet.evaluate(e=>{e.scrollTop=e.scrollHeight;const last=e.querySelector(".paid-checkout")!.lastElementChild!;return e.getBoundingClientRect().bottom-last.getBoundingClientRect().bottom;});
+   expect(gap).toBeGreaterThanOrEqual(33);
+ }
+ await page.evaluate("window.alerts()");
+ await repairPhone(page.getByLabel("Mobile number"));
+ await expect(page.getByText("Number looks good")).toBeVisible();
 });

@@ -9,6 +9,7 @@ import {FeedSheet} from "../../../p1a-preview/sheets";
 import {anonymous,pickupSlotText,wholeDollars,type FaceSettings} from "../../../../lib/feed/face";
 import {previewAvailability} from "../../../../lib/feed/near-date";
 import {fulfillment} from "../../../../lib/alerts/placement";
+import {guests,seatingLine} from "../../../../lib/drops/dine-in";
 import type {Saved} from "../../../../lib/drops/studio-db";
 import {priceFor} from "../../../../lib/drops/setup";
 
@@ -91,6 +92,7 @@ function PreviewCheckout({saved,reading,slot,back,close}:{
       fulfillment={<div className="checkout-fulfillment">
         <strong className="checkout-window">{fulfillment(d.format).window} {slot}</strong>
         <a target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(d.address)}>{d.address}</a>
+        {d.format==="dine_in"&&<p>{guests(Number(d.feeds)*qty)}. {seatingLine}</p>}
         <p>{d.contents}</p><p>Feeds {d.feeds} per {d.unit} · Allergens — {d.contains.join(", ")}</p>
       </div>}
       phoneHelp={<small id="fictional">For your order and pickup. No account needed.</small>}

@@ -6,7 +6,7 @@ import {LogoLockup} from "../logo-lockup";
 import css from "../rehearsal/journey.module.css";
 import {headers} from "next/headers";
 import {customerRehearsal} from "../../lib/pilot/customer-rehearsal";
-import {pickupDirectory,sameCounter} from "../../lib/pilot/pickup-directory";
+import {pickupDirectory,pickupDirectorySlot,sameCounter} from "../../lib/pilot/pickup-directory";
 import {publications} from "../../lib/pilot/publications";
 import {connected,runPin} from "../../lib/pilot/studio-run";
 import {Scanner,RehearsalScanner,PickupRuns} from "./scanner";
@@ -34,9 +34,9 @@ export default async function Pickup({searchParams}:{searchParams:Promise<{drop?
           <RehearsalScanner key={current.entry.version} studio dish={current.terms.name} version={current.entry.version} dineIn={current.terms.format==="dine_in"}/>
           <h2>Drop times</h2>
           {entries.filter(row=>sameCounter(row.terms,current.terms)).map(({entry,terms})=>
-            <p key={entry.version}><a href={"/pickup?drop="+entry.version}>{terms.date} · {terms.start}–{terms.end} CT · {terms.name}{terms.format==="dine_in"?" · Dine in":""}</a></p>)}
+            <p key={entry.version}><a href={"/pickup?drop="+entry.version}>{pickupDirectorySlot(terms)} · {terms.name}{terms.format==="dine_in"?" · Dine in":""}</a></p>)}
         </>:locations.map(({entry,terms})=><p key={entry.version}>
-          <a href={"/pickup?drop="+entry.version}>{terms.restaurant} · {terms.address} · {terms.city} · {terms.date} · {terms.start}–{terms.end} CT</a>
+          <a href={"/pickup?drop="+entry.version}>{terms.restaurant} · {terms.address} · {terms.city} · {pickupDirectorySlot(terms)}</a>
         </p>)}
         {!entries.length&&<p>No upcoming pickups.</p>}
       </section></div></main>;

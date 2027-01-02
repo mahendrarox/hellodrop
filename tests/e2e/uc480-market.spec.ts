@@ -208,7 +208,7 @@ test("[#579 RD-01] [#579 RD-02] [#579 RD-03] [#579 RD-04] D-16 D-45 [#504 RD-01]
     await phone.fill("2145");soldOut=false;
     await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
     await expect(page.getByText("A tray just opened")).toBeVisible();
-    await expect(phone).toHaveValue("2145");
+    await expect(phone).toHaveValue("214-5");
     await expect(page.getByRole("button",{name:"Claim for $32"})).toBeEnabled();
     await page.goto(origin+"/prosper#far");
     await expect(page.getByRole("button",{name:"Claim for $32"})).toBeEnabled();
@@ -221,7 +221,7 @@ test("[#579 RD-01] [#579 RD-02] [#579 RD-03] [#579 RD-04] D-16 D-45 [#504 RD-01]
     await expect(bell).toHaveAttribute("href","/alerts");
     await bell.click();await sheet.getByLabel("Mobile number").fill("2145");
     await page.goBack();await expect(bell).toBeFocused();
-    await bell.click();await expect(sheet.getByLabel("Mobile number")).toHaveValue("2145");
+    await bell.click();await expect(sheet.getByLabel("Mobile number")).toHaveValue("214-5");
     await page.keyboard.press("Escape");await expect(bell).toBeFocused();
     // The full-width Alerts and checkout sheets must stay inside every supported phone viewport.
     for(const width of [320,390,430]){

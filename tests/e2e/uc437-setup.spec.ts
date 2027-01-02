@@ -253,7 +253,7 @@ for(const enabled of [false,true]) test("[#560 RD-01] [#528 RD-01] [#528 RD-02] 
       // The real closing time, never a rehearsed countdown.
       await expect(p.locator(".market-facts .drop-clock")).toContainText(/LIVE.*Closes/);
       await p.emulateMedia({reducedMotion:"no-preference"});
-      await expect.poll(()=>p.locator(".drop-live").evaluate(el=>getComputedStyle(el,"::before").animationDuration)).toBe("2.6s");
+      await expect.poll(()=>p.locator(".drop-live").evaluate(el=>getComputedStyle(el,"::before").animationDuration)).toBe("1.4s");
       await p.locator("img.market-art").evaluate(el=>(el as HTMLImageElement).decode());
       await shot("06-Card",false);
       await p.getByTestId("p1a-quiet").click();
@@ -261,7 +261,7 @@ for(const enabled of [false,true]) test("[#560 RD-01] [#528 RD-01] [#528 RD-02] 
       await expect(details).toContainText("PREVIEW · Not for sale");
       await expect(details.locator(".more-info-clock")).toContainText("LIVE");
       await expect(details.locator(".more-info-clock")).not.toHaveAttribute("data-rehearsal","true");
-      await expect.poll(()=>details.locator(".drop-live").evaluate(el=>getComputedStyle(el,"::before").animationDuration)).toBe("2.6s");
+      await expect.poll(()=>details.locator(".drop-live").evaluate(el=>getComputedStyle(el,"::before").animationDuration)).toBe("1.4s");
       await expect(details.getByRole("link",{name:"123 Sample Way"})).toBeVisible();
       await expect(p.getByTestId("p1b-action")).toBeEnabled();
       await shot("07-Details",false);

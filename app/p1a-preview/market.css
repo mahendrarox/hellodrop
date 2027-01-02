@@ -190,7 +190,7 @@
 .studio-estimate .estimate-nav button {border:0;padding:0;background:transparent;min-height:44px;color:inherit;font:inherit;flex:none}
 .studio-estimate .p1b-details {margin:0;display:grid;grid-template-columns:minmax(0,1fr)}
 .studio-estimate .checkout-header button,.studio-estimate .checkout-quantity button {border:1px solid #ddd;border-radius:12px;color:#171717;background:white;font-size:20px}
-.studio-estimate .trial-cta:disabled {background:#e50914;color:white;-webkit-text-fill-color:white;opacity:1;border:0;border-radius:99px;min-height:54px;width:100%;font:800 21px system-ui}
+.studio-estimate .trial-cta:disabled {background:var(--brand);color:white;-webkit-text-fill-color:white;opacity:1;border:0;border-radius:99px;min-height:54px;width:100%;font:800 21px system-ui}
 @media(max-width:600px){
   dialog.market-checkout {position:fixed;inset:auto 0 0;margin:0 auto;width:100%;max-width:100%;border-radius:20px 20px 0 0}
   dialog.market-checkout::backdrop {background:rgba(0,0,0,.75)}
