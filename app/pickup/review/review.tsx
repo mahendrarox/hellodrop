@@ -36,6 +36,9 @@ function Offer({row,refresh}:{row:Row;refresh:()=>void}){
     <small>{d.restaurant} · Version {revision}</small>
     <strong style={{overflowWrap:"anywhere"}}>{d.occasion?.trim()||"No occasion line"}</strong>
     <h2>{d.name}</h2>
+    {d.story?.trim()&&<section><b>The story</b>
+      <p data-testid="review-story" style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>{d.story}</p>
+    </section>}
     {row.text&&<div><b>New-Drop text · Preview only</b><p data-testid="approved-text">{row.text}</p></div>}
     {d.video?<video controls playsInline poster={media} style={{width:"100%"}} src={api+"&media="+d.video}/>:
       <img style={{width:"100%",height:175,objectFit:"cover",borderRadius:10}} src={media} alt={d.name}/>}

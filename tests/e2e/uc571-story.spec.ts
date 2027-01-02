@@ -8,10 +8,10 @@ test("[#571 RD-01] [#571 RD-02] [#571 RD-03] D-14 FL-2 T-104 shared More info on
     import {MoreInfoBody} from "./app/p1a-preview/more-info";
     import "./app/p1a-preview/face.css";
     const root=createRoot(document.getElementById("root"));
-    window.show=({story,feeds,taxAdded,preview})=>root.render(<article className="direct-more-info">
+    window.show=({story,feeds,taxAdded,preview,stock="13 left"})=>root.render(<article className="direct-more-info">
       <MoreInfoBody run={{name:"Tray",story,price_cents:7700,packFeeds:feeds,taxAdded,
         format:preview?"pickup":"dine_in",description:"One tray",includes:["Goat fry biryani, full tray","Raita"],allergens:["milk"]}}
-        preview={preview} restaurant={{name:"Test Kitchen",address:"1 Sample Way"}} area="Frisco" pickup="Saturday" stock="13 left"/>
+        preview={preview} restaurant={{name:"Test Kitchen",address:"1 Sample Way"}} area="Frisco" pickup="Saturday" stock={stock}/>
       <footer className="more-info-footer"><button>Claim for $77</button></footer>
     </article>);
   `},bundle:true,write:false,outdir:"out",jsx:"automatic",define:{"process.env.NODE_ENV":'"production"'}});
@@ -39,6 +39,18 @@ test("[#571 RD-01] [#571 RD-02] [#571 RD-03] D-14 FL-2 T-104 shared More info on
         expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
         await expect(page.getByRole("button",{name:"Claim for $77"})).toBeInViewport();
       }
+      const stockLabel=page.locator(".more-info-facts section:last-child strong");
+      for(const stock of ["Checking…","Unavailable","All being claimed","Sold out","300 left"]){
+        await page.evaluate(data=>(window as unknown as {show:(d:typeof data)=>void}).show(data),{feeds:6,stock});
+        await expect(stockLabel).toHaveText(stock);
+        expect(await stockLabel.evaluate(el=>{
+          const range=document.createRange();
+          range.selectNodeContents(el);
+          const box=el.parentElement!.getBoundingClientRect();
+          return Array.from(range.getClientRects()).every(r=>r.left>=box.left-1&&r.right<=box.right+1)&&
+            (el.textContent!.includes(" ")||range.getClientRects().length===1);
+        })).toBe(true);
+      }
     }
   }finally{await page.close();}
 });
@@ -64,5 +76,34 @@ test("[#571 RD-01] D-14 T-104 restaurant saved-version preview shows Story befor
     expect(await shown.textContent()).toBe("The story · "+story);
     await expect(shown.locator("b")).toHaveCount(0);
     await expect(page.getByRole("button",{name:"Approve this version"})).toBeVisible();
+  }finally{await page.close();}
+});
+
+test("[#571 RD-01] R-1 D-14 T-104 pickup review displays the exact plain Story before Confirm",async({browser})=>{
+  const bundle=await build({stdin:{loader:"tsx",resolveDir:process.cwd(),contents:`
+    import {createRoot} from "react-dom/client";
+    import {Review} from "./app/pickup/review/review";
+    createRoot(document.getElementById("root")).render(<Review/>);
+  `},bundle:true,write:false,outdir:"out",jsx:"automatic",define:{"process.env.NODE_ENV":'"production"'}});
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  try{
+    const story="  Grandma’s recipe\nबिरयानी <b>🍛</b>  ";
+    await page.route("**/*",r=>r.abort());
+    await page.route("https://review.test/pickup/review",r=>r.fulfill({contentType:"text/html",body:'<div id="root"></div>'}));
+    await page.route("https://review.test/api/local-drops?role=restaurant",r=>r.fulfill({json:
+      [story,undefined].map((value,i)=>({id:String(i),revision:3+i,draft:{story:value,name:"Tray",restaurant:"Kitchen",contents:"Rice",contains:["Milk"],opens:"2099-01-01T10:00"}}))
+    }));
+    await page.goto("https://review.test/pickup/review");
+    await page.addStyleTag({content:bundle.outputFiles.find(f=>f.path.endsWith(".css"))!.text});
+    await page.addScriptTag({content:bundle.outputFiles.find(f=>f.path.endsWith(".js"))!.text});
+    const shown=page.getByTestId("review-story");
+    await expect(shown).toHaveCount(1);
+    await expect(shown).toBeVisible();
+    expect(await shown.textContent()).toBe(story);
+    await expect(shown.locator("*")).toHaveCount(0);
+    await expect(shown).toHaveCSS("white-space","pre-wrap");
+    await expect(page.getByRole("button",{name:"Confirm version 3"})).toBeVisible();
+    expect(await shown.evaluate(el=>!!(el.compareDocumentPosition(el.closest("article")!.querySelector("button")!)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+    await expect(page.locator("article").last()).not.toContainText("The story");
   }finally{await page.close();}
 });

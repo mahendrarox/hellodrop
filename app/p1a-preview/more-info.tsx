@@ -51,7 +51,7 @@ export function MoreInfoBody({run,restaurant,area,pickup,stock,feeds,children,pr
     <div className="more-info-facts drop-visible-facts" data-estimate={!!estimate}>
       <section><strong>{Number.isFinite(serves)&&serves>0?serves:"—"}</strong><span>Feeds</span></section>
       {estimate&&<section data-testid="per-person"><strong>~${estimate}</strong><span>per person{run.taxAdded&&<><br/>before tax</>}</span></section>}
-      <section><strong>{stock}</strong><span>Available</span></section>
+      <section><strong data-long={stock.length>8}>{stock}</strong><span>Available</span></section>
     </div>
     {run.story?.trim()&&<section className="more-info-card dish-story"><h2>The story</h2><p>{run.story}</p></section>}
     <section className="more-info-card">
