@@ -300,6 +300,8 @@ D-54. When an approved Drop has an occasion, show it directly above the dish nam
 
 D-14. Keep one wide, rounded primary action. The live action reads “Claim for ${price}” in white 21px/800 text on brand red (#E50914), 60px high on the shared market face, in whole dollars without a crossed-out or per-person price. Follow the state table for other actions. When the action omits price, show it in the offer facts.
 
+**More info exception to D-14 (#571).** Only the shared More info screen may show an approximate per-person price for packs feeding at least two people. Divide the one-pack price by Feeds and round up to whole dollars. Label added tax “before tax”. Quantity never changes this estimate. The first screen and Claim retain the pack price alone.
+
 D-15. On the shared Studio preview and customer homepage, More info is centered below Claim with a 44px tap target. Swiping up scrolls without opening it. Only in the legacy test harness, centre the persistent “View details” control with its upward chevron below the main action. The whole row responds to a tap, click or upward swipe. Keep it available when claiming is disabled.
 
 D-16. Keep the video visible around these controls. No additional navigation, promotional badges or automatic switching. LIVE is an availability status, shown only for an open, claimable Drop with free stock. Use a red recording dot and LIVE text. Only the dot pulses gently, and it stays still under Reduce Motion.

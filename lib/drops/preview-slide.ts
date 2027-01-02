@@ -14,6 +14,8 @@ export function previewSlide({id,draft:d,revision}:Saved):RestaurantSlide {
     area_id:id,cuisine_id:id,lat:d.restaurantPin?.lat??null,lng:d.restaurantPin?.lng??null,contact_phone:null,payout_account_ref:null,terms_accepted_at:null};
   const drop={...base,restaurant_id:id,dish_key:id,status:"draft" as const,redirect_drop_id:null};
   const run:DropRun={
+    ...(d.story?.trim()?{story:d.story}:{}),
+    packFeeds:Number(d.feeds),taxAdded:d.mode==="added"&&price.tax>0,
     ...(d.occasion?.trim()?{occasion:d.occasion.trim()}:{}),
     ...base,drop_id:id,run_number:revision,name:d.name,short_name:null,
     description:"One "+d.unit+" serves "+d.feeds+".",

@@ -87,6 +87,7 @@ export function PublicationBoard({role,onPublished}:{role:ReviewRole;onPublished
           {d.video?<video playsInline controls preload="none" poster={asset("poster")} src={asset("video")}/>:
             <img loading="lazy" alt={d.name} src={asset("poster")}/>}
           {d.occasion&&<strong>{d.occasion}</strong>}
+          {d.story?.trim()&&<p style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere"}}>The story · {d.story}</p>}
           <p>{d.contents} · Feeds {d.feeds} · {d.cuisine||"All cuisines"}</p>
           <p>Allergens · {d.contains.join(", ")}</p>
           <p>${d.price} per {d.unit} · {d.tax}% tax {d.mode} · Remitted by {d.remitter}</p>

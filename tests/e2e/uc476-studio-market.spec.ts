@@ -103,7 +103,7 @@ test("[#527 RD-01] [#527 RD-03] A-2 T-59 T-122 [#525 RD-03] [#520 RD-02] [#518 R
     await buyer.getByText("More info").click();
     await expect(buyer.getByText("Eight garden tacos")).toBeVisible();
     await expect(buyer.locator(".more-info-total")).toContainText("$29.23");
-    await expect(buyer.locator(".more-info-facts section:nth-child(2) strong")).toHaveCSS("color","rgb("+[1,3,5].map(i=>parseInt(brand.red.slice(i,i+2),16)).join(", ")+")");
+    await expect(buyer.locator(".more-info-facts section:last-child strong")).toHaveCSS("color","rgb("+[1,3,5].map(i=>parseInt(brand.red.slice(i,i+2),16)).join(", ")+")");
     await expect(buyer.getByRole("button",{name:"Claim for $27"})).toBeEnabled();
     await click(buyer,"Claim for $27");
     const pay=buyer.getByRole("button",{name:/^Pay /});
