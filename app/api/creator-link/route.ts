@@ -3,6 +3,7 @@ import {access,cookieName,privateHeaders,signedIn} from "../../../lib/simulation
 import {connected,runPin} from "../../../lib/pilot/studio-run";
 import {customerRehearsal} from "../../../lib/pilot/customer-rehearsal";
 import {creatorChoice} from "../../../lib/pilot/creator-choice";
+import {creatorListPage} from "../../../lib/pilot/creator-list-page";
 import {mac} from "../../../lib/pilot/ticket";
 import {readLaunchSettings} from "../../../lib/env/launch-settings";
 
@@ -20,6 +21,12 @@ export async function GET(req:NextRequest){
     const {terms}=await source.read();
     const {batch}=await source.store(false).load();
     const choice=creatorChoice(names[0],[{batch,city:terms.city}],Date.now(),mac);
-    return back(choice.kind==="redirect"?choice.path:"/");
+    if(choice.kind==="redirect")return back(choice.path);
+    const body=creatorListPage(choice.items);
+    if(!body)return back("/");
+    return new NextResponse(body,{status:200,headers:{...privateHeaders,
+      "Content-Type":"text/html; charset=utf-8","Referrer-Policy":"no-referrer",
+      "Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"}});
+
   }catch{return back("/");}
 }
