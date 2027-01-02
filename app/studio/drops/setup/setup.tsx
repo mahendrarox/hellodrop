@@ -21,7 +21,7 @@ import s from "./setup.module.css";
 const steps=["What you are selling","How it is sold","How they get it","Money"];
 const dollars=(cents:number)=>"$"+(cents/100).toFixed(2);
 const when=(ms:number)=>new Date(ms).toLocaleString("en-US",{timeZone:"America/Chicago",month:"short",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"});
-type TextKey = Exclude<keyof Draft,"contains"|"mode"|"remitter"|"format">;
+type TextKey = Exclude<keyof Draft,"restaurantPin"|"contains"|"mode"|"remitter"|"format">;
 
 function TestLink({saved}:{saved:Saved}){
   const [now,tick]=useState(Date.now);
@@ -50,7 +50,9 @@ export function Setup({hosted=false,publishing,target,practice=false}:{target?:s
   const cutoff=latestCutoff(d);
   const q=priceFor(d,1),eatIn=d.format==="dine_in";
   function change(patch:Partial<Draft>) {
-    update({...d,...patch});
+    const next={...d,...patch};
+    if(next.address!==d.address||next.city!==d.city)delete next.restaurantPin;
+    update(next);
     clock(Date.now());
   }
   async function chooseFile(file:File){
@@ -181,6 +183,10 @@ export function Setup({hosted=false,publishing,target,practice=false}:{target?:s
         <p>{eatIn?"Customers see: "+seatingLine:"Customers collect at the counter."} Central time.</p>
         {field("address",eatIn?"Restaurant address":"Pickup address","Street and suite","text",160)}
         {field("city","City","Prosper, TX")}
+        {hosted&&state==="saved"&&saved&&saved.draft.address===d.address&&saved.draft.city===d.city&&d.address.trim()&&d.city.trim()&&
+          <p role="status">{saved.draft.restaurantPin?
+            <a target="_blank" rel="noreferrer" href={"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(saved.draft.restaurantPin.lat+","+saved.draft.restaurantPin.lng)}>
+              Check map · {saved.draft.restaurantPin.matched}</a>:"Address not verified. Distance won’t show."}</p>}
         {field("date",eatIn?"Dine-in date":"Pickup date","","date")}
         <div className={s.pair}>{field("start","From","","time")}{field("end","Until","","time")}</div>
         {field("prep","Prep time (minutes)","30","numeric",4)}

@@ -11,7 +11,7 @@ export function previewSlide({id,draft:d,revision}:Saved):RestaurantSlide {
   const media=(key:string)=>"/api/studio-drafts?media="+key;
   const base={created_at:"",updated_at:"",id,slug:id};
   const restaurant={...base,name:d.restaurant,address:d.address,status:"draft" as const,
-    area_id:id,cuisine_id:id,lat:null,lng:null,contact_phone:null,payout_account_ref:null,terms_accepted_at:null};
+    area_id:id,cuisine_id:id,lat:d.restaurantPin?.lat??null,lng:d.restaurantPin?.lng??null,contact_phone:null,payout_account_ref:null,terms_accepted_at:null};
   const drop={...base,restaurant_id:id,dish_key:id,status:"draft" as const,redirect_drop_id:null};
   const run:DropRun={
     ...(d.occasion?.trim()?{occasion:d.occasion.trim()}:{}),

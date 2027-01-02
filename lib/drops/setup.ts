@@ -1,3 +1,4 @@
+import {validPin,type Pin} from "./restaurant-pin";
 import {maxPriceDollars,maxStockUnits} from "./limits";
 import { occasionError } from "./occasion";
 import { quote, type Tax } from "../money/calculator";
@@ -6,6 +7,7 @@ export const allergens = ["Milk","Egg","Wheat","Soy","Peanut","Tree nut","Fish",
 export type Allergen = typeof allergens[number];
 export type PayMode="none"|"fixed"|"percent";
 export type Draft = {
+  restaurantPin?:Pin|null;
   occasion?:string; cuisine?:"Indian"|""; format?:"pickup"|"dine_in";
   address:string; city:string; poster:string; video:string; opens:string; cutoff:string;
   commission:string; feeMode:"none"|"drop"|"order"; fee:string;
@@ -91,10 +93,12 @@ export function isDraft(input:unknown):input is Draft {
   // Never add the optional key to old terms. Their exact JSON is signed.
   const hasOccasion=Object.hasOwn(d,"occasion");
   const tagged=Object.hasOwn(d,"cuisine");
+  const located=Object.hasOwn(d,"restaurantPin");
+  if(located&&d.restaurantPin!==null&&!validPin(d.restaurantPin))return false;
   const chosen=Object.hasOwn(d,"format");
   if(tagged&&d.cuisine!==""&&d.cuisine!=="Indian")return false;
   if(chosen&&d.format!=="pickup"&&d.format!=="dine_in")return false;
-  if(Object.keys(d).length!==Object.keys(empty).length+Number(hasOccasion)+Number(tagged)+Number(chosen))return false;
+  if(Object.keys(d).length!==Object.keys(empty).length+Number(hasOccasion)+Number(tagged)+Number(chosen)+Number(located))return false;
   if(hasOccasion&&typeof d.occasion!=="string")return false;
   for(const key of Object.keys(empty) as (keyof Draft)[]){
     if(!Object.hasOwn(d,key))return false;
