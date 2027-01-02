@@ -40,13 +40,16 @@
 .p1a-content .drop-clock-unit+.drop-clock-unit::before { font-size:clamp(13px,4vw,17px); top:1px; }
 .p1a-content .drop-clock-unit small { font-size:clamp(9px,2.4vw,10px); }
 
-.drop-live { display:inline-flex;align-items:center;gap:4px;color:var(--brand-on-dark);font-weight:800; }
-.drop-live::before { content:"";width:6px;height:6px;border-radius:50%;background:currentColor; }
-@media (prefers-reduced-motion:no-preference) {
-  .drop-live::before { animation:drop-live-light 2.6s ease-in-out infinite; }
-  .p1a-slide[data-rehearsal=true] .drop-live::before,.shared-ribbon[data-rehearsal=true] .drop-live::before {animation-duration:1.6s}
+.drop-live {
+  display:inline-flex;align-items:center;justify-content:center;flex:none;gap:4px;
+  padding:2px 5px;border-radius:6px;background:var(--brand);color:#fff;
+  font-size:13px;font-weight:800;line-height:1.15;text-shadow:none;white-space:nowrap;
 }
-@keyframes drop-live-light { 50% { opacity:.55; } }
+.drop-live::before { content:"";width:7px;height:7px;flex:none;border-radius:50%;background:#fff; }
+@media (prefers-reduced-motion:no-preference) {
+  .drop-live::before { animation:drop-live-light 1.4s ease-in-out infinite; }
+}
+@keyframes drop-live-light { 50% { opacity:.35; } }
 .p1b-details .drop-clock {background:#171717;color:white;}
 .p1b-details .drop-clock-digits {background:transparent;}
 .p1a-content button.p1a-button.trial-cta:not(:disabled) {background:var(--brand);color:#fff;-webkit-text-fill-color:#fff;font-weight:800;font-size:21px;}

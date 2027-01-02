@@ -304,7 +304,7 @@ D-14. Keep one wide, rounded primary action. The live action reads “Claim for 
 
 D-15. On the shared Studio preview and customer homepage, More info is centered below Claim with a 44px tap target. Swiping up scrolls without opening it. Only in the legacy test harness, centre the persistent “View details” control with its upward chevron below the main action. The whole row responds to a tap, click or upward swipe. Keep it available when claiming is disabled.
 
-D-16. Keep the video visible around these controls. No additional navigation, promotional badges or automatic switching. LIVE is an availability status, shown only for an open, claimable Drop with free stock. Use a red recording dot and LIVE text. Only the dot pulses gently, and it stays still under Reduce Motion.
+D-16. Keep the video visible around these controls. No additional navigation, promotional badges or automatic switching. LIVE is an availability status, shown only for an open, claimable Drop with free stock. Use a solid brand-red badge with 6px corners, heavy white LIVE text at 13px and a 7px white dot. Only the dot pulses (1.4 seconds), and it stays still under Reduce Motion. [#579 RD-01] [#579 RD-02] [#579 RD-03] [#579 RD-04] D-16 D-45 T-5.
 
 D-48. Each thumbnail uses the corresponding video’s poster with a short label underneath, for example Chicken, Goat, Paneer or Egg. Use the restaurant name to distinguish duplicate variants. Give the active image a white outline and announce the selected state, full dish, restaurant, city and price. Keep tap areas at least 44 × 44 px. On very short screens retain labelled choices if images cannot fit.
 
