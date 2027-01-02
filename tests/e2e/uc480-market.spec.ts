@@ -99,7 +99,7 @@ test("[#504 RD-01] DL-8 M-5 [#491 RD-01] [#491 RD-02] T-74 [#482 RD-01] [#482 RD
     await expect(page.getByRole("heading",{name:"Garden Taco Box"})).toBeVisible();
     await expect(page.getByText("Swipe for more Drops")).toHaveCount(0);
     await expect(film).toHaveCount(1);await expect(film).toHaveJSProperty("muted",true);
-    await page.getByText("More info").click();await expect(page).toHaveURL(origin+"/prosper/studio/taco");
+    await page.getByText("More info").click();await expect(page).toHaveURL(origin+"/prosper/studio/taco?info=1");
     await expect(page.locator(".more-info-photo img")).toBeVisible();
     await page.getByText("Back to Drops").click();
     await page.getByRole("button",{name:"Claim for $27"}).click();

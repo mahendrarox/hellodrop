@@ -44,3 +44,11 @@ export function validateEntry(input:Entry) {
   if(input.consent!==true||input.version!==nextDropWordingVersion)return {field:"nextDrop",error:"Tick this box so we can text you"} as const;
   return {phone:"+1"+phone} as const;
 }
+
+type Alternative={id:string;name:string;opens_at:string;closes_at:string;cancelled_at?:string|null;initialAvailability?:string};
+// Offer an open sibling ahead of the form. Never switch the selected order automatically.
+export function openAlternative(state:Situation,current:string,runs:Alternative[],now:number){
+  if(state!=="sold_out")return;
+  return runs.find(r=>r.id!==current&&!r.cancelled_at&&r.initialAvailability==="open"&&
+    Date.parse(r.opens_at)<=now&&now<Date.parse(r.closes_at));
+}

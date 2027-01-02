@@ -43,6 +43,7 @@ test("[#515 RD-02] [#515 RD-03] F-11 DI-3 DI-4 C-2 X-1 X-8 T-5 T-33 a dine-in Dr
   try{
     await expect.poll(()=>fetch(link).then(r=>r.status).catch(()=>0),{timeout:30000}).toBe(200);
     await buyer.goto(link);await sign(buyer,0);
+    await buyer.goto(link+"?info=1");
     const slide=buyer.locator(".market-offer"),claim=slide.getByRole("button",{name:"Claim for $27"});
     await expect(claim).toBeEnabled({timeout:25000});
     await expect(slide.locator(".more-info-card").getByRole("heading",{name:"Dine in",exact:true})).toBeVisible();

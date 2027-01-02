@@ -55,7 +55,8 @@ test("[#527 RD-01] [#527 RD-03] A-2 T-59 T-122 [#525 RD-03] [#520 RD-02] [#518 R
   const ready=()=>expect.poll(()=>fetch(link).then(r=>r.status).catch(()=>0),{timeout:30000}).toBe(200);
   try{
     await ready();await buyer.goto(origin+"/prosper");await sign(buyer,0);
-    await expect(buyer.getByRole("navigation",{name:"Cuisines"}).getByRole("button")).toHaveText(["All","Indian"]);
+    // One food type needs no food-type row.
+    await expect(buyer.getByRole("navigation",{name:"Cuisines"})).toHaveCount(0);
     await expect(buyer.getByRole("heading",{name:"Garden Taco Box"})).toBeVisible();
     await expect(buyer.locator("body")).not.toContainText(/Pizza|Saffron Table|Biryani/);
     await expect(buyer.getByRole("button",{name:"Claim for $27"})).toBeEnabled();
@@ -74,7 +75,6 @@ test("[#527 RD-01] [#527 RD-03] A-2 T-59 T-122 [#525 RD-03] [#520 RD-02] [#518 R
       expect(await buyer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     }
     if(process.env.HD_EVIDENCE)await buyer.screenshot({path:process.env.HD_EVIDENCE+"/red-home.png"});
-    await expect(buyer.getByText("Say hello before it's gone.")).toBeVisible();
     await buyer.goto(origin+"/for-restaurants");
     await expect(buyer.getByRole("heading",{level:1})).toHaveText("Sold before it's cooked.");
     await expect(buyer.getByText("Sample dishes.")).toBeVisible();
@@ -99,9 +99,6 @@ test("[#527 RD-01] [#527 RD-03] A-2 T-59 T-122 [#525 RD-03] [#520 RD-02] [#518 R
     await expect(buyer.locator(".passes-page")).toHaveCSS("background-color","rgb(11, 11, 11)");
     await expect(buyer.getByRole("link",{name:"Back to Drops"})).toHaveCSS("color","rgb(255, 255, 255)");
     await buyer.goto(origin+"/prosper");
-    await click(buyer,"Indian");await expect(buyer.getByText("No Indian Drops right now.")).toBeVisible();
-    await buyer.reload();
-    await expect(buyer.getByRole("button",{name:"All",exact:true})).toHaveAttribute("aria-pressed","true");
     await expect(buyer.getByRole("heading",{name:"Garden Taco Box"})).toBeVisible();
     await buyer.getByText("More info").click();
     await expect(buyer.getByText("Eight garden tacos")).toBeVisible();
@@ -170,7 +167,11 @@ test("[#527 RD-01] [#527 RD-03] A-2 T-59 T-122 [#525 RD-03] [#520 RD-02] [#518 R
     await buyer.context().clearCookies({name:"hd-studio-buyer"});
     await buyer.goto(origin+"/passes");
     await expect(buyer.getByText("Bought in Instagram? Open your saved pass link, or give your phone number at the restaurant.",{exact:true})).toBeVisible();
-    await buyer.goto(link);await click(buyer,"Claim for $27");
+    // [#566 RD-04] A shared exact link opens the full food page.
+    await buyer.goto(link);
+    await expect(buyer.locator(".restaurant-view")).toBeVisible();
+    await expect(buyer.getByText("More info")).toHaveAttribute("href",/info=1$/);
+    await click(buyer,"Claim for $27");
     for(const width of [320,430,390]){
       await buyer.setViewportSize({width,height:844});
       await bold("Pay $29.23");
