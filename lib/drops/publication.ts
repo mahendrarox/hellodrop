@@ -45,11 +45,11 @@ export async function publicationRequest(db:DraftConnection,req:Request,session:
       if(founder)return {id,version,terms,status,remaining:r.remaining??null,link};
       // Send only the review fields. Adding a private payout term must never
       // automatically add it to the restaurant payload.
-      const {restaurant,city,address,phone,name,occasion,cuisine,format,contents,feeds,contains,
+      const {restaurant,city,address,phone,name,occasion,story,cuisine,format,contents,feeds,contains,
         video,price,unit,plural,tax,mode,remitter,stock,limit,opens,cutoff,date,start,end,
         prep,commission,feeMode,fee,refundStripe}=terms;
       return {id,version,status,remaining:null,terms:{restaurant,city,address,phone,name,
-        occasion,cuisine,format,contents,feeds,contains,video:video?"available":"",price,unit,plural,
+        occasion,...(story?{story}:{}),cuisine,format,contents,feeds,contains,video:video?"available":"",price,unit,plural,
         tax,mode,remitter,stock,limit,opens,cutoff,date,start,end,prep,commission,feeMode,fee,refundStripe}};
     }));
   }

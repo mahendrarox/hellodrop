@@ -44,6 +44,7 @@ test("[#493 RD-01] [#485 RD-01] [#485 RD-02] D-7 R-1 S-3 X-8 T-33 T-73 T-74 role
     assert.equal(key in preview.terms,false);
     assert.equal(key in founder.terms,true);
   }
+  assert.equal("story" in preview.terms,false);
   assert.equal(preview.terms.price,"27");assert.equal(preview.version,3);
   assert.equal((await call("restaurant","publish")).status,403);
   assert.equal((await call("restaurant","approve")).status,200);
@@ -55,5 +56,25 @@ test("[#493 RD-01] [#485 RD-01] [#485 RD-02] D-7 R-1 S-3 X-8 T-33 T-73 T-74 role
   assert.equal((await call("restaurant","stop")).status,403);
   assert.equal((await call("studio","stop")).status,200);
   assert.equal((await (await call("studio")).json())[0].status,"Stopped");
+ }finally{await db.close();}
+});
+
+
+test("[#571 RD-01] D-14 T-104 restaurant reviews the exact optional Story without private terms",async()=>{
+ const db=new PGlite();
+ try{
+  const story="Made for sharing.\nFreshly prepared <b>today</b>.";
+  const {id}=await differentOffer(db,"2099-02-20",true,{story});
+  await db.exec("BEGIN;"+migration("010_archive.up")+migration("011_catalog.up")+"\nCOMMIT;");
+  await db.exec("SET ROLE hd_studio_app");
+  await db.query("select hd_studio.request_review($1,$2)",[id,3]);
+  await db.exec("RESET ROLE;SET ROLE hd_run_app");
+  const req=new Request("http://127.0.0.1/api/publish-drop?role=restaurant");
+  const res=await publicationRequest(db,req,{role:"restaurant",actor:"00000000-0000-4000-8000-000000000001"});
+  assert.equal(res.status,200);
+  const [row]=await res.json();
+  assert.equal(row.id,id);assert.equal(row.version,3);
+  assert.equal(row.terms.story,story);
+  assert.equal("newPay" in row.terms,false);
  }finally{await db.close();}
 });

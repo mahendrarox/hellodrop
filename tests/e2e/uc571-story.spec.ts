@@ -42,3 +42,27 @@ test("[#571 RD-01] [#571 RD-02] [#571 RD-03] D-14 FL-2 T-104 shared More info on
     }
   }finally{await page.close();}
 });
+
+
+test("[#571 RD-01] D-14 T-104 restaurant saved-version preview shows Story before approval",async({browser})=>{
+  const bundle=await build({stdin:{loader:"tsx",resolveDir:process.cwd(),contents:`
+    import {createRoot} from "react-dom/client";
+    import {PublicationBoard} from "./app/studio/drops/publication-board";
+    createRoot(document.getElementById("root")).render(<PublicationBoard role="restaurant"/>);
+  `},bundle:true,write:false,outdir:"out",jsx:"automatic",loader:{".css":"empty"},define:{"process.env.NODE_ENV":'"production"'}});
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  try{
+    const story="Made for sharing.\nFreshly prepared <b>today</b>.";
+    await page.setContent('<div id="root"></div>');
+    await page.evaluate(({story})=>{
+      window.fetch=async()=>new Response(JSON.stringify([{id:"example",version:3,status:"In review",remaining:null,terms:{restaurant:"Test Kitchen",city:"Frisco",name:"Tray",story,contents:"Rice",contains:[],feeds:"4",opens:"2099-02-20T10:00",cutoff:"2099-02-20T15:00",date:"2099-02-20",start:"18:00",end:"20:00",poster:"",video:""}}]),{status:200});
+    },{story});
+    await page.addScriptTag({content:bundle.outputFiles.find(f=>f.path.endsWith(".js"))!.text});
+    await page.getByText("Preview saved version 3").click();
+    const shown=page.getByText("The story ·",{exact:false});
+    await expect(shown).toBeVisible();
+    expect(await shown.textContent()).toBe("The story · "+story);
+    await expect(shown.locator("b")).toHaveCount(0);
+    await expect(page.getByRole("button",{name:"Approve this version"})).toBeVisible();
+  }finally{await page.close();}
+});
