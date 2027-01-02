@@ -66,7 +66,7 @@ test("[#573 RD-01] [#573 RD-02] [#576 RD-02] [#576 RD-03] [#576 RD-04] [#576 RD-
  await page.clock.fastForward(5000);
  await expect.poll(()=>stalled).toBe(true);
  await expect(pay).toBeEnabled();
- await pay.evaluate(e=>{e.click();e.click();});
+ await pay.evaluate(e=>{if(e instanceof HTMLButtonElement){e.click();e.click();}});
  await expect(sheet).toContainText("Confirm test payment");
  expect(actions).toEqual(["offer","offer","hold"]);
  expect(await sheet.evaluate(e=>parseFloat(getComputedStyle(e).paddingBottom))).toBeGreaterThanOrEqual(34);
