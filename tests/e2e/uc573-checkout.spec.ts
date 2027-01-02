@@ -54,11 +54,17 @@ test("[#573 RD-01] [#573 RD-02] [#576 RD-02] [#576 RD-03] [#576 RD-04] [#576 RD-
  await sheet.getByLabel("Add one").click();
  await expect(sheet).toContainText("Covers 8 people. Walk in. Seating is first come, first served.");
  const actions:string[]=[];
- let stalled=false;
+ let offerReads=0;
+ let stalled=false,confirmStalled=false;
  await page.route("**/api/simulation*",async r=>{
    const {action}=r.request().postDataJSON();
    actions.push(action);
-   if(action==="offer"&&actions.length>1){stalled=true;return;}
+   if(action==="offer"){
+     offerReads++;
+     if(offerReads===2){await r.fulfill({status:503,json:{error:"retry"}});return;}
+     if(offerReads===4){stalled=true;return;}
+     if(offerReads===5){confirmStalled=true;return;}
+   }
    await r.fulfill({json:{version:"test:1",quantity:30,free:18,limit:2,prices:[{total:3500,tax:0},{total:7000,tax:0}],taxMode:"included",name:"Tray",seller:"Kitchen",cents:3500,zone:"America/Chicago",pickupStart:"2027-01-04T16:03:00Z",pickupEnd:"2027-01-04T21:03:00Z",own:action==="hold"?{id:"hold",units:2,pending:false}:undefined,rehearsal:action==="complete",receipt:action==="complete"?{code:"test-pass",pickupCode:"1234",units:2,name:"Tray",total:7000,seller:"Kitchen",address:"2800 E Sample Boulevard",contents:"Biryani",version:"test:1"}:undefined}});
  });
  await page.evaluate("window.buy()");
@@ -80,11 +86,18 @@ test("[#573 RD-01] [#573 RD-02] [#576 RD-02] [#576 RD-03] [#576 RD-04] [#576 RD-
  await repairPhone(phone);
  await expect(sheet).toContainText("Number looks good");
  await page.clock.fastForward(5000);
+ await expect(sheet.getByRole("alert")).toContainText("Couldn’t confirm availability");
+ await expect(sheet.getByRole("button",{name:/^Pay /})).toHaveCount(0);
+ await page.clock.fastForward(10000);
+ await expect(phone).toHaveValue("214-555-0123");
+ await expect(pay).toBeEnabled();
+ await expect(sheet).toContainText("18 left · 16 after your order");
+ await page.clock.fastForward(5000);
  await expect.poll(()=>stalled).toBe(true);
  await expect(pay).toBeEnabled();
  await pay.evaluate(e=>{if(e instanceof HTMLButtonElement){e.click();e.click();}});
  await expect(sheet).toContainText("Confirm test payment");
- expect(actions).toEqual(["offer","offer","hold"]);
+ expect(actions).toEqual(["offer","offer","offer","offer","hold"]);
  expect(await sheet.evaluate(e=>parseFloat(getComputedStyle(e).paddingBottom))).toBeGreaterThanOrEqual(34);
  for(const width of [320,390,430]){
    await page.setViewportSize({width,height:844});
@@ -93,7 +106,13 @@ test("[#573 RD-01] [#573 RD-02] [#576 RD-02] [#576 RD-03] [#576 RD-04] [#576 RD-
    const gap=await sheet.evaluate(e=>{e.scrollTop=e.scrollHeight;return e.getBoundingClientRect().bottom-e.querySelector("button.trial-cta")!.getBoundingClientRect().bottom;});
    expect(gap).toBeGreaterThanOrEqual(33);
  }
- await sheet.getByRole("button",{name:/Confirm test payment/}).click();
+ await page.clock.fastForward(2500);
+ await expect.poll(()=>confirmStalled).toBe(true);
+ const confirm=sheet.getByRole("button",{name:/Confirm test payment/});
+ await expect(confirm).toBeEnabled();
+ await expect(confirm).toHaveCSS("background-color","rgb(229, 9, 20)");
+ await confirm.evaluate(e=>{if(e instanceof HTMLButtonElement){e.click();e.click();}});
+ await expect.poll(()=>actions.filter(a=>a==="complete").length).toBe(1);
  await expect(sheet.getByTestId("customer-pass")).toBeVisible();
  for(const width of [320,390,430]){
    await page.setViewportSize({width,height:844});

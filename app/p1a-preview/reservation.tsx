@@ -247,13 +247,16 @@ export function Checkout({poster,restaurant,dropPath}:{poster?:string;restaurant
   const {studio,simulated:pilot,offer,stock,pickup,busy,saving,notice,update}=useContext(Reservation)!;
   const simulated=pilot&&!offer?.stripe;
   const [units,setUnits]=useState(1);
+  // Keep the buyer’s input in this checkout, even if a failed read unmounts the form.
+  const enteredPhone=useRef("202-555-0100");
   const max=offer?Math.min(offer.limit,offer.free):0;
   const count=Math.max(1,Math.min(max,units));
-  useEffect(()=>{setUnits(count);},[count]);
+  useEffect(()=>{if(offer)setUnits(count);},[offer,count]);
   const hold=offer?.own;
   const [again,setAgain]=useState<string>();
   const repeating=!!again&&offer?.receipt?.used&&offer.receipt.code===again;
   const receipt=repeating?undefined:offer?.receipt;
+  useEffect(()=>{if(hold||receipt)enteredPhone.current="202-555-0100";},[hold,receipt]);
   const total=(n:number)=>offer?.prices?.[n-1]?.total??n*(offer?.cents??0);
   const money=(n:number)=>"$"+(n/100).toFixed(2);
   const breakdown=(n:number)=>offer?.stripe&&offer.taxMode&&offer.prices?.[n-1]
@@ -298,7 +301,7 @@ export function Checkout({poster,restaurant,dropPath}:{poster?:string;restaurant
       offer&&hold?<div className="p1b-details">
         <strong>{breakdown(hold.units)??<>{hold.units} × {wholeDollars(offer.cents)} · {money(total(hold.units))}</>}</strong>
         <p role="status">{simulated?"Simulated payment · No card needed":"Checking your payment…"}</p>
-        {!hold.pending&&<button type="button" className="p1b-action trial-cta" disabled={busy} onClick={()=>void update("resume")}>{simulated?"Confirm test payment · "+money(total(hold.units)):"Continue to Stripe"}</button>}
+        {!hold.pending&&<button type="button" className="p1b-action trial-cta" disabled={saving} onClick={()=>void update("resume")}>{simulated?"Confirm test payment · "+money(total(hold.units)):"Continue to Stripe"}</button>}
       </div>:offer?.closed?<p>{simulated?"Claims are paused.":"This test has ended."}</p>:
       offer&&max>0?<CheckoutForm extended={!!(studio&&offer.prices)}
         summary={<CheckoutSummary name={offer.name??"Studio Drop"} poster={poster} feeds={offer.feeds} stock={stock+" · "+(offer.free-count)+" after your order"}><p className="checkout-seller">{offer.seller} · {offer.details?.city??"Prosper"}</p><CheckoutQuantity count={count} max={max} disabled={saving} onChange={setUnits}/></CheckoutSummary>}
@@ -308,6 +311,7 @@ export function Checkout({poster,restaurant,dropPath}:{poster?:string;restaurant
         total={money(total(count))} tax={offer.taxMode==="added"?"Includes "+money(offer.prices![count-1].tax)+" tax":studio?"Tax included":"No fees"}
         notice={simulated?"Test order only. No payment will be collected.":offer.stripe?"Use Stripe test details only. No real card.":offer.dineIn?"Pay now. Eat at the restaurant. No refunds for no-shows.":"Pay now. Pick up at the restaurant. No refunds for no-shows."}
         button={saving?simulated?"Starting checkout…":"Opening Stripe…":"Pay "+money(total(count))}
+        initialPhone={enteredPhone.current} onPhoneChange={phone=>{enteredPhone.current=phone;}}
         onPay={phone=>void update({units:count,previous:repeating?again:undefined,phone})}>
         {offer.customerCancellations&&<small>{testRefundCopy}</small>}
         {simulated&&offer.unit&&Number.isFinite(offer.holdMinutes)&&<small>We hold your {offer.unit} for {offer.holdMinutes} minutes while you pay.</small>}

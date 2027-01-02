@@ -23,10 +23,11 @@ type CheckoutFields={
   extended?:boolean;summary:ReactNode;fulfillment:ReactNode;children?:ReactNode;phoneHelp:ReactNode;
   sticky:boolean;busy:boolean;saving:boolean;practice?:boolean;
   total:string;tax:string;notice:string;button:string;onPay:(phone:string)=>void;
+  initialPhone?:string;onPhoneChange?:(phone:string)=>void;
 };
 
-export function CheckoutForm({extended=true,summary,fulfillment,children,phoneHelp,sticky,busy,saving,practice,total,tax,notice,button,onPay}:CheckoutFields){
-  const [hint,guide]=useState("");
+export function CheckoutForm({extended=true,summary,fulfillment,children,phoneHelp,sticky,busy,saving,practice,total,tax,notice,button,onPay,initialPhone="202-555-0100",onPhoneChange}:CheckoutFields){
+  const [hint,guide]=useState(()=>initialPhone==="202-555-0100"?"":mobileInput(initialPhone,extended).hint);
   const guidance=useId();
   return <form className="p1b-details" style={sticky?{gap:5}:undefined} autoComplete="off" onSubmit={event=>{
         event.preventDefault();
@@ -39,8 +40,8 @@ export function CheckoutForm({extended=true,summary,fulfillment,children,phoneHe
         {fulfillment}</div>
         <div className="checkout-phone-card"><label>Mobile number<input name="phone" type="tel" inputMode="tel" readOnly={practice} autoComplete={practice?"off":"tel"}
           onFocus={event=>{const field=event.currentTarget;requestAnimationFrame(()=>field.scrollIntoView({block:"center"}));}} required maxLength={24} disabled={saving}
-          onChange={e=>{const next=editMobileInput(e.currentTarget,extended,(e.nativeEvent as InputEvent).inputType);guide(next.hint);}}
-          aria-describedby={"fictional "+guidance} placeholder="202-555-0100" defaultValue="202-555-0100"
+          onChange={e=>{const next=editMobileInput(e.currentTarget,extended,(e.nativeEvent as InputEvent).inputType);guide(next.hint);onPhoneChange?.(e.currentTarget.value);}}
+          aria-describedby={"fictional "+guidance} placeholder="202-555-0100" defaultValue={initialPhone}
           style={{display:"block",boxSizing:"border-box",width:"100%",fontSize:16,border:"1px solid #d8d1cc",borderRadius:13,padding:9,marginTop:3}}/></label>
         <small id={guidance} aria-live="polite">{hint}</small>{phoneHelp}</div>
         {children}

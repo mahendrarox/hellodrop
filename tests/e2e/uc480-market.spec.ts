@@ -231,7 +231,8 @@ test("[#579 RD-01] [#579 RD-02] [#579 RD-03] [#579 RD-04] D-16 D-45 [#504 RD-01]
       await page.keyboard.press("Escape");
       await page.getByRole("button",{name:"Claim for $32"}).click();
       const checkout=page.getByRole("dialog");await expect(checkout).toBeVisible();
-      await expect(checkout.locator(".checkout-clock .drop-live")).toHaveCSS("color","rgb(229, 9, 20)");
+      await expect(checkout.locator(".checkout-clock .drop-live")).toHaveCSS("color","rgb(255, 255, 255)");
+      await expect(checkout.locator(".checkout-clock .drop-live")).toHaveCSS("background-color","rgb(229, 9, 20)");
       expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBe(width);
       await checkout.getByRole("button",{name:"Close",exact:true}).click();
     }
