@@ -37,11 +37,11 @@ function hour(ms:number,zone:string) {
 }
 export function pickupSlotText(start:number,end:number,zone:string):string {
   if(dayIndex(start,zone)!==dayIndex(end,zone)){
-    return new Intl.DateTimeFormat("en-US",{timeZone:zone,weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).formatRange(start,end);
+    return new Intl.DateTimeFormat("en-US",{timeZone:zone,weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}).formatRange(start,end)+" CT";
   }
-  const weekday=new Intl.DateTimeFormat("en-US",{timeZone:zone,weekday:"short"}).format(start);
+  const weekday=new Intl.DateTimeFormat("en-US",{timeZone:zone,weekday:"short",month:"short",day:"numeric"}).format(start);
   const a=hour(start,zone), b=hour(end,zone);
-  return weekday+", "+(a.slice(-2)===b.slice(-2)?a.slice(0,-3):a)+"–"+b;
+  return weekday+", "+(a.slice(-2)===b.slice(-2)?a.slice(0,-3):a)+"–"+b+" CT";
 }
 export function quietWhen(run:DropRun, now:number, zone:string):string {
   const start=Date.parse(run.use_starts_at), end=Date.parse(run.use_ends_at);

@@ -1,5 +1,6 @@
 "use client";
 import {MoreInfoBody,MoreInfoPhoto,MoreInfoTotal} from "./more-info";
+import {pickupSlotText} from "../../lib/feed/face";
 import {dropTitle,newDropText} from "../../lib/drops/occasion";
 import {seatingLine} from "../../lib/drops/dine-in";
 import { SheetLogo } from "../logo-lockup";
@@ -110,7 +111,7 @@ function SharedDetails({slide,entry,now,settings,customer,onClose}:{slide:Restau
   const end=Date.parse(run.closes_at);
   const live=preview&&settings.previewAsLive&&face.state==="live";
   const facts=sheetFacts(slide,entry,now);
-  const pickup=tray?.pickup??facts.find(row=>row.label==="When")?.value??"";
+  const pickup=preview?pickupSlotText(Date.parse(run.use_starts_at),Date.parse(run.use_ends_at),slide.area.time_zone):tray?.pickup??facts.find(row=>row.label==="When")?.value??"";
   const address=tray?.offer?.details?.address??slide.restaurant.address;
   const availability=tray?.stock??face.fact.split(" · closes in ")[0];
   // Studio may preview a Drop before it opens. The deadline shown stays the real one.

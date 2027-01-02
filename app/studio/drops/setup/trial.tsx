@@ -90,7 +90,7 @@ function Exercise({saved,back,stop,practice,retrying}:{saved:Saved;back:()=>void
   const qty=pass?.quantity??quantity;
   const q=priceFor(d,qty)!;
   const words=serving(d.format==="dine_in");
-  const when=words.window+" "+pickupSlotText(instant(d.date,d.start)!,instant(d.date,d.end)!,"America/Chicago")+" CT";
+  const when=words.window+" "+pickupSlotText(instant(d.date,d.start)!,instant(d.date,d.end)!,"America/Chicago");
   useEffect(()=>{
     let live=true;
     image("");
@@ -167,7 +167,7 @@ function Exercise({saved,back,stop,practice,retrying}:{saved:Saved;back:()=>void
         <button className="p1b-small" disabled={busy} onClick={()=>void checked(()=>{show("claim");store(null);choose(1);})}>Reset my test order</button>
       </>:<>
         {practice&&step==="claim"?<CheckoutForm practice sticky busy={busy} saving={pending}
-          summary={<CheckoutSummary name={d.name} poster={"/api/studio-drafts?media="+encodeURIComponent(d.poster)} feeds={Number(d.feeds)} stock={d.stock+" left"}>
+          summary={<CheckoutSummary name={d.name} poster={"/api/studio-drafts?media="+encodeURIComponent(d.poster)} feeds={Number(d.feeds)} stock={d.stock+" left · "+(Number(d.stock)-qty)+" after your order"}>
               <p className="checkout-seller">{d.restaurant} · {d.city}</p>
               <CheckoutQuantity count={qty} max={Math.min(Number(d.limit),Number(d.stock))} disabled={busy} onChange={choose}/>
             </CheckoutSummary>}

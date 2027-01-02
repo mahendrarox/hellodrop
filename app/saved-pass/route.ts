@@ -103,7 +103,7 @@ async function check(){
   ended=p.ended;clearPass("Paid");end=p.end;expire();if(!end)return;
   lastChecked=new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
   add("p",p.units+" × "+p.name);add("p",p.seller+" · "+p.address);
-  const local=t=>new Date(t).toLocaleString("en-US",{timeZone:"America/Chicago",weekday:"short",hour:"numeric",minute:"2-digit"});
+  const local=t=>new Date(t).toLocaleString("en-US",{timeZone:"America/Chicago",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
   add("p",p.window+" "+local(p.start)+" – "+local(p.end)+" CT");
   if(p.seating)add("p",p.seating);add("p",p.instructions);add("strong",p.pickup);add("p","Order "+p.reference);
   const mark=add("span","");mark.className="qr";

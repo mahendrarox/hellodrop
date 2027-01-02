@@ -175,7 +175,7 @@ test("[#579 RD-01] [#579 RD-02] [#579 RD-03] [#579 RD-04] D-16 D-45 [#504 RD-01]
     await expect(page.locator(".market-left")).toHaveText("12 left");
     await expect(page.locator(".market-left")).toHaveCSS("color","rgb(255, 218, 117)");
     await expect(page.locator(".market-left")).toHaveCSS("font-weight","800");
-    await expect(page.locator(".market-edge")).toBeVisible();
+    await expect(page.locator(".market-edge")).toHaveCount(0);
     await expect(page.locator(".market-index button")).toHaveCount(2);
     await expect(page.locator(".drop-clock-unit small")).toHaveText(["HR","MIN","SEC"]);
     for(const width of [320,390,430]){

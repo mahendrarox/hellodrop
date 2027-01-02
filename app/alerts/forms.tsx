@@ -1,5 +1,6 @@
 "use client";
 import {createContext,useContext,useEffect,useId,useRef,useState,type FormEvent,type ReactNode} from "react";
+import {mobileInput} from "../../lib/drops/mobile-input";
 import {AlertsConsent} from "../p1a-preview/alerts-consent";
 import {placement,validateEntry,successText,retryText,limitedText,type Situation} from "../../lib/alerts/placement";
 import {LogoLockup} from "../logo-lockup";
@@ -31,6 +32,7 @@ export function AlertForm({surface,zip=false,afterPass,onEdit,onSave}:{surface:s
   const [error,show]=useState(""),[success,saved]=useState(false),[busy,wait]=useState(false);
   const attempt=useRef(""),sending=useRef(false);
   const uid=useId();
+  const [hint,guide]=useState("");
   async function send(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
     if(sending.current)return;
@@ -55,7 +57,9 @@ export function AlertForm({surface,zip=false,afterPass,onEdit,onSave}:{surface:s
       onChange={event=>{event.currentTarget.parentElement!.dataset.editing="true";attempt.current="";show("");onEdit?.(true);}} aria-describedby={uid}>
       <h2>{afterPass?"Text me the next Drop":"Get HelloDrop Alerts"}</h2>
       {afterPass&&<p>Mobile number ending in ••• {afterPass}. Enter your mobile number to join.</p>}
-      <label>Mobile number<input type="tel" inputMode="tel" name="phone" autoComplete="tel" maxLength={24} required readOnly={busy} placeholder="214-555-0123"/></label>
+      <label>Mobile number<input type="tel" inputMode="tel" name="phone" autoComplete="tel" maxLength={24} required readOnly={busy} placeholder="214-555-0123"
+        aria-describedby={uid+"-hint"} onChange={e=>{const next=mobileInput(e.currentTarget.value);e.currentTarget.value=next.value;guide(next.hint);}}/></label>
+      <small id={uid+"-hint"} aria-live="polite">{hint===error?"":hint}</small>
       {zip&&<label>ZIP code<input type="text" inputMode="numeric" name="zip" autoComplete="postal-code" maxLength={5} required readOnly={busy}/></label>}
       <input type="text" name="website" aria-hidden="true" tabIndex={-1} autoComplete="off" hidden/>
       <AlertsConsent source="alerts" disabled={busy}/>

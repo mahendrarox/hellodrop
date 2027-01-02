@@ -15,7 +15,7 @@ import {uploadLimitMB} from "../../../../lib/drops/upload-limit";
 import { upload } from "./upload";
 import { CopyLink,useDraft,mediaUrl } from "./use-draft";
 import { LogoLockup } from "../../../logo-lockup";
-import { allergens, issues, latestCutoff, priceFor, toggle, type Draft } from "../../../../lib/drops/setup";
+import { draftWindow,allergens, issues, latestCutoff, priceFor, toggle, type Draft } from "../../../../lib/drops/setup";
 import {seatingLine} from "../../../../lib/drops/dine-in";
 import s from "./setup.module.css";
 
@@ -105,7 +105,7 @@ export function Setup({hosted=false,publishing,target,practice=false}:{target?:s
     </fieldset>;
   }
   const summary=[d.name || d.restaurant, d.price && d.stock ? "$"+d.price+" · "+d.stock+" "+d.plural:"",
-    d.date && d.start ? d.date+" · "+d.start+" CT":"",d.tax ? d.tax+"% tax "+d.mode:""];
+    draftWindow(d),d.tax ? d.tax+"% tax "+d.mode:""];
   function card(i:number,children:ReactNode) {
     const expanded=active===i, complete=(tried.includes(i)||state==="saved")&&!errors[i];
     return <section className={s.card}>

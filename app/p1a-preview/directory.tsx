@@ -1,4 +1,5 @@
 import {useRef,useState} from "react";
+import {pickupSlotText} from "../../lib/feed/face";
 import {AREA_COOKIE} from "../../lib/feed/sheets";
 import {cities} from "../../lib/feed/locations";
 import {rank} from "../../lib/feed/directory";
@@ -35,7 +36,8 @@ export function DirectoryHeader({sample,city,visible,index,tags,tag,move,passes}
       {places?cities.map(c=><a key={c.slug} href={"/"+c.slug} onClick={()=>{document.cookie=AREA_COOKIE+"="+c.slug+"; Path=/; Max-Age=2592000; SameSite=Lax";}}>{c.name}</a>):visible.map((card,i)=>{
         const entry=card.drops.find(d=>d.run.id===card.selectedRun)??card.drops[0];
         const date=Date.parse(entry.run.use_starts_at);
-        const day=Number.isFinite(date)?new Intl.DateTimeFormat("en-US",{weekday:"short",timeZone:card.area.time_zone}).format(date):"";
+        const end=Date.parse(entry.run.use_ends_at);
+        const day=Number.isFinite(date)&&Number.isFinite(end)?pickupSlotText(date,end,card.area.time_zone):"";
         return <button key={marketCardKey(card)} aria-current={index===i} onClick={()=>{ref.current?.close();move(i);}}>
           <img alt="" src={entry.run.poster_url}/><span><strong>{card.restaurant.name}{card.area.name!==city?" · "+card.area.name:""}</strong>
           <span>{card.drops.map(d=>(d.run.short_name||d.run.name)+" $"+(d.run.price_cents/100).toFixed(d.run.price_cents%100?2:0)).join(" · ")}</span>
