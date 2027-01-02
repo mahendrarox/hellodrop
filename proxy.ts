@@ -32,6 +32,15 @@ export function proxy(req:NextRequest){
     if(read&&(path==="/studio"||path==="/studio/discover")&&permits(gate,"studio"))
       return go("/studio/drops");
   }
+  // The existing hyphenated restaurant storefront and public traffic stay untouched.
+  if(path==="/api/creator-link")return read&&allowed("customer")?pass():deny(404);
+  const short=/^\/r\/([a-zA-Z0-9]{1,64})\/?$/.exec(path);
+  if(short&&read&&permits(gate,"customer")&&studioMarket()){
+    if(process.env.HD_CUSTOMER_REHEARSAL_V2!=="1")return go("/");
+    const next="/r/"+short[1].toLowerCase();
+    if(!allowed("customer"))return loginPage("customer",next);
+    return go("/api/creator-link?name="+short[1].toLowerCase());
+  }
   const campaign=/^\/@(maya|leo)\/drop-([a-f0-9-]{36})-([1-9]\d{0,8})$/.exec(path);
   if(campaign){
     const version=campaign[2]+":"+campaign[3];

@@ -66,6 +66,7 @@ export function signedIn(g:Gate,role:Role,value?:string,now=Date.now()){
     timingSafeEqual(Buffer.from(mac),Buffer.from(signature(g,role,time)));
 }
 export function destination(path:string):Role|undefined {
+  if(/^\/r\/[a-z0-9]{1,64}$/.test(path))return "customer";
   if(/^\/other-city\/studio\/drop-[a-f0-9-]{36}-[1-9]\d{0,8}(?:\?hdsrc=[a-f0-9]{64})?$/.test(path))return "customer";
   if(path==="/creator/maya")return "maya";
   if(path==="/creator/leo")return "leo";
