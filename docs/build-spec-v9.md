@@ -2843,6 +2843,8 @@ A. Price and how-many-left line
 
 FL-1. The line holds exactly two items on one baseline, 14 px apart: the price, then the status fact.
 
+**More info exception to D-14 and FL-2 (#571).** Only the shared More info screen may show an approximate per-person price for packs feeding at least two people. Divide the one-pack price by Feeds and round up to whole dollars. Label added tax “before tax”. Quantity never changes this estimate. The first screen and Claim retain the pack price alone.
+
 FL-2. Price is whole dollars with a dollar sign and nothing else: "$32". No cents, no "from", no crossed-out earlier price, no per-person figure. 20 px, bold, white.
 
 FL-3. The status fact is 20 px, regular weight, 72% white. Its wording by state is in DS-10.

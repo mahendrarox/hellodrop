@@ -3,6 +3,7 @@ import {maxPriceDollars,maxStockUnits} from "../../../../lib/drops/limits";
 import {brandRed} from "../../../../lib/brand";
 import {privatePath} from "../../../../lib/drops/private-path";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import {vagueContents} from "../../../../lib/drops/story";
 import {occasionError} from "../../../../lib/drops/occasion";
 import {usePublicationMode} from "../publication-mode";
 import { Approval } from "./approval";
@@ -150,7 +151,11 @@ export function Setup({hosted=false,publishing,target,practice=false}:{target?:s
           onChange={e=>change({occasion:e.target.value})}/></label>
         {occasionProblem&&<p role="alert" id="occasion-error">{occasionProblem} Changes have not been saved.</p>}
         <p id="occasion-help">Why would someone order this? Example: Sankranti · Feeds 8</p>
+        <label>Story (optional)<textarea rows={4} value={d.story??""} aria-describedby="story-help"
+          onChange={e=>change({story:Array.from(e.target.value).slice(0,300).join("")})}/></label>
+        <p id="story-help">Why is this dish special? Where is it from, how is it made? {Array.from(d.story??"").length}/300</p>
         <label>What’s included<textarea rows={3} maxLength={500} placeholder="Biryani, 2 curries, 8 naan" value={d.contents} onChange={e=>change({contents:e.target.value})}/></label>
+        {vagueContents(d.contents)&&<p role="status">Name the dish so customers know what they get</p>}
         <label>{d.poster?"Replace photo or video":"Photo or video"}<input className={d.poster?s.replace:undefined} type="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,video/mp4" onChange={e=>{
           const file=e.currentTarget.files?.[0];
           e.currentTarget.value="";

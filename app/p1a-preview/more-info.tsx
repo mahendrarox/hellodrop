@@ -3,6 +3,7 @@ import {useState,type ReactNode} from "react";
 import type {DropRun,RestaurantSlide} from "../../lib/feed/model";
 import {fulfillment} from "../../lib/alerts/placement";
 import {seatingLine} from "../../lib/drops/dine-in";
+import {perPerson} from "../../lib/drops/story";
 import {miles} from "../../lib/feed/locations";
 
 // Only a computed, approximate distance lives in this module's memory.
@@ -38,7 +39,8 @@ export function Distance({restaurant}:{restaurant:Pick<RestaurantSlide["restaura
 export function MoreInfoBody({run,restaurant,area,pickup,stock,feeds,children,preview=false}:{
   run:DropRun;restaurant:RestaurantSlide["restaurant"];area:string;pickup:string;stock:string;feeds?:number;children?:ReactNode;preview?:boolean;
 }){
-  const serves=feeds??Number(run.studioPreview?.summary.match(/^Serves (\d+)/)?.[1]);
+  const serves=run.packFeeds??feeds??Number(run.studioPreview?.summary.match(/^Serves (\d+)/)?.[1]);
+  const estimate=perPerson(run.price_cents,serves);
   return <div className="more-info-body p1b-details">
     <div className="more-info-title">
       {preview&&<p><strong>PREVIEW · Not for sale</strong></p>}
@@ -46,10 +48,12 @@ export function MoreInfoBody({run,restaurant,area,pickup,stock,feeds,children,pr
       <h1 className="p1b-title" data-testid="p1b-name">{run.name}</h1>
       <p>{restaurant.name} · {area}</p>
     </div>
-    <div className="more-info-facts drop-visible-facts">
+    <div className="more-info-facts drop-visible-facts" data-estimate={!!estimate}>
       <section><strong>{Number.isFinite(serves)&&serves>0?serves:"—"}</strong><span>Feeds</span></section>
+      {estimate&&<section data-testid="per-person"><strong>~${estimate}</strong><span>per person{run.taxAdded&&<><br/>before tax</>}</span></section>}
       <section><strong>{stock}</strong><span>Available</span></section>
     </div>
+    {run.story?.trim()&&<section className="more-info-card dish-story"><h2>The story</h2><p>{run.story}</p></section>}
     <section className="more-info-card">
       <h2>What you get</h2><p data-testid="p1b-description">{run.description}</p>
       <ul data-testid="p1b-includes">{run.includes.map((s,i)=><li key={i}>{s}</li>)}</ul>
