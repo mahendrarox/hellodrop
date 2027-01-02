@@ -50,15 +50,23 @@ export function groupMarketPacks(cards:RestaurantSlide[],now:number,target?:stri
   // Stable order for open groups, then earliest eligible opening.
   return grouped.sort((a,b)=>{const x=nextTime(a),y=nextTime(b);return x===y?0:x<y?-1:1;});
 }
-export function packLabels(entries:readonly SlideDrop[]):string[]{
+export function packLabels(entries:readonly SlideDrop[],zone="America/Chicago"):string[]{
   const words=entries.map(e=>e.run.name.trim().split(/\s+/));
   if(words.length>1){
     while(words.every(w=>w.length&&w[0].toLowerCase()===words[0][0].toLowerCase()))words.forEach(w=>w.shift());
     while(words.every(w=>w.length&&w[w.length-1].toLowerCase()===words[0][words[0].length-1].toLowerCase()))words.forEach(w=>w.pop());
   }
-  const candidates=entries.map((e,i)=>e.run.short_name?.trim()||words[i].join(" "));
+  const names=entries.map((e,i)=>e.run.short_name?.trim()||words[i].join(" ")||e.run.name.trim());
+  const on=(e:SlideDrop,options:Intl.DateTimeFormatOptions)=>new Intl.DateTimeFormat("en-US",{timeZone:zone,...options}).format(new Date(e.run.use_starts_at));
+  const date=(e:SlideDrop)=>on(e,{year:"numeric",month:"numeric",day:"numeric"}),weekday=(e:SlideDrop)=>on(e,{weekday:"short"});
+  // The same dish on several days needs the day, not the price.
+  const candidates=names.map((s,i)=>{
+    const twins=entries.filter((_,j)=>names[j].toLowerCase()===s.toLowerCase());
+    if(!s||twins.length<2||s.length>12||new Set(twins.map(date)).size!==twins.length)return entries[i].run.short_name?.trim()||words[i].join(" ");
+    return s+" · "+(new Set(twins.map(weekday)).size===twins.length?weekday(entries[i]):on(entries[i],{month:"short",day:"numeric"}));
+  });
   const price=(e:SlideDrop)=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:2,minimumFractionDigits:e.run.price_cents%100?2:0}).format(e.run.price_cents/100);
-  const labels=candidates.map((s,i)=>!s||s.length>12||candidates.filter(x=>x.toLowerCase()===s.toLowerCase()).length>1?price(entries[i]):s);
+  const labels=candidates.map((s,i)=>!s||s.length>12&&!s.includes(" · ")||candidates.filter(x=>x.toLowerCase()===s.toLowerCase()).length>1?price(entries[i]):s);
   return labels.map((s,i)=>labels.filter(x=>x.toLowerCase()===s.toLowerCase()).length>1?s+" · "+(i+1):s);
 }
 export function packHref(area:string,slug:string,source?:string){

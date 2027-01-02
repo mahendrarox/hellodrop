@@ -1,3 +1,5 @@
+import {findCity} from "./lib/feed/locations";
+import {AREA_COOKIE} from "./lib/feed/sheets";
 import {sampleRoute,studioMarket} from "./lib/drops/market";
 import {NextRequest,NextResponse} from "next/server";
 import {access,cookieName,destination,home,permits,privateHeaders,allRoles,signedIn,type Role} from "./lib/simulation/access";
@@ -56,7 +58,10 @@ export function proxy(req:NextRequest){
   if(path==="/api/verify-pilot")return allowed("customer")?pass():deny(401);
   if(path==="/access")return pass();
   if(read&&(path==="/feed-preview/hellodrop.png"||path==="/hellodrop.svg"||path==="/icon.svg"))return NextResponse.next();
-  if(path==="/")return go(home(gate));
+  if(path==="/"){
+    const saved=studioMarket()&&permits(gate,"customer")&&allowed("customer")&&findCity(req.cookies.get(AREA_COOKIE)?.value);
+    return go(saved?"/"+saved.slug:home(gate));
+  }
   if(path==="/api/simulation")return (allowed("customer")||allowed("restaurant")||process.env.HD_PILOT==="1"&&allRoles.some(allowed))?pass():deny(401);
   if(path==="/p1a-preview/area")return allowed("customer")?pass():deny(401);
   if(!read)return deny(405);

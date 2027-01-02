@@ -1,3 +1,4 @@
+import {locateDraft} from "../../../lib/drops/census";
 import {mp4Problem} from "../../../lib/drops/video-metadata";
 import {rejectUpload,videoPartBytes,videoFormatMessage,videoRetryMessage} from "../../../lib/drops/upload-limit";
 import {NextRequest} from "next/server";
@@ -49,7 +50,7 @@ export const GET=service(async(req,db)=>{
   return row?json(row):json(null,404);
 });
 
-export const POST=service(async(req,db)=>{
+export const POST=service(async(req,db,hosted)=>{
   if(req.headers.get("content-type")!=="application/json" || !bounded(req,32768))return json(null,400);
   if(req.nextUrl.searchParams.has("archive")){
     const data=await req.json().catch(()=>null);
@@ -67,6 +68,14 @@ export const POST=service(async(req,db)=>{
     const mime=await db.mediaType(id);
     if(!mime?.startsWith(key==="poster"?"image/":"video/"))return json(null,400);
   }
+  const canLocate=hosted&&req.headers.get("host")==="staging-studio.hellodrop.ai"&&process.env.VERCEL_ENV==="preview";
+  const retry=req.nextUrl.search==="?locate=1";
+  if(req.nextUrl.searchParams.has("locate")&&(!canLocate||!retry||!data.revision))return json(null,400);
+  if(canLocate){
+    const previous=data.revision?await db.read(data.id):null;
+    if(data.revision&&previous?.revision!==data.revision)return json(null,409);
+    data.draft=await locateDraft(data.draft,previous?.draft,fetch,retry);
+  }else delete data.draft.restaurantPin;
   return json(await db.save(data));
 });
 
